@@ -1,0 +1,215 @@
+# GroundCheck Studio 데이터·API·상태 계약 v1.0
+
+작성일: 2026-12-04. 설계 계약이며 실행 중인 API나 완성된 백엔드가 아니다. `contracts/domain.schema.json`은 JSON Schema 2020-12, `contracts/openapi.yaml`은 OpenAPI 3.1 기반의 구현 입력이다. 전체 경로는 `contracts/api_inventory.md`에 정리했다.
+
+## 1. 계약의 우선순위와 변경 방식
+
+- 제품 행동과 의미: `01_product_spec.md`, 시스템 불변조건: `02_system_architecture.md`, 저장/API 의미와 무결성: 이 문서.
+- 실제 필드·열거형: `domain.schema.json`과 `openapi.yaml`. 보조 문서의 개념 JSON보다 우선한다.
+- JSON Schema는 타입을 검사한다. 공간 유효성, 프로젝트 권한, 참조 존재, 허용 상태 전이, 원문 근거의 진실성은 별도의 서버 검사가 필요하다.
+- 프런트엔드 타입은 계약에서 생성한다. Python DTO를 따로 개발하더라도 계약과 요청·응답의 동치 검사를 둔다. 여러 Codex 작업이 독립적으로 다른 스키마를 만들지 않는다.
+- schema version 변경은 additive → 양쪽 호환 → 저장 자료 변환 → 옛 필드 폐기 순으로 한다. 과거 문서의 원본 payload·해시는 보존하고 읽기 projection만 변환할 수 있다.
+- 예시 ID는 이해를 돕기 위한 문자열이다. 실제 구현은 같은 형식 계약 안에서 UUID/ULID 등 충돌 없는 생성 정책을 택한다. 추측하기 어려운 ID는 인가를 대신하지 않는다.
+
+## 2. 데이터 연결
+
+```mermaid
+flowchart TB
+  Source[원문 버전과 근거]
+  Req[요구사항 집합]
+  Scene[공간 버전]
+  Config[규칙·카탈로그·분석 설정]
+  Context[검토 맥락]
+  Runs[검사·분석·수량 실행]
+  Decide[의견·승인]
+  Export[브리핑·보고서]
+  Source --> Req
+  Source --> Scene
+  Source --> Context
+  Req --> Context
+  Scene --> Context
+  Config --> Context
+  Context --> Runs
+  Runs --> Decide
+  Context --> Decide
+  Runs --> Export
+  Decide --> Export
+```
+
+근거는 단순 URL이 아니다. 원본 bytes의 SHA-256, source version, 위치, 인용문, 확인 상태를 가진다. 링크가 열려도 그 문장이 해당 주장을 뒷받침하는지는 별도 확인한다.
+
+## 3. 핵심 객체 사전
+
+| 객체 | 핵심 필드 | 의미·수명 |
+|---|---|---|
+| Project | id, name, data_policy | 사용자/자료 경계. 프로젝트 보관은 삭제와 구분 |
+| SourceVersion | source_version_id, sha256, kind, storage_key | 원문 불변 버전. 새 업로드가 과거 bytes를 덮어쓰지 않음 |
+| EvidenceAnchor | source_version_id, locator_type, page, quote, locator | PDF 페이지/영역, 텍스트, DXF handle, IFC GUID, 회의 메모 |
+| Calibration | frame_version_id, model, transform, source_unit, residual | 원본→프로젝트 좌표의 버전. 확인 상태 포함 |
+| SourceManifest | sources, calibrations, mapping profiles, frame | 특정 검토에서 사용한 자료 집합 |
+| Requirement | text, scope, values, strength, status, evidence | 제안·승인·반려·대체 관계. 문장이 곧 실행 규칙은 아님 |
+| SceneEntity | stable id, geometry, vertical, properties, locks, evidence | 2D/3D/수량/검토의 공통 대상 |
+| GeometryAssetRef | immutable asset hash, native→local transform, verified_for | IFC 3D/TIN/heightfield 분석용 원형. 화면용 LOD와 구분 |
+| SceneRevision | parent, frame, entity revisions | 불변 장면. snapshot은 이를 직렬화한 값 |
+| RulePack | evaluator versions, typed parameters, evidence | 규칙·임계값·입력 요건. 코드와 정책의 버전 연결 |
+| CatalogVersion | items, dimensions, prices, evidence | 수종/시설/재료와 출처. 결측 단가는 0이 아님 |
+| AnalysisProfile | analyzers, parameters, assumptions | 시간·방향·지형 등 분석의 전제 |
+| ReviewContext | 여섯 개 version id | 같은 안을 검토했다는 기준 |
+| Branch | head revision, active context, branch_version | 현재 선택한 대안의 가변 포인터 |
+| ChangeSet | base scene/context, typed commands, reason | UI·AI·반입·병합·되돌리기의 공통 변경 단위 |
+| ChangePreview | base context, candidate scene/context, payload/candidate hash | 적용 전 확인한 정확한 결과. current branch를 변경하지 않음 |
+| CommandReceipt | applied scene/context, branch version, event sequence | 재요청에 반환할 확정 결과 |
+| CheckRun / AnalysisRun | context, fingerprint, output | 시작 시 입력을 고정. 실행 후 최신 장면에 임의 연결하지 않음 |
+| Finding | rule, outcome, target, missing inputs, evidence | 검사 판정. 사람이 이슈를 닫아도 원시 판정은 유지 |
+| Approval | context, successful checks, actor, conditions | 버전·범위가 고정된 기획 검토 결정 |
+| Artifact | context, hash, template, execution fingerprint | PDF/JSON/SVG/GLB/영상 산출물의 재현 기준 |
+
+`RunFingerprint`에는 엔진/버전, 입력 해시, schema version, 실제 사용 model id, prompt version, `execution_mode`가 있다. `live`, `replay`, `synthetic_fixture`를 구분한다. Codex 개발 사용과 제품의 실제 AI 호출을 같은 run으로 기록하지 않는다.
+
+## 4. 관계형 저장소 설계
+
+아래는 실제 migration을 만들 때의 테이블 경계다. 아직 실행된 DDL은 아니다.
+
+| 테이블 묶음 | 주요 키·참조 | 필수 제약/인덱스 |
+|---|---|---|
+| projects, memberships | project_id; project_id+user_id | 멤버 중복 방지, owner 관리 정책 |
+| source_versions, source_assets | project_id+source_version_id, sha256 | 원본 불변, 파일 크기·MIME·보안 정책 |
+| evidence_anchors | project_id+evidence_id → source version | source의 project가 일치, page≥1 |
+| frame_versions, calibrations, mapping_profiles | project+version keys | 행렬·단위·확인 상태, 버전 불변 |
+| source_manifests, manifest_entries | manifest→source/calibration/frame | 구성 원소와 project·frame 정합 |
+| requirement_versions, requirement_sets, set_entries | logical requirement id+revision | accepted 조건 집합에 제안/반려 무단 포함 금지 |
+| scene_revisions, scene_revision_entities | scene→entity revision manifest | parent 동일 프로젝트, 불변 snapshot |
+| entity_revisions | entity_id+revision_id, geometry, props | project+scene 파티션 조회, GiST geometry 인덱스 |
+| geometry_assets | asset hash, transform, verified scopes | mesh/heightfield 실제 blob hash 일치 |
+| rule_pack_versions, rules | evaluator+version, parameter schema | 등록된 evaluator, 단위 및 근거 검사 |
+| catalog_versions, catalog_items | item id+revision | 단가 기준일/통화/자료상태, catalog FK |
+| analysis_profile_versions | analyzer registry versions | 필수 파라미터·지역/시간대·전제 검증 |
+| review_contexts | 여섯 version FK | 같은 project·호환 frame·source/catalog 요구조건 |
+| branches | project+branch id, head, context, version | context.scene=head, CAS update |
+| change_sets, change_previews | base/candidate ids, command digest | preview 변경 불가, 적용 시 digest 재확인 |
+| command_receipts | actor+project+operation+idempotency key | unique key, payload digest, 응답 영속화 |
+| jobs, job_attempts | project+job, input hash, lease | 큐 index(status,available_at), fencing CAS |
+| check_runs, findings, analysis_runs, quantity_runs | context + engine fingerprint | 과거 결과 불변, 부분/실패 실행 식별 |
+| issues, comments, review_requests, approvals | context + actor + targets | project 범위, 상태 전이, 승인 snapshot |
+| artifacts, export_manifests | context + dependency run ids + hashes | context 혼합 금지, 파일 무결성 |
+| project_event_counters, domain_events | project+sequence | 같은 transaction에서 순번/이벤트 커밋 |
+| share_links, audit_events | scope/context, expiry, actor | 만료/철회, 감사내용 최소화 |
+
+PostGIS `geometry`와 구조화 필드가 entity revision의 권위 있는 원본이다. 대형 JSON scene snapshot은 entity revision manifest를 직렬화한 캐시이며 별도 수정 경로를 갖지 않는다. 기하 수정·검증·manifest 생성은 한 도메인 서비스를 통한다. 원문 바이너리·대형 mesh는 객체 저장소에 두고 DB에는 참조·해시를 둔다.
+
+단순 FK가 다른 프로젝트의 행을 참조하지 않도록 `(project_id, id)` 복합 FK 또는 동등한 transaction 검사를 적용한다. 모든 요청은 서버에서 project membership을 확인하며 RLS를 추가 방어 계층으로 둔다.
+
+## 5. 스키마 외의 필수 의미 검사
+
+### 공간
+
+1. 수치가 유한한지 검사한다. NaN·Infinity를 JSON 입력으로 허용하지 않는다.
+2. polygon ring은 닫히고, 자기 교차·퇴화·잘못된 hole을 거부한다. 임의 buffer(0)로 원형을 자동 변경하면 수정 내역을 먼저 보여준다.
+3. `known` vertical은 z_min/z_max가 있고 z_min≤z_max여야 한다. `unknown`은 두 값이 null이다. assumed 수치를 확정 자료 검사에 몰래 사용하지 않는다.
+4. 각 typed property는 entity type registry의 field·type·unit과 일치해야 한다. 임의 key를 넣을 수 있다는 이유로 계산에 사용할 수 없다.
+5. 프레임·단위·보정이 맞지 않는 기하는 정량 검사에 들어가지 않는다. unknown 지리 정보로 정량 일조를 계산하지 않는다.
+6. `canonical_geometry_asset`의 변환은 역변환 가능하고 동일 frame을 가리켜야 한다. 해당 분석이 `verified_for`에 없으면 분석용 형상으로 확정하지 않는다.
+
+### 근거·조건
+
+1. evidence ID는 존재하고 현재 source manifest의 정확한 버전을 가리킨다.
+2. quote는 해당 source에서 실제 확인 가능한 내용이어야 한다. 단순 문자열 존재만으로 의미가 입증되지는 않는다.
+3. `unknown` typed value는 null이다. 알려지지 않은 가격·깊이를 0으로 바꾸지 않는다.
+4. 조건을 승인할 권한과 상태 전이를 확인한다. 원문의 기준·단위·적용대상을 임의 보충하지 않는다.
+5. 같은 요구에서 파생된 실행 규칙 파라미터는 일치해야 한다. 예: 요구 폭 1.8m / 실행 규칙 1.5m 상태를 활성화하면 `REQUIREMENT_RULE_MISMATCH`로 거부한다. 정량 규칙으로 변환할 수 없는 요구는 명시적 미자동검토 목록에 둔다.
+
+### 명령·버전·결과
+
+1. 명령의 모든 대상과 근거는 같은 프로젝트다. 잠긴 객체는 AI 제안으로 해제하지 않는다.
+2. 요청 payload와 사용자가 본 preview payload/candidate hash가 같아야 한다.
+3. base context가 현재 branch와 같고 `If-Match`가 맞아야 한다. idempotency replay는 인가 확인 후 기존 영속 응답을 반환하므로 성공 요청의 재전송이 낡은 ETag 때문에 실패하지 않는다.
+4. metadata context 활성화는 현재 head scene에 대해서만 허용한다. scene 교체는 ChangeSet 경로를 거친다.
+5. ImportCandidate.kind에 맞는 entity 또는 requirement 중 정확히 하나만 존재한다. selected candidate는 해당 import에 속해야 한다.
+6. 결과에 포함된 모든 run은 같은 context여야 한다. 승인 시 성공한 check, 필수 규칙 coverage, 미해결 항목 목록이 일치해야 한다.
+7. 필수 hard 조건의 fail/unknown이 있으면 완전 승인하지 않는다. 허용된 조건부 결정은 정책·유보항목·검토자를 기록하며 원시 fail을 pass로 변경하지 않는다.
+8. 현재 context와 다르거나 승인·기한이 바뀐 공유 보고서는 원래 snapshot의 상태로 표시한다. 링크를 열었다고 최신안이라고 표현하지 않는다.
+
+## 6. 가장 중요한 API 흐름
+
+### 6.1 자료 반입
+
+1. `POST /projects/{p}/uploads` → 원본 업로드 예약.
+2. 허가된 URL로 bytes 전송 → `/uploads/finalize`에서 size/hash/MIME 검증.
+3. `POST /imports` → 202 `Job`. 대형 파싱은 worker에서 실행.
+4. `/imports/{id}`와 `/imports/{id}/candidates`로 누락·후보·보정 필요를 확인.
+5. 필요 시 calibration/mapping profile을 생성하고 재처리.
+6. 선택한 후보로 ChangeSet을 만든다. requirement 후보는 requirement candidate 조회→검수→set 생성으로 연결한다.
+7. 후보를 수용해도 현행 scene은 아직 바뀌지 않는다. preview/apply 경로로 최종 반영한다.
+
+### 6.2 AI 변경과 적용
+
+1. `GET /branches/{b}` → head/context와 ETag `"1"` 확보.
+2. `POST /proposals`에 context·요청문·대상 범위 → 202 `Job`.
+3. job.result_id의 `/proposals/{id}`에서 질문 또는 후보 ChangeSet을 받는다.
+4. `/change-sets/{id}/preview` → candidate scene/context, exact payload/candidate hash.
+5. candidate context를 2D/3D에 표시하고 필요 검사는 `/checks`에 candidate context로 요청한다. base context를 변경 후 검사 대상으로 사용하지 않는다.
+6. `/branches/{b}/change-sets/{id}/apply`에 Idempotency-Key, If-Match, preview id·hash·base context를 제출한다.
+7. 적용 transaction은 후보를 그대로 승격하고 CommandReceipt를 저장한다. 다른 편집이 선행하면 409/412와 재검토 경로를 반환한다.
+
+AI 응답이 일부 필드에서 실패하면 성공 필드만 몰래 적용하지 않는다. 사용자가 일부 명령을 선택하면 새 ChangeSet과 새 preview hash를 만든다.
+
+### 6.3 요구만 바뀌는 경우
+
+1. 새 요구·출처를 등록하고 RequirementSet v2를 검수한다.
+2. 대응 RulePack v2가 필요한지 판단한다. requirement v2와 규칙의 값·단위가 일치하는지 검사한다.
+3. `PUT /branches/{b}/context`에 현재 head scene과 새 요구·규칙·출처 버전을 넣는다. If-Match를 적용한다.
+4. 새 context가 활성화된다. scene id는 같아도 branch_version은 증가한다.
+5. 과거 검사·승인·AI 제안은 현재 맥락에서 stale다. 실제 scene 변경은 새 context 기반으로 다시 제안한다.
+
+### 6.4 승인·내보내기
+
+승인은 `/approvals`의 branch_id, context, If-Match, check_run_ids, 조건·이유를 서버가 한 transaction에서 확인한다. 기준 변경과 동시에 승인하면 오래된 맥락에 현재 승인처럼 저장하지 않는다. 과거 승인은 읽기 기록이며 별도 최신 승인으로 복제하지 않는다.
+
+내보내기는 context와 필요한 check/analysis/quantity run IDs를 명시한다. 서로 다른 context를 섞으면 422다. 실행 중 branch가 바뀌어도 시작한 snapshot으로 출력하고 현재 화면에 과거 버전임을 표시한다. 고객의 전문 검토 승인이 없으면 시스템이 임의로 승인 스탬프를 그리지 않는다.
+
+## 7. 공통 HTTP 규칙
+
+| 항목 | 규칙 |
+|---|---|
+| Base path | `/api/v1` |
+| 인증 | Bearer JWT; 서버 issuer/audience/signature/expiry 검증 |
+| ID 비교 | 서버에서 요청 경로와 body의 project가 일치하는지 확인 |
+| 멱등성 | 모든 mutation에 `Idempotency-Key`. key 범위: actor+project+operation. 같은 key/같은 payload→동일 receipt; 다른 payload→409 |
+| 동시성 | branch 가변 포인터와 현재안 승인에 `If-Match` 필수. ETag 없으면 428 |
+| 작업 응답 | 긴 작업은 202+job_id. 상태 조회와 SSE를 함께 제공 |
+| 페이지 조회 | cursor+limit, 최대 200. 결과 `items,next_cursor` |
+| 오류 | code, message, request_id, retryable, details[]. 원문·비밀키 노출 없음 |
+| 프리뷰 | 후보 snapshot을 영속화해 같은 ID로 검토; branch 변경 없음 |
+| 읽기 캐시 | immutable resource는 id/hash 캐시. current pointer는 event/ETag로 갱신 |
+| SSE | 프로젝트 commit 순번, `Last-Event-ID`. 보존 범위 밖이면 full refresh 안내 |
+
+주요 error code: `CONTEXT_CONFLICT`, `ETAG_MISMATCH`, `IDEMPOTENCY_PAYLOAD_MISMATCH`, `LOCKED_ENTITY`, `INVALID_GEOMETRY`, `UNIT_UNKNOWN`, `CALIBRATION_REQUIRED`, `CROSS_PROJECT_REFERENCE`, `MISSING_REQUIRED_INPUT`, `REQUIREMENT_RULE_MISMATCH`, `STALE_PREVIEW`, `MODEL_OUTPUT_INVALID`, `UNSUPPORTED_FORMAT`, `SOURCE_POLICY_DENIED`.
+
+오류 우선순위는 인증/인가→기존 idempotent receipt→If-Match→base context→내용 검증→transaction 안 재확인이다. 오류 응답으로 현재 프로젝트의 불필요한 상세자료를 노출하지 않는다.
+
+## 8. 실행·상태 전이
+
+| 대상 | 상태 전이 | 금지 전이 |
+|---|---|---|
+| job | queued→running→succeeded/failed/cancelled; retry는 같은 job의 새 attempt | 실패 결과를 성공으로 덮고 이력 제거 |
+| requirement | proposed→accepted/rejected; accepted→새 revision에 의해 superseded | 과거 accepted 문장·값 직접 수정 |
+| proposal | proposed→needs_clarification/ready/rejected; 기준 변경 시 stale | 생성 중 자동 scene commit |
+| issue | open↔acknowledged→resolved/waived; 새 증거로 재개 가능 | issue resolved를 raw finding pass로 변환 |
+| branch | version n→n+1 by CAS | 이전 포인터를 확인하지 않는 last-write-wins |
+| approval | 불변 결정; 새 맥락에는 별도 결정 | 조건 변경 뒤 과거 승인 자동 승계 |
+
+협업은 우선 낙관적 동시성, 객체 잠금, 이벤트 갱신, 의견/검토를 제공한다. 동시 편집 충돌을 자동 문자열 병합으로 해결하지 않는다. presence/실시간 커서는 편의 기능이며 판단의 원본 데이터가 아니다.
+
+## 9. 제공되는 예시 데이터
+
+- `fixtures/demo_bundle.json`: 합성 120×80m 부지, 15개 객체 중 수목 8개, 요구 3개, 예시 규칙 3개, 검토 맥락과 기준 branch.
+- `fixtures/demo_brief.txt`: 개발용 조건의 원문. 1.5m·0.8m 등 수치는 실제 법규가 아니다.
+- `fixtures/demo_scene_source.json`: 합성 좌표·제원을 명시한 원본 데이터. 장면 자체를 실제 IFC에서 자동 추출한 것처럼 표현하지 않는다.
+- `fixtures/change_set.json`: 두 수목을 움직이는 명령 예시. 새 검사·승인이 필요한 초안이며 최적 배치라는 뜻이 아니다.
+- `fixtures/day1_request.json`: 보행 폭 1.8m로 변경을 요청하는 API 입력 예시. 그 요청의 출처는 API 수신 시 새 workshop/user message로 기록한다. `evidence_ids`는 기존 배경 근거이며 새 문장의 출처를 대신하지 않는다.
+
+이 파일들은 계약을 구현하고 연결하는 시작 자료다. PDF/DXF/IFC 실제 파서 시험·실제 모델 호출·성능·사용자 테스트를 완료했다는 자료가 아니다.
+
+## 10. 검증 스크립트의 범위
+
+`python tools/validate_contracts.py`는 schema 자체·예시 payload·객체/출처/버전 연결·OpenAPI 참조·좌표 변환의 수학적 왕복·일부 잘못된 예시의 거부를 확인한다. 백엔드·DB·렌더러·실제 모델이 없으므로 HTTP 동작, 공간 알고리즘 정확도, 동시성, 권한, 처리 속도는 시험하지 않는다. 구현 이후 06의 AT 기준으로 별도 실행 증거를 기록한다.

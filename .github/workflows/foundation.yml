@@ -1,0 +1,36 @@
+name: Foundation scene flow
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: python -m pip install -r services/backend/requirements.lock
+      - run: python tools/validate_contracts.py
+      - run: npm run generate:contracts && git diff --exit-code -- packages/contracts/generated
+      - run: npm run test:contracts
+      - run: npm run typecheck && npm run build
+      - run: node scripts/init-env.mjs
+      - run: docker compose build api web && docker compose up -d --no-build
+      - run: docker compose exec -T api python -m pytest -q services/backend/tests
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: browser-acceptance
+          path: .local/acceptance/
+          include-hidden-files: true

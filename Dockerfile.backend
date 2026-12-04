@@ -1,0 +1,11 @@
+FROM python:3.13-slim
+WORKDIR /studio
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY services/backend/requirements.lock services/backend/requirements.lock
+RUN pip install --no-cache-dir -r services/backend/requirements.lock
+COPY services/backend services/backend
+COPY contracts contracts
+COPY fixtures fixtures
+COPY tools tools
+COPY scripts/seed_object_store.py scripts/seed_object_store.py
+CMD ["python", "-m", "uvicorn", "services.backend.app.api:app", "--host", "0.0.0.0", "--port", "8000"]
