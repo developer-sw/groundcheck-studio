@@ -1631,7 +1631,8 @@
             "live",
             "replay",
             "synthetic_fixture",
-            "manual"
+            "manual",
+            "local_rules"
           ]
         }
       },
@@ -2616,6 +2617,74 @@
         },
         "fingerprint": {
           "$ref": "#/$defs/RunFingerprint"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "explanation",
+            "clarification",
+            "change",
+            "blocked"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_entity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProposalEdit"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProposalIssue"
+          }
+        },
+        "parent_proposal_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2626,7 +2695,15 @@
         "candidate_change_set_ids",
         "requirement_candidate_ids",
         "clarification_questions",
-        "fingerprint"
+        "fingerprint",
+        "outcome",
+        "summary",
+        "scope_entity_ids",
+        "evidence_ids",
+        "requirement_ids",
+        "edits",
+        "issues",
+        "parent_proposal_id"
       ],
       "additionalProperties": false
     },
@@ -4213,7 +4290,8 @@
         },
         "request_text": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 4000
         },
         "scope_entity_ids": {
           "type": "array",
@@ -4234,6 +4312,13 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
           },
           "uniqueItems": true
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "local_rules",
+            "live"
+          ]
         }
       },
       "required": [
@@ -5346,6 +5431,155 @@
       },
       "required": [
         "issues"
+      ],
+      "additionalProperties": false
+    },
+    "ProposalEdit": {
+      "type": "object",
+      "properties": {
+        "entity_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "property_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "entity_id",
+        "property_key",
+        "before",
+        "after",
+        "unit",
+        "requirement_ids",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    },
+    "ProposalIssue": {
+      "type": "object",
+      "properties": {
+        "entity_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "entity_id",
+        "reason",
+        "requirement_ids"
+      ],
+      "additionalProperties": false
+    },
+    "ReviseProposal": {
+      "type": "object",
+      "properties": {
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entity_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "property_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "entity_id",
+              "property_key",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "base_review_context_id",
+        "edits"
       ],
       "additionalProperties": false
     }

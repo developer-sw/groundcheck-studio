@@ -186,6 +186,7 @@ function PlanShape({
 }
 
 export function Plan({
+  revisionId,
   entities,
   disabled,
   move,
@@ -193,6 +194,7 @@ export function Plan({
   ghost,
   pick,
 }: {
+  revisionId: string
   entities: Entity[]
   disabled: boolean
   move: (id: string, delta: XY) => void
@@ -269,6 +271,7 @@ export function Plan({
         ref={ref}
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
+        data-scene-revision-id={revisionId}
         data-scale={scale}
         data-origin-x={ox}
         data-origin-y={oy}

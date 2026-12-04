@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.3.0
+  version: 1.4.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -8038,6 +8038,109 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateRequirementSet'
+  /projects/{project_id}/proposals/{proposal_id}/revisions:
+    post:
+      operationId: revise_proposal
+      tags:
+      - ai
+      summary: Create a reviewed revision of a proposal
+      responses:
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '201':
+          description: New proposal and ChangeSet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviseProposal'
 components:
   securitySchemes:
     BearerAuth:
@@ -9235,6 +9338,7 @@ components:
           - replay
           - synthetic_fixture
           - manual
+          - local_rules
       required:
       - engine
       - engine_version
@@ -9953,6 +10057,55 @@ components:
             minLength: 1
         fingerprint:
           $ref: '#/components/schemas/RunFingerprint'
+        outcome:
+          type: string
+          enum:
+          - explanation
+          - clarification
+          - change
+          - blocked
+        summary:
+          type: string
+          minLength: 1
+        scope_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        edits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposalEdit'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposalIssue'
+        parent_proposal_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
       required:
       - proposal_id
       - review_context_id
@@ -9962,6 +10115,14 @@ components:
       - requirement_candidate_ids
       - clarification_questions
       - fingerprint
+      - outcome
+      - summary
+      - scope_entity_ids
+      - evidence_ids
+      - requirement_ids
+      - edits
+      - issues
+      - parent_proposal_id
       additionalProperties: false
     Artifact:
       type: object
@@ -11141,6 +11302,7 @@ components:
         request_text:
           type: string
           minLength: 1
+          maxLength: 4000
         scope_entity_ids:
           type: array
           items:
@@ -11157,6 +11319,11 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           uniqueItems: true
+        mode:
+          type: string
+          enum:
+          - local_rules
+          - live
       required:
       - review_context_id
       - request_text
@@ -12122,4 +12289,113 @@ components:
             $ref: '#/components/schemas/RequirementConflictIssue'
       required:
       - issues
+      additionalProperties: false
+    ProposalEdit:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        property_key:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        before:
+          anyOf:
+          - type: number
+          - type: 'null'
+        after:
+          type: number
+        unit:
+          type: string
+          minLength: 1
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+      required:
+      - entity_id
+      - property_key
+      - before
+      - after
+      - unit
+      - requirement_ids
+      - evidence_ids
+      additionalProperties: false
+    ProposalIssue:
+      type: object
+      properties:
+        entity_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        reason:
+          type: string
+          minLength: 1
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+      required:
+      - entity_id
+      - reason
+      - requirement_ids
+      additionalProperties: false
+    ReviseProposal:
+      type: object
+      properties:
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        edits:
+          type: array
+          items:
+            type: object
+            properties:
+              entity_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              property_key:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              value:
+                type: number
+            required:
+            - entity_id
+            - property_key
+            - value
+            additionalProperties: false
+          minItems: 1
+          maxItems: 128
+      required:
+      - base_review_context_id
+      - edits
       additionalProperties: false

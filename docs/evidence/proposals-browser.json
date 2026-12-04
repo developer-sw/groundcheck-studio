@@ -1,0 +1,90 @@
+{
+  "browser": "158.0.8127.107",
+  "project": "02a6f505-bea9-4a59-9080-949da4e706b7",
+  "extractionMode": "replay",
+  "changes": [
+    {
+      "entity": "route_main",
+      "before": 1.5,
+      "after": 1.8,
+      "delta": 0.3,
+      "undo": 1.5,
+      "mode": {
+        "engine": "scene_rules",
+        "model_id": null,
+        "input_sha256": "a5038f1e4b76c22de15b964eb6588515a1fc2550f5a4f7529fe98576b0b6b695",
+        "engine_version": "proposal-grounding/1",
+        "execution_mode": "local_rules",
+        "prompt_version": null,
+        "schema_version": "proposal-intent-response/1"
+      },
+      "proposal": "cbd22521-94e9-4dff-a69c-65e215af2c81",
+      "reviewedChange": {
+        "preview_id": "4e5df909-894f-49ab-a261-d65507f71cc1",
+        "change_set_id": "777626be-7348-4edd-a81b-9e25093ce4cd",
+        "base_review_context_id": "e66ae191-33e1-43e9-9d32-080f566b059b",
+        "candidate_scene_revision_id": "5d4f1486-39d9-4b6d-8cdd-3ecca649180a",
+        "candidate_review_context_id": "795868d5-4aef-476e-8df3-913fbfc12c2b",
+        "candidate_sha256": "8d43f3d30033df3c95475a2f57264e9e37ef1d7e24521092a62f6394aacace97",
+        "payload_sha256": "58609d99477f0f0a791086856f2ddfc386f08f238d600973e41dbbf4b726862e",
+        "changed_entity_ids": [
+          "route_main"
+        ],
+        "blocking_errors": [],
+        "warnings": [],
+        "preview_check_run_id": null
+      },
+      "receipt": "2c6e5d56-4a7d-4977-bd6b-0ce4cdfb440a",
+      "appliedScene": "5d4f1486-39d9-4b6d-8cdd-3ecca649180a",
+      "restoredScene": "5909836d-7b43-4e29-8be6-016e636685f2",
+      "requirementSet": "2b069095-bc3c-4548-a3a7-0d81c031f8cb",
+      "evidence": [
+        "9ed499db-5b3c-59d0-bf74-23f5fdc17306"
+      ],
+      "duplicateReceipt": true
+    },
+    {
+      "entity": "tree_001",
+      "key": "canopy_radius_m",
+      "originalProposal": 2.7,
+      "reviewedValue": 2.4,
+      "proposalMode": "local_rules",
+      "revisionMode": "manual",
+      "excluded": "tree_002",
+      "originalHash": "2e12372d0d5ae93d52932ad2685564e7887371c876abeb682bca7009df41f6ff",
+      "reviewedHash": "08175785f5ec81fe5f8251b07c2aea301c2e85f8439703ecc0d10722d085efaf",
+      "appliedScene": "89e161f3-5d5e-4fc5-bb43-2e374b61967f",
+      "undo": true
+    }
+  ],
+  "liveCalls": 0,
+  "concurrent": {
+    "manualAction": "lock",
+    "tabCount": 2,
+    "stalePreview": "556010b5-a002-4fa6-ac0e-6312ea7709a5",
+    "response": 412,
+    "error": "ETAG_MISMATCH",
+    "staleApprovalDisabled": true,
+    "lockedIssue": [
+      {
+        "reason": "주 출입구~놀이터 계획 경로은(는) 잠겨 있습니다.",
+        "entity_id": "route_main",
+        "requirement_ids": []
+      }
+    ],
+    "preservedRevision": "79f107d2-3edd-49b8-8c9b-da154049969e",
+    "manualLockUndone": true
+  },
+  "ambiguity": {
+    "label": "동문 시범 보행로",
+    "options": [
+      "fc5e50ad-d6b9-4b98-9cf1-309584a7d00b",
+      "139edee0-7b00-4d3e-bfb4-fc35c55510a2"
+    ],
+    "chosen": "139edee0-7b00-4d3e-bfb4-fc35c55510a2",
+    "questions": [
+      "대상이 여러 개입니다. 한 객체를 선택하거나 선택한 객체 모두에 적용할지 지정해 주세요."
+    ],
+    "reviewedValue": 2.2
+  }
+}

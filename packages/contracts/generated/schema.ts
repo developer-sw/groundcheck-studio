@@ -1419,6 +1419,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/proposals/{proposal_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a reviewed revision of a proposal */
+        post: operations["revise_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1694,7 +1711,7 @@ export interface components {
             prompt_version: string | null;
             input_sha256: string;
             /** @enum {string} */
-            execution_mode: "live" | "replay" | "synthetic_fixture" | "manual";
+            execution_mode: "live" | "replay" | "synthetic_fixture" | "manual" | "local_rules";
         };
         CheckRun: {
             check_run_id: string;
@@ -1851,6 +1868,15 @@ export interface components {
             requirement_candidate_ids: string[];
             clarification_questions: string[];
             fingerprint: components["schemas"]["RunFingerprint"];
+            /** @enum {string} */
+            outcome: "explanation" | "clarification" | "change" | "blocked";
+            summary: string;
+            scope_entity_ids: string[];
+            evidence_ids: string[];
+            requirement_ids: string[];
+            edits: components["schemas"]["ProposalEdit"][];
+            issues: components["schemas"]["ProposalIssue"][];
+            parent_proposal_id: string | null;
         };
         Artifact: {
             artifact_id: string;
@@ -2118,6 +2144,8 @@ export interface components {
             request_text: string;
             scope_entity_ids: string[];
             evidence_ids: string[];
+            /** @enum {string} */
+            mode?: "local_rules" | "live";
         };
         CreateGeneration: {
             review_context_id: string;
@@ -2353,6 +2381,28 @@ export interface components {
         };
         RequirementConflictCheck: {
             issues: components["schemas"]["RequirementConflictIssue"][];
+        };
+        ProposalEdit: {
+            entity_id: string;
+            property_key: string;
+            before: number | null;
+            after: number;
+            unit: string;
+            requirement_ids: string[];
+            evidence_ids: string[];
+        };
+        ProposalIssue: {
+            entity_id: string | null;
+            reason: string;
+            requirement_ids: string[];
+        };
+        ReviseProposal: {
+            base_review_context_id: string;
+            edits: {
+                entity_id: string;
+                property_key: string;
+                value: number;
+            }[];
         };
     };
     responses: never;
@@ -12778,6 +12828,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequirementConflictCheck"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revise_proposal: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseProposal"];
+            };
+        };
+        responses: {
+            /** @description New proposal and ChangeSet */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
                 };
             };
             /** @description Structured error */

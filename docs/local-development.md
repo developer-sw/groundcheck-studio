@@ -73,6 +73,26 @@ npm.cmd run test:requirements
 
 검토자의 수정이 충돌 판정에 반영되는 과정은 `npm.cmd run test:review-conflicts`로 재현한다. 같은 구간의 상한과 하한, 초안·개정본의 선택, 기존 수목 유지 요구와 삭제 요청의 대상 변경을 별도 시연 프로젝트에서 확인한다.
 
+## E06 보행로 폭 변경 시연
+
+Windows에서 Docker Desktop의 Linux 엔진, Node 24, Chrome을 사용한다. 아래 명령은 전용 프로젝트를 만들고 한국어 초안·개정 DXF를 실제 업로드해 개정본의 폭을 확정한 뒤 장면 편집을 시작한다. 기존 합성 단지와 이전 시연 프로젝트는 보존한다.
+
+```powershell
+Set-Location 'C:\Users\swj12\Desktop\groundcheck-studio'
+node scripts/init-env.mjs
+docker compose build api web
+docker compose up -d --no-build
+npm.cmd ci
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:proposals
+```
+
+1. [Studio](http://127.0.0.1:5173)에서 해당 시연 프로젝트를 열고 목록에서 **주 출입구~놀이터 계획 경로**를 선택한다. **자연어 장면 편집**에서 실행 방식을 로컬 규칙으로 두고 ‘선택한 보행로를 방금 승인한 1.8m 기준에 맞춰 줘’라고 입력한다.
+2. **제안 만들기**를 누른 뒤 원문 근거와 현재·제안 폭을 확인한다. **현재 장면**과 **후보 장면**을 전환해 2D·3D를 비교한다. 값을 고치거나 대상 한 개를 제외했다면 **수정한 제안 미리보기**로 새 변경을 확인한다.
+3. **미리보기 승인** 후 새로고침해서 1.8m를 확인한다. **최근 변경 되돌리기**로 폭을 1.5m로 복원하고 **요구사항 검수**에서 1.8m 확정 결정과 개정본 원문을 연다.
+
+이 시연은 E05의 저장된 응답 재생, E06의 로컬 한국어 규칙, 두 번째 탭의 수동 잠금 저장을 각각 실행한다. 라이브 제안은 실행 방식을 직접 선택하고 공급자 설정과 자료 전송 허용을 갖춘 프로젝트에서 실행한다. 라이브를 사용하려면 worker에 `OPENAI_API_KEY`와 `OPENAI_MODEL`을 설정한다. 자동 시험은 실행 방식, 입력·미리보기 해시, receipt와 장면 ID를 `.local/acceptance/proposals-browser.json`에 남긴다.
+
 ## 외부 OIDC 연결
 
 공급자에 Authorization Code + PKCE를 사용하는 공개 SPA 클라이언트와 별도의 API 리소스를 등록한다. 브라우저의 콜백은 로컬 `http://127.0.0.1:5173/auth/callback`, 배포 시 `https://<Studio 호스트>/auth/callback`이다. 공급자에 정확한 콜백과 브라우저 origin을 등록한다.

@@ -67,6 +67,7 @@
 | POST | /projects/{project_id}/merge-previews | Three-way merge with explicit conflicts | MergePreviewRequest | MergePreview | 200 |
 | POST | /projects/{project_id}/proposals | Interpret natural-language change request | CreateProposal | Job | 202 |
 | GET | /projects/{project_id}/proposals/{proposal_id} | Read model proposal and clarifications | — | Proposal | 200 |
+| POST | /projects/{project_id}/proposals/{proposal_id}/revisions | Revise selected proposal values and issue a new ChangeSet for preview | ReviseProposal | Proposal | 201 |
 | POST | /projects/{project_id}/generations | Generate constrained distinct alternatives | CreateGeneration | Job | 202 |
 | GET | /projects/{project_id}/generations/{generation_run_id} | Read solver status and alternatives | — | GenerationResult | 200 |
 | POST | /projects/{project_id}/checks | Check fixed review context | CreateCheck | Job | 202 |

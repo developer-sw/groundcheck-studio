@@ -323,9 +323,11 @@ class ModelBoundary extends Component<PropsWithChildren, { failed: boolean }> {
 }
 
 export function Model({
+  revisionId,
   entities,
   projectId,
 }: {
+  revisionId: string
   entities: Entity[]
   projectId: string
 }) {
@@ -354,6 +356,7 @@ export function Model({
       <div
         className="model viewport"
         data-testid="model"
+        data-scene-revision-id={revisionId}
         data-selected={selected ?? ''}
         data-imported-mesh-count={meshes.byEntity.size}
       >
