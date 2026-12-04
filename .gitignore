@@ -1,0 +1,54 @@
+# Node dependencies, build output, and caches
+node_modules/
+dist/
+build/
+coverage/
+.next/
+out/
+.vite/
+.turbo/
+.cache/
+.npm/
+.pnpm-store/
+*.tsbuildinfo
+
+# Python dependencies, build output, caches, and virtual environments
+__pypackages__/
+*.egg-info/
+*.egg
+*.whl
+.eggs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+.venv/
+venv/
+env/
+ENV/
+
+# Environment variables and shareable examples
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local data and temporary files
+.local/
+data/local/
+tmp/
+temp/
+*.tmp
+*.log
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.sqlite-*
+Thumbs.db
+.DS_Store
