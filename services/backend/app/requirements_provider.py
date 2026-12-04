@@ -1,24 +1,22 @@
 """Source-grounded requirement extraction and explicit, local review modes."""
 
 import json
-import os
 import re
 import unicodedata
 from decimal import Decimal
 from itertools import combinations
 from uuid import NAMESPACE_URL, uuid5
 
-import httpx
 from jsonschema import Draft202012Validator
 
 from . import requirement_conflicts as conflicts
 from .store import ROOT, checked, finite
+from .structured_responses import ProviderError, request_structured
 
 ENGINE_VERSION = "1"
 PROMPT_VERSION = "groundcheck-requirements-1"
 SCHEMA_VERSION = "1"
 FIXTURE_VERSION = "korean-brief-1"
-RESPONSES_URL = "https://api.openai.com/v1/responses"
 MAX_ROWS = 256
 MAX_INPUT_BYTES = 160_000
 
@@ -59,81 +57,13 @@ advisory strength unless the wording supports a binding requirement or preferenc
 entity IDs, accepted decisions, regulations, pages, document links, or measurement datums."""
 
 
-class ProviderError(Exception):
-    def __init__(self, code):
-        super().__init__(code)
-        self.code = code
-
-
 def live(model, entries, instructions):
-    secret = os.getenv("OPENAI_API_KEY", "").strip()
-    if not secret or not model or not model.strip():
-        raise ProviderError("AI_NOT_CONFIGURED")
-    payload = {
-        "model": model,
-        "instructions": PROMPT,
-        "input": json.dumps(
-            {"review_focus": instructions, "evidence": entries}, ensure_ascii=False
-        ),
-        "text": {
-            "format": {
-                "type": "json_schema",
-                "name": "landscape_requirements",
-                "strict": True,
-                "schema": RESPONSE_SCHEMA,
-            }
-        },
-        "store": False,
-        "max_output_tokens": 12000,
-    }
-    try:
-        # The destination is fixed; credentials must not follow an HTTP redirect.
-        with httpx.Client(
-            follow_redirects=False, trust_env=False, timeout=httpx.Timeout(45, connect=8)
-        ) as client:
-            response = client.post(
-                RESPONSES_URL, json=payload, headers={"Authorization": f"Bearer {secret}"}
-            )
-    except httpx.TimeoutException:
-        raise ProviderError("AI_TIMEOUT") from None
-    except httpx.RequestError:
-        raise ProviderError("AI_CONNECTION_FAILED") from None
-    if response.status_code in (401, 403):
-        raise ProviderError("AI_AUTH_FAILED")
-    if response.status_code == 429:
-        raise ProviderError("AI_RATE_LIMITED")
-    if not response.is_success:
-        raise ProviderError("AI_PROVIDER_ERROR")
-    try:
-        envelope = response.json()
-        if not isinstance(envelope, dict):
-            raise TypeError
-        if envelope.get("status") == "incomplete":
-            raise ProviderError("AI_INCOMPLETE")
-        if envelope.get("status") != "completed":
-            raise ProviderError("AI_PROVIDER_ERROR")
-        actual_model = envelope["model"]
-        if not isinstance(actual_model, str) or not actual_model.strip():
-            raise ValueError
-        parts = [
-            part
-            for item in envelope["output"]
-            if item["type"] == "message" and item.get("role") == "assistant"
-            for part in item["content"]
-        ]
-        if any(part["type"] == "refusal" for part in parts):
-            raise ProviderError("AI_REFUSED")
-        texts = [part["text"] for part in parts if part["type"] == "output_text"]
-        if len(texts) != 1:
-            raise ValueError
-        output = json.loads(texts[0])
-        if (
-            not Draft202012Validator(RESPONSE_SCHEMA).is_valid(output)
-            or len(output["rows"]) > MAX_ROWS
-        ):
-            raise ValueError
-    except (ValueError, KeyError, TypeError):
-        raise ProviderError("AI_INVALID_OUTPUT") from None
+    output, actual_model = request_structured(
+        model, PROMPT, {"review_focus": instructions, "evidence": entries},
+        "landscape_requirements", RESPONSE_SCHEMA, max_output_tokens=12000,
+    )
+    if len(output["rows"]) > MAX_ROWS:
+        raise ProviderError("AI_INVALID_OUTPUT")
     return output["rows"], actual_model
 
 

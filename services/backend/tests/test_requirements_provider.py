@@ -184,7 +184,7 @@ def test_opposing_written_actions_generate_review_question_without_numeric_infer
 def mock_http(monkeypatch, handler):
     client = httpx.Client
     monkeypatch.setattr(
-        provider.httpx,
+        httpx,
         "Client",
         lambda **kwargs: client(transport=httpx.MockTransport(handler), **kwargs),
     )

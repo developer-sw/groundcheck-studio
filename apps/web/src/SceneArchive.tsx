@@ -63,6 +63,7 @@ export function SceneArchive({
           <>
             <div className="views split archive-views">
               <Plan
+                revisionId={revision}
                 entities={scene.entities}
                 disabled
                 placing={false}
@@ -70,7 +71,11 @@ export function SceneArchive({
                 move={() => {}}
                 pick={() => {}}
               />
-              <Model entities={scene.entities} projectId={project} />
+              <Model
+                revisionId={revision}
+                entities={scene.entities}
+                projectId={project}
+              />
             </div>
             <Entities entities={scene.entities} />
             <Inspector entity={entity} readOnly />

@@ -33,6 +33,8 @@ jobs:
       - run: node scripts/test-reference-points.mjs
       - run: npm run test:requirements
       - run: npm run test:review-conflicts
+      - run: npm run test:proposals -- --from-requirements
+      - run: npm run test:proposal-semantics
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

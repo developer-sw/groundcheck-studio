@@ -9,6 +9,7 @@ from psycopg import OperationalError
 from . import commands, undo
 from .access import Actor, Document, Key, authorize, mutate
 from .projects_api import router as projects_router
+from .proposals_api import router as proposals_router
 from .requirements_extraction_api import router as extractions_router
 from .requirements_review import router as requirements_review_router
 from .sources_api import router as sources_router
@@ -173,6 +174,7 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
 
 app.include_router(api)
 app.include_router(projects_router)
+app.include_router(proposals_router)
 app.include_router(sources_router)
 app.include_router(extractions_router)
 app.include_router(requirements_review_router)

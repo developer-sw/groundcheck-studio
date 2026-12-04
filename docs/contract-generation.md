@@ -1,6 +1,6 @@
 # 계약 생성과 합성 자료 일치 검증
 
-필드와 열거형은 `contracts/domain.schema.json`의 JSON Schema 2020-12 정의에서, HTTP 경로·헤더·본문은 `contracts/openapi.yaml`에서 읽는다. 공통 도메인 정의는 109개, HTTP 작업은 91개다. 검토 중인 후보와 발행할 요구 집합의 충돌을 조회할 수 있다. 발행 시에는 최신 승인 결정과 branch ETag를 다시 확인한다.
+필드와 열거형은 `contracts/domain.schema.json`의 JSON Schema 2020-12 정의에서, HTTP 경로·헤더·본문은 `contracts/openapi.yaml`에서 읽는다. API 1.4.0은 공통 도메인 정의 112개와 HTTP 작업 92개를 포함한다. 자연어 제안은 기존 생성·조회 경로를 사용한다. 제안의 일부를 수정하거나 제외하면 새 제안과 ChangeSet을 발급한다. 미리보기와 승인은 기존 장면 편집 계약을 따른다.
 
 ## 재생성
 

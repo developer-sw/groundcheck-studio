@@ -14,13 +14,16 @@ def claim(db):
     # The previous process may already have sent a live provider request. Mark
     # an expired extraction failed so a retry is explicit and has a new run ID.
     db.execute(
-        """UPDATE jobs SET status='failed',error_code='EXTRACTION_INTERRUPTED',lease_until=NULL,lease_token=NULL
-           WHERE kind='requirement_extraction' AND status='running' AND lease_until<=clock_timestamp()"""
+        """UPDATE jobs SET status='failed',
+               error_code=CASE kind WHEN 'scene_proposal' THEN 'PROPOSAL_INTERRUPTED' ELSE 'EXTRACTION_INTERRUPTED' END,
+               lease_until=NULL,lease_token=NULL
+           WHERE kind IN ('requirement_extraction','scene_proposal')
+             AND status='running' AND lease_until<=clock_timestamp()"""
     )
     job = db.execute(
         """
         WITH candidate AS (
-            SELECT project_id,job_id FROM jobs WHERE kind IN ('verify_snapshot','source_import','requirement_extraction') AND
+            SELECT project_id,job_id FROM jobs WHERE kind IN ('verify_snapshot','source_import','requirement_extraction','scene_proposal') AND
                 (status='queued' OR (status='running' AND lease_until <= clock_timestamp()))
             ORDER BY attempt,job_id FOR UPDATE SKIP LOCKED LIMIT 1
         )
@@ -53,6 +56,11 @@ def run_one():
         return True
     if job["kind"] == "requirement_extraction":
         from .requirements_extractions import run_job
+
+        run_job(job)
+        return True
+    if job["kind"] == "scene_proposal":
+        from .proposal_jobs import run_job
 
         run_job(job)
         return True

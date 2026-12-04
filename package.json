@@ -19,7 +19,9 @@
     "test:editing": "node scripts/test-editing-browser.mjs",
     "test:imports": "node scripts/test-import-browser.mjs",
     "test:requirements": "node scripts/test-requirements-browser.mjs",
-    "test:review-conflicts": "node scripts/test-reviewed-conflicts.mjs"
+    "test:review-conflicts": "node scripts/test-reviewed-conflicts.mjs",
+    "test:proposals": "node scripts/test-proposals-browser.mjs",
+    "test:proposal-semantics": "node scripts/test-proposal-semantics.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

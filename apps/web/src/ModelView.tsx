@@ -152,6 +152,73 @@ function PointMarker({ position, active }: { position: XYZ; active: boolean }) {
   )
 }
 
+function designTreeHeight(e: Entity) {
+  const p = e.properties.find((property) => property.key === 'height_m')
+  return p &&
+    p.unit === 'm' &&
+    p.state !== 'unknown' &&
+    typeof p.value === 'number' &&
+    Number.isFinite(p.value) &&
+    p.value > 0
+    ? p.value
+    : null
+}
+
+function pointDisplayHeight(e: Entity, radius: number) {
+  const base = e.vertical.z_min_m ?? 0
+  return Math.max(0.5, (e.vertical.z_max_m ?? base + radius * 2) - base)
+}
+
+function TreeSolid({
+  radius,
+  referenceHeight,
+  designHeight,
+  color,
+}: {
+  radius: number
+  referenceHeight: number
+  designHeight: number | null
+  color: string
+}) {
+  const crown = useRef<ThreeGroup>(null)
+  const { invalidate } = useThree()
+  const height = designHeight ?? referenceHeight
+  useLayoutEffect(() => {
+    const group = crown.current
+    if (!group) return
+    group.scale.y = 1
+    if (designHeight !== null) {
+      // Measure the tilted crown before stretching along world-up. Scaling the
+      // tilted mesh's own axis would also shift its horizontal silhouette.
+      group.updateWorldMatrix(true, true)
+      const box = new Box3().setFromObject(group, true)
+      const span = box.max.y - box.min.y
+      if (span > 0) group.scale.y = (designHeight * 0.72) / span
+    }
+    group.updateWorldMatrix(false, true)
+    invalidate()
+  }, [designHeight, referenceHeight, radius, invalidate])
+  return (
+    <>
+      <mesh position={[0, height * 0.27, 0]}>
+        <cylinderGeometry
+          args={[radius * 0.09, radius * 0.13, height * 0.54, 7]}
+        />
+        <meshStandardMaterial color="#8e714e" />
+      </mesh>
+      <group position={[0, height * 0.64, 0]} ref={crown}>
+        <mesh
+          scale={[radius, referenceHeight * 0.36, radius]}
+          rotation={[0.22, 0.6, 0.1]}
+        >
+          <icosahedronGeometry args={[1, 1]} />
+          <meshStandardMaterial color={color} flatShading />
+        </mesh>
+      </group>
+    </>
+  )
+}
+
 function Solid({
   e,
   color,
@@ -176,10 +243,7 @@ function Solid({
         />
       )
     const radius = numberProperty(e, 'canopy_radius_m', 1.4)
-    const height = Math.max(
-      0.5,
-      (e.vertical.z_max_m ?? base + radius * 2) - base,
-    )
+    const height = pointDisplayHeight(e, radius)
     return (
       <group
         position={toThree([...g.coordinates, base])}
@@ -195,22 +259,12 @@ function Solid({
             <meshStandardMaterial color={color} />
           </mesh>
         ) : (
-          <>
-            <mesh position={[0, height * 0.27, 0]}>
-              <cylinderGeometry
-                args={[radius * 0.09, radius * 0.13, height * 0.54, 7]}
-              />
-              <meshStandardMaterial color="#8e714e" />
-            </mesh>
-            <mesh
-              position={[0, height * 0.64, 0]}
-              scale={[radius, height * 0.36, radius]}
-              rotation={[0.22, 0.6, 0.1]}
-            >
-              <icosahedronGeometry args={[1, 1]} />
-              <meshStandardMaterial color={color} flatShading />
-            </mesh>
-          </>
+          <TreeSolid
+            radius={radius}
+            referenceHeight={height}
+            designHeight={designTreeHeight(e)}
+            color={color}
+          />
         )}
       </group>
     )
@@ -260,6 +314,15 @@ function captionPoint(e: Entity): XYZ {
   const low = e.vertical.z_min_m ?? 0
   if (e.geometry.type === 'point' && e.kind !== 'tree' && e.kind !== 'facility')
     return toThree([x, y, low])
+  if (e.kind === 'tree' && e.geometry.type === 'point')
+    return toThree([
+      x,
+      y,
+      low +
+        0.64 *
+          (designTreeHeight(e) ??
+            pointDisplayHeight(e, numberProperty(e, 'canopy_radius_m', 1.4))),
+    ])
   if (e.geometry.type === 'point')
     return toThree([
       x,
@@ -278,16 +341,20 @@ function captionPoint(e: Entity): XYZ {
 function CursorCaption({
   e,
   label,
+  rendered,
+  revisionId,
   elevation,
 }: {
   e: Entity
   label: React.RefObject<HTMLSpanElement | null>
+  rendered: React.RefObject<ThreeGroup | null>
+  revisionId: string
   elevation?: number
 }) {
   const { invalidate } = useThree()
   useEffect(() => {
     invalidate()
-  }, [e, elevation, invalidate])
+  }, [e, elevation, revisionId, invalidate])
   useFrame(({ camera, size }) => {
     if (!label.current) return
     const world = captionPoint(e)
@@ -301,6 +368,29 @@ function CursorCaption({
     el.dataset.screenX = String(x)
     el.dataset.screenY = String(y)
     el.dataset.anchorXyz = fromThree(world).join(',')
+    if (e.kind === 'tree' && rendered.current) {
+      // Include the final mesh transforms and actual geometry vertices. Bounds
+      // are reported in the project's Z-up coordinates for the selected tree.
+      rendered.current.updateWorldMatrix(true, true)
+      const box = new Box3().setFromObject(rendered.current, true)
+      if (!box.isEmpty()) {
+        el.dataset.meshMinXyz = [box.min.x, -box.max.z, box.min.y].join(',')
+        el.dataset.meshMaxXyz = [box.max.x, -box.min.z, box.max.y].join(',')
+        const center = box.getCenter(new Vector3())
+        for (const [key, level] of [
+          ['baseScreenXy', box.min.y],
+          ['topScreenXy', box.max.y],
+        ] as const) {
+          const screen = new Vector3(center.x, level, center.z).project(camera)
+          el.dataset[key] = [
+            ((screen.x + 1) * size.width) / 2,
+            ((1 - screen.y) * size.height) / 2,
+          ].join(',')
+        }
+        el.dataset.measuredEntity = e.entity_id
+        el.dataset.measuredRevision = revisionId
+      }
+    }
     el.hidden = p.z < -1 || p.z > 1
   })
   return null
@@ -323,9 +413,11 @@ class ModelBoundary extends Component<PropsWithChildren, { failed: boolean }> {
 }
 
 export function Model({
+  revisionId,
   entities,
   projectId,
 }: {
+  revisionId: string
   entities: Entity[]
   projectId: string
 }) {
@@ -341,6 +433,9 @@ export function Model({
     top = Math.max(top, data.top)
   }
   const label = useRef<HTMLSpanElement>(null)
+  const selectedGroup = useRef<ThreeGroup>(null)
+  const selectedTree =
+    e?.kind === 'tree' && e.geometry.type === 'point' ? e : null
   return (
     <section className="view-card">
       <div className="view-head">
@@ -354,6 +449,7 @@ export function Model({
       <div
         className="model viewport"
         data-testid="model"
+        data-scene-revision-id={revisionId}
         data-selected={selected ?? ''}
         data-imported-mesh-count={meshes.byEntity.size}
       >
@@ -384,6 +480,7 @@ export function Model({
               return (
                 <group
                   key={item.entity_id}
+                  ref={item.entity_id === selected ? selectedGroup : undefined}
                   onClick={(event) => {
                     event.stopPropagation()
                     if (event.delta < 5) select(item.entity_id)
@@ -411,13 +508,15 @@ export function Model({
               <CursorCaption
                 e={e}
                 label={label}
+                rendered={selectedGroup}
+                revisionId={revisionId}
                 elevation={meshes.byEntity.get(e.entity_id)?.top}
               />
             )}
           </Canvas>
         </ModelBoundary>
         {e && (
-          <span ref={label} className="map-caption">
+          <span key={e.entity_id} ref={label} className="map-caption">
             {e.label}
           </span>
         )}
@@ -426,6 +525,21 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
+        {selectedTree && (
+          <span data-testid="tree-height-note">
+            설계 수고{' '}
+            {designTreeHeight(selectedTree) === null
+              ? '미확인'
+              : designTreeHeight(selectedTree) + ' m'}{' '}
+            · 현장 표고{' '}
+            {selectedTree.vertical.z_min_m === null
+              ? '미확인 · 화면 기준면에 표시'
+              : selectedTree.vertical.status === 'assumed'
+                ? '가정'
+                : selectedTree.vertical.z_min_m + ' m'}{' '}
+            ·{' '}
+          </span>
+        )}
         {e?.geometry.type === 'point' &&
           e.kind !== 'tree' &&
           e.kind !== 'facility' &&

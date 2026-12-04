@@ -59,8 +59,11 @@ def candidate_hash(context, document):
 
 
 def preview(db, project, change_id, actor):
+    from .proposal_jobs import check_change
+
     change = read_one(db, "change_sets", "change_set_id", project, change_id)["document"]
     current_base(db, project, change)
+    check_change(db, project, actor, change)
     source = undo.original_for(db, project, change, actor) if change["origin"] == "undo" else None
     changed = editing.edit(
         db, project, change, inverse=source is not None, validate_geometries=True
@@ -124,6 +127,8 @@ def preview(db, project, change_id, actor):
 
 
 def apply(db, project, actor, branch_id, change_id, etag, body):
+    from .proposal_jobs import check_change
+
     branch = read_one(db, "branches", "branch_id", project, branch_id)
     if not etag:
         raise Problem(428, "ETAG_REQUIRED", "Send the ETag of the branch you reviewed.")
@@ -139,6 +144,7 @@ def apply(db, project, actor, branch_id, change_id, etag, body):
     ):
         raise Problem(409, "CONTEXT_CONFLICT", "Base context or branch does not match.")
     current_base(db, project, change)
+    check_change(db, project, actor, change)
     inverse = change["origin"] == "undo"
     if inverse:
         undo.original_for(db, project, change, actor)

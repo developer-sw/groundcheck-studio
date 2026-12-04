@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
+  api,
   commitEdit,
   loadStudio,
+  read,
   StudioError,
   type Edit,
   type Studio,
@@ -18,6 +20,8 @@ import { Plan } from './Plan'
 import { SourcesScreen, sourcesURL } from './SourcesScreen'
 import { SceneArchive, sceneURL } from './SceneArchive'
 import { RequirementsScreen, requirementsURL } from './RequirementsScreen'
+import { ProposalPanel } from './ProposalPanel'
+import type { Scene } from './proposalApi'
 
 type Placement = {
   item: Item
@@ -65,6 +69,38 @@ function StudioScreen({ projectId }: { projectId: string }) {
   const [settings, setSettings] = useState(false),
     [tab, setTab] = useState<'entities' | 'catalog'>('entities'),
     [placement, setPlacement] = useState<Placement | null>(null)
+  const [proposing, setProposing] = useState(() => {
+    const url = new URL(location.href)
+    return (
+      url.searchParams.has('proposalJob') || url.searchParams.has('proposal')
+    )
+  })
+  const [candidate, setCandidate] = useState<Scene | null>(null)
+  const candidateVisible = proposing && candidate !== null
+  const shown = candidateVisible ? candidate : data?.scene
+  // Other editors can advance the branch while a proposal is under review.
+  const branchWatch = useQuery({
+    queryKey: ['proposal-branch-head', projectId, data?.etag],
+    queryFn: () =>
+      api
+        .GET('/projects/{project_id}/branches/{branch_id}', {
+          params: { path: { project_id: projectId, branch_id: 'branch_main' } },
+        })
+        .then(read),
+    enabled: proposing && !!data,
+    retry: false,
+    refetchInterval: 2000,
+  })
+  const refetch = query.refetch
+  useEffect(() => {
+    if (
+      proposing &&
+      data &&
+      branchWatch.data &&
+      branchWatch.data.branch_version > data.branch.branch_version
+    )
+      void refetch()
+  }, [proposing, data, branchWatch.data, refetch])
   const started = useRef(false),
     inflight = useRef(false)
   useEffect(() => {
@@ -123,7 +159,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
     ['owner', 'editor'].includes(data.membership.role)
   const busy = save.isPending || query.isError || query.isFetching
   function commit(edit: Edit, snapshot = data) {
-    if (!snapshot || !editable || inflight.current || busy) return
+    if (!snapshot || !editable || candidateVisible || inflight.current || busy)
+      return
     inflight.current = true
     save.mutate({ snapshot, edit })
   }
@@ -139,7 +176,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
       ],
       reason: '2D 평면도에서 객체 이동',
     })
-  const entity = data?.scene.entities.find((e) => e.entity_id === selected)
+  const entity = shown?.entities.find((e) => e.entity_id === selected)
   const sync = query.isError
     ? '연결 확인 필요'
     : save.isPending
@@ -150,7 +187,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
           ? '저장 실패'
           : '저장됨'
   const choose = (item: Item) => {
-    if (!data) return
+    if (!data || candidateVisible) return
     setPlacement({
       item,
       snapshot: data,
@@ -161,7 +198,11 @@ function StudioScreen({ projectId }: { projectId: string }) {
   }
   const sameVersion = placement?.snapshot.etag === data?.etag
   const canPlace =
-    !!placement && placeable(placement.item) && editable && sameVersion
+    !!placement &&
+    placeable(placement.item) &&
+    editable &&
+    sameVersion &&
+    !candidateVisible
   const ghost =
     placement?.xy && canPlace
       ? placedEntity(placement.item, placement.xy, placement.entityId)
@@ -198,6 +239,18 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <a className="action" href={requirementsURL(projectId)}>
                 요구사항 검수
               </a>
+              <button
+                className="action"
+                aria-expanded={proposing}
+                aria-controls="proposal-panel"
+                onClick={() => {
+                  setPlacement(null)
+                  setCandidate(null)
+                  setProposing(!proposing)
+                }}
+              >
+                자연어 장면 편집
+              </button>
               <b
                 data-testid="branch-version"
                 data-version={data.branch.branch_version}
@@ -243,7 +296,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
             </button>
           </div>
         )}
-        {data ? (
+        {data && shown ? (
           <div className="layout">
             <aside className="objects">
               <div className="library-tabs">
@@ -266,7 +319,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 ))}
               </div>
               {tab === 'entities' ? (
-                <Entities entities={data.scene.entities} />
+                <Entities entities={shown.entities} />
               ) : (
                 <Catalog
                   catalog={data.catalog}
@@ -279,6 +332,11 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <div className="workspace-tools">
                 <div className="workspace-name">
                   <h2>배치 작업공간</h2>
+                  {candidateVisible && (
+                    <span className="proposal-candidate-tag">
+                      후보 장면 · 읽기 전용
+                    </span>
+                  )}
                   {data.scene.synthetic && (
                     <span className="synthetic">합성 시연 데이터</span>
                   )}
@@ -304,7 +362,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   ))}
                 </div>
               </div>
-              {placement && editable && (
+              {placement && editable && !candidateVisible && (
                 <div className="place-bar">
                   <div>
                     <strong>{placement.item.name}</strong>
@@ -349,9 +407,10 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <div className={'views ' + view}>
                 {view !== 'model' && (
                   <Plan
-                    entities={data.scene.entities}
+                    revisionId={shown.scene_revision_id}
+                    entities={shown.entities}
                     move={move}
-                    disabled={busy || !editable}
+                    disabled={busy || !editable || candidateVisible}
                     placing={canPlace}
                     ghost={ghost}
                     pick={(xy) =>
@@ -360,7 +419,11 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   />
                 )}
                 {view !== 'plan' && (
-                  <Model projectId={projectId} entities={data.scene.entities} />
+                  <Model
+                    revisionId={shown.scene_revision_id}
+                    projectId={projectId}
+                    entities={shown.entities}
+                  />
                 )}
               </div>
               <div className="history-tools">
@@ -376,8 +439,14 @@ function StudioScreen({ projectId }: { projectId: string }) {
                     이전 장면
                   </a>
                 )}
-                <span>{editable ? '서버 버전에 저장' : '읽기 전용 장면'}</span>
-                {editable && (
+                <span>
+                  {candidateVisible
+                    ? '승인 전 후보 장면'
+                    : editable
+                      ? '서버 버전에 저장'
+                      : '읽기 전용 장면'}
+                </span>
+                {editable && !candidateVisible && (
                   <button
                     className="action"
                     disabled={busy || !data.latest}
@@ -389,7 +458,19 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   </button>
                 )}
               </div>
-              <Inspector entity={entity} readOnly={!editable} />
+              {proposing && (
+                <ProposalPanel
+                  studio={data}
+                  selected={selected}
+                  busy={busy || branchWatch.isError}
+                  refresh={query.refetch}
+                  onCandidate={setCandidate}
+                />
+              )}
+              <Inspector
+                entity={entity}
+                readOnly={!editable || candidateVisible}
+              />
               {!!entity?.evidence_ids.length && (
                 <nav
                   className="source-links"
@@ -406,7 +487,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   ))}
                 </nav>
               )}
-              {editable && entity && (
+              {editable && entity && !candidateVisible && (
                 <ObjectEdit
                   key={entity.entity_id + ':' + data.context.review_context_id}
                   entity={entity}
