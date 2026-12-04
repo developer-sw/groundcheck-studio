@@ -20,7 +20,8 @@ services:
       - pgdata:/var/lib/postgresql/data
     ports: ["127.0.0.1:15432:5432"]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "groundcheck", "-d", "groundcheck"]
+      # The image starts a socket-only server while installing PostGIS on a fresh volume.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "groundcheck", "-d", "groundcheck"]
       interval: 2s
       timeout: 3s
       retries: 30
