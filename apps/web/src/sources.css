@@ -270,3 +270,4 @@
     width: 75px;
   }
 }
+.views.archive-views { height: min(65vh, 620px); min-height: 300px; }

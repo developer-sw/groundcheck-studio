@@ -25,6 +25,8 @@ export function read<T>({
     ETAG_MISMATCH: '다른 편집자가 먼저 저장했습니다.',
     CONTEXT_CONFLICT: '편집 기준 버전이 변경되었습니다.',
     LOCKED_ENTITY: '잠긴 객체입니다.',
+    SOURCE_ELEMENT_EDIT_CONFLICT: '반입 후 개별 편집한 객체입니다. 원본과 현재 편집을 검토하세요.',
+    SOURCE_ELEMENT_EXISTS: '이미 배치한 원본 요소입니다. 새로운 보정이 있는지 확인하세요.',
     INVALID_GEOMETRY: '유효한 공간 형상을 입력하세요.',
   }
   throw new StudioError(

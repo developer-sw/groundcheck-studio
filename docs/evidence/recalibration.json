@@ -1,0 +1,72 @@
+{
+  "browser": "158.0.8127.107",
+  "project": "6b605bea-4008-4286-8233-077e3a544acf",
+  "recalibration": {
+    "entity": "4c29d8f2-2f16-5f9d-9d08-803aaa077257",
+    "firstRevision": "43b699c7-793b-46fb-a8fa-68c472b60b71",
+    "firstGeometry": {
+      "type": "polygon",
+      "rings": [
+        [
+          [
+            20,
+            10
+          ],
+          [
+            20,
+            82
+          ],
+          [
+            56,
+            82
+          ],
+          [
+            56,
+            10
+          ],
+          [
+            20,
+            10
+          ]
+        ]
+      ]
+    },
+    "firstEvidence": "b4647f7c-3220-5e70-8d49-90e5d46bc326",
+    "updatedGeometry": {
+      "type": "polygon",
+      "rings": [
+        [
+          [
+            25,
+            10
+          ],
+          [
+            25,
+            82
+          ],
+          [
+            61,
+            82
+          ],
+          [
+            61,
+            10
+          ],
+          [
+            25,
+            10
+          ]
+        ]
+      ]
+    },
+    "updatedEvidence": "12ca6360-d16e-5a10-bc0e-08487a3ce629"
+  },
+  "restored": {
+    "context": "6bf4f05c-7622-4a82-8fbc-65967f1fdd87",
+    "scene": "bddea280-10d3-4d1e-b4ac-be6a36e2d7fd",
+    "version": 9,
+    "objects": 3,
+    "ifcEvidence": "44a60c16-042e-5803-913f-2330bcd3d9da",
+    "pdfEvidence": "97fdddd0-34c9-53aa-9410-3914f210c68f"
+  }
+}

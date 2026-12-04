@@ -7,7 +7,7 @@ from .store import Problem, checked, insert_row, read_one, scene
 
 
 def eligible(db, project, branch, actor, receipt_id=None):
-    # Scope results to applied, manual edits by this actor. Abandoned previews and
+    # Scope results to applied edits and reviewed imports by this actor. Abandoned previews and
     # uncommitted undo proposals do not consume the original receipt.
     return db.execute(
         """
@@ -15,7 +15,7 @@ def eligible(db, project, branch, actor, receipt_id=None):
           JOIN change_sets c ON c.project_id=r.project_id AND c.change_set_id=r.response->>'change_set_id'
           JOIN events e ON e.project_id=c.project_id AND e.change_set_id=c.change_set_id
          WHERE r.project_id=%s AND c.branch_id=%s AND r.actor=%s AND r.operation='apply_change_set'
-           AND c.document->>'origin'='manual'
+           AND c.document->>'origin' IN ('manual','import')
            AND (%s::text IS NULL OR r.response->>'receipt_id'=%s)
            AND NOT EXISTS (
                SELECT 1 FROM undo_proposals u JOIN events applied USING(project_id,change_set_id)
@@ -58,11 +58,27 @@ def source_for_inverse(db, project, branch, receipt, original):
     return target_ids
 
 
-def inverse_commands(targets, before, after):
+def inverse_commands(targets, before, after, original_commands):
+    updates = {
+        editing.target_id(command): command
+        for command in original_commands
+        if command["type"] == "update_imported_entity"
+    }
     result = []
     for target in reversed(targets):
         old, new = before.get(target), after.get(target)
         if old == new:
+            continue
+        if update := updates.get(target):
+            result.append(
+                {
+                    "type": "update_imported_entity",
+                    "previous_candidate_id": update["candidate_id"],
+                    "candidate_id": update["previous_candidate_id"],
+                    "entity": old,
+                    "requirement_ids": [],
+                }
+            )
             continue
         common = {"entity_id": target, "requirement_ids": []}
         # Replacing a property added by the original command requires removing its
@@ -145,7 +161,7 @@ def propose(db, project, branch_id, actor, body):
             "base_review_context_id": branch["active_review_context_id"],
             "reason": "Undo receipt " + receipt["receipt_id"],
             "evidence_ids": [],
-            "commands": inverse_commands(targets, before, after),
+            "commands": inverse_commands(targets, before, after, original["commands"]),
         },
     )
     store_change(db, project, change)

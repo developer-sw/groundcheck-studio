@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
+from .adapters import CURRENT_VERSIONS
 from .source_objects import get_blob
 from .store import Problem, checked, connect, digest, read_one
 
@@ -42,6 +43,7 @@ def job_view(db, p, jid):
             if details
             else None,
             "mapping_profile_id": details["request"]["mapping_profile_id"] if details else None,
+            **({"adapter_version": details["adapter_version"]} if details else {}),
         },
     )
 
@@ -54,7 +56,8 @@ def enqueue(db, p, body):
 
     if not source["synthetic"] and policy(db, p) == "synthetic_only":
         raise Problem(403, "SOURCE_POLICY_DENIED", "This project only accepts synthetic sources.")
-    if source["kind"] not in {"dxf", "ifc", "pdf", "image"}:
+    version = CURRENT_VERSIONS.get(source["kind"])
+    if version is None:
         raise Problem(422, "UNSUPPORTED_FORMAT", "Select an uploaded drawing, PDF or image.")
     branch = read_one(db, "branches", "branch_id", p, "branch_main")
     cid = body["calibration_version_id"]
@@ -74,7 +77,7 @@ def enqueue(db, p, body):
         mapping = read_one(db, "mapping_profiles", "id", p, mid)["document"]
         if mapping["source_kind"] != source["kind"] or mapping.get("source_version_id", sid) != sid:
             raise Problem(422, "INVALID_MAPPING", "Mapping must match this source and format.")
-    fingerprint = digest({"adapter_version": 1, "input": body})
+    fingerprint = digest({"adapter_version": version, "input": body})
     existing = db.execute(
         "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)
     ).fetchone()
@@ -86,8 +89,9 @@ def enqueue(db, p, body):
         (p, jid, branch["active_review_context_id"]),
     )
     db.execute(
-        "INSERT INTO import_inputs(project_id,job_id,source_id,request,fingerprint) VALUES (%s,%s,%s,%s,%s)",
-        (p, jid, sid, Jsonb(body), fingerprint),
+        """INSERT INTO import_inputs(project_id,job_id,source_id,request,fingerprint,adapter_version)
+           VALUES (%s,%s,%s,%s,%s,%s)""",
+        (p, jid, sid, Jsonb(body), fingerprint, version),
     )
     return job_view(db, p, jid)
 
@@ -183,7 +187,7 @@ def complete(db, job, parsed=None, error=None):
     )
 
 
-def parse_isolated(job, kind, data):
+def parse_isolated(job, kind, data, version):
     with TemporaryDirectory() as directory:
         src = Path(directory) / "source"
         out = Path(directory) / "parsed.json"
@@ -195,11 +199,10 @@ def parse_isolated(job, kind, data):
             if k
             in {
                 "PATH",
-                "SystemRoot",
+                "SYSTEMROOT",
                 "WINDIR",
                 "TMP",
                 "TEMP",
-                "HOME",
                 "LANG",
                 "LD_LIBRARY_PATH",
                 "PYTHONPATH",
@@ -207,8 +210,13 @@ def parse_isolated(job, kind, data):
             }
         }
         env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONIOENCODING="utf-8")
+        # ezdxf resolves a config/cache home even for read-only parsing, including on Windows.
+        env["HOME"] = env["USERPROFILE"] = directory
         proc = subprocess.Popen(
-            [sys.executable, "-m", "services.backend.app.parse_file", kind, str(src), str(out)],
+            [
+                sys.executable, "-m", "services.backend.app.parse_file", kind,
+                str(src), str(out), str(version),
+            ],
             env=env,
             start_new_session=os.name == "posix",
             stdout=subprocess.DEVNULL,
@@ -252,7 +260,7 @@ def run(job):
         if hashlib.sha256(data).hexdigest() != src["sha256"]:
             raise ValueError("STORAGE_INTEGRITY")
         heartbeat(job, "parsing")
-        result = parse_isolated(job, src["kind"], data)
+        result = parse_isolated(job, src["kind"], data, inp["adapter_version"])
         heartbeat(job, "publishing")
         with connect() as db:
             complete(db, job, result)

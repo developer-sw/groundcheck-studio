@@ -12,6 +12,24 @@
 | 44 | CURVES | (1, 8) → (3, 8) 음의 bulge 반원. 중간 y의 최댓값 9 m |
 | 45 | UNMAPPED | SOLID 미지원 1건 |
 
+`survey-marker-mm.dxf`는 참조점 심볼 검증을 위해 ezdxf로 작성한 R2010 합성 도면이다. `SURVEY_CONTROL` 레이어의 POINT(handle `30`)는 원본 좌표 (1000, 2000, 7250) mm에 있다. 배치 좌표는 (1, 2) m이며 원본 Z 값은 메타데이터에 남는다. 프로젝트의 현장 표고 기준은 미확인이다. `node scripts/test-reference-points.mjs`는 두 새 QA 프로젝트에 동일한 파일을 반입한다. 한쪽은 기본 참조점, 다른 한쪽은 해당 레이어를 수목으로 매핑해 같은 점을 배치하고, 두 뷰의 심볼·선택·원문 연결과 미확인 높이를 비교한다.
+
+## 문자 정렬 기준 도면
+
+`text-alignment-m.dxf`는 `make_label_fixture.py`로 만든 R2010 합성 도면이다. 단위는 미터다. 블록 LABELS는 기준점 (1, 1), X·Y 배율 2·3, 회전 90°, 배치 위치 (20, 10)을 사용한다. 블록 안의 점 (x, y)가 변환되는 위치는 (20 − 3(y − 1), 10 + 2(x − 1))이다.
+
+| 문구 | 정렬 | 원본에서 기대하는 모델 공간 위치 (m) |
+| --- | --- | --- |
+| 보행 폭 2m | RIGHT | 그룹 10 삽입점 (0, 0), 그룹 11 정렬점 (53, 27). 표시 기준은 (53, 27) |
+| LEFT | LEFT | 그룹 10 삽입점 (1, 2). 그룹 11은 (84, 90) |
+| CENTER | CENTER | 그룹 11 정렬점 (47, 31) |
+| OCS RIGHT | RIGHT | extrusion (0, 0, −1)의 정렬점 (5, 9)를 변환한 (−5, 9) |
+| BLOCK CENTER | MIDDLE_CENTER | 블록 내부 (4, 3)를 변환한 (14, 16) |
+| BLOCK FIT | FIT | 양 끝점 (17, 12) → (17, 20), 중앙 (17, 16) |
+| BLOCK ALIGNED | ALIGNED | 양 끝점 (20, 10) → (8, 10), 중앙 (14, 10) |
+
+DXF 어댑터 v2는 정렬을 반영해 `source_anchor`를 계산한다. 두 점 정렬에서는 변환한 양 끝점을 `source_baseline`에 보관하고 중앙에 원문 선택 표시를 둔다. 동일 원본·보정·매핑으로 다시 반입하면 v2 작업을 재사용한다. 기존 v1 작업·근거는 당시 삽입점 해석으로 조회할 수 있다. [ezdxf TEXT 정렬](https://ezdxf.readthedocs.io/en/stable/dxfentities/text.html)
+
 ## 지원 범위
 
 모델 공간의 POINT, LINE, LWPOLYLINE, 2D·3D POLYLINE, ARC, CIRCLE, TEXT, MTEXT 및 일반 INSERT를 처리한다. 텍스트는 원문과 삽입 위치를 보존한다. 블록 정의의 기준점과 중첩 변환은 ezdxf의 INSERT 행렬로 합성하고, 블록 내부 레이어 0은 삽입 레이어를 상속한다. 각 배치의 원본 handle 경로가 검수용 식별자다. [ezdxf INSERT](https://ezdxf.readthedocs.io/en/stable/blocks/insert.html)

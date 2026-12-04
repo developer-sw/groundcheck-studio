@@ -204,7 +204,12 @@ def retry(project_id: str, job_id: str, actor: Actor, key: Key):
 def result(project_id: str, import_result_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
-        return read_one(db, "import_results", "id", project_id, import_result_id)["document"]
+        document = read_one(db, "import_results", "id", project_id, import_result_id)["document"]
+        if "adapter_version" in document:
+            return document
+        # Pre-versioned immutable result JSON retains its original bytes and identifiers.
+        inputs = read_one(db, "import_inputs", "job_id", project_id, import_result_id)
+        return {**document, "adapter_version": inputs["adapter_version"]}
 
 
 @router.get("/imports/{import_result_id}/candidates")

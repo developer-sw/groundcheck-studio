@@ -130,7 +130,7 @@ async function select(candidate) {
     .waitFor()
   return anchor
 }
-async function applyCandidate(data, candidate) {
+async function applyCandidate(data, candidate, checkPreview) {
   const anchor = await select(candidate)
   await page
     .getByLabel(candidate.feature.key + ' 적용 선택', { exact: true })
@@ -159,6 +159,7 @@ async function applyCandidate(data, candidate) {
   await button('선택 후보 미리보기').click()
   await page.getByRole('heading', { name: '장면 변경 미리보기' }).waitFor()
   assert.deepEqual((await snapshot()).branch, active.branch)
+  if (checkPreview) await checkPreview()
   const [response] = await Promise.all([
     page.waitForResponse(
       (r) => r.url().endsWith('/apply') && r.request().method() === 'POST',
@@ -436,6 +437,69 @@ try {
     residual_m: cal.residual_m,
   }
 
+  progress(
+    'Review a translated calibration before updating the same image outline',
+  )
+  const firstRevision = (await snapshot()).scene.scene_revision_id
+  const evidenceA = outline.feature.evidence_id
+  await page.getByText('좌표 보정', { exact: true }).click()
+  for (const [i, x] of [25, 25, 35].entries()) {
+    await page
+      .getByLabel('기준점 ' + (i + 1) + ' 프로젝트 X (m)', { exact: true })
+      .fill(String(x))
+  }
+  await button('보정 저장 및 재반입').click()
+  const recalc = await waitJob(calibrated.jobId)
+  const newOutline = recalc.candidates.find(
+    (c) => c.feature?.key === outline.feature.key,
+  )
+  assert.equal(newOutline.entity.entity_id, boundary.entity_id)
+  assert.notEqual(newOutline.feature.evidence_id, evidenceA)
+  let archiveURL
+  const updated = await applyCandidate(recalc, newOutline, async () => {
+    const comparison = page.getByTestId('recalibration-comparison')
+    await comparison.getByText('기존 객체 재보정', { exact: false }).waitFor()
+    assert.ok(
+      (await comparison.innerText()).includes(
+        JSON.stringify(boundary.geometry),
+      ),
+    )
+    assert.ok(
+      (await comparison.innerText()).includes(
+        JSON.stringify(newOutline.entity.geometry),
+      ),
+    )
+    archiveURL = await comparison
+      .getByRole('link', { name: '현재 장면 버전 열기' })
+      .getAttribute('href')
+    assert.deepEqual((await snapshot()).scene.entities, [boundary])
+  })
+  assert.deepEqual(
+    updated.geometry.rings[0],
+    boundary.geometry.rings[0].map(([x, y]) => [x + 5, y]),
+  )
+  await page.reload()
+  assert.deepEqual((await snapshot()).scene.entities, [updated])
+  const currentURL = page.url()
+  await page.goto(archiveURL)
+  await page.getByRole('heading', { name: '저장된 장면 버전' }).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('revision'), firstRevision)
+  await page.getByRole('link', { name: '원문 근거 1', exact: true }).click()
+  await page.getByTestId('evidence-anchor').waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('evidence'), evidenceA)
+  assert.deepEqual((await read('/scenes/' + firstRevision)).entities, [
+    boundary,
+  ])
+  result.recalibration = {
+    entity: updated.entity_id,
+    firstRevision,
+    firstGeometry: boundary.geometry,
+    firstEvidence: evidenceA,
+    updatedGeometry: updated.geometry,
+    updatedEvidence: newOutline.feature.evidence_id,
+  }
+  await page.goto(currentURL)
+
   const dxf = await upload('dxf/landscape-mm.dxf')
   assert.equal(dxf.report.source_unit, 'mm')
   assert.equal(dxf.report.unsupported_count, 1)
@@ -470,6 +534,57 @@ try {
     handle: walk.feature.key,
     coordinates: line.geometry.coordinates,
   }
+
+  const aligned = await upload('dxf/text-alignment-m.dxf')
+  assert.equal(aligned.report.adapter_version, 2)
+  const beforeLabels = await snapshot()
+  const markers = []
+  for (const [title, center, baseline] of [
+    ['보행 폭 2m', [53, 27], []],
+    [
+      'BLOCK FIT',
+      [17, 16],
+      [
+        [17, 12],
+        [17, 20],
+      ],
+    ],
+    [
+      'BLOCK ALIGNED',
+      [14, 10],
+      [
+        [20, 10],
+        [8, 10],
+      ],
+    ],
+  ]) {
+    const candidate = aligned.candidates.find((c) => c.feature?.label === title)
+    assert.ok(candidate && !candidate.entity)
+    const anchor = await select(candidate)
+    assert.equal(anchor.quote, title)
+    assert.equal(anchor.locator, candidate.feature.key)
+    const marker = await page
+      .getByTestId('drawing-source')
+      .locator('g.selected[data-source-key]')
+      .evaluate((g) => {
+        const circle = g.querySelector('circle')
+        const endpoints = g.querySelector('polyline')?.points
+        return {
+          handle: g.dataset.sourceKey,
+          center: [circle.cx.baseVal.value, circle.cy.baseVal.value],
+          baseline: Array.from(endpoints ?? [], (point) => [point.x, point.y]),
+        }
+      })
+    assert.equal(marker.handle, anchor.locator)
+    marker.center.forEach((n, i) => closeTo(n, center[i]))
+    assert.equal(marker.baseline.length, baseline.length)
+    marker.baseline.forEach((p, i) =>
+      p.forEach((n, j) => closeTo(n, baseline[i][j])),
+    )
+    markers.push({ text: title, ...marker })
+  }
+  assert.deepEqual(await snapshot(), beforeLabels)
+  result.dxf.textAnchors = markers
 
   const ifc = await upload('ifc/landscape-mm.ifc')
   assert.equal(ifc.report.unsupported_count, 1)

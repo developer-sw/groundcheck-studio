@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import footprints
+from . import footprints, reimport
 from .store import Problem, checked, finite, read_one, scene
 
 CATALOG_KINDS = {
@@ -117,9 +117,9 @@ def coordinates(geometry, dx=0, dy=0):
 
 
 def target_id(command):
-    return (
-        command["entity"]["entity_id"] if command["type"] == "add_entity" else command["entity_id"]
-    )
+    if command["type"] in {"add_entity", "update_imported_entity"}:
+        return command["entity"]["entity_id"]
+    return command["entity_id"]
 
 
 def validate_entity(entity, catalog, evidence, *, reviewed_asset=False):
@@ -227,14 +227,24 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
     }
     known_ids = {item["requirement_id"] for item in requirements["requirements"]}
     check_evidence(change["evidence_ids"], evidence)
+    source_evidence = []
+    if change["origin"] == "import":
+        source_evidence = change["evidence_ids"]
+    elif inverse:
+        source_evidence = [
+            eid
+            for cmd in change["commands"]
+            if cmd["type"] in {"add_entity", "update_imported_entity"}
+            for eid in cmd["entity"]["evidence_ids"]
+        ]
     if (
-        change["origin"] == "import"
+        source_evidence
         and db.execute(
             """SELECT 1 FROM projects p JOIN evidence e USING(project_id)
            JOIN source_versions s ON s.project_id=e.project_id AND s.id=e.source_version_id
            WHERE p.project_id=%s AND p.document->>'data_policy'='synthetic_only'
              AND s.document->>'synthetic'='false' AND e.id=ANY(%s) LIMIT 1""",
-            (project, change["evidence_ids"]),
+            (project, source_evidence),
         ).fetchone()
     ):
         raise Problem(403, "SOURCE_POLICY_DENIED", "The current policy excludes this source.")
@@ -248,8 +258,14 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
         target = target_id(command)
         if set(command["requirement_ids"]) - known_ids:
             raise Problem(422, "CROSS_PROJECT_REFERENCE", "Requirement is outside the pinned set.")
-        if op == "add_entity":
-            if target in entities or (
+        if op in {"add_entity", "update_imported_entity"}:
+            if op == "update_imported_entity":
+                if target not in entities:
+                    raise Problem(
+                        409, "SOURCE_ELEMENT_EDIT_CONFLICT", "The placed object is absent."
+                    )
+                reimport.verify_update(db, project, change, command, entities[target], inverse)
+            elif target in entities or (
                 not inverse and (target in changed or previously_used(db, project, base, target))
             ):
                 raise Problem(409, "ENTITY_ID_CONFLICT", "Object ID already used.")
@@ -339,7 +355,7 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
             if geometry_edit and rectangle_targets.get(target):
                 footprints.validate(entity)
         if validate_geometries and (
-            op in {"add_entity", "translate_entity", "replace_geometry"}
+            op in {"add_entity", "update_imported_entity", "translate_entity", "replace_geometry"}
             or rectangle_targets.get(target)
         ):
             validate_topology(db, entity["geometry"])

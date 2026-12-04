@@ -5,8 +5,10 @@ import re
 import sys
 from pathlib import Path
 
+from .adapters import CURRENT_VERSIONS
 
-def main(kind, source, output):
+
+def main(kind, source, output, version):
     try:
         if sys.platform.startswith("linux"):
             import resource
@@ -15,10 +17,13 @@ def main(kind, source, output):
             resource.setrlimit(resource.RLIMIT_AS, (3 * 1024**3, 3 * 1024**3))
             resource.setrlimit(resource.RLIMIT_FSIZE, (96 * 1024**2, 96 * 1024**2))
         data = Path(source).read_bytes()
+        version = int(version)
         if kind == "dxf":
             from .adapters.dxf import parse
 
-            result = parse(data)
+            result = parse(data, version=version)
+        elif version != CURRENT_VERSIONS.get(kind):
+            raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
         elif kind == "ifc":
             from .adapters.ifc import parse
 

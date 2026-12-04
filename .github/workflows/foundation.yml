@@ -30,6 +30,7 @@ jobs:
       - run: npm run test:browser
       - run: npm run test:editing
       - run: npm run test:imports
+      - run: node scripts/test-reference-points.mjs
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

@@ -6,6 +6,7 @@ import * as sourceApi from './sourceApi'
 import { Brand, projectURL, roles } from './Projects'
 import { CalibrationForm } from './CalibrationForm'
 import { GeometryPreview } from './CalibrationPreview'
+import { sceneURL } from './SceneArchive'
 import { DrawingSource } from './DrawingSource'
 import { DocumentSource } from './DocumentSource'
 import { kinds, type XY } from './model'
@@ -109,9 +110,9 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   const activeMapping =
     inputs.data?.mappings.find((v) => v.source_version_id === sourceId)
       ?.mapping_profile_id ?? null
-  const history = (jobList.data ?? []).filter(
-    (j) => j.source_version_id === sourceId,
-  )
+  const history = (jobList.data ?? [])
+    .filter((j) => j.source_version_id === sourceId)
+    .sort((a, b) => (b.adapter_version ?? 1) - (a.adapter_version ?? 1))
   const job =
     history.find(
       (j) => j.job_id === (requestedJob ?? opening.data?.import_result_id),
@@ -382,7 +383,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                     >
                       {history.map((j) => (
                         <option key={j.job_id} value={j.job_id}>
-                          {stateLabels[j.status]} · {j.job_id}
+                          {stateLabels[j.status]} · 파서 v
+                          {j.adapter_version ?? 1} · {j.job_id}
                         </option>
                       ))}
                     </select>
@@ -660,7 +662,8 @@ function Review({
           </div>
           <p>
             지원 {result.supported_count} · 미지원 {result.unsupported_count} ·
-            텍스트 {result.text_count ?? 0} · 원본 단위{' '}
+            텍스트 {result.text_count ?? 0} · 파서 v
+            {result.adapter_version ?? 1} · 원본 단위{' '}
             {result.source_unit ?? '미상'}
           </p>
           <p>
@@ -849,20 +852,55 @@ function Review({
               <GeometryPreview
                 caption="저장할 후보 장면 · m"
                 matrix={[1, 0, 0, 0, 1, 0, 0, 0, 1]}
-                geometry={prepared.additions.map((e) => e.geometry)}
+                geometry={prepared.proposed.map((e) => e.geometry)}
                 entities={snapshot.scene.entities}
               />
               <ul>
-                {prepared.change.commands.map((cmd, i) => (
-                  <li key={i}>
-                    {cmd.type} ·{' '}
-                    {'entity' in cmd
-                      ? cmd.entity.label
-                      : 'entity_id' in cmd
-                        ? cmd.entity_id
-                        : ''}
-                  </li>
-                ))}
+                {prepared.change.commands.map((cmd, i) => {
+                  if (cmd.type !== 'update_imported_entity')
+                    return (
+                      <li key={i}>
+                        배치 · {'entity' in cmd ? cmd.entity.label : cmd.type}
+                      </li>
+                    )
+                  const before = snapshot.scene.entities.find(
+                    (e) => e.entity_id === cmd.entity.entity_id,
+                  )
+                  if (!before) return null
+                  return (
+                    <li key={i} data-testid="recalibration-comparison">
+                      <strong>{cmd.entity.label} · 기존 객체 재보정</strong>
+                      <div>객체 ID {before.entity_id}</div>
+                      <div>
+                        현재 위치 (m){' '}
+                        <code>{JSON.stringify(before.geometry)}</code>
+                      </div>
+                      <div>
+                        승인 후 위치 (m){' '}
+                        <code>{JSON.stringify(cmd.entity.geometry)}</code>
+                      </div>
+                      <a
+                        href={sceneURL(
+                          pid,
+                          snapshot.scene.scene_revision_id,
+                          before.entity_id,
+                        )}
+                      >
+                        현재 장면 버전 열기
+                      </a>
+                      {' · '}
+                      <a href={sourcesURL(pid, null, before.evidence_ids[0])}>
+                        이전 원문
+                      </a>
+                      {' · '}
+                      <a
+                        href={sourcesURL(pid, null, cmd.entity.evidence_ids[0])}
+                      >
+                        새 보정 원문
+                      </a>
+                    </li>
+                  )
+                })}
               </ul>
               <details>
                 <summary>검토할 후보 버전</summary>
@@ -877,7 +915,7 @@ function Review({
                     const r = await sourceApi.applyImport(prepared)
                     setReceipt({
                       value: r,
-                      entityId: prepared.additions[0]?.entity_id ?? '',
+                      entityId: prepared.proposed[0]?.entity_id ?? '',
                     })
                     setPrepared(null)
                     setChecked([])

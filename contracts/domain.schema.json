@@ -2050,6 +2050,9 @@
         },
         {
           "$ref": "#/$defs/ReplaceVertical"
+        },
+        {
+          "$ref": "#/$defs/UpdateImportedEntity"
         }
       ]
     },
@@ -2448,6 +2451,10 @@
               "type": "null"
             }
           ]
+        },
+        "adapter_version": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
@@ -3044,6 +3051,10 @@
               "type": "null"
             }
           ]
+        },
+        "adapter_version": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
@@ -4888,6 +4899,47 @@
       "required": [
         "upload_id",
         "size_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateImportedEntity": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "update_imported_entity"
+        },
+        "entity": {
+          "$ref": "#/$defs/SceneEntity"
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "previous_candidate_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "type",
+        "entity",
+        "requirement_ids",
+        "previous_candidate_id",
+        "candidate_id"
       ],
       "additionalProperties": false
     }

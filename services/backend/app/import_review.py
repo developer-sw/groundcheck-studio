@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from psycopg.types.json import Jsonb
 
-from . import commands, editing, source_spatial
+from . import commands, editing, reimport, source_spatial
 from .source_objects import put_blob
 from .store import Problem, checked, read_one, scene
 
@@ -50,7 +50,8 @@ def publish(db, job, parsed):
     from .import_jobs import heartbeat
 
     p, jid = job["project_id"], job["job_id"]
-    req = read_one(db, "import_inputs", "job_id", p, jid)["request"]
+    inputs = read_one(db, "import_inputs", "job_id", p, jid)
+    req = inputs["request"]
     source = read_one(db, "source_versions", "id", p, req["source_version_id"])["document"]
     sid = source["source_version_id"]
     ctx = read_one(db, "contexts", "review_context_id", p, job["review_context_id"])
@@ -165,6 +166,7 @@ def publish(db, job, parsed):
         "ImportResult",
         {
             "import_result_id": jid,
+            "adapter_version": inputs["adapter_version"],
             "project_id": p,
             "source_version_id": sid,
             "status": "partial" if warnings or parsed["unsupported_count"] else "needs_review",
@@ -246,7 +248,7 @@ def accept(db, p, jid, body):
         ):
             raise Problem(409, "SOURCE_MANIFEST_REQUIRED", "Reprocess using the active mapping.")
     added = []
-    existing = {e["entity_id"] for e in scene(db, p, branch["head_revision_id"])["entities"]}
+    existing = {e["entity_id"]: e for e in scene(db, p, branch["head_revision_id"])["entities"]}
     for cid in body["selected_candidate_ids"]:
         entry = read_one(db, "import_candidates", "id", p, cid)
         entity = entry["document"]["entity"]
@@ -276,13 +278,15 @@ def accept(db, p, jid, body):
                     "INVALID_CALIBRATION_PAGE",
                     "Reprocess this PDF sheet with its own confirmed calibration.",
                 )
-        if entity["entity_id"] in existing:
-            raise Problem(
-                409,
-                "SOURCE_ELEMENT_EXISTS",
-                "This source element is already placed. Review the existing object.",
+        command = {"type": "add_entity", "entity": entity, "requirement_ids": []}
+        if current := existing.get(entity["entity_id"]):
+            prior = reimport.placed_candidate(db, p, branch["head_revision_id"], current)
+            command.update(
+                type="update_imported_entity",
+                previous_candidate_id=prior["candidate_id"],
+                candidate_id=cid,
             )
-        added.append({"type": "add_entity", "entity": entity, "requirement_ids": []})
+        added.append(command)
     change = checked(
         "ChangeSet",
         {

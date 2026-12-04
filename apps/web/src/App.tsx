@@ -16,6 +16,7 @@ import { Inspector, Entities } from './Objects'
 import { Model } from './ModelView'
 import { Plan } from './Plan'
 import { SourcesScreen, sourcesURL } from './SourcesScreen'
+import { SceneArchive, sceneURL } from './SceneArchive'
 
 type Placement = {
   item: Item
@@ -33,6 +34,9 @@ export default function App() {
   }, [])
   const params = new URLSearchParams(window.location.search)
   const id = params.get('project')
+  const revision = params.get('revision')
+  if (id && revision && params.get('view') === 'scene')
+    return <SceneArchive project={id} revision={revision} />
   if (
     id &&
     (params.get('view') === 'sources' ||
@@ -354,6 +358,18 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
               </div>
               <div className="history-tools">
+                {data.scene.parent_revision_id && (
+                  <a
+                    className="action"
+                    href={sceneURL(
+                      projectId,
+                      data.scene.parent_revision_id,
+                      selected,
+                    )}
+                  >
+                    이전 장면
+                  </a>
+                )}
                 <span>{editable ? '서버 버전에 저장' : '읽기 전용 장면'}</span>
                 {editable && (
                   <button

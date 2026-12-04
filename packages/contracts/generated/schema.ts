@@ -1698,7 +1698,7 @@ export interface components {
             evidence_ids: string[];
             requirement_ids: string[];
         };
-        Command: components["schemas"]["AddEntity"] | components["schemas"]["TranslateEntity"] | components["schemas"]["ReplaceGeometry"] | components["schemas"]["SetProperty"] | components["schemas"]["DeleteEntity"] | components["schemas"]["SetLock"] | components["schemas"]["ReplaceVertical"];
+        Command: components["schemas"]["AddEntity"] | components["schemas"]["TranslateEntity"] | components["schemas"]["ReplaceGeometry"] | components["schemas"]["SetProperty"] | components["schemas"]["DeleteEntity"] | components["schemas"]["SetLock"] | components["schemas"]["ReplaceVertical"] | components["schemas"]["UpdateImportedEntity"];
         ChangeSet: {
             change_set_id: string;
             project_id: string;
@@ -1741,9 +1741,6 @@ export interface components {
             event_sequence: number;
         };
         Job: {
-            mapping_profile_id?: string | null;
-            calibration_version_id?: string | null;
-            source_version_id?: string | null;
             job_id: string;
             project_id: string;
             type: string;
@@ -1755,6 +1752,10 @@ export interface components {
             result_type: string | null;
             result_id: string | null;
             error_code: string | null;
+            source_version_id?: string | null;
+            mapping_profile_id?: string | null;
+            calibration_version_id?: string | null;
+            adapter_version?: number;
         };
         Proposal: {
             proposal_id: string;
@@ -1837,13 +1838,6 @@ export interface components {
             role: "owner" | "editor" | "reviewer" | "viewer";
         };
         ImportResult: {
-            source_unit?: string;
-            metres_per_unit?: number | null;
-            /** @enum {string} */
-            axis?: "y_up" | "y_down";
-            text_count?: number;
-            calibration_version_id?: string | null;
-            mapping_profile_id?: string | null;
             import_result_id: string;
             project_id: string;
             source_version_id: string;
@@ -1855,6 +1849,14 @@ export interface components {
             calibration_required: boolean;
             candidate_entity_count: number;
             candidate_requirement_count: number;
+            source_unit?: string;
+            metres_per_unit?: number | null;
+            /** @enum {string} */
+            axis?: "y_up" | "y_down";
+            text_count?: number;
+            calibration_version_id?: string | null;
+            mapping_profile_id?: string | null;
+            adapter_version?: number;
         };
         RequirementCandidate: {
             requirement_candidate_id: string;
@@ -2205,6 +2207,14 @@ export interface components {
         PageImportJob: {
             items: components["schemas"]["Job"][];
             next_cursor: string | null;
+        };
+        UpdateImportedEntity: {
+            /** @constant */
+            type: "update_imported_entity";
+            entity: components["schemas"]["SceneEntity"];
+            requirement_ids: string[];
+            previous_candidate_id: string;
+            candidate_id: string;
         };
     };
     responses: never;

@@ -404,7 +404,7 @@ export async function prepareImport(
   const changed = new Set(preview.changed_entity_ids)
   return {
     preview,
-    additions: scene.entities.filter((e) => changed.has(e.entity_id)),
+    proposed: scene.entities.filter((e) => changed.has(e.entity_id)),
     path,
     etag: snapshot.etag,
     applyKey: uniqueHeader(),

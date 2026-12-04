@@ -6,8 +6,11 @@ from tempfile import TemporaryDirectory
 
 import ezdxf
 from ezdxf import units
+from ezdxf.enums import TextEntityAlignment
 from ezdxf.math import Matrix44, Vec3
 from ezdxf.xclip import XClip
+
+from . import CURRENT_VERSIONS
 
 MAX_ENTITIES = 20_000
 MAX_POINTS = 200_000
@@ -98,7 +101,7 @@ def poly_points(entity, place, tolerance, warnings):
     return pts
 
 
-def sample_entity(entity, transform, tolerance, warnings):
+def sample_entity(entity, transform, tolerance, warnings, attributes, version):
     kind = entity.dxftype()
     world = transform.transform
 
@@ -110,8 +113,22 @@ def sample_entity(entity, transform, tolerance, warnings):
     if kind == "LINE":
         return [world(entity.dxf.start), world(entity.dxf.end)], "polyline", None
     if kind in ("TEXT", "ATTRIB", "MTEXT", "ATTDEF"):
-        anchor = world(entity.dxf.insert) if kind == "MTEXT" else ocs(entity.dxf.insert)
-        return [anchor], "text", entity.plain_text()
+        if kind == "MTEXT":
+            points = [world(entity.dxf.insert)]
+        elif version == 1:
+            # A queued/retried v1 job must reproduce its original insertion-point semantics.
+            points = [ocs(entity.dxf.insert)]
+        else:
+            alignment, start, end = entity.get_placement()
+            attributes["text_alignment"] = alignment.name
+            if alignment != TextEntityAlignment.LEFT and not entity.dxf.hasattr("align_point"):
+                warnings.append("missing alignment point; insertion point fallback")
+            points = [ocs(start)]
+            if end is not None:
+                points.append(ocs(end))
+                if points[0].isclose(points[1]):
+                    warnings.append("degenerate text alignment baseline")
+        return points, "text", entity.plain_text()
     if kind in ("CIRCLE", "ARC"):
         start = 0 if kind == "CIRCLE" else math.radians(entity.dxf.start_angle)
         sweep = (
@@ -138,7 +155,7 @@ def sample_entity(entity, transform, tolerance, warnings):
 
 
 class DrawingReader:
-    def __init__(self, unit, factor):
+    def __init__(self, unit, factor, version):
         self.result = {
             "unit": unit,
             "metres_per_unit": factor,
@@ -148,6 +165,7 @@ class DrawingReader:
             "warnings": [],
         }
         self.tolerance = METRIC_TOLERANCE / factor if factor else 0.01
+        self.version = version
         self.visits = 0
         self.points = 0
 
@@ -181,7 +199,9 @@ class DrawingReader:
         try:
             if reason:
                 raise Unsupported(reason)
-            points, shape, quote = sample_entity(entity, transform, self.tolerance, notes)
+            points, shape, quote = sample_entity(
+                entity, transform, self.tolerance, notes, attributes, self.version
+            )
             if not all(math.isfinite(n) for point in points for n in point):
                 raise Unsupported("non-finite coordinates")
             self.points += len(points)
@@ -198,6 +218,10 @@ class DrawingReader:
                 item["quote"] = quote or None
                 item["label"] = (quote or kind)[:120]
                 attributes["source_anchor"] = xy[0]
+                if len(points) == 2:
+                    attributes["source_baseline"] = xy
+                    midpoint = points[0].lerp(points[1], factor=0.5)
+                    attributes["source_anchor"] = [midpoint.x, midpoint.y]
                 if not quote:
                     notes.append("empty text")
             elif shape == "point":
@@ -255,8 +279,10 @@ class DrawingReader:
             self.visit(attrib, transform, path, names, layer)
 
 
-def parse(data: bytes):
+def parse(data: bytes, *, version: int = CURRENT_VERSIONS["dxf"]):
     # ezdxf.readfile auto-detects legacy code pages, Unicode text and binary DXF.
+    if version not in (1, 2):
+        raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
     try:
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "drawing.dxf"
@@ -264,7 +290,7 @@ def parse(data: bytes):
             doc = ezdxf.readfile(path, errors="strict")
     except (OSError, UnicodeError, ezdxf.DXFError, ValueError, EOFError, IndexError):
         raise ValueError("DXF_CORRUPT") from None
-    reader = DrawingReader(*drawing_units(int(doc.header.get("$INSUNITS", 0))))
+    reader = DrawingReader(*drawing_units(int(doc.header.get("$INSUNITS", 0))), version=version)
     if reader.result["metres_per_unit"] is None:
         reader.result["warnings"].append("unverified drawing units; calibration required")
     reader.result["layers"] = [layer.dxf.name for layer in doc.layers]

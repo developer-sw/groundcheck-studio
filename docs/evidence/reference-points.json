@@ -1,0 +1,77 @@
+{
+  "browser": "158.0.8127.107",
+  "reference": {
+    "kind": "reference_proxy",
+    "project": "c15ae443-4b72-42b7-af40-5708c676457d",
+    "sourceId": "c30d42bd-a010-5fff-9ecc-74e627c7a01c",
+    "sha": "4c5b30a27e44cc374aea9279153283323384dd04ba89435ca7b68e52ace04897",
+    "handle": "30",
+    "mapping": null,
+    "job": "3c8b5bba-6d62-4351-a649-7d9e8f550942",
+    "sceneRevision": "9ba063e9-ac4e-4854-988a-b39b3878df21",
+    "entityId": "fb1d1f0e-47b7-512b-a622-b435c51fe154",
+    "rawZmm": [
+      7250,
+      7250
+    ],
+    "xy": [
+      1,
+      2
+    ],
+    "vertical": {
+      "note": "현장 높이 기준 미확인",
+      "status": "unknown",
+      "z_max_m": null,
+      "z_min_m": null
+    },
+    "plan": {
+      "ink": 242,
+      "green": 0,
+      "width": 21,
+      "height": 22
+    },
+    "model": {
+      "ink": 180,
+      "green": 0,
+      "width": 18,
+      "height": 18
+    }
+  },
+  "mappedTree": {
+    "kind": "tree",
+    "project": "754b25b9-5fbd-4cfe-bf49-71b03de41f95",
+    "sourceId": "7bbad42a-c657-5034-926f-800d8febf1dd",
+    "sha": "4c5b30a27e44cc374aea9279153283323384dd04ba89435ca7b68e52ace04897",
+    "handle": "30",
+    "mapping": "8ca4e477-fd29-438b-b953-c592e2b61a17",
+    "job": "4060f6a7-0877-48f7-b49b-a2cf193dee33",
+    "sceneRevision": "1e2644f6-2576-4ba9-9753-f96fb6ff054a",
+    "entityId": "eefcaf36-7643-5a16-89b8-7b960a7ed569",
+    "rawZmm": [
+      7250,
+      7250
+    ],
+    "xy": [
+      1,
+      2
+    ],
+    "vertical": {
+      "note": "현장 높이 기준 미확인",
+      "status": "unknown",
+      "z_max_m": null,
+      "z_min_m": null
+    },
+    "plan": {
+      "ink": 0,
+      "green": 1855,
+      "width": 0,
+      "height": 0
+    },
+    "model": {
+      "ink": 0,
+      "green": 865,
+      "width": 0,
+      "height": 0
+    }
+  }
+}

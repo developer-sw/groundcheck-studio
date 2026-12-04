@@ -86,3 +86,36 @@ def test_corrupt_input_and_unresolved_block():
     assert result["unsupported_count"] == 1
     assert result["items"][0]["geometry"] is None
     assert any("missing or external block" in warning for warning in result["warnings"])
+
+
+def test_text_alignment_points_in_modelspace_and_legacy_interpretation():
+    sample = (FIXTURES / "text-alignment-m.dxf").read_bytes()
+    old = {i["quote"]: i for i in parse(sample, version=1)["items"]}
+    current = {i["quote"]: i for i in parse(sample)["items"]}
+    assert old["보행 폭 2m"]["attributes"]["source_anchor"] == [0, 0]
+    for label, (alignment, anchor) in {
+        "보행 폭 2m": ("RIGHT", [53, 27]),
+        "LEFT": ("LEFT", [1, 2]),
+        "CENTER": ("CENTER", [47, 31]),
+        "OCS RIGHT": ("RIGHT", [-5, 9]),
+        "BLOCK CENTER": ("MIDDLE_CENTER", [14, 16]),
+        "BLOCK FIT": ("FIT", [17, 16]),
+        "BLOCK ALIGNED": ("ALIGNED", [14, 10]),
+    }.items():
+        item = current[label]
+        assert item["key"] == old[label]["key"] == item["locator"]
+        assert item["geometry"] is None
+        attrs = item["attributes"]
+        assert attrs["text_alignment"] == alignment
+        assert attrs["source_anchor"] == pytest.approx(anchor)
+    for label, expected in {
+        "BLOCK FIT": [[17, 12], [17, 20]],
+        "BLOCK ALIGNED": [[20, 10], [8, 10]],
+    }.items():
+        attrs = current[label]["attributes"]
+        assert attrs["block_names"] == ["LABELS"]
+        start, end = attrs["source_baseline"]
+        assert start == pytest.approx(expected[0]) and end == pytest.approx(expected[1])
+    assert old["LEFT"]["attributes"]["source_anchor"] == [1, 2]
+    with pytest.raises(ValueError, match="^ADAPTER_VERSION_UNAVAILABLE$"):
+        parse(sample, version=8000)

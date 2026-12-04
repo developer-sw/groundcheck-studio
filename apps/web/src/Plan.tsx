@@ -51,6 +51,33 @@ function PlanShape({
   const pixels = 1 / scale
   if (g.type === 'point') {
     const [x, y] = g.coordinates
+    if (e.kind !== 'tree' && e.kind !== 'facility') {
+      const ink = active ? '#633895' : '#63596e'
+      return (
+        <Group x={x} y={-y} scaleX={pixels} scaleY={pixels}>
+          <Line
+            points={[0, -9, 9, 0, 0, 9, -9, 0]}
+            closed
+            fill={active ? '#ecdafb' : '#ded9e6'}
+            stroke={ink}
+            strokeWidth={active ? 2.5 : 1.5}
+            hitStrokeWidth={9}
+          />
+          <Line
+            points={[-4, 0, 4, 0]}
+            stroke={ink}
+            strokeWidth={1.5}
+            listening={false}
+          />
+          <Line
+            points={[0, -4, 0, 4]}
+            stroke={ink}
+            strokeWidth={1.5}
+            listening={false}
+          />
+        </Group>
+      )
+    }
     const radius = numberProperty(e, 'canopy_radius_m', 1.4)
     return (
       <Group x={x} y={-y} rotation={-numberProperty(e, 'rotation_deg', 0)}>

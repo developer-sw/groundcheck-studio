@@ -8967,6 +8967,7 @@ components:
       - $ref: '#/components/schemas/DeleteEntity'
       - $ref: '#/components/schemas/SetLock'
       - $ref: '#/components/schemas/ReplaceVertical'
+      - $ref: '#/components/schemas/UpdateImportedEntity'
     ChangeSet:
       type: object
       properties:
@@ -9185,27 +9186,6 @@ components:
     Job:
       type: object
       properties:
-        mapping_profile_id:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 120
-            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
-        calibration_version_id:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 120
-            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
-        source_version_id:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 120
-            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
         job_id:
           type: string
           minLength: 1
@@ -9257,6 +9237,30 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        source_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        mapping_profile_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        calibration_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        adapter_version:
+          type: integer
+          minimum: 1
       required:
       - job_id
       - project_id
@@ -9637,35 +9641,6 @@ components:
     ImportResult:
       type: object
       properties:
-        source_unit:
-          type: string
-          minLength: 1
-        metres_per_unit:
-          anyOf:
-          - type: number
-          - type: 'null'
-        axis:
-          type: string
-          enum:
-          - y_up
-          - y_down
-        text_count:
-          type: integer
-          minimum: 0
-        calibration_version_id:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 120
-            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
-        mapping_profile_id:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 120
-            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
         import_result_id:
           type: string
           minLength: 1
@@ -9707,6 +9682,38 @@ components:
         candidate_requirement_count:
           type: integer
           minimum: 0
+        source_unit:
+          type: string
+          minLength: 1
+        metres_per_unit:
+          anyOf:
+          - type: number
+          - type: 'null'
+        axis:
+          type: string
+          enum:
+          - y_up
+          - y_down
+        text_count:
+          type: integer
+          minimum: 0
+        calibration_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        mapping_profile_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        adapter_version:
+          type: integer
+          minimum: 1
       required:
       - import_result_id
       - project_id
@@ -11224,4 +11231,36 @@ components:
       required:
       - items
       - next_cursor
+      additionalProperties: false
+    UpdateImportedEntity:
+      type: object
+      properties:
+        type:
+          const: update_imported_entity
+        entity:
+          $ref: '#/components/schemas/SceneEntity'
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        previous_candidate_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - type
+      - entity
+      - requirement_ids
+      - previous_candidate_id
+      - candidate_id
       additionalProperties: false

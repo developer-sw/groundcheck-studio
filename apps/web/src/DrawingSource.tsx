@@ -5,15 +5,24 @@ type Candidate = Domain['ImportCandidate']
 type Feature = NonNullable<Candidate['feature']>
 type XY = [number, number]
 
+function isXY(value: unknown): value is XY {
+  return (
+    Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
+  )
+}
+
 function points(f: Feature): XY[] {
   const g = f.geometry
   if (g?.type === 'point') return [g.coordinates]
   if (g?.type === 'polyline') return g.coordinates
   if (g?.type === 'polygon') return g.rings.flat()
-  const p = f.attributes.source_anchor
-  return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
-    ? [p as XY]
-    : []
+  const { source_anchor: anchor, source_baseline: baseline } = f.attributes
+  if (!isXY(anchor)) return []
+  return Array.isArray(baseline) &&
+    baseline.length === 2 &&
+    baseline.every(isXY)
+    ? [anchor, ...baseline]
+    : [anchor]
 }
 function frame(features: Feature[], turns: number, zoom: number) {
   let left = Infinity,
@@ -65,8 +74,19 @@ function shape(f: Feature, radius: number) {
         points={g.coordinates.map((p) => p.join(',')).join(' ')}
       />
     )
-  const [p] = points(f)
-  return p && <circle cx={p[0]} cy={p[1]} r={radius} />
+  const [anchor, start, end] = points(f)
+  if (!anchor) return null
+  return (
+    <>
+      {start && end && (
+        <polyline
+          fill="none"
+          points={[start.join(','), end.join(',')].join(' ')}
+        />
+      )}
+      <circle cx={anchor[0]} cy={anchor[1]} r={radius} />
+    </>
+  )
 }
 
 export function DrawingSource({

@@ -11,6 +11,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   Box3,
   DoubleSide,
+  Group as ThreeGroup,
   OrthographicCamera,
   Path,
   Shape,
@@ -116,7 +117,50 @@ function footprint(rings: XY[][]) {
   return shape
 }
 
-function Solid({ e, color }: { e: Entity; color: string }) {
+function PointMarker({ position, active }: { position: XYZ; active: boolean }) {
+  const marker = useRef<ThreeGroup>(null)
+  useFrame(({ camera }) => {
+    if (!marker.current || !(camera instanceof OrthographicCamera)) return
+    marker.current.quaternion.copy(camera.quaternion)
+    // This is a screen symbol, so zoom must not imply a measured object size.
+    marker.current.scale.setScalar(1 / camera.zoom)
+  })
+  const ink = active ? '#dcb4ff' : '#c3bace'
+  return (
+    <group ref={marker} position={position}>
+      <mesh rotation={[0, 0, Math.PI / 4]} renderOrder={1}>
+        <planeGeometry args={[14, 14]} />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh rotation={[0, 0, Math.PI / 4]} renderOrder={2}>
+        <planeGeometry args={[active ? 10 : 11.5, active ? 10 : 11.5]} />
+        <meshBasicMaterial
+          color="#4d4659"
+          depthTest={false}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh renderOrder={3}>
+        <planeGeometry args={[9, 1.5]} />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh renderOrder={3}>
+        <planeGeometry args={[1.5, 9]} />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
+function Solid({
+  e,
+  color,
+  active,
+}: {
+  e: Entity
+  color: string
+  active: boolean
+}) {
   const g = e.geometry
   const shape = useMemo(
     () => (g.type === 'polygon' ? footprint(g.rings) : null),
@@ -124,6 +168,13 @@ function Solid({ e, color }: { e: Entity; color: string }) {
   )
   const base = e.vertical.z_min_m ?? 0
   if (g.type === 'point') {
+    if (e.kind !== 'tree' && e.kind !== 'facility')
+      return (
+        <PointMarker
+          position={toThree([...g.coordinates, base])}
+          active={active}
+        />
+      )
     const radius = numberProperty(e, 'canopy_radius_m', 1.4)
     const height = Math.max(
       0.5,
@@ -207,6 +258,8 @@ function captionPoint(e: Entity): XYZ {
   const points = vertices(e)
   const [x, y] = points[0]
   const low = e.vertical.z_min_m ?? 0
+  if (e.geometry.type === 'point' && e.kind !== 'tree' && e.kind !== 'facility')
+    return toThree([x, y, low])
   if (e.geometry.type === 'point')
     return toThree([
       x,
@@ -339,7 +392,11 @@ export function Model({
                   {mesh ? (
                     <ImportedMesh data={mesh} color={color} />
                   ) : (
-                    <Solid e={item} color={color} />
+                    <Solid
+                      e={item}
+                      color={color}
+                      active={item.entity_id === selected}
+                    />
                   )}
                 </group>
               )
@@ -369,6 +426,12 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
+        {e?.geometry.type === 'point' &&
+          e.kind !== 'tree' &&
+          e.kind !== 'facility' &&
+          e.vertical.z_min_m === null && (
+            <span>참조점 높이 미확인 · 화면 기준면에 표시 · </span>
+          )}
         {meshes.failed > 0 && (
           <span role="alert">
             IFC 메시 {meshes.failed}개를 불러오지 못해 평면 형상을
