@@ -20,6 +20,8 @@
 
 첫 저장의 receipt는 `f4252179-40ba-4421-9356-3149bb7c1f6d`이며, 저장한 장면은 `e0d41bf6-fb20-4f33-8b72-c4a4b10fff86`, 검토 맥락은 `adb12a1a-8383-467f-b360-28eb0616a5b7`이다. [브라우저 관측값](evidence/windows-chrome.json) · [저장 직후 화면](evidence/windows-studio.png) · [재현 명령](local-development.md)
 
+구현 커밋 `6c7a6b9a87835870562f4778850cf1725aeb2ee1`의 최종 이미지에서도 Windows Chrome 시험을 반복했다. v2에서 약 (30, 30) m로 이동해 v3가 되었고, 재시작 뒤에도 같은 장면 `ab451ca2-f826-4c65-9eb0-356cb7241cab`을 확인했다. Linux CI는 새 볼륨에서 계약 검사, 빌드, 마이그레이션, DB 통합 시험 3개, Chromium 포인터 입력과 API 재시작 시험을 2분 28초에 통과했다. [검증 실행과 브라우저 산출물](https://github.com/developer-sw/groundcheck-studio/actions/runs/47287080464)
+
 **AT 적용 범위.** AT-03·10의 합성 단위와 좌표, AT-09의 선택·이동, AT-11·12의 잠금·이동 유효성, AT-13·14의 충돌·재전송, AT-25의 편집 권한, AT-30의 장면 복원을 부분 확인했다. 실제 파일 정합, 모든 편집 명령·무효 형상, 승인·다운로드, 과거 보고서와 대안 복원은 후속 시험이다.
 
 외부 OIDC, PDF·이미지·DXF·IFC 반입, 실제 AI와 전체 제약·분석·수량·대안·협업·승인·내보내기는 이번 구현 이후에 시험한다. 전체 AT와 G1~G7의 통과 판정은 보류했다. [전체 상태와 의존성](implementation-status.md)
