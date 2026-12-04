@@ -4,13 +4,14 @@ import json
 import os
 import re
 import unicodedata
-from collections import defaultdict
 from decimal import Decimal
+from itertools import combinations
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
 from jsonschema import Draft202012Validator
 
+from . import requirement_conflicts as conflicts
 from .store import ROOT, checked, finite
 
 ENGINE_VERSION = "1"
@@ -276,11 +277,11 @@ def grounded_measurement(row, quote):
     if canonical == "count" and (amount < 0 or amount != amount.to_integral_value()):
         return None
     if key.startswith("min_") and not re.search(
-        r"이상|최소|≥|>=|at least|minimum", text, re.IGNORECASE
+        r"이상|초과|최소|≥|>|at least|minimum|greater than|more than", text, re.IGNORECASE
     ):
         return None
     if key.startswith("max_") and not re.search(
-        r"이하|최대|≤|<=|at most|maximum", text, re.IGNORECASE
+        r"이하|미만|최대|≤|<|at most|maximum|less than", text, re.IGNORECASE
     ):
         return None
     return float(amount), canonical
@@ -309,7 +310,6 @@ def verified_span(quote, original):
 def make_candidates(run_id, entries, rows):
     by_id = {e["evidence_id"]: e for e in entries}
     candidates, warnings = [], []
-    groups = defaultdict(list)
     seen = set()
     if not isinstance(rows, list) or len(rows) > MAX_ROWS:
         raise ProviderError("AI_INVALID_OUTPUT")
@@ -379,31 +379,11 @@ def make_candidates(run_id, entries, rows):
             "conflict_candidate_ids": [],
         }
         candidates.append(candidate)
-        if proposed:
-            groups[(target, topic, row["key"], unit)].append((value, candidate))
-        # Explicitly opposing actions are also reviewable without any numeric measurement.
-        actions = {
-            "유지": "keep",
-            "존치": "keep",
-            "보존": "keep",
-            "삭제": "remove",
-            "제거": "remove",
-        }
-        if (
-            target != "미확인"
-            and topic in actions
-            and not re.search(r"하지|않|제외|금지|불가", quote)
-        ):
-            groups[(target, "action")].append((actions[topic], candidate))
-    for group in groups.values():
-        if len({value for value, _ in group}) < 2:
-            continue
-        for value, candidate in group:
-            links = candidate["conflict_candidate_ids"]
-            for other_value, other in group:
-                cid = other["requirement_candidate_id"]
-                if value != other_value and cid not in links:
-                    links.append(cid)
+    for left, right in combinations(candidates, 2):
+        issue = conflicts.compare(left["requirement"], right["requirement"])
+        if issue and issue.kind != "duplicate":
+            left["conflict_candidate_ids"].append(right["requirement_candidate_id"])
+            right["conflict_candidate_ids"].append(left["requirement_candidate_id"])
     for candidate in candidates:
         if candidate["conflict_candidate_ids"]:
             candidate["clarification_questions"].append(

@@ -39,7 +39,9 @@ def history(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = N
             (project_id, after, after, cursor, limit + 1),
         ).fetchall()
         return {
-            "items": [extractions.job_view(db, project_id, row["id"]) for row in rows[:limit]],
+            "items": [
+                extractions.job_view(db, project_id, row["id"]) for row in rows[:limit]
+            ],
             "next_cursor": rows[limit - 1]["id"] if len(rows) > limit else None,
         }
 
@@ -60,13 +62,22 @@ def result(project_id: str, extraction_run_id: str, actor: Actor):
 
 @router.get("/requirement-candidates/{requirement_candidate_id}")
 def candidate(project_id: str, requirement_candidate_id: str, actor: Actor):
-    from .requirements_review import latest_review
-
     with connect() as db:
         authorize(db, project_id, actor)
-        record = read_one(db, "requirement_candidates", "id", project_id, requirement_candidate_id)
-        review = latest_review(db, project_id, requirement_candidate_id)
+        record = read_one(
+            db, "requirement_candidates", "id", project_id, requirement_candidate_id
+        )
+        history = [
+            row["document"]
+            for row in db.execute(
+                """SELECT document FROM requirement_decisions WHERE project_id=%s AND candidate_id=%s
+               ORDER BY sequence DESC""",
+                (project_id, requirement_candidate_id),
+            )
+        ]
         return checked(
             "RequirementCandidate",
-            {**record["document"], "review": review} if review else record["document"],
+            {**record["document"], "review": history[0], "review_history": history}
+            if history
+            else record["document"],
         )

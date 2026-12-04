@@ -267,15 +267,15 @@ def run_job(job):
                 run = read_one(db, "extraction_runs", "id", project, jid)
                 req, entries = run["request"], run["inputs"]
                 mode = req["mode"]
-                permitted_sources(db, project, run["actor"], req["source_version_ids"], mode)
                 if set(req["source_version_ids"]) != {e["source_version_id"] for e in entries}:
                     raise Problem(422, "NO_SOURCE_TEXT", "One or more sources lack located text.")
-                # Preserve the exact authorization snapshot through the external send.
-                # All provider input consists of source-located quotes; originals stay local.
                 renew(job)
-                rows, model = provider.extract(
-                    mode, run["fingerprint"]["model_id"], entries, req["instructions"]
-                )
+                permitted_sources(db, project, run["actor"], req["source_version_ids"], mode)
+            # Release project and membership locks before contacting the provider. The heartbeat
+            # continues independently; publish rechecks permissions and the lease atomically.
+            rows, model = provider.extract(
+                mode, run["fingerprint"]["model_id"], entries, req["instructions"]
+            )
             candidates, warnings = provider.make_candidates(jid, entries, rows)
             with connect() as db:
                 publish(db, job, run, candidates, warnings, model)

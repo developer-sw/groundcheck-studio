@@ -6,7 +6,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Header
 from psycopg.types.json import Jsonb
 
-from . import catalogs, source_spatial
+from . import catalogs, requirement_conflicts, source_spatial
 from .access import Actor, Document, Key, authorize, mutate
 from .projects_api import Cursor, Limit
 from .store import Problem, checked, connect, read_one
@@ -30,22 +30,6 @@ def basis(db, p, context_id):
     if branch["active_review_context_id"] != context_id:
         raise Problem(409, "CONTEXT_CONFLICT", "Reload the active review context.")
     return read_one(db, "contexts", "review_context_id", p, context_id), branch
-
-
-def signature(req):
-    return (req.get("target"), req.get("topic"), tuple(sorted(req["scope_entity_ids"])))
-
-
-def measurements(req):
-    result = {}
-    for v in req["values"]:
-        if v["state"] == "unknown":
-            continue
-        unit, value = v["unit"], v["value"]
-        if unit == "mm" and type(value) in (int, float):
-            unit, value = "m", value / 1000
-        result[v["key"]] = (value, unit)
-    return result
 
 
 def review(db, p, actor, cid, body):
@@ -83,6 +67,42 @@ def review(db, p, actor, cid, body):
             "INVALID_REQUIREMENT",
             "Each value needs consistent evidence, units and known state.",
         )
+    for value in req["values"]:
+        if value["state"] == "unknown":
+            continue
+        key = value["key"].removeprefix("min_").removeprefix("max_").removesuffix("_m")
+        expected = {
+            "width": {"m", "mm"},
+            "height": {"m", "mm"},
+            "pipe_depth": {"m", "mm"},
+            "retained_tree_count": {"count"},
+        }.get(key)
+        if (expected or "operator" in value) and (
+            type(value["value"]) not in (int, float)
+            or value["unit"] is None
+            or expected
+            and value["unit"] not in expected
+        ):
+            raise Problem(
+                422,
+                "INVALID_REQUIREMENT",
+                "Use a numeric value and matching measurement unit.",
+            )
+    scope = set(req["scope_entity_ids"])
+    if scope:
+        found = {
+            row["entity_id"]
+            for row in db.execute(
+                "SELECT entity_id FROM scene_entities WHERE project_id=%s AND scene_revision_id=%s AND entity_id=ANY(%s)",
+                (p, ctx["scene_revision_id"], list(scope)),
+            )
+        }
+        if found != scope:
+            raise Problem(
+                422,
+                "CROSS_PROJECT_REFERENCE",
+                "Scope must refer to objects in the reviewed scene.",
+            )
     action, note = body["action"], body["note"].strip()
     edited = any(
         req.get(k) != original.get(k)
@@ -175,8 +195,7 @@ def approved_items(db, p, context_id, body):
         raise Problem(
             422, "APPROVAL_REQUIRED", "Each submitted item must have its own approval."
         )
-    selected_candidates = set()
-    conflicts = set()
+    source_candidates = {}
     for rid, item in zip(review_ids, items, strict=True):
         decision = read_one(db, "requirement_decisions", "id", p, rid)["document"]
         if (
@@ -191,20 +210,30 @@ def approved_items(db, p, context_id, body):
                 "APPROVAL_REQUIRED",
                 "Review the current candidate and submit the approved content.",
             )
-        cid = decision["requirement_candidate_id"]
-        candidate = read_one(db, "requirement_candidates", "id", p, cid)["document"]
-        selected_candidates.add(cid)
-        conflicts.update(candidate.get("conflict_candidate_ids", []))
-    if selected_candidates & conflicts:
-        raise Problem(
-            409,
-            "REQUIREMENT_CONFLICT",
-            "Select one resolution for competing proposals.",
-        )
-    return review_ids
+        source_candidates[item["requirement_id"]] = decision["requirement_candidate_id"]
+    return review_ids, source_candidates
 
 
-def reconcile(old, added):
+def issue(subject, other, comparison, candidate_id=None):
+    return {
+        "subject_requirement_id": subject["requirement_id"],
+        "requirement_id": other["requirement_id"],
+        "requirement_candidate_id": candidate_id,
+        "against": "candidate" if candidate_id else "active_requirement",
+        "kind": comparison.kind,
+        "reason": comparison.reason,
+    }
+
+
+def against(subject, others):
+    issues = []
+    for req, cid in others:
+        if comparison := requirement_conflicts.compare(subject, req):
+            issues.append(issue(subject, req, comparison, cid))
+    return issues
+
+
+def surviving(old, added):
     replaced = [
         r["supersedes_requirement_id"] for r in added if r["supersedes_requirement_id"]
     ]
@@ -214,35 +243,61 @@ def reconcile(old, added):
         raise Problem(
             409,
             "REQUIREMENT_CONFLICT",
-            "Choose a single replacement for each active requirement.",
+            "Choose one replacement for each active requirement.",
         )
-    combined = [r for r in old if r["requirement_id"] not in replaced]
-    for req in added:
-        for prev in combined:
-            if req["requirement_id"] == prev["requirement_id"]:
-                raise Problem(
-                    409, "REQUIREMENT_CONFLICT", "This requirement is already included."
-                )
-            if (
-                req.get("target")
-                and req.get("topic")
-                and signature(req) == signature(prev)
-            ):
-                a, b = measurements(req), measurements(prev)
-                if a and a == b and req["strength"] == prev["strength"]:
-                    raise Problem(
-                        409,
-                        "DUPLICATE_REQUIREMENT",
-                        "The same reviewed condition is already represented.",
-                    )
-                if any(a[k] != b[k] for k in a.keys() & b.keys()):
-                    raise Problem(
-                        409,
-                        "REQUIREMENT_CONFLICT",
-                        "Resolve competing values or explicitly replace the prior requirement.",
-                    )
-        combined.append(req)
-    return combined
+    return [r for r in old if r["requirement_id"] not in replaced]
+
+
+def prepare_set(db, p, ctx, body):
+    review_ids, candidate_ids = approved_items(db, p, ctx["review_context_id"], body)
+    old = read_one(db, "requirement_sets", "id", p, ctx["requirement_set_version_id"])[
+        "document"
+    ]
+    remaining = surviving(old["requirements"], body["items"])
+    others = [(r, None) for r in remaining if r["status"] == "accepted"]
+    issues = []
+    for req in body["items"]:
+        cid = candidate_ids[req["requirement_id"]]
+        if comparison := requirement_conflicts.internal(req):
+            issues.append(issue(req, req, comparison, cid))
+        issues.extend(against(req, others))
+        others.append((req, cid))
+    return old, review_ids, [*remaining, *body["items"]], issues
+
+
+def check_candidate(db, p, cid, body):
+    checked("CheckRequirementCandidate", body)
+    ctx, _ = basis(db, p, body["base_review_context_id"])
+    entry = read_one(db, "requirement_candidates", "id", p, cid)
+    subject = body["requirement"]
+    if subject["requirement_id"] != entry["document"]["requirement"]["requirement_id"]:
+        raise Problem(
+            422, "INVALID_REQUIREMENT", "The requirement must belong to this candidate."
+        )
+    old = read_one(db, "requirement_sets", "id", p, ctx["requirement_set_version_id"])[
+        "document"
+    ]
+    others = [
+        (r, None)
+        for r in surviving(old["requirements"], [subject])
+        if r["status"] == "accepted"
+    ]
+    peers = db.execute(
+        """SELECT c.id,c.document,d.document AS decision FROM requirement_candidates c
+           LEFT JOIN LATERAL (
+                SELECT document FROM requirement_decisions WHERE project_id=c.project_id AND candidate_id=c.id
+                ORDER BY sequence DESC LIMIT 1
+           ) d ON true WHERE c.project_id=%s AND c.run_id=%s AND c.id<>%s ORDER BY c.id""",
+        (p, entry["run_id"], cid),
+    )
+    for row in peers:
+        decision = row["decision"]
+        if not decision or decision["action"] == "approve":
+            others.append(((decision or row["document"])["requirement"], row["id"]))
+    issues = against(subject, others)
+    if comparison := requirement_conflicts.internal(subject):
+        issues.append(issue(subject, subject, comparison, cid))
+    return checked("RequirementConflictCheck", {"issues": issues})
 
 
 def publish(db, p, actor, etag, body):
@@ -258,11 +313,15 @@ def publish(db, p, actor, etag, body):
             "ETAG_MISMATCH" if etag else "ETAG_REQUIRED",
             "Reload the branch before publishing.",
         )
-    review_ids = approved_items(db, p, ctx["review_context_id"], body)
-    old = read_one(db, "requirement_sets", "id", p, ctx["requirement_set_version_id"])[
-        "document"
-    ]
-    items = reconcile(old["requirements"], body["items"])
+    old, review_ids, items, issues = prepare_set(db, p, ctx, body)
+    if issues:
+        conflict = next((i for i in issues if i["kind"] != "duplicate"), issues[0])
+        code = (
+            "DUPLICATE_REQUIREMENT"
+            if conflict["kind"] == "duplicate"
+            else "REQUIREMENT_CONFLICT"
+        )
+        raise Problem(409, code, conflict["reason"])
     version = checked(
         "RequirementSet",
         {
@@ -316,6 +375,29 @@ def publish(db, p, actor, etag, body):
     )
     catalogs.activate(db, p, branch["branch_id"], etag, inputs)
     return version
+
+
+@router.post("/requirement-candidates/{requirement_candidate_id}/conflicts")
+def compare_candidate(
+    project_id: str,
+    requirement_candidate_id: str,
+    doc: Document,
+    actor: Actor,
+    key: Key,
+):
+    with connect() as db:
+        authorize(db, project_id, actor)
+        return check_candidate(db, project_id, requirement_candidate_id, doc.root)
+
+
+@router.post("/requirement-sets/preview")
+def preview_set(project_id: str, doc: Document, actor: Actor, key: Key):
+    with connect() as db:
+        authorize(db, project_id, actor)
+        body = checked("CreateRequirementSet", doc.root)
+        ctx, _ = basis(db, project_id, body["base_review_context_id"])
+        _, _, _, issues = prepare_set(db, project_id, ctx, body)
+        return checked("RequirementConflictCheck", {"issues": issues})
 
 
 @router.put("/requirement-candidates/{requirement_candidate_id}/review")

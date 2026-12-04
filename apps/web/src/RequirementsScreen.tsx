@@ -7,6 +7,7 @@ import { sourcesURL } from './SourcesScreen'
 import { sources as sourceList, type Source } from './sourceApi'
 import * as req from './requirementsApi'
 import { CandidateCard, ReadRequirement, actions } from './RequirementReview'
+import { ConflictIssues } from './ReviewedConflicts'
 import './requirements.css'
 
 export function requirementsURL(
@@ -239,6 +240,17 @@ export function RequirementsScreen({ project }: { project: string }) {
     )
   })
   const sources = available.data ?? []
+  const basket = useQuery({
+    queryKey: [
+      'requirement-set-preview',
+      project,
+      snapshot?.context.review_context_id,
+      decisions.map((d) => d.review_id),
+    ],
+    queryFn: ({ signal }) => req.previewSet(snapshot!, decisions, signal),
+    enabled: canReview && !!snapshot && decisions.length > 0,
+    retry: false,
+  })
   const forbidden =
     studio.error instanceof StudioError &&
     [401, 403, 404].includes(studio.error.status)
@@ -620,6 +632,9 @@ export function RequirementsScreen({ project }: { project: string }) {
                       entities={snapshot.scene.entities}
                       peers={candidates}
                       current={current?.requirements ?? []}
+                      comparisonBase={
+                        stale ? null : result.data.base_review_context_id
+                      }
                       busy={busy}
                       canReview={canReview && !stale}
                       decisionSelected={decisions.some(
@@ -646,7 +661,15 @@ export function RequirementsScreen({ project }: { project: string }) {
                               project,
                               c.requirement_candidate_id,
                             ],
-                            { ...c, review: saved },
+                            {
+                              ...c,
+                              review: saved,
+                              review_history: [
+                                saved,
+                                ...(c.review_history ??
+                                  (c.review ? [c.review] : [])),
+                              ],
+                            },
                           )
                           choose(saved, false)
                           setMessage(actions[action] + ' 결정을 저장했습니다.')
@@ -686,9 +709,46 @@ export function RequirementsScreen({ project }: { project: string }) {
                       onChange={(e) => setReason(e.target.value)}
                     />
                   </label>
+                  {!!decisions.length && (
+                    <div
+                      data-testid="publish-condition-check"
+                      className="req-comparison"
+                    >
+                      <strong>선택한 승인 요구와 현재 확정 요구 비교</strong>
+                      {basket.isPending ? (
+                        <p>발행할 조건 비교 중</p>
+                      ) : basket.error ? (
+                        <p role="alert">
+                          {issue(basket.error.message)}{' '}
+                          <button onClick={() => void basket.refetch()}>
+                            다시 비교
+                          </button>
+                        </p>
+                      ) : basket.data?.issues.length ? (
+                        <ConflictIssues
+                          issues={basket.data.issues}
+                          requirements={[
+                            ...decisions.map((d) => d.requirement),
+                            ...(current?.requirements ?? []),
+                          ]}
+                        />
+                      ) : (
+                        <p data-comparison="clear">
+                          선택한 승인 요구를 함께 발행할 수 있습니다.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <button
                     className="action primary"
-                    disabled={busy || !decisions.length || !reason.trim()}
+                    disabled={
+                      busy ||
+                      !decisions.length ||
+                      !reason.trim() ||
+                      !basket.data ||
+                      !!basket.error ||
+                      !!basket.data.issues.length
+                    }
                     onClick={() =>
                       task(async () => {
                         const saved = await req.publish(

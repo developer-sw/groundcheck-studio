@@ -84,6 +84,55 @@ export function decision(project_id: string, review_id: string) {
     })
     .then(read)
 }
+export function compareCandidate(
+  project_id: string,
+  requirement_candidate_id: string,
+  base_review_context_id: string,
+  requirement: Requirement,
+  signal: AbortSignal,
+) {
+  return api
+    .POST(
+      '/projects/{project_id}/requirement-candidates/{requirement_candidate_id}/conflicts',
+      {
+        params: {
+          path: { project_id, requirement_candidate_id },
+          header: uniqueHeader(),
+        },
+        signal,
+        body: { base_review_context_id, requirement },
+      },
+    )
+    .then(read)
+}
+function setBody(
+  snapshot: Studio,
+  decisions: Decision[],
+  reason: string,
+): Domain['CreateRequirementSet'] {
+  return {
+    base_review_context_id: snapshot.context.review_context_id,
+    reason,
+    items: decisions.map((d) => d.requirement),
+    review_ids: decisions.map((d) => d.review_id),
+  }
+}
+export function previewSet(
+  snapshot: Studio,
+  decisions: Decision[],
+  signal: AbortSignal,
+) {
+  return api
+    .POST('/projects/{project_id}/requirement-sets/preview', {
+      params: {
+        path: { project_id: snapshot.project.project_id },
+        header: uniqueHeader(),
+      },
+      signal,
+      body: setBody(snapshot, decisions, '선택한 승인 요구 조건 비교'),
+    })
+    .then(read)
+}
 export function publish(
   snapshot: Studio,
   decisions: Decision[],
@@ -95,12 +144,7 @@ export function publish(
         path: { project_id: snapshot.project.project_id },
         header: { ...uniqueHeader(), 'If-Match': snapshot.etag },
       },
-      body: {
-        base_review_context_id: snapshot.context.review_context_id,
-        reason,
-        items: decisions.map((d) => d.requirement),
-        review_ids: decisions.map((d) => d.review_id),
-      },
+      body: setBody(snapshot, decisions, reason),
     })
     .then(read)
 }

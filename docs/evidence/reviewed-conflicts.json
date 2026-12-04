@@ -1,0 +1,142 @@
+{
+  "browser": "158.0.8127.107",
+  "checks": [
+    {
+      "case": "competing revisions",
+      "server": "REQUIREMENT_CONFLICT"
+    },
+    {
+      "case": "1500mm minimum vs 1200mm maximum",
+      "server": "REQUIREMENT_CONFLICT"
+    },
+    {
+      "case": "1.5m minimum and 1800mm maximum",
+      "compatible": true
+    },
+    {
+      "case": "equal boundary",
+      "exclusive": "incompatible",
+      "inclusive": "compatible"
+    },
+    {
+      "case": "keep/remove same tree",
+      "server": "REQUIREMENT_CONFLICT"
+    },
+    {
+      "case": "minimum 1.5m and maximum 1.8m",
+      "observed": [
+        {
+          "reviewId": "0e4663c1-79e5-4083-b670-8c33ead6c4fe",
+          "requirementId": "32ea0a33-8f8f-5c66-af3f-f6de451cfb9b",
+          "amount": 1.5,
+          "unit": "m",
+          "operator": "gte",
+          "metres": 1.5
+        },
+        {
+          "reviewId": "22671ff2-a22b-4c76-8807-2d8c0fc6f60b",
+          "requirementId": "c25d015a-5432-5210-9912-326a5eb437d7",
+          "amount": 1800,
+          "unit": "mm",
+          "operator": "lte",
+          "metres": 1.8
+        }
+      ],
+      "published": "55fc5141-637f-4d1d-a268-9a8a4437b7ff"
+    },
+    {
+      "case": "keep/remove disjoint tree scopes",
+      "scopes": [
+        [
+          "tree_001"
+        ],
+        [
+          "tree_002"
+        ]
+      ],
+      "published": "55fc5141-637f-4d1d-a268-9a8a4437b7ff"
+    },
+    {
+      "case": "minimum 1.8m and maximum 1.5m",
+      "observed": [
+        {
+          "reviewId": "c7167cc4-c261-4dc5-8619-53be5d6c1bc5",
+          "requirementId": "f2aa92a1-1854-5ee7-a18f-fe471cb7878d",
+          "amount": 1.8,
+          "unit": "m",
+          "operator": "gte",
+          "metres": 1.8
+        },
+        {
+          "reviewId": "fa52c2b2-6dd6-43cc-bdcc-25a464c1f9d2",
+          "requirementId": "f810e089-568c-559c-9f65-f5298aa90ab8",
+          "amount": 1500,
+          "unit": "mm",
+          "operator": "lte",
+          "metres": 1.5
+        }
+      ],
+      "server": "REQUIREMENT_CONFLICT"
+    },
+    {
+      "case": "minimum 1.8m and maximum 1.8m",
+      "observed": [
+        {
+          "reviewId": "c7167cc4-c261-4dc5-8619-53be5d6c1bc5",
+          "requirementId": "f2aa92a1-1854-5ee7-a18f-fe471cb7878d",
+          "amount": 1.8,
+          "unit": "m",
+          "operator": "gte",
+          "metres": 1.8
+        },
+        {
+          "reviewId": "4b8d5898-9e91-4c48-8a1e-4de857c42268",
+          "requirementId": "f810e089-568c-559c-9f65-f5298aa90ab8",
+          "amount": 1800,
+          "unit": "mm",
+          "operator": "lte",
+          "metres": 1.8
+        }
+      ],
+      "published": "015795de-c427-4af2-a598-0688ea271d0e",
+      "originalWarning": [
+        "22d53555-ef8a-5e64-a068-50a23ad6b814"
+      ],
+      "correctedCandidate": "7740bff0-ca01-5f48-a86a-8c4f6cc596ea"
+    }
+  ],
+  "project": "1e135ed7-5cdc-44e5-8bf5-faf362107f79",
+  "scene": "355416be-a266-4bf5-b5d4-5cd4bdb63639",
+  "anchors": {
+    "current": {
+      "page": null,
+      "quote": "주 출입구에서 놀이터까지 보행로 폭은 같은 구간 1.8m 이상",
+      "locator": "30",
+      "synthetic": true,
+      "evidence_id": "5359a81f-650f-56f6-851c-e593ab103d44",
+      "candidate_id": "6332f863-87d3-565e-93e9-e2d69bc61693",
+      "locator_type": "dxf_entity",
+      "verification": "candidate",
+      "import_result_id": "a3444381-f987-4d79-b707-7249aead8f9f",
+      "source_version_id": "e393fdf1-1181-5a8e-9ce8-ee17cf36742c"
+    },
+    "historical": {
+      "page": null,
+      "quote": "주 출입구에서 놀이터까지 보행로 폭 1.5m 이상",
+      "locator": "30",
+      "synthetic": true,
+      "evidence_id": "1b00b4b3-23a5-53cc-b8d3-a56417cd35c6",
+      "candidate_id": "4fc20eeb-e36d-585d-89a9-9a557c05abc8",
+      "locator_type": "dxf_entity",
+      "verification": "candidate",
+      "import_result_id": "33724d5d-fdef-4cb2-b1fa-56824ad43c00",
+      "source_version_id": "63ca77c1-59d2-5700-b58c-f2cd52e84ce7"
+    }
+  },
+  "versions": [
+    "69dc3d6a-3473-4de2-9a0f-83304811f5bb",
+    "55fc5141-637f-4d1d-a268-9a8a4437b7ff",
+    "015795de-c427-4af2-a598-0688ea271d0e"
+  ],
+  "historyVerified": true
+}

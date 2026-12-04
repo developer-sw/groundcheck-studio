@@ -4,6 +4,7 @@ import type { Domain } from '@groundcheck/contracts'
 import * as req from './requirementsApi'
 import { anchor, type Source } from './sourceApi'
 import { sourcesURL } from './SourcesScreen'
+import { CandidateComparison, operators } from './ReviewedConflicts'
 
 const strengths = { hard: '필수', advisory: '참고', preference: '선호' }
 export const actions = { approve: '승인', reject: '거절', defer: '보류' }
@@ -101,7 +102,8 @@ export function ReadRequirement({
       {item.values.map((v, i) => (
         <div key={i}>
           {v.key} · {v.value === null ? '미확인' : String(v.value)}{' '}
-          {v.unit ?? ''} · {valueStates[v.state]}
+          {v.unit ?? ''} {v.operator ? operators[v.operator] : ''} ·{' '}
+          {valueStates[v.state]}
         </div>
       ))}
       {item.supersedes_requirement_id && (
@@ -149,7 +151,11 @@ function typed(row: Row): Value {
         : row.type === 'boolean'
           ? row.input === 'true'
           : row.input
-  return { ...row.value, value }
+  return {
+    ...row.value,
+    value,
+    operator: row.type === 'number' ? row.value.operator : undefined,
+  }
 }
 function Values({
   rows,
@@ -239,6 +245,32 @@ function Values({
               />
             )}
           </label>
+          {r.type === 'number' && (
+            <label>
+              경계
+              <select
+                aria-label={`값 ${i + 1} 경계`}
+                value={r.value.operator ?? ''}
+                onChange={(e) =>
+                  edit(
+                    i,
+                    {},
+                    {
+                      operator:
+                        (e.target.value as Value['operator']) || undefined,
+                    },
+                  )
+                }
+              >
+                <option value="">항목 기준</option>
+                {Object.entries(operators).map(([k, name]) => (
+                  <option value={k} key={k}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             단위
             <select
@@ -293,6 +325,7 @@ export function CandidateCard({
   entities,
   peers,
   current,
+  comparisonBase,
   canReview,
   busy,
   submit,
@@ -304,6 +337,7 @@ export function CandidateCard({
   entities: Domain['SceneEntity'][]
   peers: req.Candidate[]
   current: req.Requirement[]
+  comparisonBase: string | null
   canReview: boolean
   busy: boolean
   submit: (action: Action, item: req.Requirement, note: string) => void
@@ -354,19 +388,13 @@ export function CandidateCard({
       ...proposal.values.flatMap((v) => v.evidence_ids),
     ]),
   ]
-  function review(action: Action) {
-    const { target, topic, ...rest } = item
-    submit(
-      action,
-      {
-        ...rest,
-        ...(target.trim() ? { target: target.trim() } : {}),
-        ...(topic.trim() ? { topic: topic.trim() } : {}),
-        text: item.text.trim(),
-        values: rows.map(typed),
-      },
-      note.trim(),
-    )
+  const { target, topic, ...rest } = item
+  const draft = {
+    ...rest,
+    ...(target.trim() ? { target: target.trim() } : {}),
+    ...(topic.trim() ? { topic: topic.trim() } : {}),
+    text: item.text.trim(),
+    values: rows.map(typed),
   }
   return (
     <article
@@ -393,7 +421,7 @@ export function CandidateCard({
       )}
       {!!conflictIds.length && (
         <div className="req-notice">
-          <strong>충돌 후보</strong>
+          <strong>추출 당시 충돌 후보</strong>
           <ul>
             {conflictIds.map((id) => (
               <li key={id}>
@@ -515,6 +543,17 @@ export function CandidateCard({
           />
         </label>
       </fieldset>
+      {comparisonBase && (
+        <CandidateComparison
+          project={sourceProps.project}
+          base={comparisonBase}
+          candidate={candidate}
+          draft={draft}
+          valid={valid}
+          peers={peers}
+          current={current}
+        />
+      )}
       {decision && (
         <p data-testid="candidate-decision">
           {actions[decision.action]} · {decision.reviewer_id} ·{' '}
@@ -529,7 +568,7 @@ export function CandidateCard({
               className={'action ' + (a === 'approve' ? 'primary' : '')}
               key={a}
               disabled={busy || !valid}
-              onClick={() => review(a)}
+              onClick={() => submit(a, draft, note.trim())}
             >
               {actions[a]}
             </button>
@@ -549,6 +588,25 @@ export function CandidateCard({
             ? '수정 내용을 승인한 뒤 발행할 수 있습니다.'
             : '발행할 승인 요구에 포함'}
         </label>
+      )}
+      {!!candidate.review_history?.length && (
+        <details className="req-review-history">
+          <summary>후보 결정 이력 ({candidate.review_history.length})</summary>
+          {candidate.review_history.map((d) => (
+            <div
+              className="req-archive-item"
+              key={d.review_id}
+              data-decision-id={d.review_id}
+            >
+              <strong>
+                {actions[d.action]} · {d.reviewer_id}
+              </strong>{' '}
+              <small>{new Date(d.reviewed_at).toLocaleString('ko-KR')}</small>
+              <p>{d.note}</p>
+              <ReadRequirement {...sourceProps} item={d.requirement} />
+            </div>
+          ))}
+        </details>
       )}
     </article>
   )

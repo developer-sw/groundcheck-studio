@@ -1,6 +1,6 @@
 # 계약 생성과 합성 자료 일치 검증
 
-필드와 열거형은 `contracts/domain.schema.json`의 JSON Schema 2020-12 정의에서, HTTP 경로·헤더·본문은 `contracts/openapi.yaml`에서 읽는다. API 1.3.0의 공통 도메인 정의는 106개, HTTP 작업은 89개다. 기존 요구 추출·조회·발행 경로를 구현하고 실행 목록·검토 결정·결정 조회·요구 집합 목록을 추가했다. 요구 집합 발행은 branch ETag를 확인한다.
+필드와 열거형은 `contracts/domain.schema.json`의 JSON Schema 2020-12 정의에서, HTTP 경로·헤더·본문은 `contracts/openapi.yaml`에서 읽는다. 공통 도메인 정의는 109개, HTTP 작업은 91개다. 검토 중인 후보와 발행할 요구 집합의 충돌을 조회할 수 있다. 발행 시에는 최신 승인 결정과 branch ETag를 다시 확인한다.
 
 ## 재생성
 

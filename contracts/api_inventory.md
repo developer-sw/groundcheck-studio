@@ -35,10 +35,12 @@
 | GET | /projects/{project_id}/requirement-extractions | List extraction jobs and their source versions | — | PageExtractionJob | 200 |
 | GET | /projects/{project_id}/requirement-extractions/{extraction_run_id} | Read extraction run and candidate IDs | — | RequirementExtractionResult | 200 |
 | GET | /projects/{project_id}/requirement-candidates/{requirement_candidate_id} | Read proposed requirement and evidence | — | RequirementCandidate | 200 |
+| POST | /projects/{project_id}/requirement-candidates/{requirement_candidate_id}/conflicts | Compare a reviewed candidate with other candidates and active requirements | CheckRequirementCandidate | RequirementConflictCheck | 200 |
 | PUT | /projects/{project_id}/requirement-candidates/{requirement_candidate_id}/review | Record reviewer decision, edits and reason | ReviewRequirement | RequirementDecision | 200 |
 | GET | /projects/{project_id}/requirement-decisions/{review_id} | Read immutable decision and its reviewer | — | RequirementDecision | 200 |
 | GET | /projects/{project_id}/requirement-sets | List immutable requirement sets | — | PageRequirementSet | 200 |
 | POST | /projects/{project_id}/requirement-sets | Save reviewed requirement set version | CreateRequirementSet | RequirementSet | 201 |
+| POST | /projects/{project_id}/requirement-sets/preview | Check the approved items selected for publication | CreateRequirementSet | RequirementConflictCheck | 200 |
 | GET | /projects/{project_id}/requirement-sets/{requirement_set_version_id} | Read immutable requirement set | — | RequirementSet | 200 |
 | POST | /projects/{project_id}/rule-packs | Create rule pack after registry and authority checks | RulePack | RulePack | 201 |
 | GET | /projects/{project_id}/rule-packs/{rule_pack_version_id} | Read immutable rule pack | — | RulePack | 200 |

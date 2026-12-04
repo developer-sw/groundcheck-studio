@@ -298,6 +298,16 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
           },
           "uniqueItems": true
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "gte",
+            "gt",
+            "lte",
+            "lt",
+            "eq"
+          ]
         }
       },
       "required": [
@@ -3203,6 +3213,12 @@
               "type": "null"
             }
           ]
+        },
+        "review_history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementDecision"
+          }
         }
       },
       "required": [
@@ -5238,6 +5254,98 @@
       "required": [
         "items",
         "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CheckRequirementCandidate": {
+      "type": "object",
+      "properties": {
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        }
+      },
+      "required": [
+        "base_review_context_id",
+        "requirement"
+      ],
+      "additionalProperties": false
+    },
+    "RequirementConflictIssue": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "incompatible",
+            "version_choice",
+            "duplicate"
+          ]
+        },
+        "against": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "active_requirement"
+          ]
+        },
+        "subject_requirement_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "requirement_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "requirement_candidate_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "against",
+        "subject_requirement_id",
+        "requirement_id",
+        "requirement_candidate_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "RequirementConflictCheck": {
+      "type": "object",
+      "properties": {
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementConflictIssue"
+          }
+        }
+      },
+      "required": [
+        "issues"
       ],
       "additionalProperties": false
     }

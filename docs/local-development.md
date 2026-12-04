@@ -71,6 +71,8 @@ npm.cmd run test:requirements
 
 라이브 요청이 시간 초과·형식 오류로 종료되면 실행 기록에서 같은 방식으로 재시도하거나 같은 버전으로 수동 검수를 시작한다. 정책이 외부 전송을 막은 자료는 **수동 검수**에서 처리한다. 서버와 공급자 경계의 자동 시험은 `docker compose exec -T api python -m pytest -q services/backend/tests`로 실행한다. [공식 구조화 출력 계약](https://developers.openai.com/api/docs/guides/structured-outputs)
 
+검토자의 수정이 충돌 판정에 반영되는 과정은 `npm.cmd run test:review-conflicts`로 재현한다. 같은 구간의 상한과 하한, 초안·개정본의 선택, 기존 수목 유지 요구와 삭제 요청의 대상 변경을 별도 시연 프로젝트에서 확인한다.
+
 ## 외부 OIDC 연결
 
 공급자에 Authorization Code + PKCE를 사용하는 공개 SPA 클라이언트와 별도의 API 리소스를 등록한다. 브라우저의 콜백은 로컬 `http://127.0.0.1:5173/auth/callback`, 배포 시 `https://<Studio 호스트>/auth/callback`이다. 공급자에 정확한 콜백과 브라우저 origin을 등록한다.
