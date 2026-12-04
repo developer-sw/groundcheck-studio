@@ -29,13 +29,35 @@ def result(client, p, kind, jid):
     return response.json()
 
 
-@pytest.mark.parametrize("kind", ["checks", "quantities"])
+@pytest.mark.parametrize(
+    ("kind", "advance"),
+    [
+        ("checks", "scene"),
+        ("quantities", "scene"),
+        ("checks", "rules"),
+    ],
+)
 def test_late_old_worker_preserves_new_results_scene_and_history(
-    client, monkeypatch, kind
+    client, monkeypatch, kind, advance
 ):
     ctx, etag = branch_info(client, P)
     old = request(client, kind, ctx["review_context_id"])
-    path, body, preview = prepare(client)
+    if advance == "scene":
+        path, body, preview = prepare(client)
+    else:
+        pack = deepcopy(BUNDLE["rule_pack"])
+        pack["rule_pack_version_id"] = "revised-during-check"
+        pack["rules"][0]["parameters"][0]["value"] = 1.8
+        assert post(client, P + "/rule-packs", pack).status_code == 201
+        pins = {
+            k: v
+            for k, v in ctx.items()
+            if k.endswith("_version_id") or k == "scene_revision_id"
+        }
+        pins.update(
+            base_review_context_id=ctx["review_context_id"],
+            rule_pack_version_id=pack["rule_pack_version_id"],
+        )
     with connect() as db:
         first = worker.claim(db)
     assert first["job_id"] == old
@@ -53,12 +75,20 @@ def test_late_old_worker_preserves_new_results_scene_and_history(
         running = pool.submit(spatial_jobs.run_job, first)
         try:
             assert entered.wait(6)
-            applied = pool.submit(
-                post, client, path, body, **{"If-Match": etag}
-            ).result(timeout=5)
-            assert applied.status_code == 200, applied.text
-            cid = applied.json()["review_context_id"]
-            assert cid == preview["candidate_review_context_id"]
+            if advance == "scene":
+                applied = pool.submit(
+                    post, client, path, body, **{"If-Match": etag}
+                ).result(timeout=5)
+                assert applied.status_code == 200, applied.text
+                cid = applied.json()["review_context_id"]
+                assert cid == preview["candidate_review_context_id"]
+            else:
+                changed = pool.submit(
+                    write, client, "PUT", BRANCH + "/context", pins, etag=etag
+                ).result(timeout=5)
+                assert changed.status_code == 200, changed.text
+                assert changed.json()["head_revision_id"] == ctx["scene_revision_id"]
+                cid = changed.json()["active_review_context_id"]
             fresh = request(
                 client, kind, cid, baseline_review_context_id=ctx["review_context_id"]
             )
@@ -74,6 +104,14 @@ def test_late_old_worker_preserves_new_results_scene_and_history(
     previous = result(client, P, kind, old)
     current = result(client, P, kind, fresh)
     assert previous["freshness"] == "stale" and previous["context"] == ctx
+    if advance == "rules":
+        old_width = next(
+            f for f in previous["findings"] if f["rule_id"] == "rule_walk_width"
+        )
+        new_width = next(
+            f for f in current["findings"] if f["rule_id"] == "rule_walk_width"
+        )
+        assert (old_width["outcome"], new_width["outcome"]) == ("pass", "fail")
     assert (
         current["freshness"] == "current"
         and current["baseline_review_context_id"] == ctx["review_context_id"]
