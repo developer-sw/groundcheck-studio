@@ -36,6 +36,17 @@ npm.cmd run test:editing
 
 Chrome이 없는 환경에서는 `npx.cmd playwright install chromium`을 실행하고 `CHROME_CHANNEL`을 비운다. CI도 같은 검사 명령을 사용한다. 브라우저 실행은 실제 화면 캡처와 receipt·좌표를 `.local/acceptance/`에 기록한다.
 
+## 파일 반입 실행
+
+프로젝트에서 **자료 반입**을 열고 [자체 제작 표본](../fixtures/imports)을 선택한다. 시연 표본에는 ‘합성 시연 자료’를 표시한다. 원본 바이트를 검증한 뒤 worker가 비동기로 처리한다. 일반 개발 환경은 API·worker 모두 같은 비공개 S3 호환 저장소를 사용하며 OCR 엔진과 영어·한국어 언어 자료는 백엔드 이미지에 들어 있다.
+
+1. 원본·작업 상태·경고를 확인한다. PDF·이미지의 텍스트 후보를 선택하면 원문 영역이 강조된다. DXF·IFC에서는 handle·GlobalId로 원본 요소와 속성을 확인한다.
+2. 축척이나 정합이 필요하면 같은 원본 평면의 두 점과 대응 프로젝트 좌표를 입력한다. 추가 점으로 잔차를 확인한다. PDF는 페이지별로 보정한다. 단위가 알려진 DXF·IFC는 미터 정규화 결과를 먼저 확인할 수 있다.
+3. 레이어 매핑 또는 보정을 저장해 재처리한다. 자료 기준을 활성화하면 새 ReviewContext가 발급된다. 장면에는 후보 선택, 미리보기, 적용을 거쳐 저장한다.
+4. 현재 장면에서 반입 객체를 선택하고 원문 근거를 열면 사용한 파일 버전과 위치로 이동한다. 중복 원본은 같은 바이트와 버전을 공유하며, 개정된 바이트에는 새 버전이 부여된다.
+
+`npm.cmd run test:imports`는 전용 시연 프로젝트 생성, 다섯 파일의 실제 업로드, 확대·회전된 PDF와 OCR, 좌표 보정, 후보 적용 및 API 재시작 후 복원을 확인한다. 실행 시 프로젝트와 이력이 남는다. API·DB·S3 및 파서 검증은 `docker compose run --rm --no-deps -T api python -m pytest -q services/backend/tests`로 실행할 수 있다.
+
 ## 외부 OIDC 연결
 
 공급자에 Authorization Code + PKCE를 사용하는 공개 SPA 클라이언트와 별도의 API 리소스를 등록한다. 브라우저의 콜백은 로컬 `http://127.0.0.1:5173/auth/callback`, 배포 시 `https://<Studio 호스트>/auth/callback`이다. 공급자에 정확한 콜백과 브라우저 origin을 등록한다.

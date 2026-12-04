@@ -1,8 +1,8 @@
 import { createStudioClient, type Domain } from '@groundcheck/contracts'
 import { studioFetch } from './auth'
 
-const api = createStudioClient({ baseUrl: '/api/v1', fetch: studioFetch })
-const uniqueHeader = () => ({ 'Idempotency-Key': crypto.randomUUID() })
+export const api = createStudioClient({ baseUrl: '/api/v1', fetch: studioFetch })
+export const uniqueHeader = () => ({ 'Idempotency-Key': crypto.randomUUID() })
 export class StudioError extends Error {
   constructor(
     message: string,
@@ -11,7 +11,7 @@ export class StudioError extends Error {
     super(message)
   }
 }
-function read<T>({
+export function read<T>({
   data,
   error,
   response,

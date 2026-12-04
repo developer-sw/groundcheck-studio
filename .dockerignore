@@ -20,6 +20,7 @@
 !scripts/seed_object_store.py
 **/node_modules
 **/dist
+apps/web/public/pdf-assets
 **/.venv
 **/__pycache__
 **/.pytest_cache

@@ -122,7 +122,7 @@ def target_id(command):
     )
 
 
-def validate_entity(entity, catalog, evidence):
+def validate_entity(entity, catalog, evidence, *, reviewed_asset=False):
     if (
         entity["type_schema_version"] != "1.0"
         or entity["geometry"]["type"] not in SHAPES[entity["kind"]]
@@ -141,7 +141,9 @@ def validate_entity(entity, catalog, evidence):
                 "INVALID_CATALOG_REFERENCE",
                 "The pinned catalog does not contain a compatible item.",
             )
-    if entity["canonical_geometry_asset"] or entity["derived_mesh_asset_id"]:
+    if (
+        entity["canonical_geometry_asset"] or entity["derived_mesh_asset_id"]
+    ) and not reviewed_asset:
         raise Problem(
             422, "UNSUPPORTED_ASSET", "Geometry assets require verified project mappings."
         )
@@ -225,6 +227,17 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
     }
     known_ids = {item["requirement_id"] for item in requirements["requirements"]}
     check_evidence(change["evidence_ids"], evidence)
+    if (
+        change["origin"] == "import"
+        and db.execute(
+            """SELECT 1 FROM projects p JOIN evidence e USING(project_id)
+           JOIN source_versions s ON s.project_id=e.project_id AND s.id=e.source_version_id
+           WHERE p.project_id=%s AND p.document->>'data_policy'='synthetic_only'
+             AND s.document->>'synthetic'='false' AND e.id=ANY(%s) LIMIT 1""",
+            (project, change["evidence_ids"]),
+        ).fetchone()
+    ):
+        raise Problem(403, "SOURCE_POLICY_DENIED", "The current policy excludes this source.")
     base = change["base_scene_revision_id"]
     original = {e["entity_id"]: e for e in scene(db, project, base)["entities"]}
     entities = dict(original)
@@ -241,7 +254,22 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
             ):
                 raise Problem(409, "ENTITY_ID_CONFLICT", "Object ID already used.")
             entity = deepcopy(command["entity"])
-            validate_entity(entity, catalog, evidence)
+            reviewed_asset = False
+            if (change["origin"] == "import" or inverse) and entity["canonical_geometry_asset"]:
+                asset = entity["canonical_geometry_asset"]
+                native = read_one(db, "geometry_assets", "id", project, asset["asset_id"])
+                mesh = read_one(
+                    db, "geometry_assets", "id", project, entity["derived_mesh_asset_id"]
+                )
+                reviewed_asset = (
+                    native["sha256"] == asset["sha256"]
+                    and native["asset_type"] == "ifc_shape"
+                    and mesh["asset_type"] == "triangles"
+                    and native["evidence_id"] == mesh["evidence_id"]
+                    and native["evidence_id"] in evidence
+                    and native["frame_id"] == mesh["frame_id"] == asset["frame_version_id"]
+                )
+            validate_entity(entity, catalog, evidence, reviewed_asset=reviewed_asset)
         else:
             entity = deepcopy(entities.get(target))
             if not entity:

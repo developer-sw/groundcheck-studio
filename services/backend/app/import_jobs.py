@@ -1,0 +1,275 @@
+"""Durable import requests, cancellable attempts and final lease fencing."""
+
+import hashlib
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from psycopg.types.json import Jsonb
+
+from .source_objects import get_blob
+from .store import Problem, checked, connect, digest, read_one
+
+
+def job_view(db, p, jid):
+    row = read_one(db, "jobs", "job_id", p, jid)
+    details = db.execute(
+        "SELECT * FROM import_inputs WHERE project_id=%s AND job_id=%s", (p, jid)
+    ).fetchone()
+    done = row["status"] == "succeeded" and details is not None
+    return checked(
+        "Job",
+        {
+            "project_id": p,
+            "job_id": jid,
+            "type": row["kind"],
+            "status": row["status"],
+            "review_context_id": row["review_context_id"],
+            "attempt": max(1, row["attempt"]),
+            "progress_stage": details["stage"] if details else row["status"],
+            "result_type": "import_result" if done else None,
+            "result_id": jid if done else None,
+            "error_code": row["error_code"],
+            "source_version_id": details["source_id"] if details else None,
+            "calibration_version_id": details["request"]["calibration_version_id"]
+            if details
+            else None,
+            "mapping_profile_id": details["request"]["mapping_profile_id"] if details else None,
+        },
+    )
+
+
+def enqueue(db, p, body):
+    checked("ImportRequest", body)
+    sid = body["source_version_id"]
+    source = read_one(db, "source_versions", "id", p, sid)["document"]
+    from .source_objects import policy
+
+    if not source["synthetic"] and policy(db, p) == "synthetic_only":
+        raise Problem(403, "SOURCE_POLICY_DENIED", "This project only accepts synthetic sources.")
+    if source["kind"] not in {"dxf", "ifc", "pdf", "image"}:
+        raise Problem(422, "UNSUPPORTED_FORMAT", "Select an uploaded drawing, PDF or image.")
+    branch = read_one(db, "branches", "branch_id", p, "branch_main")
+    cid = body["calibration_version_id"]
+    mid = body["mapping_profile_id"]
+    if cid:
+        cal = read_one(db, "calibrations", "id", p, cid)["document"]
+        frame = read_one(db, "scenes", "scene_revision_id", p, branch["head_revision_id"])[
+            "frame_version_id"
+        ]
+        if (
+            cal["source_version_id"] != sid
+            or cal["frame_version_id"] != frame
+            or cal["status"] != "confirmed"
+        ):
+            raise Problem(422, "FRAME_MISMATCH", "Calibration must match this source and frame.")
+    if mid:
+        mapping = read_one(db, "mapping_profiles", "id", p, mid)["document"]
+        if mapping["source_kind"] != source["kind"] or mapping.get("source_version_id", sid) != sid:
+            raise Problem(422, "INVALID_MAPPING", "Mapping must match this source and format.")
+    fingerprint = digest({"adapter_version": 1, "input": body})
+    existing = db.execute(
+        "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)
+    ).fetchone()
+    if existing:
+        return job_view(db, p, existing["job_id"])
+    jid = str(uuid4())
+    db.execute(
+        "INSERT INTO jobs(project_id,job_id,kind,status,review_context_id) VALUES (%s,%s,'source_import','queued',%s)",
+        (p, jid, branch["active_review_context_id"]),
+    )
+    db.execute(
+        "INSERT INTO import_inputs(project_id,job_id,source_id,request,fingerprint) VALUES (%s,%s,%s,%s,%s)",
+        (p, jid, sid, Jsonb(body), fingerprint),
+    )
+    return job_view(db, p, jid)
+
+
+def transition(db, p, jid, body, action):
+    if action == "cancel":
+        checked("CancelRequest", body)
+    row = db.execute(
+        "SELECT * FROM jobs WHERE project_id=%s AND job_id=%s AND kind='source_import' FOR UPDATE",
+        (p, jid),
+    ).fetchone()
+    if not row:
+        raise Problem(404, "RESOURCE_NOT_FOUND", "Import job not found.")
+    allowed = {"cancel": {"queued", "running"}, "retry": {"cancelled", "failed"}}
+    if row["status"] not in allowed[action]:
+        raise Problem(409, "JOB_STATE_CONFLICT", "Refresh the current job state.")
+    state = "cancelled" if action == "cancel" else "queued"
+    db.execute(
+        "UPDATE jobs SET status=%s,lease_token=NULL,lease_until=NULL,error_code=NULL WHERE project_id=%s AND job_id=%s",
+        (state, p, jid),
+    )
+    if action == "cancel":
+        db.execute(
+            "UPDATE import_attempts SET state='cancelled',finished_at=clock_timestamp(),reason=%s WHERE project_id=%s AND job_id=%s AND state='running'",
+            (body["reason"][:500], p, jid),
+        )
+    db.execute(
+        "UPDATE import_inputs SET stage=%s WHERE project_id=%s AND job_id=%s", (state, p, jid)
+    )
+    return job_view(db, p, jid)
+
+
+def mark_claim(db, job):
+    args = (job["project_id"], job["job_id"])
+    db.execute(
+        "UPDATE import_attempts SET state='expired',finished_at=clock_timestamp() WHERE project_id=%s AND job_id=%s AND state='running'",
+        args,
+    )
+    db.execute(
+        "INSERT INTO import_attempts(project_id,job_id,attempt,state) VALUES (%s,%s,%s,'running')",
+        (*args, job["attempt"]),
+    )
+    db.execute("UPDATE import_inputs SET stage='reading' WHERE project_id=%s AND job_id=%s", args)
+
+
+class LeaseLost(Exception):
+    pass
+
+
+def heartbeat(job, stage):
+    p, jid = job["project_id"], job["job_id"]
+    with connect() as db:
+        renewed = db.execute(
+            """UPDATE jobs SET lease_until=clock_timestamp()+interval '60 seconds'
+             WHERE project_id=%s AND job_id=%s AND status='running' AND lease_token=%s AND lease_until>clock_timestamp()""",
+            (p, jid, job["lease_token"]),
+        ).rowcount
+        if not renewed:
+            raise LeaseLost()
+        db.execute(
+            "UPDATE import_inputs SET stage=%s WHERE project_id=%s AND job_id=%s", (stage, p, jid)
+        )
+
+
+def complete(db, job, parsed=None, error=None):
+    from .import_review import publish
+    from .worker import finish
+
+    p, jid = job["project_id"], job["job_id"]
+    if parsed is not None:
+        publish(db, job, parsed)
+        # Serialize the final policy check with owner updates after parsing and staging.
+        excluded = db.execute(
+            """SELECT p.document->>'data_policy'='synthetic_only'
+                      AND s.document->>'synthetic'='false' AS denied
+               FROM projects p JOIN import_inputs i USING(project_id)
+               JOIN source_versions s ON s.project_id=i.project_id AND s.id=i.source_id
+               WHERE p.project_id=%s AND i.job_id=%s FOR SHARE OF p""",
+            (p, jid),
+        ).fetchone()
+        if excluded["denied"]:
+            raise Problem(403, "SOURCE_POLICY_DENIED", "The project policy changed during parsing.")
+    state = "failed" if error else "succeeded"
+    if not finish(db, job, state, error):
+        raise LeaseLost()  # roll back result, evidence, candidates and attempt together
+    db.execute(
+        "UPDATE import_inputs SET stage=%s WHERE project_id=%s AND job_id=%s",
+        ("failed" if error else "review", p, jid),
+    )
+    db.execute(
+        "UPDATE import_attempts SET state=%s,reason=%s,finished_at=clock_timestamp() WHERE project_id=%s AND job_id=%s AND attempt=%s",
+        (state, error, p, jid, job["attempt"]),
+    )
+
+
+def parse_isolated(job, kind, data):
+    with TemporaryDirectory() as directory:
+        src = Path(directory) / "source"
+        out = Path(directory) / "parsed.json"
+        src.write_bytes(data)
+        # Parser children have no database or object-store credentials.
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k
+            in {
+                "PATH",
+                "SystemRoot",
+                "WINDIR",
+                "TMP",
+                "TEMP",
+                "HOME",
+                "LANG",
+                "LD_LIBRARY_PATH",
+                "PYTHONPATH",
+                "TESSDATA_PREFIX",
+            }
+        }
+        env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONIOENCODING="utf-8")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "services.backend.app.parse_file", kind, str(src), str(out)],
+            env=env,
+            start_new_session=os.name == "posix",
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        started = time.monotonic()
+        try:
+            while True:
+                try:
+                    proc.wait(timeout=2)
+                    break
+                except subprocess.TimeoutExpired:
+                    heartbeat(job, "parsing")
+                    if time.monotonic() - started > 240:
+                        raise ValueError("PARSER_TIMEOUT")
+            if not out.exists() or out.stat().st_size > 96 * 1024 * 1024:
+                raise ValueError("PARSER_RESOURCE_LIMIT")
+            result = json.loads(out.read_text("utf8"))
+            if proc.returncode or "error" in result:
+                raise ValueError(result.get("error", "PARSER_FAILED"))
+            return result
+        finally:
+            if proc.poll() is None:
+                if os.name == "posix":
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    proc.kill()
+                proc.wait()
+
+
+def run(job):
+    try:
+        p, jid = job["project_id"], job["job_id"]
+        with connect() as db:
+            inp = read_one(db, "import_inputs", "job_id", p, jid)
+            src = read_one(db, "source_versions", "id", p, inp["source_id"])["document"]
+        data = get_blob(src["storage_key"])
+        if hashlib.sha256(data).hexdigest() != src["sha256"]:
+            raise ValueError("STORAGE_INTEGRITY")
+        heartbeat(job, "parsing")
+        result = parse_isolated(job, src["kind"], data)
+        heartbeat(job, "publishing")
+        with connect() as db:
+            complete(db, job, result)
+    except LeaseLost:
+        return
+    except Exception as exc:  # noqa: BLE001 -- one parser/storage failure must not stop the worker
+        code = (
+            exc.code
+            if isinstance(exc, Problem)
+            else str(exc)
+            if isinstance(exc, ValueError)
+            else ""
+        )
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,64}", code):
+            code = "PARSER_FAILED"
+        try:
+            with connect() as db:
+                complete(db, job, error=code)
+        except LeaseLost:
+            return

@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci
-      - run: python -m pip install -r services/backend/requirements.lock
+      - run: python -m pip install -r tools/requirements.txt -c services/backend/requirements.lock
       - run: python tools/validate_contracts.py
       - run: npm run generate:contracts && git diff --exit-code -- packages/contracts/generated
       - run: npm run test:contracts
@@ -29,6 +29,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run test:editing
+      - run: npm run test:imports
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

@@ -1,0 +1,301 @@
+"""Project parser output into reviewable source evidence. Applying a scene is a separate command."""
+
+import base64
+import json
+import time
+from uuid import NAMESPACE_URL, uuid4, uuid5
+
+from psycopg.types.json import Jsonb
+
+from . import commands, editing, source_spatial
+from .source_objects import put_blob
+from .store import Problem, checked, read_one, scene
+
+
+def stable(*parts):
+    return str(uuid5(NAMESPACE_URL, json.dumps(parts, ensure_ascii=False)))
+
+
+def assets(db, p, source, frame, eid, item, m, zscale):
+    if "canonical" not in item or "mesh" not in item:
+        return None, None
+    native = base64.b64decode(item["canonical"]["content_b64"], validate=True)
+    render = json.dumps(item["mesh"], allow_nan=False, separators=(",", ":")).encode()
+    values = []
+    for tag, blob in (("ifc_shape", native), ("triangles", render)):
+        key, sha = put_blob(p, "geometry", blob)
+        aid = stable(eid, tag, sha)
+        db.execute(
+            "INSERT INTO geometry_assets VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (p, aid, source["source_version_id"], eid, frame, tag, sha, key),
+        )
+        values.append((aid, sha))
+    item["attributes"].update(native_asset_id=values[0][0], display_mesh_id=values[1][0])
+    if m is None or zscale is None:
+        return None, None  # a planar calibration cannot establish unknown IFC Z units
+    transform = [m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, zscale, 0, 0, 0, 0, 1]
+    return {
+        "asset_id": values[0][0],
+        "sha256": values[0][1],
+        "format": "ifc_shape",
+        "frame_version_id": frame,
+        "native_to_local_matrix_row_major": transform,
+        "quality": "needs_review",
+        "verified_for": ["render"],
+        "evidence_ids": [eid],
+    }, values[1][0]
+
+
+def publish(db, job, parsed):
+    from .import_jobs import heartbeat
+
+    p, jid = job["project_id"], job["job_id"]
+    req = read_one(db, "import_inputs", "job_id", p, jid)["request"]
+    source = read_one(db, "source_versions", "id", p, req["source_version_id"])["document"]
+    sid = source["source_version_id"]
+    ctx = read_one(db, "contexts", "review_context_id", p, job["review_context_id"])
+    frame = read_one(db, "scenes", "scene_revision_id", p, ctx["scene_revision_id"])[
+        "frame_version_id"
+    ]
+    factor = parsed["metres_per_unit"]
+    m = [factor, 0, 0, 0, factor, 0, 0, 0, 1] if factor else None
+    sheet = None
+    if req["calibration_version_id"]:
+        cal = read_one(db, "calibrations", "id", p, req["calibration_version_id"])["document"]
+        if cal["source_unit"] != parsed["unit"] or cal["source_axis"] != parsed["axis"]:
+            raise Problem(422, "UNIT_MISMATCH", "Calibration uses different source coordinates.")
+        m = cal["matrix_row_major"]
+        sheet = cal.get("page")
+    mapping = {}
+    if req["mapping_profile_id"]:
+        profile = read_one(db, "mapping_profiles", "id", p, req["mapping_profile_id"])["document"]
+        mapping = {v["source_path"]: v["target_field"] for v in profile["entries"]}
+    warnings = list(parsed["warnings"])
+    candidates = []
+    supported = spatial = text_count = 0
+    last_beat = time.monotonic()
+    for item in parsed["items"]:
+        if time.monotonic() - last_beat > 3:
+            heartbeat(job, "publishing")
+            last_beat = time.monotonic()
+        key = item["key"]
+        cid = stable(jid, "candidate", key)
+        eid = stable(jid, "anchor", key)
+        anchor = checked(
+            "EvidenceAnchor",
+            {
+                "evidence_id": eid,
+                "source_version_id": sid,
+                "locator_type": item["locator_type"],
+                "page": item["page"],
+                "quote": item["quote"],
+                "locator": item["locator"],
+                "verification": "candidate",
+                "synthetic": source["synthetic"],
+                "import_result_id": jid,
+                "candidate_id": cid,
+            },
+        )
+        db.execute("INSERT INTO evidence VALUES (%s,%s,%s,%s)", (p, eid, sid, Jsonb(anchor)))
+        transform = m if sheet is None or item["page"] == sheet else None
+        canon, mesh = assets(db, p, source, frame, eid, item, transform, factor)
+        feature = checked(
+            "SourceFeature",
+            {k: item[k] for k in ("key", "label", "layer", "geometry")}
+            | {"attributes": item.get("attributes", {}), "evidence_id": eid},
+        )
+        entity = None
+        issues = []
+        raw = item["geometry"]
+        if raw or item["quote"]:
+            supported += 1
+        if item["quote"]:
+            text_count += 1
+        if raw and transform:
+            kind = mapping.get(item["layer"], "reference_proxy")
+            if raw["type"] not in editing.SHAPES[kind]:
+                issues.append("MAPPING_GEOMETRY_MISMATCH")
+                warnings.append(key + ": MAPPING_GEOMETRY_MISMATCH")
+            else:
+                # IFC GUIDs identify the same logical element across file revisions. DXF
+                # handles are local to a drawing lineage and may recur in unrelated files.
+                lineage = "ifc" if source["kind"] == "ifc" else (source["kind"], source["name"])
+                entity = checked(
+                    "SceneEntity",
+                    {
+                        "entity_id": stable(p, lineage, "element", key),
+                        "kind": kind,
+                        "geometry": source_spatial.geometry(transform, raw),
+                        "type_schema_version": "1.0",
+                        "layer_id": "source_" + stable(p, sid, item["layer"]),
+                        "label": item["label"],
+                        "footprint_mode": "reference",
+                        "vertical": {
+                            "status": "unknown",
+                            "z_min_m": None,
+                            "z_max_m": None,
+                            "note": "현장 높이 기준 미확인",
+                        },
+                        "properties": [],
+                        "catalog_item_id": None,
+                        "locked": False,
+                        "evidence_ids": [eid],
+                        "canonical_geometry_asset": canon,
+                        "derived_mesh_asset_id": mesh,
+                    },
+                )
+                spatial += 1
+        elif raw:
+            issues.append("CALIBRATION_REQUIRED")
+        candidates.append(
+            checked(
+                "ImportCandidate",
+                {
+                    "candidate_id": cid,
+                    "import_result_id": jid,
+                    "kind": "entity" if entity else "source_feature",
+                    "entity": entity,
+                    "requirement_candidate": None,
+                    "feature": feature,
+                    "warnings": issues,
+                },
+            )
+        )
+    result = checked(
+        "ImportResult",
+        {
+            "import_result_id": jid,
+            "project_id": p,
+            "source_version_id": sid,
+            "status": "partial" if warnings or parsed["unsupported_count"] else "needs_review",
+            "supported_count": supported,
+            "unsupported_count": parsed["unsupported_count"],
+            "warnings": warnings,
+            "calibration_required": m is None,
+            "candidate_entity_count": spatial,
+            "candidate_requirement_count": 0,
+            "text_count": text_count,
+            "source_unit": parsed["unit"],
+            "metres_per_unit": factor,
+            "axis": parsed["axis"],
+            "calibration_version_id": req["calibration_version_id"],
+            "mapping_profile_id": req["mapping_profile_id"],
+        },
+    )
+    db.execute("INSERT INTO import_results VALUES (%s,%s,%s)", (p, jid, Jsonb(result)))
+    with db.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO import_candidates VALUES (%s,%s,%s,%s)",
+            [(p, c["candidate_id"], jid, Jsonb(c)) for c in candidates],
+        )
+
+
+def accept(db, p, jid, body):
+    checked("AcceptImport", body)
+    result = read_one(db, "import_results", "id", p, jid)["document"]
+    if body["import_result_id"] != jid or not body["selected_candidate_ids"]:
+        raise Problem(422, "INVALID_SELECTION", "Select spatial candidates from this import.")
+    branch = read_one(db, "branches", "branch_id", p, "branch_main")
+    if branch["active_review_context_id"] != body["base_review_context_id"]:
+        raise Problem(409, "CONTEXT_CONFLICT", "Reload the branch before accepting candidates.")
+    ctx = read_one(db, "contexts", "review_context_id", p, branch["active_review_context_id"])
+    manifest = read_one(db, "source_manifests", "id", p, ctx["source_manifest_version_id"])[
+        "document"
+    ]
+    if (
+        result["source_version_id"] not in manifest["source_version_ids"]
+        or (
+            result["calibration_version_id"]
+            and result["calibration_version_id"] not in manifest["calibration_version_ids"]
+        )
+        or (
+            result["mapping_profile_id"]
+            and result["mapping_profile_id"] not in manifest["mapping_profile_versions"]
+        )
+    ):
+        raise Problem(
+            409,
+            "SOURCE_MANIFEST_REQUIRED",
+            "Review and activate this source, calibration and mapping first.",
+        )
+    selected_calibration = (
+        read_one(db, "calibrations", "id", p, result["calibration_version_id"])["document"]
+        if result["calibration_version_id"]
+        else {}
+    )
+    selected_page = selected_calibration.get("page")
+    source_id = result["source_version_id"]
+    source_kind = read_one(db, "source_versions", "id", p, source_id)["document"]["kind"]
+    for cal_id in manifest["calibration_version_ids"]:
+        cal = read_one(db, "calibrations", "id", p, cal_id)["document"]
+        if (
+            cal["source_version_id"] == result["source_version_id"]
+            and cal.get("page") == selected_page
+            and cal_id != result["calibration_version_id"]
+        ):
+            raise Problem(
+                409, "SOURCE_MANIFEST_REQUIRED", "Reprocess using the active calibration."
+            )
+    for mid in manifest["mapping_profile_versions"]:
+        if mid == "synthetic_manual_v1":
+            continue
+        profile = read_one(db, "mapping_profiles", "id", p, mid)["document"]
+        if (
+            profile.get("source_version_id") == result["source_version_id"]
+            and mid != result["mapping_profile_id"]
+        ):
+            raise Problem(409, "SOURCE_MANIFEST_REQUIRED", "Reprocess using the active mapping.")
+    added = []
+    existing = {e["entity_id"] for e in scene(db, p, branch["head_revision_id"])["entities"]}
+    for cid in body["selected_candidate_ids"]:
+        entry = read_one(db, "import_candidates", "id", p, cid)
+        entity = entry["document"]["entity"]
+        if entry["result_id"] != jid or entity is None:
+            raise Problem(
+                422, "INVALID_SELECTION", "Evidence-only or foreign candidates cannot be placed."
+            )
+        if source_kind == "pdf":
+            # Old results could contain an entity for every sheet even when only one
+            # transform was measured. The original evidence is authoritative.
+            eid = (entry["document"].get("feature") or {}).get("evidence_id")
+            if not (
+                selected_calibration.get("status") == "confirmed"
+                and selected_calibration.get("source_version_id") == source_id
+                and type(selected_page) is int
+                and selected_page > 0
+                and eid in entity["evidence_ids"]
+                and db.execute(
+                    """SELECT 1 FROM evidence WHERE project_id=%s AND id=%s AND source_version_id=%s
+                       AND document->>'page'=%s AND document->>'import_result_id'=%s
+                       AND document->>'candidate_id'=%s""",
+                    (p, eid, source_id, str(selected_page), jid, cid),
+                ).fetchone()
+            ):
+                raise Problem(
+                    422,
+                    "INVALID_CALIBRATION_PAGE",
+                    "Reprocess this PDF sheet with its own confirmed calibration.",
+                )
+        if entity["entity_id"] in existing:
+            raise Problem(
+                409,
+                "SOURCE_ELEMENT_EXISTS",
+                "This source element is already placed. Review the existing object.",
+            )
+        added.append({"type": "add_entity", "entity": entity, "requirement_ids": []})
+    change = checked(
+        "ChangeSet",
+        {
+            "change_set_id": str(uuid4()),
+            "origin": "import",
+            "project_id": p,
+            "branch_id": branch["branch_id"],
+            "base_scene_revision_id": branch["head_revision_id"],
+            "base_review_context_id": ctx["review_context_id"],
+            "commands": added,
+            "evidence_ids": [v["entity"]["evidence_ids"][0] for v in added],
+            "reason": "사용자가 검수한 원본 요소 반입",
+        },
+    )
+    editing.edit(db, p, change)
+    return commands.store_change(db, p, change)
