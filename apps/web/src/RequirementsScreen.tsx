@@ -32,6 +32,8 @@ const jobStates = {
   cancelled: '취소',
 }
 const codeMessages: Record<string, string> = {
+  SOURCE_REIMPORT_REQUIRED:
+    '자료 반입에서 해당 원본의 새 반입 작업을 실행한 뒤, 갱신된 원문 위치로 다시 추출하세요.',
   SOURCE_POLICY_DENIED:
     '프로젝트와 선택 원본의 외부 AI 사용 정책을 확인하세요.',
   EXTERNAL_AI_DENIED:

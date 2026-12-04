@@ -10,6 +10,7 @@ from psycopg import Error as DatabaseError
 from psycopg.types.json import Jsonb
 
 from .access import authorize
+from .adapters import CURRENT_VERSIONS
 from .store import Problem, checked, connect, digest, read_one
 
 ROLES = ("owner", "editor", "reviewer")
@@ -45,21 +46,28 @@ def snapshot_entries(db, project, sources):
     entries = []
     for source in sources:
         sid = source["source_version_id"]
+        version = CURRENT_VERSIONS.get(source["kind"])
+        latest = db.execute(
+            """SELECT i.job_id,i.adapter_version FROM import_inputs i
+               JOIN import_attempts a USING(project_id,job_id)
+               WHERE i.project_id=%s AND i.source_id=%s AND a.state='succeeded'
+               ORDER BY (i.adapter_version=%s) DESC, a.finished_at DESC NULLS LAST, i.job_id DESC
+               LIMIT 1""",
+            (project, sid, version),
+        ).fetchone()
+        if latest and version is not None and latest["adapter_version"] != version:
+            raise Problem(
+                409, "SOURCE_REIMPORT_REQUIRED",
+                f"Reimport source {sid} with the current {source['kind'].upper()} adapter (v{version}) before extraction.",
+            )
         rows = db.execute(
             """
-            WITH latest AS (
-                SELECT i.job_id FROM import_inputs i
-                JOIN import_attempts a USING(project_id,job_id)
-                WHERE i.project_id=%s AND i.source_id=%s AND a.state='succeeded'
-                ORDER BY a.finished_at DESC, i.job_id DESC LIMIT 1
-            )
             SELECT e.document FROM evidence e WHERE e.project_id=%s AND e.source_version_id=%s
                 AND nullif(trim(e.document->>'quote'),'') IS NOT NULL
-                AND (e.document->>'import_result_id'=(SELECT job_id FROM latest)
-                  OR (NOT EXISTS(SELECT 1 FROM latest) AND e.document->>'import_result_id' IS NULL))
+                AND (e.document->>'import_result_id') IS NOT DISTINCT FROM %s
             ORDER BY (e.document->>'page')::integer NULLS LAST, e.document->>'locator',e.id
             """,
-            (project, sid, project, sid),
+            (project, sid, latest["job_id"] if latest else None),
         )
         for row in rows:
             anchor = row["document"]

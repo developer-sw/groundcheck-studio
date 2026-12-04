@@ -7,6 +7,7 @@ import pytest
 
 from services.backend.app import requirements_extractions as extraction
 from services.backend.app import worker
+from services.backend.app.adapters import CURRENT_VERSIONS
 from services.backend.app.store import ROOT, connect
 from services.backend.tests.test_import_flow import (
     branch_info,
@@ -138,6 +139,7 @@ def test_replay_provenance_manual_history_and_scope(client):
     assert ("30", "주 출입구에서 놀이터까지 보행로 폭은 같은 구간 1.8m 이상") in seen
     assert ("31", "기존 수목 8개 유지") in seen and ("32", "관로 깊이 미상") in seen
     assert branch_info(client, project) == before
+
     for path in (
         "/requirement-extractions/" + jid,
         "/jobs/" + jid,
@@ -175,6 +177,60 @@ def test_replay_provenance_manual_history_and_scope(client):
         ]
     ] == [jid]
     assert client.get(base + "/" + jid).json() == output
+    assert branch_info(client, project) == before
+
+
+def test_extraction_uses_current_dxf_coordinates_after_late_legacy_retry(client, monkeypatch):
+    project = new_project(client)
+    name = "text-alignment-m.dxf"
+    data = (ROOT / "fixtures/imports/dxf" / name).read_bytes()
+    source = upload(client, project, name, "image/vnd.dxf", "dxf", data)
+    sid = source["source_version_id"]
+    request = request_for(client, project, [source], "manual")
+    before = branch_info(client, project)
+
+    def extract():
+        queued = queue(client, project, request)
+        assert queued.status_code == 202, queued.text
+        assert worker.run_one()
+        return queued.json()["job_id"]
+
+    def trace(jid):
+        saved = client.get(project + "/requirement-extractions/" + jid).json()
+        for cid in saved["requirement_candidate_ids"]:
+            candidate = client.get(project + "/requirement-candidates/" + cid).json()
+            if candidate["requirement"]["text"] == "보행 폭 2m":
+                evidence = client.get(project + "/evidence/" + candidate["evidence_ids"][0]).json()
+                result_id = evidence["import_result_id"]
+                items = client.get(project + "/imports/" + result_id + "/candidates").json()["items"]
+                feature = next(c["feature"] for c in items if c["candidate_id"] == evidence["candidate_id"])
+                return result_id, feature["attributes"]["source_anchor"]
+        pytest.fail("Expected the located Korean width note")
+
+    with monkeypatch.context() as old_api:
+        old_api.setitem(CURRENT_VERSIONS, "dxf", 1)
+        original = start(client, project, sid)
+        result(client, project, original)
+        historic_run = extract()
+        assert trace(historic_run) == (original, [0, 0])
+        # A pending v1 job with different mapping retains its version on retry.
+        mid = str(uuid4())
+        profile = {"source_kind": "dxf", "mapping_profile_id": mid, "version": "1", "entries": []}
+        assert write(client, "POST", project + "/mapping-profiles", profile).status_code == 201
+        late = start(client, project, sid, mid=mid)
+        job_url = project + "/jobs/" + late
+        assert write(client, "POST", job_url + "/cancel", {"reason": "defer"}).status_code == 200
+
+    rejected = queue(client, project, request)
+    assert (rejected.status_code, rejected.json()["code"]) == (409, "SOURCE_REIMPORT_REQUIRED")
+    assert sid in rejected.json()["message"]
+    current = start(client, project, sid)
+    result(client, project, current)
+    assert write(client, "POST", job_url + "/retry", None).status_code == 200
+    late_result, _ = result(client, project, late)
+    assert late_result["adapter_version"] == 1
+    assert trace(extract()) == (current, [53, 27])
+    assert trace(historic_run) == (original, [0, 0])
     assert branch_info(client, project) == before
 
 

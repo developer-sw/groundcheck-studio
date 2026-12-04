@@ -17,6 +17,8 @@ Windows Chrome 158에서 합성 시연 프로젝트를 만들었다. 기초 장�
 
 한 통합 시험에서는 실제 worker에 전송이 허용된 합성 DXF를 맡기고 HTTP 경계에서 첫 응답의 시간 초과, 재시도의 잘못된 JSON을 순서대로 만들었다. 첫 두 작업의 오류는 각각 `AI_TIMEOUT`, `AI_INVALID_OUTPUT`이었고 후보가 0개였다. 세 번째 수동 작업은 전송 없이 원문 후보 3개를 만들었다. 세 작업 ID가 각각 남았으며 기존 요구 집합과 장면은 모두 동일했다.
 
+과거 DXF 파서 v1 작업을 v2 작업보다 늦게 재시도해 완료했다. 새 추출이 v2의 ‘보행 폭 2m’ 정렬점 (53,27)m를 열고, 기존 추출 이력은 당시 위치 (0,0)m를 여는 것을 확인했다. v1 결과만 있는 원본은 새 추출 전에 재반입할 버전 ID를 안내했다.
+
 ## PR #3 보완 · DXF 주석과 기존 객체 재보정
 
 보완 head `1b4ca6d`에서 기존 및 신규 CI가 5분 6초에 통과했다. 병합 커밋은 `007f62d8b9fe299508cf2ee8cb9ac6d6b7d4aacd`다. [PR #3](https://github.com/developer-sw/groundcheck-studio/pull/3) · [CI와 브라우저 결과](https://github.com/developer-sw/groundcheck-studio/actions/runs/47303318972)
