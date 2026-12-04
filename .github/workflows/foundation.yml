@@ -37,6 +37,8 @@ jobs:
       - run: npm run test:proposal-semantics
       - run: npm run test:spatial
       - run: node scripts/test-soil-evidence.mjs
+      - run: npm run test:environment
+      - run: npm run test:specialist
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

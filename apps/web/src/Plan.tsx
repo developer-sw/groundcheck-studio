@@ -15,6 +15,7 @@ import {
   PlanHighlight,
   type Highlight,
 } from './FindingHighlight'
+import { PlanEnvironment } from './EnvironmentOverlay'
 import {
   kinds,
   numberProperty,
@@ -286,6 +287,10 @@ export function Plan({
         data-testid="plan"
         data-scene-revision-id={revisionId}
         data-finding-id={focus?.finding_id}
+        data-feature-id={focus?.feature_id}
+        data-overlay-count={
+          focus?.feature_id ? focus.overlays?.length : undefined
+        }
         data-scale={scale}
         data-origin-x={ox}
         data-origin-y={oy}
@@ -360,8 +365,12 @@ export function Plan({
                   <PlanShape entity={ghost} active scale={scale} />
                 </Group>
               )}
-              {focus?.geometry && (
-                <PlanHighlight geometry={focus.geometry} scale={scale} />
+              {focus?.feature_id ? (
+                <PlanEnvironment focus={focus} scale={scale} />
+              ) : (
+                focus?.geometry && (
+                  <PlanHighlight geometry={focus.geometry} scale={scale} />
+                )
               )}
             </Group>
           </Layer>

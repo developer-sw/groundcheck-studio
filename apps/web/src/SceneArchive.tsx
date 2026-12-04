@@ -7,6 +7,8 @@ import { Entities, Inspector } from './Objects'
 import { Plan } from './Plan'
 import { Model } from './ModelView'
 import { check } from './analysisApi'
+import { physicalRun } from './environmentApi'
+import { environmentHighlight, OverlayLegend } from './EnvironmentOverlay'
 
 export function sceneURL(
   project: string,
@@ -53,8 +55,21 @@ export function SceneArchive({
     enabled: !!runId && !!findingId,
     retry: false,
   })
-  const focus =
-    run.data?.context?.scene_revision_id === revision
+  const analysisId = params.get('analysisRun'),
+    featureId = params.get('feature')
+  const analysis = useQuery({
+    queryKey: ['archived-environment', project, analysisId],
+    queryFn: () => physicalRun(project, analysisId!),
+    enabled: !!analysisId && !!featureId,
+    retry: false,
+  })
+  const feature =
+    analysis.data?.context?.scene_revision_id === revision
+      ? analysis.data.features?.find((f) => f.feature_id === featureId)
+      : undefined
+  const focus = feature
+    ? environmentHighlight(feature)
+    : run.data?.context?.scene_revision_id === revision
       ? run.data.findings.find((f) => f.finding_id === findingId)
       : undefined
   useEffect(() => {
@@ -79,9 +94,11 @@ export function SceneArchive({
         <p>{revision} · 읽기 전용</p>
         {query.error && <p role="alert">{query.error.message}</p>}
         {run.error && <p role="alert">{run.error.message}</p>}
-        {focus && <p>검사 위치 · {focus.message}</p>}
+        {analysis.error && <p role="alert">{analysis.error.message}</p>}
+        {focus && 'message' in focus && <p>검사 위치 · {focus.message}</p>}
         {scene && (
           <>
+            {feature && focus && <OverlayLegend focus={focus} />}
             <div className="views split archive-views">
               <Plan
                 focus={focus}

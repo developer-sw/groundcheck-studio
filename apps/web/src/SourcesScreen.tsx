@@ -11,6 +11,7 @@ import { DrawingSource } from './DrawingSource'
 import { DocumentSource } from './DocumentSource'
 import { kinds, type XY } from './model'
 import './sources.css'
+import { SpecialistDocument } from './SpecialistDocument'
 
 export function sourcesURL(
   project: string,
@@ -234,6 +235,12 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                           : undefined,
                       )
                       await library.refetch()
+                      if (saved.kind === 'specialist_result') {
+                        location.assign(
+                          sourcesURL(projectId, saved.source_version_id),
+                        )
+                        return
+                      }
                       const j = await sourceApi.startImport(
                         projectId,
                         saved.source_version_id,
@@ -255,7 +262,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                   <input
                     aria-label="원본 파일"
                     type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,.dxf,.ifc"
+                    accept=".pdf,.png,.jpg,.jpeg,.dxf,.ifc,.json"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                   />
                 </label>
@@ -524,6 +531,39 @@ function ScenePropertyExcerpt({
     </section>
   )
 }
+
+function JsonRecord({
+  bytes,
+  pointer,
+}: {
+  bytes: Uint8Array
+  pointer: string
+}) {
+  const record = useMemo(() => {
+    try {
+      let at: unknown = JSON.parse(
+        new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+      )
+      for (const token of pointer.slice(1).split('/')) {
+        const key = token.replace(/~1/g, '/').replace(/~0/g, '~')
+        if (at === null || typeof at !== 'object' || !Object.hasOwn(at, key))
+          return undefined
+        at = (at as Record<string, unknown>)[key]
+      }
+      return typeof at === 'string' ? at : JSON.stringify(at, null, 2)
+    } catch {
+      return undefined
+    }
+  }, [bytes, pointer])
+  return record === undefined ? (
+    <p role="alert">지정된 근거 경로가 원본 JSON에 없습니다.</p>
+  ) : (
+    <section data-testid="source-json-record" data-record={pointer}>
+      <h4>원본 레코드</h4>
+      <pre>{record}</pre>
+    </section>
+  )
+}
 function Review({
   source,
   result,
@@ -581,10 +621,20 @@ function Review({
     source.kind === 'text' &&
     /\.json$/i.test(source.name) &&
     !!evidenceId
+  const jsonPointer =
+    source.kind === 'text' &&
+    /\.json$/i.test(source.name) &&
+    anchor.data?.locator.startsWith('/')
+      ? anchor.data.locator
+      : undefined
   const bytes = useQuery({
     queryKey: ['source-bytes', pid, source.source_version_id],
     queryFn: () => sourceApi.original(pid, source.source_version_id),
-    enabled: isDocument || showSceneProperty,
+    enabled:
+      isDocument ||
+      showSceneProperty ||
+      !!jsonPointer ||
+      source.kind === 'specialist_result',
     retry: false,
     staleTime: Infinity,
   })
@@ -723,6 +773,12 @@ function Review({
           kind={source.kind}
         />
       )}
+      {source.kind === 'specialist_result' && bytes.data && (
+        <SpecialistDocument
+          bytes={bytes.data}
+          pointer={anchor.data?.locator ?? linkParams.get('record')}
+        />
+      )}
       {anchor.data && (
         <section className="source-card" data-testid="evidence-anchor">
           <h3>선택한 원문 근거</h3>
@@ -731,6 +787,9 @@ function Review({
             {anchor.data.locator}
           </p>
           {anchor.data.quote && <blockquote>{anchor.data.quote}</blockquote>}
+          {jsonPointer && bytes.data && (
+            <JsonRecord bytes={bytes.data} pointer={jsonPointer} />
+          )}
           {showSceneProperty && bytes.data && (
             <ScenePropertyExcerpt
               bytes={bytes.data}

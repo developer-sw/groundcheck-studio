@@ -6,7 +6,12 @@ import { vertices, type Entity, type XY } from './model'
 export type Highlight = Pick<
   Domain['Finding'],
   'finding_id' | 'geometry' | 'entity_ids' | 'evaluator_key'
->
+> & {
+  feature_id?: string
+  label?: string
+  observed_at?: string | null
+  overlays?: Domain['SceneGeometry'][]
+}
 function contours(shape: Domain['SceneGeometry']): XY[][] {
   return shape.type === 'polygon'
     ? shape.rings
@@ -68,13 +73,21 @@ export function highlightedBounds(
   entities: Entity[],
 ) {
   if (!focus) return null
-  const points = focus.geometry
-    ? contours(focus.geometry).flat()
+  const shapes = [
+    ...(focus.geometry ? [focus.geometry] : []),
+    ...(focus.overlays ?? []),
+  ]
+  const points = shapes.length
+    ? shapes.flatMap((shape) => contours(shape).flat())
     : entities
         .filter((e) => focus.entity_ids.includes(e.entity_id))
         .flatMap(vertices)
   if (!points.length) return null
-  if (focus.geometry?.type === 'point' && focus.entity_ids.length > 1) {
+  if (
+    !focus.feature_id &&
+    focus.geometry?.type === 'point' &&
+    focus.entity_ids.length > 1
+  ) {
     for (const e of entities)
       if (focus.entity_ids.includes(e.entity_id))
         points.push(
@@ -101,11 +114,12 @@ export function highlightedBounds(
 export function PlanHighlight({
   geometry,
   scale,
+  ink = '#df5819',
 }: {
   geometry: Domain['SceneGeometry']
   scale: number
+  ink?: string
 }) {
-  const ink = '#df5819'
   if (geometry.type === 'point')
     return (
       <Circle
@@ -137,8 +151,10 @@ export function PlanHighlight({
 }
 export function ModelHighlight({
   geometry,
+  ink = '#ff831d',
 }: {
   geometry: Domain['SceneGeometry']
+  ink?: string
 }) {
   const lines = useMemo(() => {
     const coords: number[] = []
@@ -165,11 +181,7 @@ export function ModelHighlight({
         raycast={() => {}}
       >
         <ringGeometry args={[0.5, 0.65, 32]} />
-        <meshBasicMaterial
-          color="#ff831d"
-          depthTest={false}
-          depthWrite={false}
-        />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
       </mesh>
     )
   return (
@@ -177,7 +189,7 @@ export function ModelHighlight({
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[lines, 3]} />
       </bufferGeometry>
-      <lineBasicMaterial color="#ff831d" depthTest={false} depthWrite={false} />
+      <lineBasicMaterial color={ink} depthTest={false} depthWrite={false} />
     </lineSegments>
   )
 }

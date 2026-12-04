@@ -1,0 +1,646 @@
+{
+  "revision": "1",
+  "synthetic": true,
+  "notes": {
+    "walk": "합성 보행 기준. 중심선 (0,0)~(10,0), 설계 폭과 유효 폭 목표 1.8m. 통행면 y=-0.9~0.9m. 시설 footprint x=4~6m, y=0.5~0.9m. 시작점과 끝점 사이 보행을 검토한다.",
+    "soil": "합성 식재 조사. 식재대 확인 토심 1.0m, 시험목 근분 0.8m. 인공지반 슬래브 위 허용 식재 깊이 0.9m. 구조 하중 자료는 없다.",
+    "solar": "합성 일조 조건. 평탄한 수광면·수직 기둥 5m·원형 설계 수관 반경 1.5m와 수고 4m. 고도 45°, 방위각 180° 비교. 북쪽은 로컬 +Y, 위도 37.5°, 경도 127°, Asia/Seoul.",
+    "terrain": "합성 지형 측량. 기준면 TEST-Z. A=(0,10,10.2), B=(10,10,10.0), C=(10,16,10.0)m. 집수구 (10,12)m, 포착 거리 0.05m. 강우·통수능 자료 없음."
+  },
+  "entities": [
+    {
+      "entity_id": "receiver",
+      "label": "수평 수광면",
+      "kind": "site_boundary",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_solar",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              -4,
+              -5
+            ],
+            [
+              20,
+              -5
+            ],
+            [
+              20,
+              19
+            ],
+            [
+              -4,
+              19
+            ],
+            [
+              -4,
+              -5
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_solar"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "pole",
+      "label": "수직 시험 기둥",
+      "kind": "facility",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_solar",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          3,
+          3
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [
+        {
+          "key": "height_m",
+          "unit": "m",
+          "value": 5,
+          "state": "known",
+          "evidence_ids": [
+            "ev_phys_solar"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_solar"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_sample",
+      "label": "시험목",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_soil",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          5,
+          6
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [
+        {
+          "key": "rootball_depth_m",
+          "unit": "m",
+          "value": 0.8,
+          "state": "known",
+          "evidence_ids": [
+            "ev_phys_soil"
+          ]
+        },
+        {
+          "key": "height_m",
+          "unit": "m",
+          "value": 4,
+          "state": "known",
+          "evidence_ids": [
+            "ev_phys_solar"
+          ]
+        },
+        {
+          "key": "canopy_radius_m",
+          "unit": "m",
+          "value": 1.5,
+          "state": "known",
+          "evidence_ids": [
+            "ev_phys_solar"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_soil"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "soil_bed",
+      "label": "인공지반 식재대",
+      "kind": "zone",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_soil",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              3,
+              5
+            ],
+            [
+              8,
+              5
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              3,
+              9
+            ],
+            [
+              3,
+              5
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [
+        {
+          "key": "soil_depth_m",
+          "unit": "m",
+          "value": 1,
+          "state": "known",
+          "evidence_ids": [
+            "ev_phys_soil"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_soil"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "path_walk",
+      "label": "주 출입구~놀이터 보행로",
+      "kind": "path",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_walk",
+      "geometry": {
+        "type": "polyline",
+        "coordinates": [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [
+        {
+          "key": "width_m",
+          "unit": "m",
+          "value": 1.8,
+          "state": "known",
+          "evidence_ids": [
+            "ev_phys_walk"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_walk"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "surface_walk",
+      "label": "확인한 통행면",
+      "kind": "zone",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_walk",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              0,
+              -0.9
+            ],
+            [
+              10,
+              -0.9
+            ],
+            [
+              10,
+              0.9
+            ],
+            [
+              0,
+              0.9
+            ],
+            [
+              0,
+              -0.9
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_walk"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "obstacle_edge",
+      "label": "가장자리 고정 시설",
+      "kind": "facility",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_walk",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              4,
+              0.5
+            ],
+            [
+              6,
+              0.5
+            ],
+            [
+              6,
+              0.9
+            ],
+            [
+              4,
+              0.9
+            ],
+            [
+              4,
+              0.5
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_walk"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "enter",
+      "label": "주 출입구 연결점",
+      "kind": "reference_proxy",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_walk",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          0,
+          0
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_walk"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "exit",
+      "label": "놀이터 연결점",
+      "kind": "reference_proxy",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_walk",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          10,
+          0
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_walk"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "grade",
+      "label": "삼각 측량 지형",
+      "kind": "terrain",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_terrain",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              0,
+              10
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              10,
+              16
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "현장 표고 미제공"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_terrain"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "level_a",
+      "label": "측점 A",
+      "kind": "reference_proxy",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_terrain",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          0,
+          10
+        ]
+      },
+      "vertical": {
+        "z_min_m": 10.2,
+        "z_max_m": 10.2,
+        "status": "known",
+        "note": "TEST-Z 합성 측점"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_terrain"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "level_b",
+      "label": "측점 B",
+      "kind": "reference_proxy",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_terrain",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          10,
+          10
+        ]
+      },
+      "vertical": {
+        "z_min_m": 10,
+        "z_max_m": 10,
+        "status": "known",
+        "note": "TEST-Z 합성 측점"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_terrain"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "level_c",
+      "label": "측점 C",
+      "kind": "reference_proxy",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_terrain",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          10,
+          16
+        ]
+      },
+      "vertical": {
+        "z_min_m": 10,
+        "z_max_m": 10,
+        "status": "known",
+        "note": "TEST-Z 합성 측점"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_terrain"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "inlet",
+      "label": "합성 집수구",
+      "kind": "drain",
+      "type_schema_version": "1.0",
+      "layer_id": "physical_terrain",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          10,
+          12
+        ]
+      },
+      "vertical": {
+        "z_min_m": 10,
+        "z_max_m": 10,
+        "status": "known",
+        "note": "TEST-Z 합성 측점"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_phys_terrain"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    }
+  ],
+  "profile": {
+    "timezone": "Asia/Seoul",
+    "enabled_analyzers": [
+      "soil_depth",
+      "walkability",
+      "shadow_screening",
+      "drainage_screening"
+    ],
+    "assumptions": [
+      "입력값은 모두 재현용 합성 설계·측량 자료이다."
+    ],
+    "parameters": [],
+    "slab_limits": [
+      {
+        "zone_entity_id": "soil_bed",
+        "max_soil_depth_m": 0.9,
+        "evidence_ids": [
+          "ev_phys_soil"
+        ]
+      }
+    ],
+    "walk_routes": [
+      {
+        "path_entity_id": "path_walk",
+        "surface_entity_ids": [
+          "surface_walk"
+        ],
+        "obstacle_entity_ids": [
+          "obstacle_edge"
+        ],
+        "start_entity_id": "enter",
+        "end_entity_id": "exit",
+        "minimum_width_m": 1.8,
+        "evidence_ids": [
+          "ev_phys_walk"
+        ]
+      }
+    ],
+    "solar": {
+      "receiver_entity_id": "receiver",
+      "horizontal_receiver": true,
+      "caster_ids": [
+        "pole",
+        "tree_sample"
+      ],
+      "latitude_deg": 37.5,
+      "longitude_deg": 127,
+      "north_rotation_deg": 0,
+      "fixed_altitude_deg": 45,
+      "fixed_azimuth_deg": 180,
+      "times": [
+        "2026-06-21T09:00:00+09:00",
+        "2026-06-21T12:00:00+09:00"
+      ],
+      "evidence_ids": [
+        "ev_phys_solar"
+      ]
+    },
+    "drainage": {
+      "vertical_datum": "TEST-Z",
+      "facets": [
+        {
+          "terrain_entity_id": "grade",
+          "sample_ids": [
+            "level_a",
+            "level_b",
+            "level_c"
+          ],
+          "evidence_ids": [
+            "ev_phys_terrain"
+          ]
+        }
+      ],
+      "drain_entity_ids": [
+        "inlet"
+      ],
+      "capture_tolerance_m": 0.05,
+      "evidence_ids": [
+        "ev_phys_terrain"
+      ]
+    }
+  }
+}

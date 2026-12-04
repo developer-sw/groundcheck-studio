@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.5.1
+  version: 1.6.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -5191,6 +5191,104 @@ paths:
         required: true
         schema: *id001
   /projects/{project_id}/analyses:
+    get:
+      operationId: list_analyses
+      tags:
+      - analysis
+      summary: List analyses and their immutable inputs for a branch
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageAnalysisRun'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: cursor
+        schema:
+          type: string
+          minLength: 1
+      - name: branch_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: branch_main
     post:
       operationId: create_analysis
       tags:
@@ -8616,15 +8714,6 @@ components:
     SourceVersion:
       type: object
       properties:
-        size_bytes:
-          type: integer
-          minimum: 0
-        data_policy:
-          type: string
-          enum:
-          - synthetic_only
-          - external_ai_allowed
-          - external_ai_disabled
         source_version_id:
           type: string
           minLength: 1
@@ -8654,6 +8743,7 @@ components:
           - catalog
           - text
           - workshop_note
+          - specialist_result
         synthetic:
           type: boolean
         storage_key:
@@ -8669,6 +8759,15 @@ components:
         revision_label:
           type: string
           minLength: 1
+        size_bytes:
+          type: integer
+          minimum: 0
+        data_policy:
+          type: string
+          enum:
+          - synthetic_only
+          - external_ai_allowed
+          - external_ai_disabled
       required:
       - source_version_id
       - project_id
@@ -9327,6 +9426,27 @@ components:
           items:
             type: string
             minLength: 1
+        solar:
+          $ref: '#/components/schemas/SolarInputs'
+        drainage:
+          $ref: '#/components/schemas/DrainageInputs'
+        slab_limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlabLimit'
+        walk_routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalkRoute'
+        specialist_source_version_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
       required:
       - analysis_profile_version_id
       - project_id
@@ -9729,6 +9849,18 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           uniqueItems: true
+        context:
+          $ref: '#/components/schemas/ReviewContext'
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisFeature'
+        freshness:
+          type: string
+          enum:
+          - current
+          - candidate
+          - stale
       required:
       - analysis_run_id
       - review_context_id
@@ -11505,6 +11637,7 @@ components:
           - catalog
           - text
           - workshop_note
+          - specialist_result
         synthetic:
           type: boolean
         allow_external_ai:
@@ -11841,6 +11974,11 @@ components:
           maxLength: 120
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
         analyzer_key:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
           type: string
           minLength: 1
           maxLength: 120
@@ -12953,4 +13091,447 @@ components:
       - path_area_method
       - excluded_entity_ids
       - exclusion_reason
+      additionalProperties: false
+    SolarInputs:
+      type: object
+      properties:
+        receiver_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        horizontal_receiver:
+          type: boolean
+        caster_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+        latitude_deg:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude_deg:
+          type: number
+          minimum: -180
+          maximum: 180
+        north_rotation_deg:
+          type: number
+          minimum: -360
+          maximum: 360
+        fixed_altitude_deg:
+          type: number
+          minimum: -90
+          maximum: 90
+        fixed_azimuth_deg:
+          type: number
+          minimum: 0
+          maximum: 360
+        times:
+          type: array
+          items:
+            type: string
+            format: date-time
+          uniqueItems: true
+          maxItems: 48
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+      required:
+      - evidence_ids
+      additionalProperties: false
+    TerrainFacet:
+      type: object
+      properties:
+        terrain_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        sample_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 3
+          minItems: 3
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+      required:
+      - terrain_entity_id
+      - sample_ids
+      - evidence_ids
+      additionalProperties: false
+    DrainageInputs:
+      type: object
+      properties:
+        vertical_datum:
+          type: string
+          minLength: 1
+        facets:
+          type: array
+          items:
+            $ref: '#/components/schemas/TerrainFacet'
+          maxItems: 512
+        drain_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+        capture_tolerance_m:
+          type: number
+          minimum: 0
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+      required:
+      - facets
+      - drain_entity_ids
+      - capture_tolerance_m
+      - evidence_ids
+      additionalProperties: false
+    SlabLimit:
+      type: object
+      properties:
+        zone_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        max_soil_depth_m:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+      required:
+      - zone_entity_id
+      - max_soil_depth_m
+      - evidence_ids
+      additionalProperties: false
+    WalkRoute:
+      type: object
+      properties:
+        path_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        surface_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+        obstacle_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+        start_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        end_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        minimum_width_m:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+      required:
+      - path_entity_id
+      - surface_entity_ids
+      - obstacle_entity_ids
+      - start_entity_id
+      - end_entity_id
+      - minimum_width_m
+      - evidence_ids
+      additionalProperties: false
+    ExternalProvenance:
+      type: object
+      properties:
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        source_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        locator:
+          type: string
+          minLength: 1
+        provider:
+          type: string
+          minLength: 1
+        method:
+          type: string
+          minLength: 1
+        reported_at:
+          type: string
+          format: date-time
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        frame_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        scope_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - source_version_id
+      - source_sha256
+      - locator
+      - provider
+      - method
+      - reported_at
+      - scene_revision_id
+      - frame_version_id
+      - scope_entity_id
+      additionalProperties: false
+    SpecialistRecord:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        scope_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        metric_key:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        label:
+          type: string
+          minLength: 1
+        value:
+          type: number
+          minimum: 0
+        unit:
+          type: string
+          minLength: 1
+        observed_at:
+          type: string
+          format: date-time
+      required:
+      - entity_id
+      - scope_entity_id
+      - metric_key
+      - label
+      - value
+      - unit
+      - observed_at
+      additionalProperties: false
+    SpecialistReport:
+      type: object
+      properties:
+        schema_version:
+          const: groundcheck.specialist.v1
+        analyzer_key:
+          type: string
+          enum:
+          - soil_depth
+          - walkability
+          - shadow_screening
+          - drainage_screening
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        frame_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        provider:
+          type: string
+          minLength: 1
+        method:
+          type: string
+          minLength: 1
+        reported_at:
+          type: string
+          format: date-time
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpecialistRecord'
+          minItems: 1
+          maxItems: 512
+      required:
+      - schema_version
+      - analyzer_key
+      - scene_revision_id
+      - frame_version_id
+      - provider
+      - method
+      - reported_at
+      - features
+      additionalProperties: false
+    AnalysisFeature:
+      type: object
+      properties:
+        feature_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        label:
+          type: string
+          minLength: 1
+        metric:
+          $ref: '#/components/schemas/Metric'
+        outcome:
+          type: string
+          enum:
+          - computed
+          - pass
+          - fail
+          - unknown
+          - not_applicable
+        geometry:
+          anyOf:
+          - $ref: '#/components/schemas/SceneGeometry'
+          - type: 'null'
+        overlays:
+          type: array
+          items:
+            $ref: '#/components/schemas/SceneGeometry'
+        entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 512
+        assumptions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        threshold_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        observed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        external_provenance:
+          $ref: '#/components/schemas/ExternalProvenance'
+      required:
+      - feature_id
+      - label
+      - metric
+      - outcome
+      - geometry
+      - overlays
+      - entity_ids
+      - evidence_ids
+      - assumptions
+      - threshold_value
+      - observed_at
+      additionalProperties: false
+    PageAnalysisRun:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisRun'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
       additionalProperties: false

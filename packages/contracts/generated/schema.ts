@@ -914,7 +914,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List analyses and their immutable inputs for a branch */
+        get: operations["list_analyses"];
         put?: never;
         /** Run registered analysis against context */
         post: operations["create_analysis"];
@@ -1517,21 +1518,21 @@ export interface components {
             synthetic: boolean;
         };
         SourceVersion: {
-            size_bytes?: number;
-            /** @enum {string} */
-            data_policy?: "synthetic_only" | "external_ai_allowed" | "external_ai_disabled";
             source_version_id: string;
             project_id: string;
             name: string;
             mime_type: string;
             sha256: string;
             /** @enum {string} */
-            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note";
+            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result";
             synthetic: boolean;
             storage_key: string;
             /** @enum {string} */
             status: "uploaded" | "processed" | "partial" | "failed";
             revision_label: string;
+            size_bytes?: number;
+            /** @enum {string} */
+            data_policy?: "synthetic_only" | "external_ai_allowed" | "external_ai_disabled";
         };
         Calibration: {
             page?: number | null;
@@ -1669,6 +1670,11 @@ export interface components {
             enabled_analyzers: string[];
             parameters: components["schemas"]["TypedValue"][];
             assumptions: string[];
+            solar?: components["schemas"]["SolarInputs"];
+            drainage?: components["schemas"]["DrainageInputs"];
+            slab_limits?: components["schemas"]["SlabLimit"][];
+            walk_routes?: components["schemas"]["WalkRoute"][];
+            specialist_source_version_ids?: string[];
         };
         ReviewContext: {
             review_context_id: string;
@@ -1759,6 +1765,10 @@ export interface components {
             fingerprint: components["schemas"]["RunFingerprint"];
             metrics: components["schemas"]["Metric"][];
             artifact_ids: string[];
+            context?: components["schemas"]["ReviewContext"];
+            features?: components["schemas"]["AnalysisFeature"][];
+            /** @enum {string} */
+            freshness?: "current" | "candidate" | "stale";
         };
         AddEntity: {
             /** @constant */
@@ -2142,7 +2152,7 @@ export interface components {
             size_bytes: number;
             sha256: string;
             /** @enum {string} */
-            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note";
+            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result";
             synthetic: boolean;
             allow_external_ai?: boolean;
         };
@@ -2217,6 +2227,7 @@ export interface components {
         CreateAnalysis: {
             review_context_id: string;
             analyzer_key: string;
+            branch_id?: string;
         };
         CreateComparison: {
             left_context_id: string;
@@ -2485,6 +2496,98 @@ export interface components {
             path_area_method: "design_width" | "polygon_only";
             excluded_entity_ids: string[];
             exclusion_reason: string | null;
+        };
+        SolarInputs: {
+            receiver_entity_id?: string;
+            horizontal_receiver?: boolean;
+            caster_ids?: string[];
+            latitude_deg?: number;
+            longitude_deg?: number;
+            north_rotation_deg?: number;
+            fixed_altitude_deg?: number;
+            fixed_azimuth_deg?: number;
+            times?: string[];
+            evidence_ids: string[];
+        };
+        TerrainFacet: {
+            terrain_entity_id: string;
+            sample_ids: string[];
+            evidence_ids: string[];
+        };
+        DrainageInputs: {
+            vertical_datum?: string;
+            facets: components["schemas"]["TerrainFacet"][];
+            drain_entity_ids: string[];
+            capture_tolerance_m: number;
+            evidence_ids: string[];
+        };
+        SlabLimit: {
+            zone_entity_id: string;
+            max_soil_depth_m: number | null;
+            evidence_ids: string[];
+        };
+        WalkRoute: {
+            path_entity_id: string;
+            surface_entity_ids: string[];
+            obstacle_entity_ids: string[];
+            start_entity_id: string;
+            end_entity_id: string;
+            minimum_width_m: number | null;
+            evidence_ids: string[];
+        };
+        ExternalProvenance: {
+            source_version_id: string;
+            source_sha256: string;
+            locator: string;
+            provider: string;
+            method: string;
+            /** Format: date-time */
+            reported_at: string;
+            scene_revision_id: string;
+            frame_version_id: string;
+            scope_entity_id: string;
+        };
+        SpecialistRecord: {
+            entity_id: string;
+            scope_entity_id: string;
+            metric_key: string;
+            label: string;
+            value: number;
+            unit: string;
+            /** Format: date-time */
+            observed_at: string;
+        };
+        SpecialistReport: {
+            /** @constant */
+            schema_version: "groundcheck.specialist.v1";
+            /** @enum {string} */
+            analyzer_key: "soil_depth" | "walkability" | "shadow_screening" | "drainage_screening";
+            scene_revision_id: string;
+            frame_version_id: string;
+            provider: string;
+            method: string;
+            /** Format: date-time */
+            reported_at: string;
+            features: components["schemas"]["SpecialistRecord"][];
+        };
+        AnalysisFeature: {
+            feature_id: string;
+            label: string;
+            metric: components["schemas"]["Metric"];
+            /** @enum {string} */
+            outcome: "computed" | "pass" | "fail" | "unknown" | "not_applicable";
+            geometry: components["schemas"]["SceneGeometry"] | null;
+            overlays: components["schemas"]["SceneGeometry"][];
+            entity_ids: string[];
+            evidence_ids: string[];
+            assumptions: string[];
+            threshold_value: number | null;
+            observed_at: string | null;
+            external_provenance?: components["schemas"]["ExternalProvenance"];
+        };
+        PageAnalysisRun: {
+            items: components["schemas"]["AnalysisRun"][];
+            next_cursor: string | null;
         };
     };
     responses: never;
@@ -9242,6 +9345,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckRun"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_analyses: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAnalysisRun"];
                 };
             };
             /** @description Structured error */

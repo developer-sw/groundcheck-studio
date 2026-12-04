@@ -14,6 +14,38 @@ docker compose ps -a
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
+## E08 환경 분석 시연
+
+프로젝트 루트에서 PowerShell로 실행한다. 기존 볼륨에 마이그레이션 008을 추가한다. 기본 합성 단지와 별도로 합성 측량 프로젝트를 만들며, 같은 명령을 다시 실행하면 그 프로젝트의 저장 상태를 유지한다.
+
+```powershell
+npm.cmd ci
+node scripts/init-env.mjs
+docker compose up -d --build
+docker compose exec -T api python -m services.backend.app.manage seed-physical
+```
+
+[측량 입력을 갖춘 사례](http://127.0.0.1:5173/?project=project_physical_demo)와 [기존 합성 단지](http://127.0.0.1:5173/?project=project_demo)를 각각 연다. **환경 분석 → 분석 종류 → 분석 실행**을 선택한다. 결과의 **분석 위치 보기**를 누르면 양쪽 작업공간에 같은 구간·대상·단면이 뜬다. **실행 입력과 가정**에서 검토 맥락, 장면, 프로필, 입력 해시를 확인할 수 있다. 과거 실행은 **분석 이력 → 실행 당시 장면**으로 연다.
+
+- **토심**에서 시험목의 근분 0.8m, 조사 토심 1.0m, 인공지반 상한 0.9m와 적용 식재대를 확인한다.
+- **보행 접근성**에서 주 출입구~놀이터 구간의 설계 폭 1.8m와 가장자리 시설물 옆의 유효 폭 1.4m를 비교한다. 연결 여부와 우회거리는 별도 결과로 표시한다.
+- **일조·그림자**에서 평면 피복과 수직 시험 기둥의 그림자를 확인한다. 45° 조건은 5m이고, 관측 시각을 선택하면 서울의 오전과 정오에 다른 투영을 볼 수 있다. **분석 프로필**에서 날짜·현지 시각과 UTC 오프셋을 바꿔 활성화한 뒤 다시 실행한다.
+- **지표 배수**에서 경사 2%, 하강 방향과 집수구에 이르는 흐름선을 연다. 강우 강도와 관거 자료를 제공하지 않은 사례이므로 통수능에는 추가 입력이 표시된다.
+
+설치된 Windows Chrome으로 재실행하려면 다음 명령을 사용한다. 브라우저 시험은 실행마다 별도 프로젝트를 만든다. 자료 부족 시험에서는 기존 합성 단지의 현재 장면으로 분석 이력만 추가한다.
+
+```powershell
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:environment
+npm.cmd run test:specialist
+docker compose exec -T api python -m pytest -q services/backend/tests
+```
+
+관측 JSON과 화면은 `.local/acceptance/`에 저장된다. 입력 원본은 [합성 측량 사례](../fixtures/physical/study-v1.json)다. 외부 결과는 UTF-8 JSON 문서로 **환경 분석 → 분석 프로필 → 전문 결과 업로드 → 프로필 버전 활성화** 순서로 반입한다. 원본 스키마 `SpecialistReport`에 따라 장면·프레임 ID, 작성자 또는 기관, 방법, 작성 시각, 관측 시각, 구역 및 대상 객체 ID와 단위를 지정한다. [외부 결과 형식 예](../fixtures/analysis/specialist-shadow.json)
+
+일조의 시간별 태양 위치는 위도·경도와 현지 시각에서 균시차·태양 적위를 근사한다. 그림자는 수평 수광면의 불투명한 기하 투영이다. 지표 배수는 측량 삼각면 중심에서 하강 벡터를 따라 경계와 집수구를 추적한다. 범위를 벗어난 경사면 일조량, 관거 유량, 구조 하중 검증은 별도 전문 자료가 필요하다. [NOAA 태양 위치 계산식](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
+
+
 ## 검증
 
 ### E07 공간 검사와 수량 시연

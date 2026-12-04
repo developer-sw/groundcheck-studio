@@ -1,0 +1,102 @@
+.environment-panel h4,
+.environment-panel h5 {
+  margin: 0.45rem 0;
+}
+.environment-run-controls,
+.environment-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.environment-run-controls label {
+  min-width: 10rem;
+  flex: 1;
+}
+.environment-panel label {
+  display: block;
+  margin: 0.55rem 0;
+}
+.environment-panel input:not([type='checkbox']),
+.environment-panel select,
+.environment-panel textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+.environment-panel input[type='checkbox'] {
+  margin-right: 0.45rem;
+}
+.environment-panel fieldset {
+  min-width: 0;
+  margin: 0.65rem 0;
+  border: 1px solid #cbd9d1;
+  border-radius: 0.35rem;
+  padding: 0.55rem 0.8rem;
+}
+.environment-panel legend {
+  font-weight: 650;
+  padding: 0 0.3rem;
+}
+.environment-panel pre,
+.environment-origin pre,
+[data-testid='specialist-source'] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 22rem;
+  overflow: auto;
+}
+.environment-panel dl {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  gap: 0.25rem 0.6rem;
+}
+.environment-panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.environment-profile code,
+.environment-feature {
+  overflow-wrap: anywhere;
+}
+.environment-feature {
+  border-top: 1px solid #cbd9d1;
+  padding: 0.85rem 0;
+}
+.environment-feature header > span,
+.environment-value > span {
+  font-size: 0.8rem;
+  color: #465b53;
+}
+.environment-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin: 0.45rem 0;
+}
+.environment-value strong {
+  font-size: 1.25rem;
+}
+.environment-origin {
+  border-left: 3px solid #51808f;
+  padding: 0.3rem 0.7rem;
+  background: #f2f7f8;
+}
+.environment-missing {
+  color: #735019;
+}
+.environment-legend {
+  font-size: 0.78rem;
+}
+.environment-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.environment-legend i {
+  width: 0.8rem;
+  height: 0.23rem;
+}
+.environment-json {
+  font-family: monospace;
+}
