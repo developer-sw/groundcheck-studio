@@ -1,0 +1,30 @@
+{
+  "project": "e4e90cde-3900-4dee-b510-c11ec71ae162",
+  "browser": "158.0.8127.107",
+  "checks": [
+    {
+      "role": "owner",
+      "recovery": "replay",
+      "job": "2b73cfa1-7082-487b-9b6a-fb4111036b92"
+    },
+    {
+      "role": "reviewer",
+      "recovery": "manual",
+      "job": "e582a3ff-d307-48ac-89fd-7308eba9f067"
+    },
+    {
+      "role": "editor",
+      "recovery": "manual",
+      "job": "be5a80dd-b20a-427b-b342-44b8b6d91624"
+    },
+    {
+      "role": "viewer",
+      "recovery": "hidden"
+    }
+  ],
+  "history": {
+    "published": "9d79e9bd-f3df-4239-861e-65ad51c24a2e",
+    "restored": "2df63c23-0612-4e97-8c9e-f6ccb42c4e3c",
+    "selectedReplacement": "0f192313-58d2-5f94-8c4e-4073caae15df"
+  }
+}

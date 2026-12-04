@@ -30,6 +30,7 @@ export async function upload(
   project_id: string,
   file: File,
   synthetic: boolean,
+  allowExternalAI?: boolean,
 ) {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
   const format = extensions[ext]
@@ -47,6 +48,7 @@ export async function upload(
         size_bytes: file.size,
         sha256,
         synthetic,
+        allow_external_ai: allowExternalAI,
         kind,
         name: file.name,
         mime_type,
@@ -66,7 +68,7 @@ export async function upload(
     }),
   )
 }
-async function allPages<T>(
+export async function allPages<T>(
   get: (cursor?: string) => Promise<{ items: T[]; next_cursor: string | null }>,
 ) {
   const items: T[] = [],

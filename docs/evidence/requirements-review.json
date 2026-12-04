@@ -1,0 +1,90 @@
+{
+  "browser": "158.0.8127.107",
+  "mode": "replay",
+  "runs": [
+    {
+      "job": "096a327f-d3b4-4713-96e2-390cffdf6dac",
+      "engine": "fixture_replay",
+      "model_id": null,
+      "input_sha256": "90c96151c54b3994ad2c7b7468981aaf3f26fa0999f864fd4e6bce0056127190",
+      "engine_version": "korean-brief-1",
+      "execution_mode": "replay",
+      "prompt_version": null,
+      "schema_version": "1",
+      "inputs": [
+        "9f25324c-79e5-5e3b-8b99-4fd066334905"
+      ],
+      "candidates": 3
+    },
+    {
+      "job": "e16abadd-83f4-4391-a331-e0521cf85955",
+      "engine": "fixture_replay",
+      "model_id": null,
+      "input_sha256": "afae866e6ff413289b10832988d934afbe7f6e804338dee6a43b5a1810a23adc",
+      "engine_version": "korean-brief-1",
+      "execution_mode": "replay",
+      "prompt_version": null,
+      "schema_version": "1",
+      "inputs": [
+        "843bdf77-d236-5af2-97d8-bccf83f2e8a8"
+      ],
+      "candidates": 3
+    },
+    {
+      "job": "0dd5cf4b-953c-4230-95aa-255c99dce3c2",
+      "engine": "fixture_replay",
+      "model_id": null,
+      "input_sha256": "5063a286d3b1c9996de96010c37b18c93e0b5c3e8544cfab5af2f066720ae631",
+      "engine_version": "korean-brief-1",
+      "execution_mode": "replay",
+      "prompt_version": null,
+      "schema_version": "1",
+      "inputs": [
+        "9f25324c-79e5-5e3b-8b99-4fd066334905",
+        "843bdf77-d236-5af2-97d8-bccf83f2e8a8"
+      ],
+      "candidates": 6
+    }
+  ],
+  "documents": [
+    {
+      "fixture": "brief-draft.dxf",
+      "id": "9f25324c-79e5-5e3b-8b99-4fd066334905",
+      "sha256": "7adfb4786471a9d5a39743bdd9fb8b09924631533ec1e0879824a5be24914efb"
+    },
+    {
+      "fixture": "brief-revised.dxf",
+      "id": "843bdf77-d236-5af2-97d8-bccf83f2e8a8",
+      "sha256": "ff9b1594e303837c078e7a954c7b3178defc4016e8a6f5ac05827deb20a1ee08"
+    }
+  ],
+  "versions": [
+    {
+      "context": "2ca2ac8c-4dac-42b3-b398-db897292e97d",
+      "id": "dc878ddd-af82-4013-9451-8beb92fdc926",
+      "previous": "000e36cd-237b-474e-a24c-d14e405f5fae",
+      "decisionIds": [
+        "8b1336eb-ef5c-46da-8cde-72cb08931312",
+        "fefff89a-38d8-4ce4-8be0-c3bd415b93a5"
+      ],
+      "reason": "초안의 보행 폭과 기존 수목 유지 확정"
+    },
+    {
+      "context": "553a89b0-593d-40a9-a17b-cb61c803dbc4",
+      "id": "aca25c06-7c59-4818-8783-e46a4e4f5277",
+      "previous": "dc878ddd-af82-4013-9451-8beb92fdc926",
+      "decisionIds": [
+        "9d74245e-8914-4e72-9613-3a4800c58ea0"
+      ],
+      "reason": "같은 구간의 최소 폭 1.8m를 승인"
+    }
+  ],
+  "project": "17c03933-85c6-45ef-b46c-2438be2ae3fb",
+  "scene": {
+    "revision": "12323e23-385b-478d-8542-049c629416e9",
+    "entities": 12,
+    "trees": 8,
+    "pipeDepth": "unknown",
+    "sha256": "5d7e5033bea1e8ef4b803656db07b2c8b42bc64049d9fd76580d218f480fcc6e"
+  }
+}

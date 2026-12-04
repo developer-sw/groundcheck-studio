@@ -32,8 +32,12 @@
 | GET | /projects/{project_id}/mapping-profiles/{mapping_profile_id} | Read input mapping profile | — | MappingProfile | 200 |
 | GET | /projects/{project_id}/evidence/{evidence_id} | Resolve exact source anchor | — | EvidenceAnchor | 200 |
 | POST | /projects/{project_id}/requirement-extractions | Extract candidates with real model adapter | ExtractRequest | Job | 202 |
+| GET | /projects/{project_id}/requirement-extractions | List extraction jobs and their source versions | — | PageExtractionJob | 200 |
 | GET | /projects/{project_id}/requirement-extractions/{extraction_run_id} | Read extraction run and candidate IDs | — | RequirementExtractionResult | 200 |
 | GET | /projects/{project_id}/requirement-candidates/{requirement_candidate_id} | Read proposed requirement and evidence | — | RequirementCandidate | 200 |
+| PUT | /projects/{project_id}/requirement-candidates/{requirement_candidate_id}/review | Record reviewer decision, edits and reason | ReviewRequirement | RequirementDecision | 200 |
+| GET | /projects/{project_id}/requirement-decisions/{review_id} | Read immutable decision and its reviewer | — | RequirementDecision | 200 |
+| GET | /projects/{project_id}/requirement-sets | List immutable requirement sets | — | PageRequirementSet | 200 |
 | POST | /projects/{project_id}/requirement-sets | Save reviewed requirement set version | CreateRequirementSet | RequirementSet | 201 |
 | GET | /projects/{project_id}/requirement-sets/{requirement_set_version_id} | Read immutable requirement set | — | RequirementSet | 200 |
 | POST | /projects/{project_id}/rule-packs | Create rule pack after registry and authority checks | RulePack | RulePack | 201 |

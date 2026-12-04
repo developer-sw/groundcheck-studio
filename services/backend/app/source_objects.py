@@ -17,13 +17,20 @@ TYPES = {
     "pdf": {"application/pdf"},
     "image": {"image/png", "image/jpeg"},
     "ifc": {"application/x-step", "application/ifc", "application/octet-stream"},
-    "dxf": {"image/vnd.dxf", "application/dxf", "application/octet-stream", "image/x-dxf"},
+    "dxf": {
+        "image/vnd.dxf",
+        "application/dxf",
+        "application/octet-stream",
+        "image/x-dxf",
+    },
 }
 
 
 @cache
 def client():
-    return boto3.client("s3", region_name="us-east-1", endpoint_url=os.environ["S3_ENDPOINT"])
+    return boto3.client(
+        "s3", region_name="us-east-1", endpoint_url=os.environ["S3_ENDPOINT"]
+    )
 
 
 def get_blob(key):
@@ -34,7 +41,9 @@ def get_blob(key):
         finally:
             stream.close()
     except (ClientError, BotoCoreError) as exc:
-        raise Problem(503, "STORAGE_UNAVAILABLE", "Cannot read the stored file.") from exc
+        raise Problem(
+            503, "STORAGE_UNAVAILABLE", "Cannot read the stored file."
+        ) from exc
 
 
 def put_blob(project, category, data):
@@ -48,7 +57,9 @@ def put_blob(project, category, data):
                 raise
             client().put_object(Bucket=os.environ["S3_BUCKET"], Key=key, Body=data)
         if hashlib.sha256(get_blob(key)).hexdigest() != digest:
-            raise Problem(503, "STORAGE_INTEGRITY", "Stored bytes do not match the content hash.")
+            raise Problem(
+                503, "STORAGE_INTEGRITY", "Stored bytes do not match the content hash."
+            )
     except (ClientError, BotoCoreError) as exc:
         raise Problem(503, "STORAGE_UNAVAILABLE", "Cannot store the file.") from exc
     return key, digest
@@ -70,34 +81,67 @@ def detect(data):
         rb"(?:^|\n)\s*0\s*\r?\nSECTION\s*\r?\n\s*2\s*\r?\n", h
     ):
         return "dxf", "image/vnd.dxf"
-    raise Problem(422, "UNSUPPORTED_FORMAT", "The file header is unrecognized or damaged.")
+    raise Problem(
+        422, "UNSUPPORTED_FORMAT", "The file header is unrecognized or damaged."
+    )
 
 
 def policy(db, p):
     return db.execute(
-        "SELECT document->>'data_policy' AS policy FROM projects WHERE project_id=%s", (p,)
+        "SELECT document->>'data_policy' AS policy FROM projects WHERE project_id=%s",
+        (p,),
     ).fetchone()["policy"]
 
 
 def reserve(db, p, actor, body):
     checked("UploadRequest", body)
     if body["kind"] not in TYPES or body["mime_type"] not in TYPES[body["kind"]]:
-        raise Problem(422, "UNSUPPORTED_FORMAT", "Choose a supported file format and MIME type.")
+        raise Problem(
+            422, "UNSUPPORTED_FORMAT", "Choose a supported file format and MIME type."
+        )
     if body["size_bytes"] > MAX_BYTES:
         raise Problem(413, "FILE_TOO_LARGE", "Maximum upload size is 32 MiB.")
-    if len(body["name"]) > 240 or any(c in body["name"] for c in ("/", "\\", "\0", "\r", "\n")):
+    if len(body["name"]) > 240 or any(
+        c in body["name"] for c in ("/", "\\", "\0", "\r", "\n")
+    ):
         raise Problem(422, "INVALID_FILENAME", "Use a file name without a directory.")
     pol = policy(db, p)
     if pol == "synthetic_only" and not body["synthetic"]:
-        raise Problem(403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only.")
+        raise Problem(
+            403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only."
+        )
+    if body.get("allow_external_ai") is True and pol != "external_ai_allowed":
+        raise Problem(
+            403,
+            "EXTERNAL_AI_DENIED",
+            "External transmission is disabled for this project.",
+        )
+    source_policy = (
+        "external_ai_disabled"
+        if pol == "external_ai_allowed" and body.get("allow_external_ai") is False
+        else pol
+    )
     uid = str(uuid4())
     old = db.execute(
-        "SELECT id FROM source_versions WHERE project_id=%s AND document->>'sha256'=%s AND document->'synthetic'=%s",
+        "SELECT id,document FROM source_versions WHERE project_id=%s AND document->>'sha256'=%s AND document->'synthetic'=%s",
         (p, body["sha256"], Jsonb(body["synthetic"])),
     ).fetchone()
+    if (
+        old
+        and "allow_external_ai" in body
+        and (old["document"].get("data_policy") == "external_ai_allowed")
+        != body["allow_external_ai"]
+    ):
+        raise Problem(
+            409,
+            "SOURCE_POLICY_CONFLICT",
+            "These bytes already have an immutable source policy. Use the existing version.",
+        )
     from uuid import NAMESPACE_URL, uuid5
 
-    sid = str(uuid5(NAMESPACE_URL, f"groundcheck/{p}/{body['sha256']}/{body['synthetic']}"))
+    sid = str(
+        uuid5(NAMESPACE_URL, f"groundcheck/{p}/{body['sha256']}/{body['synthetic']}")
+    )
     until = datetime.now(UTC) + timedelta(minutes=20)
     session = checked(
         "UploadSession",
@@ -110,7 +154,7 @@ def reserve(db, p, actor, body):
     )
     db.execute(
         "INSERT INTO uploads(project_id,id,actor,request,session,data_policy,expires_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (p, uid, actor, Jsonb(body), Jsonb(session), pol, until),
+        (p, uid, actor, Jsonb(body), Jsonb(session), source_policy, until),
     )
     return session
 
@@ -127,15 +171,24 @@ def own_upload(db, p, uid, actor):
 def receive(db, p, uid, actor, data):
     row = own_upload(db, p, uid, actor)
     req = row["request"]
-    if len(data) != req["size_bytes"] or hashlib.sha256(data).hexdigest() != req["sha256"]:
-        raise Problem(422, "CONTENT_MISMATCH", "Size or SHA-256 differs from the reservation.")
+    if (
+        len(data) != req["size_bytes"]
+        or hashlib.sha256(data).hexdigest() != req["sha256"]
+    ):
+        raise Problem(
+            422, "CONTENT_MISMATCH", "Size or SHA-256 differs from the reservation."
+        )
     kind, mime = detect(data)
     if kind != req["kind"] or (kind == "image" and mime != req["mime_type"]):
-        raise Problem(422, "FORMAT_MISMATCH", "File signature differs from the declaration.")
+        raise Problem(
+            422, "FORMAT_MISMATCH", "File signature differs from the declaration."
+        )
     if policy(db, p) == "synthetic_only" and not req["synthetic"]:
         raise Problem(403, "SOURCE_POLICY_DENIED", "Synthetic sources required.")
     put_blob(p, "originals", bytes(data))
-    db.execute("UPDATE uploads SET received=true WHERE project_id=%s AND id=%s", (p, uid))
+    db.execute(
+        "UPDATE uploads SET received=true WHERE project_id=%s AND id=%s", (p, uid)
+    )
     return checked("BytesStored", {"upload_id": uid, "size_bytes": len(data)})
 
 
@@ -144,13 +197,18 @@ def finalize(db, p, actor, body):
     row = own_upload(db, p, body["upload_id"], actor)
     req = row["request"]
     if not row["received"] or req["sha256"] != body["sha256"]:
-        raise Problem(422, "CONTENT_MISMATCH", "Upload and verify the reserved bytes first.")
+        raise Problem(
+            422, "CONTENT_MISMATCH", "Upload and verify the reserved bytes first."
+        )
     if policy(db, p) == "synthetic_only" and not req["synthetic"]:
         raise Problem(403, "SOURCE_POLICY_DENIED", "Synthetic sources required.")
     sid = row["session"]["source_version_id"]
     key = f"projects/{p}/originals/{req['sha256']}"
     data = get_blob(key)
-    if len(data) != req["size_bytes"] or hashlib.sha256(data).hexdigest() != req["sha256"]:
+    if (
+        len(data) != req["size_bytes"]
+        or hashlib.sha256(data).hexdigest() != req["sha256"]
+    ):
         raise Problem(503, "STORAGE_INTEGRITY", "Invalid original bytes.")
     _, mime = detect(data)
     source = checked(
@@ -170,5 +228,19 @@ def finalize(db, p, actor, body):
         "INSERT INTO source_versions VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
         (p, sid, Jsonb(source)),
     )
-    db.execute("UPDATE uploads SET source_id=%s WHERE project_id=%s AND id=%s", (sid, p, row["id"]))
-    return read_one(db, "source_versions", "id", p, sid)["document"]
+    saved = read_one(db, "source_versions", "id", p, sid)["document"]
+    if (
+        "allow_external_ai" in req
+        and (saved.get("data_policy") == "external_ai_allowed")
+        != req["allow_external_ai"]
+    ):
+        raise Problem(
+            409,
+            "SOURCE_POLICY_CONFLICT",
+            "Another upload already pinned a different policy for these bytes.",
+        )
+    db.execute(
+        "UPDATE uploads SET source_id=%s WHERE project_id=%s AND id=%s",
+        (sid, p, row["id"]),
+    )
+    return saved

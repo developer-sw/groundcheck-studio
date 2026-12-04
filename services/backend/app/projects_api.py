@@ -4,7 +4,7 @@ from fastapi import APIRouter, Header, Query, Response
 
 from . import catalogs, workspace
 from .access import Actor, Document, Key, authorize, mutate
-from .store import checked, connect, read_one
+from .store import Problem, checked, connect, read_one
 
 router = APIRouter(prefix="/api/v1")
 Limit = Annotated[int, Query(ge=1, le=200)]
@@ -60,7 +60,9 @@ def members(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = N
                ORDER BY user_id LIMIT %s""",
             (project_id, cursor or "", limit + 1),
         )
-        return workspace.page([checked("Member", row) for row in rows], limit, "user_id")
+        return workspace.page(
+            [checked("Member", row) for row in rows], limit, "user_id"
+        )
 
 
 @router.put("/projects/{project_id}/members/{user_id}")
@@ -84,12 +86,16 @@ def version_document(project, actor, table, version, schema):
 
 @router.get("/projects/{project_id}/catalogs/{catalog_version_id}")
 def get_catalog(project_id: str, catalog_version_id: str, actor: Actor):
-    return version_document(project_id, actor, "catalogs", catalog_version_id, "CatalogVersion")
+    return version_document(
+        project_id, actor, "catalogs", catalog_version_id, "CatalogVersion"
+    )
 
 
 @router.get("/projects/{project_id}/evidence/{evidence_id}")
 def get_evidence(project_id: str, evidence_id: str, actor: Actor):
-    return version_document(project_id, actor, "evidence", evidence_id, "EvidenceAnchor")
+    return version_document(
+        project_id, actor, "evidence", evidence_id, "EvidenceAnchor"
+    )
 
 
 @router.get("/projects/{project_id}/sources/{source_version_id}")
@@ -121,13 +127,66 @@ def activate_context(
     response: Response,
     if_match: Annotated[str | None, Header()] = None,
 ):
+    def activate(db):
+        role = authorize(db, project_id, actor)
+        current = read_one(db, "branches", "branch_id", project_id, branch_id)
+        ctx = read_one(
+            db,
+            "contexts",
+            "review_context_id",
+            project_id,
+            current["active_review_context_id"],
+        )
+        changes_requirements = (
+            doc.root.get("requirement_set_version_id")
+            != ctx["requirement_set_version_id"]
+        )
+        # Legacy verified input bundles could be selected together with their
+        # rule pack by an editor. Entering or leaving a human-published set
+        # changes an E05 decision and needs the project review capability.
+        if (
+            changes_requirements
+            and role == "editor"
+            and db.execute(
+                """SELECT 1 FROM requirement_sets WHERE project_id=%s AND id=ANY(%s)
+               AND document ? 'review_ids' LIMIT 1""",
+                (
+                    project_id,
+                    [
+                        ctx["requirement_set_version_id"],
+                        doc.root.get("requirement_set_version_id"),
+                    ],
+                ),
+            ).fetchone()
+        ):
+            raise Problem(
+                403,
+                "FORBIDDEN",
+                "A reviewer must activate a different requirement set.",
+            )
+        if role == "reviewer" and any(
+            doc.root.get(k) != ctx[k]
+            for k in (
+                "source_manifest_version_id",
+                "analysis_profile_version_id",
+                "rule_pack_version_id",
+                "catalog_version_id",
+                "scene_revision_id",
+            )
+        ):
+            raise Problem(
+                403, "FORBIDDEN", "Changing design inputs requires an editor."
+            )
+        return catalogs.activate(db, project_id, branch_id, if_match, doc.root)
+
     branch = mutate(
         project_id,
         actor,
         key,
         "activate_context",
         {"branch_id": branch_id, "body": doc.root, "if_match": if_match},
-        lambda db: catalogs.activate(db, project_id, branch_id, if_match, doc.root),
+        activate,
+        roles=("owner", "editor", "reviewer"),
     )
     response.headers["ETag"] = '"{}"'.format(branch["branch_version"])
     return branch

@@ -59,6 +59,7 @@ services:
       <<: [*db-env, *storage-env]
       APP_ENV: ${APP_ENV:-production}
       DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
@@ -76,6 +77,8 @@ services:
       init: { condition: service_completed_successfully }
     environment:
       <<: [*db-env, *storage-env]
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     command: ["python", "-m", "services.backend.app.worker"]
 
   web:

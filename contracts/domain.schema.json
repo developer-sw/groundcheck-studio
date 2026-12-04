@@ -1000,6 +1000,14 @@
               "type": "null"
             }
           ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -1036,6 +1044,31 @@
           "items": {
             "$ref": "#/$defs/Requirement"
           }
+        },
+        "previous_set_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -1587,7 +1620,8 @@
           "enum": [
             "live",
             "replay",
-            "synthetic_fixture"
+            "synthetic_fixture",
+            "manual"
           ]
         }
       },
@@ -2455,6 +2489,49 @@
         "adapter_version": {
           "type": "integer",
           "minimum": 1
+        },
+        "extraction_mode": {
+          "type": "string",
+          "enum": [
+            "live",
+            "replay",
+            "manual"
+          ]
+        },
+        "source_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "instructions": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3099,6 +3176,33 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
           },
           "uniqueItems": true
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conflict_candidate_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequirementDecision"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3207,6 +3311,15 @@
         },
         "fingerprint": {
           "$ref": "#/$defs/RunFingerprint"
+        },
+        "source_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
         }
       },
       "required": [
@@ -3770,6 +3883,9 @@
         },
         "synthetic": {
           "type": "boolean"
+        },
+        "allow_external_ai": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3939,6 +4055,14 @@
               "type": "null"
             }
           ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "live",
+            "replay",
+            "manual"
+          ]
         }
       },
       "required": [
@@ -3966,6 +4090,16 @@
         "reason": {
           "type": "string",
           "minLength": 1
+        },
+        "review_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -4940,6 +5074,170 @@
         "requirement_ids",
         "previous_candidate_id",
         "candidate_id"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewRequirement": {
+      "type": "object",
+      "properties": {
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject",
+            "defer"
+          ]
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "previous_review_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "base_review_context_id",
+        "action",
+        "requirement",
+        "note",
+        "previous_review_id"
+      ],
+      "additionalProperties": false
+    },
+    "RequirementDecision": {
+      "type": "object",
+      "properties": {
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject",
+            "defer"
+          ]
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "requirement_candidate_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "base_review_context_id",
+        "action",
+        "requirement",
+        "note",
+        "requirement_candidate_id",
+        "review_id",
+        "reviewer_id",
+        "reviewed_at"
+      ],
+      "additionalProperties": false
+    },
+    "PageExtractionJob": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Job"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PageRequirementSet": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementSet"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
       ],
       "additionalProperties": false
     }

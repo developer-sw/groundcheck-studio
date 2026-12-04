@@ -1,20 +1,26 @@
-"""Run leased snapshot verification and source import attempts."""
+"""Run leased snapshot verification, source imports and requirement extractions."""
 
 import logging
 import time
 from uuid import uuid4
 
-from .store import Problem, connect, read_one, scene
 from . import import_jobs
+from .store import Problem, connect, read_one, scene
 
 LOG = logging.getLogger(__name__)
 
 
 def claim(db):
+    # The previous process may already have sent a live provider request. Mark
+    # an expired extraction failed so a retry is explicit and has a new run ID.
+    db.execute(
+        """UPDATE jobs SET status='failed',error_code='EXTRACTION_INTERRUPTED',lease_until=NULL,lease_token=NULL
+           WHERE kind='requirement_extraction' AND status='running' AND lease_until<=clock_timestamp()"""
+    )
     job = db.execute(
         """
         WITH candidate AS (
-            SELECT project_id,job_id FROM jobs WHERE kind IN ('verify_snapshot','source_import') AND
+            SELECT project_id,job_id FROM jobs WHERE kind IN ('verify_snapshot','source_import','requirement_extraction') AND
                 (status='queued' OR (status='running' AND lease_until <= clock_timestamp()))
             ORDER BY attempt,job_id FOR UPDATE SKIP LOCKED LIMIT 1
         )
@@ -44,6 +50,11 @@ def run_one():
         return False
     if job["kind"] == "source_import":
         import_jobs.run(job)
+        return True
+    if job["kind"] == "requirement_extraction":
+        from .requirements_extractions import run_job
+
+        run_job(job)
         return True
     with connect() as db:
         context = read_one(
