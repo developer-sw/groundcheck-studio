@@ -21,7 +21,8 @@
     "test:requirements": "node scripts/test-requirements-browser.mjs",
     "test:review-conflicts": "node scripts/test-reviewed-conflicts.mjs",
     "test:proposals": "node scripts/test-proposals-browser.mjs",
-    "test:proposal-semantics": "node scripts/test-proposal-semantics.mjs"
+    "test:proposal-semantics": "node scripts/test-proposal-semantics.mjs",
+    "test:spatial": "node scripts/test-requirements-browser.mjs --spatial"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

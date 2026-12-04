@@ -1,7 +1,10 @@
 import { createStudioClient, type Domain } from '@groundcheck/contracts'
 import { studioFetch } from './auth'
 
-export const api = createStudioClient({ baseUrl: '/api/v1', fetch: studioFetch })
+export const api = createStudioClient({
+  baseUrl: '/api/v1',
+  fetch: studioFetch,
+})
 export const uniqueHeader = () => ({ 'Idempotency-Key': crypto.randomUUID() })
 export class StudioError extends Error {
   constructor(
@@ -25,8 +28,10 @@ export function read<T>({
     ETAG_MISMATCH: '다른 편집자가 먼저 저장했습니다.',
     CONTEXT_CONFLICT: '편집 기준 버전이 변경되었습니다.',
     LOCKED_ENTITY: '잠긴 객체입니다.',
-    SOURCE_ELEMENT_EDIT_CONFLICT: '반입 후 개별 편집한 객체입니다. 원본과 현재 편집을 검토하세요.',
-    SOURCE_ELEMENT_EXISTS: '이미 배치한 원본 요소입니다. 새로운 보정이 있는지 확인하세요.',
+    SOURCE_ELEMENT_EDIT_CONFLICT:
+      '반입 후 개별 편집한 객체입니다. 원본과 현재 편집을 검토하세요.',
+    SOURCE_ELEMENT_EXISTS:
+      '이미 배치한 원본 요소입니다. 새로운 보정이 있는지 확인하세요.',
     INVALID_GEOMETRY: '유효한 공간 형상을 입력하세요.',
   }
   throw new StudioError(
@@ -146,7 +151,11 @@ export type Edit =
   | { commands: Domain['Command'][]; reason: string; selectId?: string }
   | { undo: string }
 
-export async function commitEdit(snapshot: Studio, edit: Edit) {
+export async function commitEdit(
+  snapshot: Studio,
+  edit: Edit,
+  onPreview?: (preview: Domain['ChangePreview']) => void,
+) {
   const { project_id, branch_id } = snapshot.branch
   const branchPath = { project_id, branch_id }
   const operation = crypto.randomUUID()
@@ -185,6 +194,7 @@ export async function commitEdit(snapshot: Studio, edit: Edit) {
       { params: { path, header: key('preview') } },
     ),
   )
+  onPreview?.(preview)
   if (preview.blocking_errors.length)
     throw Error(preview.blocking_errors.join(' · '))
   const apply = () =>

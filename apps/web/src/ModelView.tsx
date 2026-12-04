@@ -20,6 +20,11 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { ImportedMesh, useImportedMeshes } from './ImportedMesh'
 import {
+  ModelHighlight,
+  highlightedBounds,
+  type Highlight,
+} from './FindingHighlight'
+import {
   fromThree,
   kinds,
   numberProperty,
@@ -414,15 +419,17 @@ class ModelBoundary extends Component<PropsWithChildren, { failed: boolean }> {
 
 export function Model({
   revisionId,
+  focus,
   entities,
   projectId,
 }: {
   revisionId: string
+  focus?: Highlight
   entities: Entity[]
   projectId: string
 }) {
   const { selected, select } = useUI()
-  const bounds = viewportBounds(entities)
+  const bounds = highlightedBounds(focus, entities) ?? viewportBounds(entities)
   const [reset, setReset] = useState(0)
   const e = entities.find((obj) => obj.entity_id === selected)
   const meshes = useImportedMeshes(projectId, entities)
@@ -450,6 +457,7 @@ export function Model({
         className="model viewport"
         data-testid="model"
         data-scene-revision-id={revisionId}
+        data-finding-id={focus?.finding_id}
         data-selected={selected ?? ''}
         data-imported-mesh-count={meshes.byEntity.size}
       >
@@ -475,8 +483,11 @@ export function Model({
             />
             {entities.map((item) => {
               const mesh = meshes.byEntity.get(item.entity_id)
-              const color =
-                item.entity_id === selected ? '#99de64' : kinds[item.kind][1]
+              const color = focus?.entity_ids.includes(item.entity_id)
+                ? '#f4a064'
+                : item.entity_id === selected
+                  ? '#99de64'
+                  : kinds[item.kind][1]
               return (
                 <group
                   key={item.entity_id}
@@ -498,6 +509,7 @@ export function Model({
                 </group>
               )
             })}
+            {focus?.geometry && <ModelHighlight geometry={focus.geometry} />}
             <CameraRig
               bounds={bounds}
               reset={reset}

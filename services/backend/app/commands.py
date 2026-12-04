@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import editing, footprints, undo
+from . import editing, footprints, spatial_rules, undo
 from .store import Problem, checked, digest, insert_row, read_one, scene
 
 
@@ -95,6 +95,7 @@ def preview(db, project, change_id, actor):
     )
     context.update(scene_revision_id=revision, review_context_id=str(uuid4()))
     insert_row(db, "contexts", context)
+    candidate = scene(db, project, revision)
     result = checked(
         "ChangePreview",
         {
@@ -103,12 +104,13 @@ def preview(db, project, change_id, actor):
             "base_review_context_id": change["base_review_context_id"],
             "candidate_scene_revision_id": revision,
             "candidate_review_context_id": context["review_context_id"],
-            "candidate_sha256": candidate_hash(context, scene(db, project, revision)),
+            "candidate_sha256": candidate_hash(context, candidate),
             "payload_sha256": digest(change),
             "changed_entity_ids": list(changed),
             "blocking_errors": [],
             "warnings": [],
             "preview_check_run_id": None,
+            "local_findings": spatial_rules.quick_findings(db, project, context, candidate, changed),
         },
     )
     insert_row(

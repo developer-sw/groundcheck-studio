@@ -21,7 +21,10 @@ import { SourcesScreen, sourcesURL } from './SourcesScreen'
 import { SceneArchive, sceneURL } from './SceneArchive'
 import { RequirementsScreen, requirementsURL } from './RequirementsScreen'
 import { ProposalPanel } from './ProposalPanel'
-import type { Scene } from './proposalApi'
+import type { CandidateView, Preview } from './proposalApi'
+import { AnalysisPanel } from './AnalysisPanel'
+import { focusEntity, type Highlight } from './FindingHighlight'
+import { LocalFindings } from './LocalFindings'
 
 type Placement = {
   item: Item
@@ -75,9 +78,28 @@ function StudioScreen({ projectId }: { projectId: string }) {
       url.searchParams.has('proposalJob') || url.searchParams.has('proposal')
     )
   })
-  const [candidate, setCandidate] = useState<Scene | null>(null)
+  const [analysisOpen, setAnalysisOpen] = useState(() => {
+    const q = new URLSearchParams(location.search)
+    return ['checkJob', 'checkRun', 'quantityJob', 'quantityRun'].some((key) =>
+      q.has(key),
+    )
+  })
+  const [highlight, setHighlight] = useState<{
+    contextId: string
+    finding: Highlight
+  } | null>(null)
+  const views = useRef<HTMLDivElement>(null)
+  const [candidate, setCandidate] = useState<CandidateView | null>(null)
+  const [manualPreview, setManualPreview] = useState<Preview | null>(null)
   const candidateVisible = proposing && candidate !== null
-  const shown = candidateVisible ? candidate : data?.scene
+  const shown = candidateVisible ? candidate.scene : data?.scene
+  const activeContext = candidateVisible
+    ? candidate.contextId
+    : data?.context.review_context_id
+  const focus =
+    highlight && highlight.contextId === activeContext
+      ? highlight.finding
+      : undefined
   // Other editors can advance the branch while a proposal is under review.
   const branchWatch = useQuery({
     queryKey: ['proposal-branch-head', projectId, data?.etag],
@@ -87,20 +109,20 @@ function StudioScreen({ projectId }: { projectId: string }) {
           params: { path: { project_id: projectId, branch_id: 'branch_main' } },
         })
         .then(read),
-    enabled: proposing && !!data,
+    enabled: (proposing || analysisOpen) && !!data,
     retry: false,
     refetchInterval: 2000,
   })
   const refetch = query.refetch
   useEffect(() => {
     if (
-      proposing &&
+      (proposing || analysisOpen) &&
       data &&
       branchWatch.data &&
       branchWatch.data.branch_version > data.branch.branch_version
     )
       void refetch()
-  }, [proposing, data, branchWatch.data, refetch])
+  }, [proposing, analysisOpen, data, branchWatch.data, refetch])
   const started = useRef(false),
     inflight = useRef(false)
   useEffect(() => {
@@ -129,7 +151,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
   }, [data, selected, select])
   const save = useMutation({
     mutationFn: ({ snapshot, edit }: { snapshot: Studio; edit: Edit }) =>
-      commitEdit(snapshot, edit),
+      commitEdit(snapshot, edit, setManualPreview),
+    onMutate: () => setManualPreview(null),
     networkMode: 'always',
     retry: false,
     onSettled: async (receipt, _error, { edit }) => {
@@ -239,6 +262,14 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <a className="action" href={requirementsURL(projectId)}>
                 요구사항 검수
               </a>
+              <button
+                className="action"
+                aria-expanded={analysisOpen}
+                aria-controls="analysis-panel"
+                onClick={() => setAnalysisOpen(!analysisOpen)}
+              >
+                검사·수량
+              </button>
               <button
                 className="action"
                 aria-expanded={proposing}
@@ -404,9 +435,18 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   </button>
                 </div>
               )}
-              <div className={'views ' + view}>
+              {focus && (
+                <div className="place-bar">
+                  <span>검사 위치 · {focus.finding_id}</span>
+                  <button className="action" onClick={() => setHighlight(null)}>
+                    위치 표시 해제
+                  </button>
+                </div>
+              )}
+              <div className={'views ' + view} ref={views}>
                 {view !== 'model' && (
                   <Plan
+                    focus={focus}
                     revisionId={shown.scene_revision_id}
                     entities={shown.entities}
                     move={move}
@@ -420,6 +460,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
                 {view !== 'plan' && (
                   <Model
+                    focus={focus}
                     revisionId={shown.scene_revision_id}
                     projectId={projectId}
                     entities={shown.entities}
@@ -458,6 +499,19 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   </button>
                 )}
               </div>
+              {!candidateVisible &&
+                manualPreview &&
+                (save.isPending ||
+                  shown.scene_revision_id ===
+                    manualPreview.candidate_scene_revision_id) && (
+                  <LocalFindings
+                    preview={manualPreview}
+                    saved={
+                      shown.scene_revision_id ===
+                      manualPreview.candidate_scene_revision_id
+                    }
+                  />
+                )}
               {proposing && (
                 <ProposalPanel
                   studio={data}
@@ -465,6 +519,32 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   busy={busy || branchWatch.isError}
                   refresh={query.refetch}
                   onCandidate={setCandidate}
+                />
+              )}
+              {analysisOpen && activeContext && (
+                <AnalysisPanel
+                  studio={data}
+                  target={{
+                    contextId: activeContext,
+                    sceneId: shown.scene_revision_id,
+                    baselineId: candidateVisible
+                      ? candidate.baselineId
+                      : undefined,
+                  }}
+                  refresh={refetch}
+                  onSelect={(id) => {
+                    select(id)
+                    setHighlight(null)
+                    views.current?.scrollIntoView({ block: 'center' })
+                  }}
+                  onFocus={(finding) => {
+                    setHighlight({ contextId: activeContext, finding })
+                    select(
+                      focusEntity(finding, shown.entities)?.entity_id ?? null,
+                    )
+                    setView('split')
+                    views.current?.scrollIntoView({ block: 'center' })
+                  }}
                 />
               )}
               <Inspector

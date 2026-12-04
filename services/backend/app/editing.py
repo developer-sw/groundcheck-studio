@@ -93,6 +93,15 @@ def validate_catalog_item(item, allowed_evidence):
     checked("CatalogItem", item)
     check_evidence(item["evidence_ids"], allowed_evidence)
     validate_properties(item, allowed_evidence)
+    basis = item.get("price_basis")
+    if basis:
+        legacy = next((p for p in item["properties"] if p["key"] == "unit_price"), None)
+        if not finite(basis["unit_price"]) or not all(basis[k].strip() for k in ("source", "included_scope")):
+            raise Problem(422, "INVALID_PRICE_BASIS", "Provide a finite unit price, its source and included scope.")
+        if legacy and legacy["state"] != "unknown" and (
+            basis["currency"], basis["unit"], basis["unit_price"]
+        ) != ("KRW", "EA", legacy["value"]):
+            raise Problem(422, "INVALID_PRICE_BASIS", "The dated price and the item's KRW per-unit price disagree.")
 
 
 def coordinates(geometry, dx=0, dy=0):

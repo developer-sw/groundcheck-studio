@@ -5,6 +5,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from .editing import CATALOG_KINDS, validate_catalog_item
+from .rule_inputs import compatible_pack, compatible_thresholds
 from .store import Problem, checked, insert_row, read_one, scene
 
 
@@ -100,6 +101,7 @@ def compatible_versions(db, project, body):
         )
     items = validate_catalog(versions["CatalogVersion"], evidence)
     entities = {e["entity_id"]: e for e in current["entities"]}
+    compatible_pack(versions["RulePack"], entities, items)
     for entity in entities.values():
         item_id = entity["catalog_item_id"]
         if item_id is not None and (
@@ -108,7 +110,8 @@ def compatible_versions(db, project, body):
             raise Problem(
                 422, "CATALOG_ITEM_IN_USE", "The catalog must include the placed object's item."
             )
-    requirements = versions["RequirementSet"]["requirements"]
+    requirement_set = versions["RequirementSet"]
+    requirements = requirement_set["requirements"]
     for requirement in requirements:
         if set(requirement["scope_entity_ids"]) - entities.keys():
             raise Problem(
@@ -117,19 +120,14 @@ def compatible_versions(db, project, body):
         if requirement["status"] != "accepted":
             continue
         scope_kinds = {entities[target]["kind"] for target in requirement["scope_entity_ids"]}
-        required = {v["key"]: v for v in requirement["values"] if v["state"] != "unknown"}
         for rule in versions["RulePack"]["rules"]:
             if scope_kinds and not scope_kinds.intersection(rule["scope_kinds"]):
                 continue
-            for value in rule["parameters"]:
-                expected = required.get(value["key"])
-                if expected and (value["value"], value["unit"]) != (
-                    expected["value"],
-                    expected["unit"],
-                ):
-                    raise Problem(
-                        422, "REQUIREMENT_RULE_MISMATCH", "Requirement and rule parameter disagree."
-                    )
+            rule_targets = set(rule.get("scope_entity_ids", []))
+            if (rule_targets and requirement["scope_entity_ids"]
+                and rule_targets.isdisjoint(requirement["scope_entity_ids"])):
+                continue
+            compatible_thresholds(requirement, rule, reviewed="review_ids" in requirement_set)
 
 
 def activate(db, project, branch_id, etag, body):

@@ -14,9 +14,10 @@ import {
   startProposal,
   type Mode,
   type Proposal,
-  type Scene,
+  type CandidateView,
 } from './proposalApi'
 import './proposals.css'
+import { LocalFindings } from './LocalFindings'
 
 const outcomeLabels = {
   explanation: '설명',
@@ -93,7 +94,7 @@ type Props = {
   studio: Studio
   selected: string | null
   busy: boolean
-  onCandidate: (scene: Scene | null) => void
+  onCandidate: (candidate: CandidateView | null) => void
   refresh: () => Promise<unknown>
 }
 export function ProposalPanel({
@@ -544,7 +545,15 @@ function ProposalResult({
     reviewed.preview.blocking_errors.length === 0
   const compare = !!reviewed && !inactive && !dirty && !requestChanged
   useEffect(() => {
-    onCandidate(compare && candidateView ? reviewed.scene : null)
+    onCandidate(
+      compare && candidateView
+        ? {
+            scene: reviewed.scene,
+            contextId: reviewed.preview.candidate_review_context_id,
+            baselineId: reviewed.preview.base_review_context_id,
+          }
+        : null,
+    )
     return () => onCandidate(null)
   }, [compare, candidateView, reviewed, onCandidate])
   const error =
@@ -719,6 +728,9 @@ function ProposalResult({
         <p className="proposal-note">
           선택한 변경과 수정값으로 미리보기를 갱신하세요.
         </p>
+      )}
+      {reviewed && !inactive && !dirty && !requestChanged && (
+        <LocalFindings preview={reviewed.preview} />
       )}
       {requestChanged && changeId && !inactive && (
         <p className="proposal-note">

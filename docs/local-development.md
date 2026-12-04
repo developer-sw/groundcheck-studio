@@ -16,6 +16,23 @@ docker compose ps -a
 
 ## 검증
 
+### E07 공간 검사와 수량 시연
+
+저장소 루트에서 실행한다. 마지막 명령이 새 합성 프로젝트를 만들고, 한국어 초안과 개정본 발행부터 후보 승인·새로고침·실행 취소까지 Windows Chrome으로 조작한다. 원래 시연 프로젝트와 다른 프로젝트를 사용한다.
+
+```powershell
+npm.cmd ci
+node scripts/init-env.mjs
+docker compose build api web
+docker compose up -d --no-build
+$env:CHROME_CHANNEL='chrome'
+npm.cmd run test:spatial
+```
+
+[Studio](http://127.0.0.1:5173)에서 출력된 프로젝트를 열고 **검사·수량**을 선택한다. **검사 실행**과 **수량 산출**은 표시 중인 장면·후보의 검토 맥락을 고정한다. **비교 기준**을 선택하면 포장면적 증감과 이동한 수목을 확인할 수 있다. 검사 행의 **대상 객체 보기**, **원문 근거**, **이슈 만들기**로 지도·도면과 검토 기록을 연다. **적용 규칙 → 규칙 편집**에서 임계값, 적용 객체, 수량 산식 및 제외 사유를 바꾸면 새 규칙 버전으로 같은 장면을 재검사할 수 있다.
+
+실행 JSON과 화면은 `.local/acceptance/spatial-*`에 기록된다. E05는 저장 응답을 재생하고 E06은 로컬 한국어 규칙을 사용한다. 공간 계산은 로컬 PostGIS에서 실행한다. 통합 서버 시험은 `docker compose exec -T api python -m pytest -q services/backend/tests`로 실행한다. 개별 결과는 [API](http://127.0.0.1:8000/docs)와 [수용 기록](acceptance-results.md)에서 확인할 수 있다.
+
 저장소 루트에서 Python 3.13과 Node 24로 실행한다. DB 통합 시험은 시험 전용 스키마를 사용한다. `test:editing`은 별도 프로젝트를 생성해 편집한다. 기존 첫 저장 시험인 `test:browser`는 시연 프로젝트에 이동 이력을 추가하고 API를 재시작하므로, 기존 장면을 유지하려면 이 시험은 CI의 독립 볼륨에서 실행한다.
 
 ```powershell

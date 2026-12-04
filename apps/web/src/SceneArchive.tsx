@@ -6,14 +6,20 @@ import { Brand, projectURL } from './Projects'
 import { Entities, Inspector } from './Objects'
 import { Plan } from './Plan'
 import { Model } from './ModelView'
+import { check } from './analysisApi'
 
 export function sceneURL(
   project: string,
   revision: string,
   entity?: string | null,
+  finding?: { runId: string; findingId: string },
 ) {
   const q = new URLSearchParams({ project, view: 'scene', revision })
   if (entity) q.set('entity', entity)
+  if (finding) {
+    q.set('checkRun', finding.runId)
+    q.set('finding', finding.findingId)
+  }
   return '?' + q
 }
 
@@ -38,6 +44,19 @@ export function SceneArchive({
     retry: false,
   })
   const scene = query.data
+  const params = new URLSearchParams(location.search)
+  const runId = params.get('checkRun'),
+    findingId = params.get('finding')
+  const run = useQuery({
+    queryKey: ['archive-finding-run', project, runId],
+    queryFn: () => check(project, runId!),
+    enabled: !!runId && !!findingId,
+    retry: false,
+  })
+  const focus =
+    run.data?.context?.scene_revision_id === revision
+      ? run.data.findings.find((f) => f.finding_id === findingId)
+      : undefined
   useEffect(() => {
     if (scene) {
       const wanted = new URLSearchParams(location.search).get('entity')
@@ -59,10 +78,13 @@ export function SceneArchive({
         <h1>저장된 장면 버전</h1>
         <p>{revision} · 읽기 전용</p>
         {query.error && <p role="alert">{query.error.message}</p>}
+        {run.error && <p role="alert">{run.error.message}</p>}
+        {focus && <p>검사 위치 · {focus.message}</p>}
         {scene && (
           <>
             <div className="views split archive-views">
               <Plan
+                focus={focus}
                 revisionId={revision}
                 entities={scene.entities}
                 disabled
@@ -72,6 +94,7 @@ export function SceneArchive({
                 pick={() => {}}
               />
               <Model
+                focus={focus}
                 revisionId={revision}
                 entities={scene.entities}
                 projectId={project}

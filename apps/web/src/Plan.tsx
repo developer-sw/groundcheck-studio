@@ -11,6 +11,11 @@ import {
 } from 'react-konva'
 import type Konva from 'konva'
 import {
+  highlightedBounds,
+  PlanHighlight,
+  type Highlight,
+} from './FindingHighlight'
+import {
   kinds,
   numberProperty,
   viewportBounds,
@@ -187,6 +192,7 @@ function PlanShape({
 
 export function Plan({
   revisionId,
+  focus,
   entities,
   disabled,
   move,
@@ -195,6 +201,7 @@ export function Plan({
   pick,
 }: {
   revisionId: string
+  focus?: Highlight
   entities: Entity[]
   disabled: boolean
   move: (id: string, delta: XY) => void
@@ -208,7 +215,13 @@ export function Plan({
   const [pan, setPan] = useState<XY>([0, 0])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
-  const bounds = viewportBounds(entities)
+  const bounds = highlightedBounds(focus, entities) ?? viewportBounds(entities)
+  useLayoutEffect(() => {
+    if (focus) {
+      setZoom(1)
+      setPan([0, 0])
+    }
+  }, [focus])
   const fit = Math.max(
     0.01,
     Math.min((width - 48) / bounds.width, (height - 76) / bounds.height),
@@ -272,6 +285,7 @@ export function Plan({
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
         data-scene-revision-id={revisionId}
+        data-finding-id={focus?.finding_id}
         data-scale={scale}
         data-origin-x={ox}
         data-origin-y={oy}
@@ -333,7 +347,10 @@ export function Plan({
                 >
                   <PlanShape
                     entity={e}
-                    active={selected === e.entity_id}
+                    active={
+                      selected === e.entity_id ||
+                      !!focus?.entity_ids.includes(e.entity_id)
+                    }
                     scale={scale}
                   />
                 </Group>
@@ -342,6 +359,9 @@ export function Plan({
                 <Group opacity={0.65} listening={false}>
                   <PlanShape entity={ghost} active scale={scale} />
                 </Group>
+              )}
+              {focus?.geometry && (
+                <PlanHighlight geometry={focus.geometry} scale={scale} />
               )}
             </Group>
           </Layer>
