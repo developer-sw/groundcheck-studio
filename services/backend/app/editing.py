@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
+from . import footprints
 from .store import Problem, checked, finite, read_one, scene
 
 CATALOG_KINDS = {
@@ -156,6 +157,8 @@ def validate_entity(entity, catalog, evidence):
     check_evidence(entity["evidence_ids"], evidence)
     validate_properties(entity, evidence)
     coordinates(entity["geometry"])
+    if entity.get("footprint_mode") == "catalog_rectangle":
+        footprints.validate(entity)
 
 
 def previously_used(db, project, revision, entity_id):
@@ -226,6 +229,7 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
     original = {e["entity_id"]: e for e in scene(db, project, base)["entities"]}
     entities = dict(original)
     changed = {}
+    rectangle_targets = {}
     for command in change["commands"]:
         op = command["type"]
         target = target_id(command)
@@ -251,6 +255,18 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
             ):
                 raise Problem(
                     422, "UNSUPPORTED_ASSET", "Geometry assets require a verified transform."
+                )
+            dimensional_edit = (
+                op == "set_property" and command["property"]["key"] in footprints.DIMENSIONS
+            )
+            geometry_edit = op in {"replace_geometry", "translate_entity"}
+            if (
+                not inverse
+                and (dimensional_edit or geometry_edit)
+                and target not in rectangle_targets
+            ):
+                rectangle_targets[target] = footprints.drives_geometry(
+                    db, project, change["branch_id"], entity
                 )
             if op == "set_lock":
                 if not command["reason"].strip():
@@ -288,9 +304,16 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 properties = {value["key"]: value for value in entity["properties"]}
                 properties[prop["key"]] = prop
                 entity["properties"] = list(properties.values())
+                if dimensional_edit and rectangle_targets.get(target):
+                    footprints.resize(entity)
             else:
                 raise Problem(422, "UNSUPPORTED_COMMAND", "This command is not implemented.")
-        if validate_geometries and op in {"add_entity", "translate_entity", "replace_geometry"}:
+            if geometry_edit and rectangle_targets.get(target):
+                footprints.validate(entity)
+        if validate_geometries and (
+            op in {"add_entity", "translate_entity", "replace_geometry"}
+            or rectangle_targets.get(target)
+        ):
             validate_topology(db, entity["geometry"])
         entities[target] = entity
         changed[target] = entity

@@ -24,6 +24,7 @@ mkdirSync(evidence, {recursive: true});
 const name = '편집 검증 ' + randomUUID().slice(0, 8);
 let project, revision, entityId;
 const steps = [];
+const dimensions = [];
 const button = name => page.getByRole('button', {name, exact:true});
 async function read(path) {
   const response = await context.request.get('/api/v1/projects/' + path);
@@ -56,6 +57,188 @@ async function openEditor() {
   const details = page.locator('details.editor');
   const open = await details.evaluate(el => el.open);
   if (!open) await details.locator('summary').click();
+}
+
+function closeTo(actual, expected, tolerance, label) {
+  assert.ok(
+    Math.abs(actual - expected) <= tolerance,
+    `${label}: expected ${expected} ±${tolerance}, got ${actual}`,
+  );
+}
+
+function footprint(entity) {
+  const [a, b, c, d, last] = entity.geometry.rings[0];
+  assert.deepEqual(last, a);
+  const lengthVector = [b[0] - a[0], b[1] - a[1]];
+  const widthVector = [c[0] - b[0], c[1] - b[1]];
+  const length = Math.hypot(...lengthVector),
+    width = Math.hypot(...widthVector);
+  closeTo(
+    lengthVector[0] * widthVector[0] + lengthVector[1] * widthVector[1],
+    0,
+    1e-8,
+    'right angle',
+  );
+  closeTo(
+    Math.hypot(c[0] - d[0], c[1] - d[1]),
+    length,
+    1e-8,
+    'opposite length',
+  );
+  closeTo(Math.hypot(d[0] - a[0], d[1] - a[1]), width, 1e-8, 'opposite width');
+  return {
+    length,
+    width,
+    center: [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2],
+    angle: (Math.atan2(lengthVector[1], lengthVector[0]) * 180) / Math.PI,
+  };
+}
+
+// Measure the actually painted facility. The empty scene has exactly one tan
+// polygon (plan) and one green selected top face (model). Isolate its solid
+// fill so outlines, anti-aliasing and the sides of the 3D slab do not count.
+async function renderedFace(view, label) {
+  const canvas = page.getByTestId(view).locator('canvas').first();
+  const png = await canvas.screenshot({
+    path: evidence + '/facility-' + label + '-' + view + '.png',
+    style:
+      '.map-caption, .map-tools, .scale-bar, .axis-legend { visibility:hidden !important; }',
+  });
+  const face = await page.evaluate(
+    async ({ image, view }) => {
+      const bitmap = new Image();
+      bitmap.src = 'data:image/png;base64,' + image;
+      await bitmap.decode();
+      const buffer = document.createElement('canvas');
+      buffer.width = bitmap.width;
+      buffer.height = bitmap.height;
+      const ctx = buffer.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      const pixels = ctx.getImageData(0, 0, buffer.width, buffer.height).data;
+      const counts = new Map();
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i],
+          g = pixels[i + 1],
+          b = pixels[i + 2];
+        if (
+          view === 'plan'
+            ? r > g + 14 && g > b + 6
+            : r > 105 && g > r + 10 && g > b + 35
+        ) {
+          const color = (r << 16) | (g << 8) | b;
+          counts.set(color, (counts.get(color) ?? 0) + 1);
+        }
+      }
+      const [color, area] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [];
+      if (!area || area < 120)
+        throw Error(view + ' did not paint a measurable facility face');
+      const corners = [],
+        scores = [-Infinity, -Infinity, -Infinity, -Infinity];
+      let sumX = 0,
+        sumY = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (
+          ((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]) !==
+          color
+        )
+          continue;
+        const x = (i / 4) % buffer.width,
+          y = Math.floor(i / 4 / buffer.width);
+        sumX += x;
+        sumY += y;
+        // For the fixed 30° test rotation these diagonals pick four distinct
+        // corners in TL, TR, BR, BL order in both orthographic views.
+        [-x - y, x - y, x + y, -x + y].forEach((score, k) => {
+          if (score > scores[k]) {
+            scores[k] = score;
+            corners[k] = [x, y];
+          }
+        });
+      }
+      const edge = (i, j) =>
+        Math.hypot(
+          corners[i][0] - corners[j][0],
+          corners[i][1] - corners[j][1],
+        );
+      return {
+        lengthPx: (edge(0, 1) + edge(2, 3)) / 2,
+        widthPx: (edge(1, 2) + edge(3, 0)) / 2,
+        centerPx: [sumX / area, sumY / area],
+        areaPx: area,
+      };
+    },
+    { image: png.toString('base64'), view },
+  );
+  return face;
+}
+
+async function measure(label, entity, length, width) {
+  const model = footprint(entity);
+  assert.equal(entity.footprint_mode, 'catalog_rectangle');
+  for (const [key, expected] of [
+    ['length', length],
+    ['width', width],
+  ]) {
+    closeTo(model[key], expected, 1e-8, 'server ' + key);
+    assert.equal(
+      entity.properties.find((p) => p.key === key + '_m').value,
+      expected,
+    );
+  }
+  closeTo(model.angle, 30, 1e-8, 'server rotation');
+  const plan = await renderedFace('plan', label);
+  const three = await renderedFace('model', label);
+  const scale = Number(
+    await page.getByTestId('plan').getAttribute('data-scale'),
+  );
+  closeTo(plan.lengthPx, length * scale, 6, 'Konva length (px)');
+  closeTo(plan.widthPx, width * scale, 6, 'Konva width (px)');
+  const base = dimensions[0];
+  if (base) {
+    for (let i = 0; i < 2; i++) {
+      closeTo(model.center[i], base.model.center[i], 1e-8, 'canonical center');
+      closeTo(
+        three.centerPx[i],
+        base.three.centerPx[i],
+        2,
+        '3D face center (px)',
+      );
+      closeTo(
+        plan.centerPx[i],
+        base.plan.centerPx[i],
+        2,
+        'plan face center (px)',
+      );
+    }
+    // The orthographic camera and angle are fixed. The projected length and
+    // width of each independent edge must scale with the matching model edge.
+    closeTo(
+      three.lengthPx,
+      (base.three.lengthPx * length) / base.model.length,
+      5,
+      'WebGL projected length (px)',
+    );
+    closeTo(
+      three.widthPx,
+      (base.three.widthPx * width) / base.model.width,
+      5,
+      'WebGL projected width (px)',
+    );
+  }
+  dimensions.push({ label, model, plan, three });
+}
+
+async function resize(key, value) {
+  await openEditor();
+  await page.getByLabel('속성 키').selectOption(key);
+  assert.ok(
+    await page
+      .getByLabel('값 상태')
+      .locator('option[value=unknown]')
+      .isDisabled(),
+  );
+  await page.getByLabel('속성 값').fill(String(value));
+  return apply(key + ' ' + value + ' m', () => button('속성 저장').click());
 }
 try {
   const demoBefore = await read('project_demo/branches/branch_main');
@@ -133,6 +316,24 @@ try {
   await page.getByLabel('회전 각도').fill('30');
   const rotated = await apply('회전', () => button('회전 적용').click());
   assert.notDeepEqual(rotated.entity.geometry, moved.entity.geometry);
+  await measure('rotated',rotated.entity,5,3);
+  const longer=await resize('length_m',8);
+  await measure('longer',longer.entity,8,3);
+  const wider=await resize('width_m',6);
+  await measure('wider',wider.entity,8,6);
+  await page.reload();
+  await version(revision);
+  assert.deepEqual((await current()).entity,wider.entity);
+  await measure('resized-reloaded',wider.entity,8,6);
+  const undoWidth=await apply('폭 실행 취소',()=>button('최근 변경 되돌리기').click());
+  assert.deepEqual(undoWidth.entity,longer.entity);
+  await measure('undo-width',undoWidth.entity,8,3);
+  const undoLength=await apply('길이 실행 취소',()=>button('최근 변경 되돌리기').click());
+  assert.deepEqual(undoLength.entity,rotated.entity);
+  await page.reload();
+  await version(revision);
+  assert.deepEqual((await current()).entity,rotated.entity);
+  await measure('undo-reloaded',rotated.entity,5,3);
   await openEditor();
   await page.getByLabel('속성 키').selectOption('unit_price');
   await page.getByLabel('속성 값').fill('9500');
@@ -168,7 +369,7 @@ try {
   await version(revision);
   assert.deepEqual((await current()).entity, edited.entity);
   assert.deepEqual(await read('project_demo/branches/branch_main'), demoBefore);
-  const result = {browser:browser.version(),project,entityId,steps,operations:await audit.verify(),demoBefore};
+  const result = {browser:browser.version(),project,entityId,steps,dimensions,operations:await audit.verify(),demoBefore};
   writeFileSync(evidence+'/editing-result.json', JSON.stringify(result,null,2));
   console.log(result);
 } catch (error) {

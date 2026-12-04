@@ -1398,6 +1398,8 @@ export interface components {
             catalog_item_id: string | null;
             locked: boolean;
             evidence_ids: string[];
+            /** @enum {string} */
+            footprint_mode?: "catalog_rectangle" | "reference";
             canonical_geometry_asset: components["schemas"]["GeometryAssetRef"] | null;
             derived_mesh_asset_id: string | null;
         };

@@ -93,6 +93,9 @@ export function placedEntity(item: Item, xy: XY, id: string): Entity {
     entity_id: id,
     kind,
     geometry,
+    ...(kind === 'facility' && geometry.type === 'polygon'
+      ? { footprint_mode: 'catalog_rectangle' as const }
+      : {}),
     type_schema_version: '1.0',
     layer_id: 'layer_' + kind,
     label: item.name,

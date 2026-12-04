@@ -25,6 +25,9 @@ export function ObjectEdit({
     [reason, setReason] = useState(''),
     [deleting, setDeleting] = useState(false)
   const existing = e.properties.find((p) => p.key === key)
+  const dimension =
+    e.kind === 'facility' && (key === 'width_m' || key === 'length_m')
+  const resizesFootprint = dimension && e.footprint_mode === 'catalog_rectangle'
   const command = (cmd: Domain['Command'], why: string) =>
     commit({ commands: [cmd], reason: why })
   return (
@@ -60,6 +63,7 @@ export function ObjectEdit({
                 onChange={(ev) => {
                   setKey(ev.target.value as typeof key)
                   setRaw('')
+                  setState('assumed')
                 }}
               >
                 {keys.map((k) => (
@@ -77,9 +81,20 @@ export function ObjectEdit({
               >
                 <option value="assumed">가정</option>
                 <option value="known">확인</option>
-                <option value="unknown">미확인</option>
+                <option value="unknown" disabled={resizesFootprint}>
+                  미확인
+                </option>
               </select>
             </label>
+            {dimension && (
+              <small>
+                {resizesFootprint
+                  ? '시설 중심과 방향을 유지하며 해당 변의 길이를 조정합니다.'
+                  : e.footprint_mode === 'reference' || !e.catalog_item_id
+                    ? '참조 형상의 제원에 기록합니다.'
+                    : '이전 배치의 형상 연동 여부는 서버가 생성 이력에서 확인합니다.'}
+              </small>
+            )}
             <label>
               속성 값
               <input
@@ -96,7 +111,9 @@ export function ObjectEdit({
               className="action"
               disabled={
                 state !== 'unknown' &&
-                (!raw.trim() || !Number.isFinite(Number(raw)))
+                (!raw.trim() ||
+                  !Number.isFinite(Number(raw)) ||
+                  (resizesFootprint && Number(raw) <= 0))
               }
             >
               속성 저장

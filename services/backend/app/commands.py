@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import editing, undo
+from . import editing, footprints, undo
 from .store import Problem, checked, digest, insert_row, read_one, scene
 
 
@@ -54,8 +54,8 @@ def store_change(db, project, change):
     return change
 
 
-def candidate_hash(db, project, context):
-    return digest({"context": context, "scene": scene(db, project, context["scene_revision_id"])})
+def candidate_hash(context, document):
+    return digest({"context": context, "scene": document})
 
 
 def preview(db, project, change_id, actor):
@@ -93,7 +93,7 @@ def preview(db, project, change_id, actor):
             "base_review_context_id": change["base_review_context_id"],
             "candidate_scene_revision_id": revision,
             "candidate_review_context_id": context["review_context_id"],
-            "candidate_sha256": candidate_hash(db, project, context),
+            "candidate_sha256": candidate_hash(context, scene(db, project, revision)),
             "payload_sha256": digest(change),
             "changed_entity_ids": list(changed),
             "blocking_errors": [],
@@ -140,15 +140,18 @@ def apply(db, project, actor, branch_id, change_id, etag, body):
     context = read_one(
         db, "contexts", "review_context_id", project, proposed["candidate_review_context_id"]
     )
+    candidate = scene(db, project, context["scene_revision_id"])
     if (
         proposed["change_set_id"] != change_id
         or proposed["base_review_context_id"] != body["base_review_context_id"]
         or body["payload_sha256"] != proposed["payload_sha256"]
         or body["payload_sha256"] != digest(change)
         or body["candidate_sha256"] != proposed["candidate_sha256"]
-        or body["candidate_sha256"] != candidate_hash(db, project, context)
+        or body["candidate_sha256"] != candidate_hash(context, candidate)
     ):
         raise Problem(409, "STALE_PREVIEW", "The reviewed preview does not match this command.")
+    if not inverse:
+        footprints.check_reviewed_dimensions(db, project, change, candidate)
     if body["acknowledged_finding_ids"]:
         raise Problem(422, "INVALID_REFERENCE", "No findings were produced for this preview.")
     revision, context_id = context["scene_revision_id"], context["review_context_id"]

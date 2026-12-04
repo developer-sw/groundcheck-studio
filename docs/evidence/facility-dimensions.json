@@ -1,0 +1,289 @@
+{
+  "browser": "158.0.8127.107",
+  "project": "502fc6f4-aded-45d8-a5bc-de9e76c83515",
+  "entityId": "2b2a9392-dad7-4a31-8e3d-c5795887bd14",
+  "steps": [
+    {
+      "label": "카탈로그 배치",
+      "version": 2,
+      "receipt": "a1090ccc-c510-4bf3-8716-3ea319badeb4",
+      "context": "bb95710e-93a4-48a3-8262-9009a6bf3636"
+    },
+    {
+      "label": "평면 이동",
+      "version": 3,
+      "receipt": "a9ee64a3-cdbe-4359-b05d-fd2f59243706",
+      "context": "edec57ee-2a33-440f-ab4d-aaaed1e5ad93"
+    },
+    {
+      "label": "회전",
+      "version": 4,
+      "receipt": "f118b118-db5e-4408-906f-ab4507cf1d54",
+      "context": "b376a834-e9c1-479b-b61e-5c4872523e70"
+    },
+    {
+      "label": "length_m 8 m",
+      "version": 5,
+      "receipt": "a6fe83fa-4dfb-4af0-968d-3f09c13bb137",
+      "context": "0e36a432-b027-4116-9640-1b49a96bfbe4"
+    },
+    {
+      "label": "width_m 6 m",
+      "version": 6,
+      "receipt": "e7c87315-edef-4edb-8466-5bcbfc732a40",
+      "context": "ab820c3b-a09c-4e38-b2b0-1341052e20f8"
+    },
+    {
+      "label": "폭 실행 취소",
+      "version": 7,
+      "receipt": "d74b6327-e046-4cdb-bd83-f4383f2f9bf5",
+      "context": "1e2311ea-4b61-468b-bba9-f89e3b460cea"
+    },
+    {
+      "label": "길이 실행 취소",
+      "version": 8,
+      "receipt": "be12ad3d-040f-4e7c-92fd-f3a431e2c2a7",
+      "context": "464c0608-bdf5-4888-a196-e3b2800d9f0b"
+    },
+    {
+      "label": "속성 수정",
+      "version": 9,
+      "receipt": "b97f3454-c116-43d4-b3c7-1dff5116bb61",
+      "context": "90091234-8b99-4946-ba25-cd159afed292"
+    },
+    {
+      "label": "잠금",
+      "version": 10,
+      "receipt": "7ec0cd18-98ff-4cae-8a4d-be5e02a8d022",
+      "context": "b5b45ce5-f845-4643-a9b1-26e015779ae5"
+    },
+    {
+      "label": "잠금 해제",
+      "version": 11,
+      "receipt": "ab0fde5b-c7a1-48a2-8830-a1bb398db529",
+      "context": "13ae1b83-85d9-43de-92ba-7f32875ef6f9"
+    },
+    {
+      "label": "삭제",
+      "version": 12,
+      "receipt": "03fd9735-ca3b-489e-9371-bf23cacc49d6",
+      "context": "085b2506-4c22-4c04-bc39-945ef3f5fba8"
+    },
+    {
+      "label": "삭제 실행 취소",
+      "version": 13,
+      "receipt": "b9ac168f-37c2-47ce-9a14-25a718265cd8",
+      "context": "9e8e0a95-110a-4939-945b-330a2492b63e"
+    }
+  ],
+  "dimensions": [
+    {
+      "label": "rotated",
+      "model": {
+        "length": 5,
+        "width": 3.000000000000001,
+        "center": [
+          1.363444792104466,
+          2.6562500000000018
+        ],
+        "angle": 29.999999999999996
+      },
+      "plan": {
+        "lengthPx": 80.3756999046274,
+        "widthPx": 46.98403231083411,
+        "centerPx": [
+          293.3382352941176,
+          210.3513931888545
+        ],
+        "areaPx": 3876
+      },
+      "three": {
+        "lengthPx": 64.03124237432849,
+        "widthPx": 23.086792761230395,
+        "centerPx": [
+          261.9987187700192,
+          208.78795643818066
+        ],
+        "areaPx": 1561
+      }
+    },
+    {
+      "label": "longer",
+      "model": {
+        "length": 8,
+        "width": 3,
+        "center": [
+          1.3634447921044657,
+          2.6562500000000018
+        ],
+        "angle": 30.000000000000004
+      },
+      "plan": {
+        "lengthPx": 132.59336333316233,
+        "widthPx": 47.01063709417263,
+        "centerPx": [
+          292.97386454183265,
+          210.4980079681275
+        ],
+        "areaPx": 6275
+      },
+      "three": {
+        "lengthPx": 104.04326023342406,
+        "widthPx": 23.086792761230395,
+        "centerPx": [
+          261.94122319301033,
+          208.76290706910245
+        ],
+        "areaPx": 2518
+      }
+    },
+    {
+      "label": "wider",
+      "model": {
+        "length": 8,
+        "width": 6,
+        "center": [
+          1.363444792104466,
+          2.6562500000000018
+        ],
+        "angle": 30.000000000000004
+      },
+      "plan": {
+        "lengthPx": 132.0993646118701,
+        "widthPx": 97.62048059199645,
+        "centerPx": [
+          293.00823520357113,
+          210.3991379973832
+        ],
+        "areaPx": 12993
+      },
+      "three": {
+        "lengthPx": 104.04326023342406,
+        "widthPx": 48.166378315169176,
+        "centerPx": [
+          262.0805001953888,
+          208.7663149667839
+        ],
+        "areaPx": 5118
+      }
+    },
+    {
+      "label": "resized-reloaded",
+      "model": {
+        "length": 8,
+        "width": 6,
+        "center": [
+          1.363444792104466,
+          2.6562500000000018
+        ],
+        "angle": 30.000000000000004
+      },
+      "plan": {
+        "lengthPx": 132.0993646118701,
+        "widthPx": 97.62048059199645,
+        "centerPx": [
+          293.00823520357113,
+          210.3991379973832
+        ],
+        "areaPx": 12993
+      },
+      "three": {
+        "lengthPx": 104.04326023342406,
+        "widthPx": 48.166378315169176,
+        "centerPx": [
+          262.0805001953888,
+          208.7663149667839
+        ],
+        "areaPx": 5118
+      }
+    },
+    {
+      "label": "undo-width",
+      "model": {
+        "length": 8,
+        "width": 3,
+        "center": [
+          1.3634447921044657,
+          2.6562500000000018
+        ],
+        "angle": 30.000000000000004
+      },
+      "plan": {
+        "lengthPx": 132.59336333316233,
+        "widthPx": 47.01063709417263,
+        "centerPx": [
+          292.97386454183265,
+          210.4980079681275
+        ],
+        "areaPx": 6275
+      },
+      "three": {
+        "lengthPx": 104.04326023342406,
+        "widthPx": 23.086792761230395,
+        "centerPx": [
+          261.94122319301033,
+          208.76290706910245
+        ],
+        "areaPx": 2518
+      }
+    },
+    {
+      "label": "undo-reloaded",
+      "model": {
+        "length": 5,
+        "width": 3.000000000000001,
+        "center": [
+          1.363444792104466,
+          2.6562500000000018
+        ],
+        "angle": 29.999999999999996
+      },
+      "plan": {
+        "lengthPx": 80.3756999046274,
+        "widthPx": 46.98403231083411,
+        "centerPx": [
+          293.3382352941176,
+          210.3513931888545
+        ],
+        "areaPx": 3876
+      },
+      "three": {
+        "lengthPx": 64.03124237432849,
+        "widthPx": 23.086792761230395,
+        "centerPx": [
+          261.9987187700192,
+          208.78795643818066
+        ],
+        "areaPx": 1561
+      }
+    }
+  ],
+  "operations": [
+    "apply_change_set",
+    "create_change_set",
+    "create_project",
+    "get_branch",
+    "get_catalog",
+    "get_context",
+    "get_evidence",
+    "get_membership",
+    "get_project",
+    "get_scene",
+    "get_source",
+    "latest_receipt",
+    "list_members",
+    "list_projects",
+    "preview_change_set",
+    "propose_undo",
+    "set_member",
+    "update_project"
+  ],
+  "demoBefore": {
+    "project_id": "project_demo",
+    "branch_id": "branch_main",
+    "name": "사전 기준안",
+    "head_revision_id": "ab451ca2-f826-4c65-9eb0-356cb7241cab",
+    "active_review_context_id": "cf165e19-0441-4945-b1b5-625ef2d5c9e5",
+    "branch_version": 3
+  }
+}

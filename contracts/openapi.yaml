@@ -7559,6 +7559,11 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           uniqueItems: true
+        footprint_mode:
+          type: string
+          enum:
+          - catalog_rectangle
+          - reference
         canonical_geometry_asset:
           anyOf:
           - $ref: '#/components/schemas/GeometryAssetRef'
