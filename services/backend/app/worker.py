@@ -27,7 +27,8 @@ def claim(db):
 def finish(db, job, status, error=None):
     return db.execute(
         """UPDATE jobs SET status=%s,error_code=%s,lease_until=NULL,lease_token=NULL
-        WHERE project_id=%s AND job_id=%s AND status='running' AND lease_token=%s AND lease_until>now()""",
+        WHERE project_id=%s AND job_id=%s AND status='running' AND lease_token=%s
+          AND lease_until > clock_timestamp()""",
         (status, error, job["project_id"], job["job_id"], job["lease_token"]),
     ).rowcount
 

@@ -153,6 +153,26 @@ def test_competing_edits_preserve_winner(client):
         assert finish(db, second, "succeeded") == 1
 
 
+def test_lease_expires_during_verification_without_reclaim(client):
+    path, body, _ = prepare(client)
+    assert post(client, path, body, **{"If-Match": '"1"'}).status_code == 200
+    with connect() as db:
+        owner = claim(db)
+
+    with connect() as verification:
+        # BEGIN and pin now() before shortening the lease in another transaction.
+        verification.execute("SELECT now()")
+        with connect() as scheduler:
+            scheduler.execute(
+                "UPDATE jobs SET lease_until=clock_timestamp()+interval '50 milliseconds' "
+                "WHERE job_id=%s", (owner["job_id"],)
+            )
+        verification.execute("SELECT pg_sleep(0.08)")
+        assert finish(verification, owner, "succeeded") == 0
+        row = verification.execute("SELECT status,lease_token FROM jobs").fetchone()
+        assert row == {"status": "running", "lease_token": owner["lease_token"]}
+
+
 def test_spatial_and_authorization_guards(client, monkeypatch):
     key = {"Idempotency-Key": str(uuid4())}
     assert client.get(P, headers={"Authorization": "Bearer local-viewer"}).status_code == 200
