@@ -1,0 +1,44 @@
+{
+  "browser": "158.0.8127.107",
+  "entity": "tree_001",
+  "original": [
+    30,
+    30
+  ],
+  "saved": [
+    33.912232287952165,
+    34.88788822712752
+  ],
+  "initialContext": "ctx_demo_v1",
+  "receipt": {
+    "receipt_id": "f4252179-40ba-4421-9356-3149bb7c1f6d",
+    "change_set_id": "da919caa-5637-4ae0-aec3-0ff90e0b3cf6",
+    "scene_revision_id": "e0d41bf6-fb20-4f33-8b72-c4a4b10fff86",
+    "review_context_id": "adb12a1a-8383-467f-b360-28eb0616a5b7",
+    "branch_version": 2,
+    "job_ids": [
+      "c2ac290e-c6a0-4999-9e84-9319e9b055fe"
+    ],
+    "event_sequence": 1
+  },
+  "originalPick": [
+    1102.6338712032712,
+    474.0976313893012
+  ],
+  "movedPick": [
+    1122.8188359652313,
+    469.88277521576174
+  ],
+  "operations": [
+    "apply_change_set",
+    "create_change_set",
+    "get_branch",
+    "get_context",
+    "get_project",
+    "get_scene",
+    "preview_change_set"
+  ],
+  "conflict": "이동을 저장하지 못했습니다.\n\n편집 기준 버전이 변경되었습니다. · CONTEXT_CONFLICT · 서버의 현재 배치를 불러왔습니다.\n\n다시 불러오기",
+  "reload": true,
+  "apiRestart": true
+}

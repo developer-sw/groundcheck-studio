@@ -1,0 +1,83 @@
+# API 목록
+
+경로 앞에 `/api/v1`을 붙인다. API는 설계 계약이며 아직 구현된 서비스가 아니다.
+
+| Method | Path | 목적 | Request | Response | HTTP |
+|---|---|---|---|---|---|
+| GET | /health | Service health | — | Health | 200 |
+| GET | /capabilities | Registered capabilities | — | Capabilities | 200 |
+| GET | /projects | List authorized projects | — | Project | 200 |
+| POST | /projects | Create project | CreateProject | Project | 201 |
+| GET | /projects/{project_id} | Get project | — | Project | 200 |
+| POST | /projects/{project_id}/clones | Clone pinned context into a new project | CloneProject | Job | 202 |
+| GET | /projects/{project_id}/members | List project members | — | Member | 200 |
+| PUT | /projects/{project_id}/members/{user_id} | Set existing account role; no automatic invitation message | SetMember | Member | 200 |
+| GET | /projects/{project_id}/sources | List immutable source versions | — | SourceVersion | 200 |
+| POST | /projects/{project_id}/uploads | Reserve private upload | UploadRequest | UploadSession | 201 |
+| POST | /projects/{project_id}/uploads/finalize | Verify uploaded bytes and hash | FinalizeUpload | SourceVersion | 200 |
+| GET | /projects/{project_id}/sources/{source_version_id} | Get source metadata | — | SourceVersion | 200 |
+| GET | /projects/{project_id}/sources/{source_version_id}/download | Authorized short-lived source URL | — | DownloadLink | 200 |
+| POST | /projects/{project_id}/imports | Run import adapter | ImportRequest | Job | 202 |
+| GET | /projects/{project_id}/imports/{import_result_id} | Get completeness and mapping warnings | — | ImportResult | 200 |
+| GET | /projects/{project_id}/imports/{import_result_id}/candidates | Read import candidates for explicit selection | — | ImportCandidate | 200 |
+| POST | /projects/{project_id}/imports/{import_result_id}/change-sets | Build reviewed import ChangeSet, without applying | AcceptImport | ChangeSet | 201 |
+| POST | /projects/{project_id}/calibrations | Record reviewed calibration version | Calibration | Calibration | 201 |
+| GET | /projects/{project_id}/calibrations/{calibration_version_id} | Read pinned calibration and transform | — | Calibration | 200 |
+| POST | /projects/{project_id}/mapping-profiles | Create immutable input mapping profile | MappingProfile | MappingProfile | 201 |
+| GET | /projects/{project_id}/mapping-profiles/{mapping_profile_id} | Read input mapping profile | — | MappingProfile | 200 |
+| GET | /projects/{project_id}/evidence/{evidence_id} | Resolve exact source anchor | — | EvidenceAnchor | 200 |
+| POST | /projects/{project_id}/requirement-extractions | Extract candidates with real model adapter | ExtractRequest | Job | 202 |
+| GET | /projects/{project_id}/requirement-extractions/{extraction_run_id} | Read extraction run and candidate IDs | — | RequirementExtractionResult | 200 |
+| GET | /projects/{project_id}/requirement-candidates/{requirement_candidate_id} | Read proposed requirement and evidence | — | RequirementCandidate | 200 |
+| POST | /projects/{project_id}/requirement-sets | Save reviewed requirement set version | CreateRequirementSet | RequirementSet | 201 |
+| GET | /projects/{project_id}/requirement-sets/{requirement_set_version_id} | Read immutable requirement set | — | RequirementSet | 200 |
+| POST | /projects/{project_id}/rule-packs | Create rule pack after registry and authority checks | RulePack | RulePack | 201 |
+| GET | /projects/{project_id}/rule-packs/{rule_pack_version_id} | Read immutable rule pack | — | RulePack | 200 |
+| POST | /projects/{project_id}/catalogs | Create typed catalog version | CatalogVersion | CatalogVersion | 201 |
+| GET | /projects/{project_id}/catalogs/{catalog_version_id} | Read catalog version | — | CatalogVersion | 200 |
+| POST | /projects/{project_id}/analysis-profiles | Create analysis profile version | AnalysisProfile | AnalysisProfile | 201 |
+| GET | /projects/{project_id}/analysis-profiles/{analysis_profile_version_id} | Read analysis profile | — | AnalysisProfile | 200 |
+| POST | /projects/{project_id}/source-manifests | Create pinned source manifest | SourceManifest | SourceManifest | 201 |
+| GET | /projects/{project_id}/source-manifests/{source_manifest_version_id} | Read pinned source manifest | — | SourceManifest | 200 |
+| GET | /projects/{project_id}/geometry-assets/{asset_id} | Read canonical geometry asset metadata | — | GeometryAssetRef | 200 |
+| GET | /projects/{project_id}/geometry-assets/{asset_id}/download | Read authorized canonical geometry bytes | — | DownloadLink | 200 |
+| GET | /projects/{project_id}/branches | List branches and context pointers | — | Branch | 200 |
+| POST | /projects/{project_id}/branches | Branch from a pinned context | CreateBranch | Branch | 201 |
+| GET | /projects/{project_id}/branches/{branch_id} | Get active context and branch ETag | — | Branch | 200 |
+| PUT | /projects/{project_id}/branches/{branch_id}/context | Activate metadata tuple atomically; scene must equal current head | ActivateContext | Branch | 200 |
+| GET | /projects/{project_id}/scenes/{scene_revision_id} | Get immutable canonical scene | — | SceneRevision | 200 |
+| GET | /projects/{project_id}/contexts/{review_context_id} | Get pinned review context | — | ReviewContext | 200 |
+| POST | /projects/{project_id}/change-sets | Create typed manual or proposed commands | ChangeSet | ChangeSet | 201 |
+| GET | /projects/{project_id}/change-sets/{change_set_id} | Read changes before applying | — | ChangeSet | 200 |
+| POST | /projects/{project_id}/change-sets/{change_set_id}/preview | Validate and summarize exact change payload | — | ChangePreview | 200 |
+| POST | /projects/{project_id}/branches/{branch_id}/change-sets/{change_set_id}/apply | CAS and atomic command commit | ApplyRequest | CommandReceipt | 200 |
+| POST | /projects/{project_id}/branches/{branch_id}/undo-proposals | Prepare inverse commands at current context | UndoRequest | ChangeSet | 201 |
+| POST | /projects/{project_id}/merge-previews | Three-way merge with explicit conflicts | MergePreviewRequest | MergePreview | 200 |
+| POST | /projects/{project_id}/proposals | Interpret natural-language change request | CreateProposal | Job | 202 |
+| GET | /projects/{project_id}/proposals/{proposal_id} | Read model proposal and clarifications | — | Proposal | 200 |
+| POST | /projects/{project_id}/generations | Generate constrained distinct alternatives | CreateGeneration | Job | 202 |
+| GET | /projects/{project_id}/generations/{generation_run_id} | Read solver status and alternatives | — | GenerationResult | 200 |
+| POST | /projects/{project_id}/checks | Check fixed review context | CreateCheck | Job | 202 |
+| GET | /projects/{project_id}/checks/{check_run_id} | Get run and immutable findings | — | CheckRun | 200 |
+| POST | /projects/{project_id}/analyses | Run registered analysis against context | CreateAnalysis | Job | 202 |
+| GET | /projects/{project_id}/analyses/{analysis_run_id} | Get assumptions and analysis metrics | — | AnalysisRun | 200 |
+| POST | /projects/{project_id}/quantities | Compute quantities and scoped price totals | CreateCheck | Job | 202 |
+| GET | /projects/{project_id}/quantities/{quantity_run_id} | Get versioned quantities | — | QuantityResult | 200 |
+| POST | /projects/{project_id}/comparisons | Compare contexts with compatibility checks | CreateComparison | Comparison | 200 |
+| GET | /projects/{project_id}/issues | List authorized review issues | — | Issue | 200 |
+| POST | /projects/{project_id}/issues | Create anchored issue | CreateIssue | Issue | 201 |
+| PATCH | /projects/{project_id}/issues/{issue_id} | Update human disposition without changing findings | UpdateIssue | Issue | 200 |
+| GET | /projects/{project_id}/issues/{issue_id}/comments | Read issue comments | — | Comment | 200 |
+| POST | /projects/{project_id}/issues/{issue_id}/comments | Create project comment | CreateComment | Comment | 201 |
+| POST | /projects/{project_id}/review-requests | Request in-app review; no unsolicited external message | CreateReviewRequest | ReviewRequest | 201 |
+| POST | /projects/{project_id}/approvals | Record current-branch context-scoped planning decision with CAS | CreateApproval | Approval | 201 |
+| GET | /projects/{project_id}/approvals | Read decisions and pinned context | — | Approval | 200 |
+| POST | /projects/{project_id}/exports | Build fixed-context report or media | CreateExport | Job | 202 |
+| GET | /projects/{project_id}/artifacts/{artifact_id} | Read immutable export manifest | — | Artifact | 200 |
+| GET | /projects/{project_id}/artifacts/{artifact_id}/download | Authorized short-lived export URL | — | DownloadLink | 200 |
+| POST | /projects/{project_id}/share-links | Create explicit read-only expiring snapshot link | CreateShare | ShareLink | 201 |
+| DELETE | /projects/{project_id}/share-links/{share_id} | Revoke snapshot link | — | ShareLink | 200 |
+| GET | /projects/{project_id}/jobs/{job_id} | Read durable job status | — | Job | 200 |
+| POST | /projects/{project_id}/jobs/{job_id}/cancel | Request cancellation; no scene mutation | CancelRequest | Job | 200 |
+| GET | /projects/{project_id}/events | Cursor replay of project events | — | Event | 200 |
+| GET | /projects/{project_id}/events/stream | SSE stream with project-ordered Last-Event-ID replay | — | Event | 200 |

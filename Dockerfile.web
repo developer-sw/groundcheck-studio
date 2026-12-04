@@ -1,0 +1,9 @@
+FROM node:24-bookworm-slim
+WORKDIR /studio
+COPY package*.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+RUN npm ci --no-fund --no-audit
+COPY packages/contracts packages/contracts
+COPY apps/web apps/web
+CMD ["npm", "run", "dev", "-w", "@groundcheck/web", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]

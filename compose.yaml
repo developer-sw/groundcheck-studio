@@ -1,0 +1,87 @@
+name: groundcheck-studio
+
+x-backend: &backend
+  image: groundcheck-studio-backend:local
+  build:
+    context: .
+    dockerfile: Dockerfile.backend
+
+x-db-env: &db-env
+  DATABASE_URL: postgresql://groundcheck:${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs}@db:5432/groundcheck
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: groundcheck
+      POSTGRES_USER: groundcheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Missing database password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports: ["127.0.0.1:15432:5432"]
+    healthcheck:
+      # The image starts a socket-only server while installing PostGIS on a fresh volume.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "groundcheck", "-d", "groundcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  objects:
+    image: chrislusf/seaweedfs:4.22
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0"]
+    environment:
+      AWS_ACCESS_KEY_ID: groundcheck
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Missing object store key}
+      S3_BUCKET: groundcheck
+    volumes: [objectdata:/data]
+    ports: ["127.0.0.1:8333:8333"]
+
+  init:
+    <<: *backend
+    depends_on:
+      db: { condition: service_healthy }
+      objects: { condition: service_started }
+    environment:
+      <<: *db-env
+      AWS_ACCESS_KEY_ID: groundcheck
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Missing object store key}
+      S3_ENDPOINT: http://objects:8333
+      S3_BUCKET: groundcheck
+    command: ["sh", "-ec", "python -m services.backend.app.manage migrate && python scripts/seed_object_store.py && python -m services.backend.app.manage seed"]
+
+  api:
+    <<: *backend
+    depends_on:
+      init: { condition: service_completed_successfully }
+    environment:
+      <<: *db-env
+      APP_ENV: ${APP_ENV:-production}
+      DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *backend
+    depends_on:
+      init: { condition: service_completed_successfully }
+    environment: *db-env
+    command: ["python", "-m", "services.backend.app.worker"]
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      API_PROXY_TARGET: http://api:8000
+      STUDIO_LOCAL_AUTH: ${STUDIO_LOCAL_AUTH:-false}
+    ports: ["127.0.0.1:5173:5173"]
+
+volumes:
+  pgdata:
+  objectdata:

@@ -1,0 +1,16 @@
+{
+  "name": "@groundcheck/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./generated/client.ts",
+  "dependencies": {
+    "openapi-fetch": "^0.15.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "openapi-typescript": "^7.9.0",
+    "yaml": "^2.8.0"
+  }
+}

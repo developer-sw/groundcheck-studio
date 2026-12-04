@@ -1,0 +1,737 @@
+{
+  "scene_revision_id": "scene_demo_v1",
+  "project_id": "project_demo",
+  "schema_version": "1.0",
+  "parent_revision_id": null,
+  "frame_version_id": "frame_demo_v1",
+  "entities": [
+    {
+      "entity_id": "site_001",
+      "kind": "site_boundary",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_site_boundary",
+      "label": "합성 부지",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              120,
+              0
+            ],
+            [
+              120,
+              80
+            ],
+            [
+              0,
+              80
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 0,
+        "status": "known",
+        "note": "합성 표시값"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": true,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "building_001",
+      "kind": "building",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_building",
+      "label": "합성 동",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              10,
+              50
+            ],
+            [
+              40,
+              50
+            ],
+            [
+              40,
+              72
+            ],
+            [
+              10,
+              72
+            ],
+            [
+              10,
+              50
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 24,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": true,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "route_main",
+      "kind": "path",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_path",
+      "label": "주 출입구~놀이터 계획 경로",
+      "geometry": {
+        "type": "polyline",
+        "coordinates": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 0,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "width_m",
+          "value": 1.5,
+          "unit": "m",
+          "state": "known",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "playground_001",
+      "kind": "zone",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_zone",
+      "label": "놀이터 구역",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              85,
+              45
+            ],
+            [
+              115,
+              45
+            ],
+            [
+              115,
+              70
+            ],
+            [
+              85,
+              70
+            ],
+            [
+              85,
+              45
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 0,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "facility_001",
+      "kind": "facility",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_facility",
+      "label": "유지 대상 휴게시설",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              75,
+              45
+            ],
+            [
+              80,
+              45
+            ],
+            [
+              80,
+              48
+            ],
+            [
+              75,
+              48
+            ],
+            [
+              75,
+              45
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 3,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [],
+      "catalog_item_id": null,
+      "locked": true,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "utility_001",
+      "kind": "utility",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_utility",
+      "label": "평면 관로 위치(깊이 미상)",
+      "geometry": {
+        "type": "polyline",
+        "coordinates": [
+          [
+            20,
+            30
+          ],
+          [
+            95,
+            30
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": null,
+        "z_max_m": null,
+        "status": "unknown",
+        "note": "깊이 자료 없음"
+      },
+      "properties": [
+        {
+          "key": "diameter_m",
+          "value": 0.3,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "depth_m",
+          "value": null,
+          "unit": "m",
+          "state": "unknown",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "soil_zone_001",
+      "kind": "zone",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_zone",
+      "label": "토심 미확인 구역",
+      "geometry": {
+        "type": "polygon",
+        "rings": [
+          [
+            [
+              45,
+              25
+            ],
+            [
+              75,
+              25
+            ],
+            [
+              75,
+              45
+            ],
+            [
+              45,
+              45
+            ],
+            [
+              45,
+              25
+            ]
+          ]
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 0,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "soil_depth_m",
+          "value": null,
+          "unit": "m",
+          "state": "unknown",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": null,
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_001",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 1",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          30,
+          30
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_002",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 2",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          45,
+          30
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_003",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 3",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          55,
+          40
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_004",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 4",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          65,
+          40
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_005",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 5",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          75,
+          40
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_006",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 6",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          85,
+          40
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_007",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 7",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          95,
+          40
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    },
+    {
+      "entity_id": "tree_008",
+      "kind": "tree",
+      "type_schema_version": "1.0",
+      "layer_id": "layer_tree",
+      "label": "예시 수목 8",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          105,
+          40
+        ]
+      },
+      "vertical": {
+        "z_min_m": 0,
+        "z_max_m": 5,
+        "status": "assumed",
+        "note": "합성 표시값"
+      },
+      "properties": [
+        {
+          "key": "canopy_radius_m",
+          "value": 2,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        },
+        {
+          "key": "rootball_depth_m",
+          "value": 0.8,
+          "unit": "m",
+          "state": "assumed",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ]
+        }
+      ],
+      "catalog_item_id": "catalog_tree_demo",
+      "locked": false,
+      "evidence_ids": [
+        "ev_demo_scene"
+      ],
+      "canonical_geometry_asset": null,
+      "derived_mesh_asset_id": null
+    }
+  ],
+  "synthetic": true
+}
