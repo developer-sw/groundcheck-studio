@@ -45,7 +45,33 @@ Chrome이 없는 환경에서는 `npx.cmd playwright install chromium`을 실행
 3. 레이어 매핑 또는 보정을 저장해 재처리한다. 자료 기준을 활성화하면 새 ReviewContext가 발급된다. 장면에는 후보 선택, 미리보기, 적용을 거쳐 저장한다.
 4. 현재 장면에서 반입 객체를 선택하고 원문 근거를 열면 사용한 파일 버전과 위치로 이동한다. 중복 원본은 같은 바이트와 버전을 공유하며, 개정된 바이트에는 새 버전이 부여된다.
 
-`npm.cmd run test:imports`는 전용 시연 프로젝트 생성, 다섯 파일의 실제 업로드, 확대·회전된 PDF와 OCR, 좌표 보정, 후보 적용 및 API 재시작 후 복원을 확인한다. 실행 시 프로젝트와 이력이 남는다. API·DB·S3 및 파서 검증은 `docker compose run --rm --no-deps -T api python -m pytest -q services/backend/tests`로 실행할 수 있다.
+`npm.cmd run test:imports`는 전용 시연 프로젝트에서 여섯 파일의 업로드, 확대·회전된 PDF와 OCR, DXF 주석 정렬, 좌표 보정 및 재보정, 후보 적용과 API 재시작 후 복원을 확인한다. 실행 시 프로젝트와 이력이 남는다. API·DB·S3 및 파서 검증은 `docker compose run --rm --no-deps -T api python -m pytest -q services/backend/tests`로 실행할 수 있다.
+
+## E05 첫날 요구 변경
+
+Docker Desktop의 Linux 엔진과 Node 24에서 저장소 루트의 다음 명령으로 한국어 시연을 재현한다. Windows에 설치된 Chrome을 사용한다. 이 시험은 새 QA 프로젝트를 만들고 합성 수목 8개와 깊이 미상 관로를 포함한 초기 장면을 저장한다.
+
+```powershell
+Set-Location 'C:\Users\swj12\Desktop\groundcheck-studio'
+node scripts/init-env.mjs
+docker compose build api web
+docker compose up -d --no-build
+npm.cmd ci
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:requirements
+```
+
+수동 시연은 [Studio](http://127.0.0.1:5173)에서 프로젝트를 열고 **자료 반입**으로 시작한다.
+
+1. [한국어 초안과 개정본](../fixtures/requirements/README.md)의 두 DXF를 합성 시연 자료로 업로드한다. 각 파일에서 파싱이 완료되는지 확인한다.
+2. **요구사항 검수**에서 초안만 선택하고 **저장된 결과 재생**으로 추출한다. 원문 근거를 열어 handle 30의 1.5m 문장을 확인한다. 폭과 수목 8개 유지 조건을 승인하고, 깊이 미상 관로는 사유를 적어 보류한다. 발행할 항목을 선택해 사유와 함께 발행한다.
+3. 개정본만 선택해 1.8m 근거를 연다. 이어서 두 버전을 선택하면 1.5m와 1.8m가 각각의 원문에 연결되고 충돌 질문이 표시된다. 개정본 카드에서 대체할 기존 요구를 고르고 승인·발행한다. **요구사항 버전**에서 초안 결정·원문을 다시 확인한다.
+
+**라이브 AI**를 사용하려면 로컬 `.env` 또는 Compose 실행 환경에 `OPENAI_API_KEY`와 구조화 출력을 지원하는 API 모델 ID `OPENAI_MODEL`을 설정하고 `docker compose up -d --no-build`를 실행한다. 키는 worker에만 전달한다. 프로젝트를 **외부 AI 사용 허용**으로 설정하고 업로드할 때 **이 원본 버전의 외부 AI 전송 허용**을 선택한다. 기존 버전의 저장된 정책도 검사한다. 실행 기록에서 실제 응답 모델 ID·입력 SHA-256·프롬프트 버전·실행 방식을 확인할 수 있다. 재생은 명시적으로 선택한 두 합성 표본의 저장된 응답을 사용한다. 수동 검수는 실제 보관된 원문을 사용하며 외부 호출이 없다.
+
+라이브 요청이 시간 초과·형식 오류로 종료되면 실행 기록에서 같은 방식으로 재시도하거나 같은 버전으로 수동 검수를 시작한다. 정책이 외부 전송을 막은 자료는 **수동 검수**에서 처리한다. 서버와 공급자 경계의 자동 시험은 `docker compose exec -T api python -m pytest -q services/backend/tests`로 실행한다. [공식 구조화 출력 계약](https://developers.openai.com/api/docs/guides/structured-outputs)
+
+검토자의 수정이 충돌 판정에 반영되는 과정은 `npm.cmd run test:review-conflicts`로 재현한다. 같은 구간의 상한과 하한, 초안·개정본의 선택, 기존 수목 유지 요구와 삭제 요청의 대상 변경을 별도 시연 프로젝트에서 확인한다.
 
 ## 외부 OIDC 연결
 

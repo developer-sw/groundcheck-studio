@@ -1,0 +1,21 @@
+{
+  "version": "korean-brief-1",
+  "documents": {
+    "7adfb4786471a9d5a39743bdd9fb8b09924631533ec1e0879824a5be24914efb": {
+      "filename": "brief-draft.dxf",
+      "rows": [
+        {"locator":"30","quote":"주 출입구에서 놀이터까지 보행로 폭 1.5m 이상","target":"주 출입구에서 놀이터까지 보행로","topic":"폭","key":"min_width","value":1.5,"unit":"m","strength":"hard","questions":[]},
+        {"locator":"31","quote":"기존 수목 8개 유지","target":"기존 수목","topic":"유지","key":"retained_tree_count","value":8,"unit":"count","strength":"hard","questions":[]},
+        {"locator":"32","quote":"관로 깊이 미상","target":"관로","topic":"깊이","key":"pipe_depth","value":null,"unit":null,"strength":"advisory","questions":["관로 깊이는 어떤 기준면에서 실측하고 어떤 단위로 기록하나요?"]}
+      ]
+    },
+    "ff9b1594e303837c078e7a954c7b3178defc4016e8a6f5ac05827deb20a1ee08": {
+      "filename": "brief-revised.dxf",
+      "rows": [
+        {"locator":"30","quote":"주 출입구에서 놀이터까지 보행로 폭은 같은 구간 1.8m 이상","target":"주 출입구에서 놀이터까지 보행로","topic":"폭","key":"min_width","value":1.8,"unit":"m","strength":"hard","questions":[]},
+        {"locator":"31","quote":"기존 수목 8개 유지","target":"기존 수목","topic":"유지","key":"retained_tree_count","value":8,"unit":"count","strength":"hard","questions":[]},
+        {"locator":"32","quote":"관로 깊이 미상","target":"관로","topic":"깊이","key":"pipe_depth","value":null,"unit":null,"strength":"advisory","questions":["관로 깊이는 어떤 기준면에서 실측하고 어떤 단위로 기록하나요?"]}
+      ]
+    }
+  }
+}

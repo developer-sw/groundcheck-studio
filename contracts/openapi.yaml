@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.2.0
+  version: 1.3.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -2021,6 +2021,98 @@ paths:
         required: true
         schema: *id001
   /projects/{project_id}/requirement-extractions:
+    get:
+      operationId: list_requirement_extractions
+      tags:
+      - requirements
+      summary: List project requirement-extractions
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageExtractionJob'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: cursor
+        schema:
+          type: string
+          minLength: 1
     post:
       operationId: extract_requirements
       tags:
@@ -2276,6 +2368,98 @@ paths:
         required: true
         schema: *id001
   /projects/{project_id}/requirement-sets:
+    get:
+      operationId: list_requirement_sets
+      tags:
+      - requirements
+      summary: List project requirement-sets
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageRequirementSet'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: cursor
+        schema:
+          type: string
+          minLength: 1
     post:
       operationId: create_requirement_set
       tags:
@@ -2360,6 +2544,11 @@ paths:
           type: string
           minLength: 8
           maxLength: 120
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
       requestBody:
         required: true
         content:
@@ -7466,6 +7655,389 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /projects/{project_id}/requirement-candidates/{requirement_candidate_id}/review:
+    put:
+      operationId: review_requirement
+      tags:
+      - requirements
+      summary: Record a reviewer decision for a candidate
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequirementDecision'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: requirement_candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequirement'
+  /projects/{project_id}/requirement-decisions/{review_id}:
+    get:
+      operationId: get_requirement_decision
+      tags:
+      - requirements
+      summary: Read an immutable human decision
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequirementDecision'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: *id001
+      - name: review_id
+        in: path
+        required: true
+        schema: *id001
+  /projects/{project_id}/requirement-candidates/{requirement_candidate_id}/conflicts:
+    post:
+      operationId: check_requirement_candidate
+      tags:
+      - requirements
+      summary: Compare the current candidate draft with surviving requirements
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequirementConflictCheck'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: requirement_candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckRequirementCandidate'
+  /projects/{project_id}/requirement-sets/preview:
+    post:
+      operationId: preview_requirement_set
+      tags:
+      - requirements
+      summary: Check the selected approvals against the current set
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequirementConflictCheck'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequirementSet'
 components:
   securitySchemes:
     BearerAuth:
@@ -7663,6 +8235,14 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           uniqueItems: true
+        operator:
+          type: string
+          enum:
+          - gte
+          - gt
+          - lte
+          - lt
+          - eq
       required:
       - key
       - value
@@ -8182,6 +8762,12 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        target:
+          type: string
+          minLength: 1
+        topic:
+          type: string
+          minLength: 1
       required:
       - requirement_id
       - revision
@@ -8211,6 +8797,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Requirement'
+        previous_set_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        reviewer_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        reason:
+          type: string
+          minLength: 1
       required:
       - requirement_set_version_id
       - project_id
@@ -8628,6 +9234,7 @@ components:
           - live
           - replay
           - synthetic_fixture
+          - manual
       required:
       - engine
       - engine_version
@@ -9261,6 +9868,32 @@ components:
         adapter_version:
           type: integer
           minimum: 1
+        extraction_mode:
+          type: string
+          enum:
+          - live
+          - replay
+          - manual
+        source_version_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        model_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        input_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        instructions:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
       required:
       - job_id
       - project_id
@@ -9749,6 +10382,27 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           uniqueItems: true
+        target:
+          type: string
+          minLength: 1
+        topic:
+          type: string
+          minLength: 1
+        conflict_candidate_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/RequirementDecision'
+          - type: 'null'
+        review_history:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementDecision'
       required:
       - requirement_candidate_id
       - requirement
@@ -9825,6 +10479,13 @@ components:
             minLength: 1
         fingerprint:
           $ref: '#/components/schemas/RunFingerprint'
+        source_version_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
       required:
       - extraction_run_id
       - base_review_context_id
@@ -10244,6 +10905,8 @@ components:
           - workshop_note
         synthetic:
           type: boolean
+        allow_external_ai:
+          type: boolean
       required:
       - name
       - mime_type
@@ -10366,6 +11029,12 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        mode:
+          type: string
+          enum:
+          - live
+          - replay
+          - manual
       required:
       - source_version_ids
       - base_review_context_id
@@ -10386,6 +11055,14 @@ components:
         reason:
           type: string
           minLength: 1
+        review_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
       required:
       - base_review_context_id
       - items
@@ -11263,4 +11940,186 @@ components:
       - requirement_ids
       - previous_candidate_id
       - candidate_id
+      additionalProperties: false
+    ReviewRequirement:
+      type: object
+      properties:
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        action:
+          type: string
+          enum:
+          - approve
+          - reject
+          - defer
+        requirement:
+          $ref: '#/components/schemas/Requirement'
+        note:
+          type: string
+          maxLength: 4096
+        previous_review_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - base_review_context_id
+      - action
+      - requirement
+      - note
+      - previous_review_id
+      additionalProperties: false
+    RequirementDecision:
+      type: object
+      properties:
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        action:
+          type: string
+          enum:
+          - approve
+          - reject
+          - defer
+        requirement:
+          $ref: '#/components/schemas/Requirement'
+        note:
+          type: string
+          maxLength: 4096
+        requirement_candidate_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        reviewer_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        reviewed_at:
+          type: string
+          minLength: 1
+      required:
+      - base_review_context_id
+      - action
+      - requirement
+      - note
+      - requirement_candidate_id
+      - review_id
+      - reviewer_id
+      - reviewed_at
+      additionalProperties: false
+    PageExtractionJob:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    PageRequirementSet:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementSet'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    CheckRequirementCandidate:
+      type: object
+      properties:
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        requirement:
+          $ref: '#/components/schemas/Requirement'
+      required:
+      - base_review_context_id
+      - requirement
+      additionalProperties: false
+    RequirementConflictIssue:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - incompatible
+          - version_choice
+          - duplicate
+        against:
+          type: string
+          enum:
+          - candidate
+          - active_requirement
+        subject_requirement_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        requirement_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        requirement_candidate_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - kind
+      - against
+      - subject_requirement_id
+      - requirement_id
+      - requirement_candidate_id
+      - reason
+      additionalProperties: false
+    RequirementConflictCheck:
+      type: object
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementConflictIssue'
+      required:
+      - issues
       additionalProperties: false

@@ -1,0 +1,28 @@
+{
+  "test": "services/backend/tests/test_extraction_concurrency.py",
+  "database": "PostgreSQL/PostGIS, separate temporary schema per case",
+  "transport": "httpx.MockTransport with explicit request-start and response-release events",
+  "original": {
+    "sameProjectApplyBlocked": true,
+    "observedIn": "pg_stat_activity and pg_blocking_pids",
+    "applyQuery": "SELECT document FROM projects WHERE project_id=... FOR UPDATE",
+    "waitEventType": "Lock",
+    "waitEvent": "transactionid",
+    "regressionResultBeforeFix": "failed"
+  },
+  "fixed": [
+    {"duringRequest": "scene_apply", "applyCompletedBeforeProviderResponse": true, "applyMs": 84, "jobStatus": "succeeded", "storedCandidates": 3, "resultContext": "original request context"},
+    {"duringRequest": "scene_apply_then_revoke_project_external_ai", "applyCompletedBeforeProviderResponse": true, "applyMs": 56, "jobStatus": "failed", "errorCode": "EXTERNAL_AI_DENIED", "resultStored": false, "storedCandidates": 0},
+    {"duringRequest": "scene_apply_then_downgrade_reviewer_to_viewer", "applyCompletedBeforeProviderResponse": true, "applyMs": 53, "jobStatus": "failed", "errorCode": "FORBIDDEN", "resultStored": false, "storedCandidates": 0}
+  ],
+  "regression": {"suites": ["test_extraction_concurrency.py", "test_extraction_jobs.py"], "passed": 10, "failed": 0, "elapsedSeconds": 31.42},
+  "openaiConfiguration": {
+    "hostProcess": {"keyPresent": false, "modelPresent": false},
+    "windowsUserEnvironment": {"keyPresent": false, "modelPresent": false},
+    "windowsMachineEnvironment": {"keyPresent": false, "modelPresent": false},
+    "projectDotenv": {"keyPresent": false, "modelPresent": false},
+    "runningComposeWorker": {"keyPresent": false, "modelPresent": false},
+    "realOpenAIRequests": 0,
+    "realModelReviewVerified": false
+  }
+}

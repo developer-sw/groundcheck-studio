@@ -21,6 +21,10 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] == "requirement_extraction":
+        from .requirements_extractions import job_view as extraction_view
+
+        return extraction_view(db, p, jid)
     details = db.execute(
         "SELECT * FROM import_inputs WHERE project_id=%s AND job_id=%s", (p, jid)
     ).fetchone()

@@ -5,4 +5,5 @@ fixtures/* text eol=lf
 *.pdf binary
 # Preserve as-authored CAD/BIM fixture bytes for SHA-256 round-trip checks.
 fixtures/imports/**/*.dxf -text whitespace=cr-at-eol
+fixtures/requirements/*.dxf -text whitespace=cr-at-eol
 fixtures/imports/**/*.ifc -text whitespace=-blank-at-eof

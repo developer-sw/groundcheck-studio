@@ -17,6 +17,7 @@ import { Model } from './ModelView'
 import { Plan } from './Plan'
 import { SourcesScreen, sourcesURL } from './SourcesScreen'
 import { SceneArchive, sceneURL } from './SceneArchive'
+import { RequirementsScreen, requirementsURL } from './RequirementsScreen'
 
 type Placement = {
   item: Item
@@ -35,6 +36,8 @@ export default function App() {
   const params = new URLSearchParams(window.location.search)
   const id = params.get('project')
   const revision = params.get('revision')
+  if (id && params.get('view') === 'requirements')
+    return <RequirementsScreen key={id} project={id} />
   if (id && revision && params.get('view') === 'scene')
     return <SceneArchive project={id} revision={revision} />
   if (
@@ -191,6 +194,9 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <span>{data.branch.name}</span>
               <a className="action" href={sourcesURL(projectId)}>
                 자료 반입
+              </a>
+              <a className="action" href={requirementsURL(projectId)}>
+                요구사항 검수
               </a>
               <b
                 data-testid="branch-version"

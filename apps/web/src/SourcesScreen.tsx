@@ -141,6 +141,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   })
   const active = useRef(false)
   const [synthetic, setSynthetic] = useState(false),
+    [allowExternalAI, setAllowExternalAI] = useState(false),
     [file, setFile] = useState<File | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -227,6 +228,10 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                         projectId,
                         file,
                         synthetic,
+                        studio.data?.project.data_policy ===
+                          'external_ai_allowed'
+                          ? allowExternalAI
+                          : undefined,
                       )
                       await library.refetch()
                       const j = await sourceApi.startImport(
@@ -262,6 +267,16 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                   />{' '}
                   합성 시연 자료
                 </label>
+                {studio.data?.project.data_policy === 'external_ai_allowed' && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={allowExternalAI}
+                      onChange={(e) => setAllowExternalAI(e.target.checked)}
+                    />{' '}
+                    이 원본 버전의 외부 AI 전송 허용
+                  </label>
+                )}
                 <button className="action primary" disabled={busy || !file}>
                   업로드 및 반입
                 </button>

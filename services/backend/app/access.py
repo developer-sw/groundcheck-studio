@@ -22,17 +22,33 @@ def authorize(db, project, actor, write=False, manage=False):
         (project, actor),
     ).fetchone()
     role = member["role"] if member else None
-    if not role or (manage and role != "owner") or (write and role not in ("editor", "owner")):
+    if (
+        not role
+        or (manage and role != "owner")
+        or (write and role not in ("editor", "owner"))
+    ):
         raise Problem(403, "FORBIDDEN", "Insufficient project permissions.")
     return role
 
 
-def mutate(project, actor, key, operation, payload, action, *, manage=False):
+def mutate(
+    project, actor, key, operation, payload, action, *, manage=False, roles=None
+):
     with connect() as db:
         # Serialize this project's short commands. Both the dedup lookup and the branch CAS
         # see the preceding transaction's commit under PostgreSQL READ COMMITTED.
-        db.execute("SELECT project_id FROM projects WHERE project_id=%s FOR UPDATE", (project,))
-        authorize(db, project, actor, write=True, manage=manage)
+        record = db.execute(
+            "SELECT document FROM projects WHERE project_id=%s FOR UPDATE", (project,)
+        ).fetchone()
+        role = authorize(db, project, actor, write=roles is None, manage=manage)
+        if roles is not None and role not in roles:
+            raise Problem(
+                403, "FORBIDDEN", "Your project role cannot perform this operation."
+            )
+        if roles is not None and record["document"].get("archived"):
+            raise Problem(
+                409, "PROJECT_ARCHIVED", "Reopen this project before making changes."
+            )
         fingerprint = digest(payload)
         prior = db.execute(
             """SELECT request_sha256,response FROM command_receipts
