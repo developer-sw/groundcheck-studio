@@ -11,12 +11,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   Box3,
   DoubleSide,
+  Group as ThreeGroup,
   OrthographicCamera,
   Path,
   Shape,
   Vector3,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { ImportedMesh, useImportedMeshes } from './ImportedMesh'
 import {
   fromThree,
   kinds,
@@ -32,18 +34,28 @@ import {
 } from './model'
 
 type Bounds = ReturnType<typeof siteBounds>
-function CameraRig({ bounds, reset }: { bounds: Bounds; reset: number }) {
+function CameraRig({
+  bounds,
+  reset,
+  bottom,
+  top,
+}: {
+  bounds: Bounds
+  reset: number
+  bottom: number
+  top: number
+}) {
   const { camera, gl, size, invalidate } = useThree()
   const { cx, cy, width, height } = bounds
   useLayoutEffect(() => {
     if (!(camera instanceof OrthographicCamera) || size.width < 2) return
     const controls = new OrbitControls(camera, gl.domElement)
-    controls.target.set(cx, 0, -cy)
+    controls.target.set(cx, bottom, -cy)
     camera.position
       .copy(controls.target)
       .add(
         new Vector3(0.64, 0.93, 1).multiplyScalar(
-          Math.max(width, height) * 1.5,
+          Math.max(width, height, top - bottom) * 1.5,
         ),
       )
     camera.lookAt(controls.target)
@@ -52,7 +64,7 @@ function CameraRig({ bounds, reset }: { bounds: Bounds; reset: number }) {
     const projected = new Box3()
     for (const x of [-width / 2, width / 2])
       for (const y of [-height / 2, height / 2])
-        for (const z of [0, height * 0.28]) {
+        for (const z of [bottom, top]) {
           projected.expandByPoint(
             camera.worldToLocal(new Vector3(cx + x, z, -cy - y)),
           )
@@ -62,6 +74,7 @@ function CameraRig({ bounds, reset }: { bounds: Bounds; reset: number }) {
       0.01,
       Math.min((size.width - 42) / span.x, (size.height - 46) / span.y),
     )
+    camera.far = Math.max(4000, 6 * Math.max(width, height, top - bottom))
     camera.updateProjectionMatrix()
     controls.minZoom = camera.zoom * 0.35
     controls.maxZoom = camera.zoom * 8
@@ -85,6 +98,8 @@ function CameraRig({ bounds, reset }: { bounds: Bounds; reset: number }) {
     width,
     height,
     reset,
+    bottom,
+    top,
   ])
   return null
 }
@@ -102,7 +117,50 @@ function footprint(rings: XY[][]) {
   return shape
 }
 
-function Solid({ e, color }: { e: Entity; color: string }) {
+function PointMarker({ position, active }: { position: XYZ; active: boolean }) {
+  const marker = useRef<ThreeGroup>(null)
+  useFrame(({ camera }) => {
+    if (!marker.current || !(camera instanceof OrthographicCamera)) return
+    marker.current.quaternion.copy(camera.quaternion)
+    // This is a screen symbol, so zoom must not imply a measured object size.
+    marker.current.scale.setScalar(1 / camera.zoom)
+  })
+  const ink = active ? '#dcb4ff' : '#c3bace'
+  return (
+    <group ref={marker} position={position}>
+      <mesh rotation={[0, 0, Math.PI / 4]} renderOrder={1}>
+        <planeGeometry args={[14, 14]} />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh rotation={[0, 0, Math.PI / 4]} renderOrder={2}>
+        <planeGeometry args={[active ? 10 : 11.5, active ? 10 : 11.5]} />
+        <meshBasicMaterial
+          color="#4d4659"
+          depthTest={false}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh renderOrder={3}>
+        <planeGeometry args={[9, 1.5]} />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh renderOrder={3}>
+        <planeGeometry args={[1.5, 9]} />
+        <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
+function Solid({
+  e,
+  color,
+  active,
+}: {
+  e: Entity
+  color: string
+  active: boolean
+}) {
   const g = e.geometry
   const shape = useMemo(
     () => (g.type === 'polygon' ? footprint(g.rings) : null),
@@ -110,6 +168,13 @@ function Solid({ e, color }: { e: Entity; color: string }) {
   )
   const base = e.vertical.z_min_m ?? 0
   if (g.type === 'point') {
+    if (e.kind !== 'tree' && e.kind !== 'facility')
+      return (
+        <PointMarker
+          position={toThree([...g.coordinates, base])}
+          active={active}
+        />
+      )
     const radius = numberProperty(e, 'canopy_radius_m', 1.4)
     const height = Math.max(
       0.5,
@@ -193,6 +258,8 @@ function captionPoint(e: Entity): XYZ {
   const points = vertices(e)
   const [x, y] = points[0]
   const low = e.vertical.z_min_m ?? 0
+  if (e.geometry.type === 'point' && e.kind !== 'tree' && e.kind !== 'facility')
+    return toThree([x, y, low])
   if (e.geometry.type === 'point')
     return toThree([
       x,
@@ -211,17 +278,20 @@ function captionPoint(e: Entity): XYZ {
 function CursorCaption({
   e,
   label,
+  elevation,
 }: {
   e: Entity
   label: React.RefObject<HTMLSpanElement | null>
+  elevation?: number
 }) {
   const { invalidate } = useThree()
   useEffect(() => {
     invalidate()
-  }, [e, invalidate])
+  }, [e, elevation, invalidate])
   useFrame(({ camera, size }) => {
     if (!label.current) return
     const world = captionPoint(e)
+    if (elevation !== undefined) world[1] = elevation
     const p = new Vector3(...world).project(camera)
     const x = ((p.x + 1) * size.width) / 2,
       y = ((1 - p.y) * size.height) / 2
@@ -252,11 +322,24 @@ class ModelBoundary extends Component<PropsWithChildren, { failed: boolean }> {
   }
 }
 
-export function Model({ entities }: { entities: Entity[] }) {
+export function Model({
+  entities,
+  projectId,
+}: {
+  entities: Entity[]
+  projectId: string
+}) {
   const { selected, select } = useUI()
   const bounds = viewportBounds(entities)
   const [reset, setReset] = useState(0)
   const e = entities.find((obj) => obj.entity_id === selected)
+  const meshes = useImportedMeshes(projectId, entities)
+  let bottom = 0,
+    top = bounds.height * 0.28
+  for (const data of meshes.byEntity.values()) {
+    bottom = Math.min(bottom, data.bottom)
+    top = Math.max(top, data.top)
+  }
   const label = useRef<HTMLSpanElement>(null)
   return (
     <section className="view-card">
@@ -272,6 +355,7 @@ export function Model({ entities }: { entities: Entity[] }) {
         className="model viewport"
         data-testid="model"
         data-selected={selected ?? ''}
+        data-imported-mesh-count={meshes.byEntity.size}
       >
         <ModelBoundary>
           <Canvas
@@ -293,26 +377,43 @@ export function Model({ entities }: { entities: Entity[] }) {
               args={[600, 60, '#496558', '#355045']}
               position={[bounds.cx, -2.25, -bounds.cy]}
             />
-            {entities.map((item) => (
-              <group
-                key={item.entity_id}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  if (event.delta < 5) select(item.entity_id)
-                }}
-              >
-                <Solid
-                  e={item}
-                  color={
-                    item.entity_id === selected
-                      ? '#99de64'
-                      : kinds[item.kind][1]
-                  }
-                />
-              </group>
-            ))}
-            <CameraRig bounds={bounds} reset={reset} />
-            {e && <CursorCaption e={e} label={label} />}
+            {entities.map((item) => {
+              const mesh = meshes.byEntity.get(item.entity_id)
+              const color =
+                item.entity_id === selected ? '#99de64' : kinds[item.kind][1]
+              return (
+                <group
+                  key={item.entity_id}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    if (event.delta < 5) select(item.entity_id)
+                  }}
+                >
+                  {mesh ? (
+                    <ImportedMesh data={mesh} color={color} />
+                  ) : (
+                    <Solid
+                      e={item}
+                      color={color}
+                      active={item.entity_id === selected}
+                    />
+                  )}
+                </group>
+              )
+            })}
+            <CameraRig
+              bounds={bounds}
+              reset={reset}
+              bottom={bottom}
+              top={top}
+            />
+            {e && (
+              <CursorCaption
+                e={e}
+                label={label}
+                elevation={meshes.byEntity.get(e.entity_id)?.top}
+              />
+            )}
           </Canvas>
         </ModelBoundary>
         {e && (
@@ -325,6 +426,24 @@ export function Model({ entities }: { entities: Entity[] }) {
         </span>
       </div>
       <footer className="view-foot">
+        {e?.geometry.type === 'point' &&
+          e.kind !== 'tree' &&
+          e.kind !== 'facility' &&
+          e.vertical.z_min_m === null && (
+            <span>참조점 높이 미확인 · 화면 기준면에 표시 · </span>
+          )}
+        {meshes.failed > 0 && (
+          <span role="alert">
+            IFC 메시 {meshes.failed}개를 불러오지 못해 평면 형상을
+            표시합니다.{' '}
+          </span>
+        )}
+        {meshes.waiting > 0 && (
+          <span role="status">IFC 메시 불러오는 중 · </span>
+        )}
+        {meshes.byEntity.size > 0 && (
+          <span>IFC 표시 메시 {meshes.byEntity.size}개 · </span>
+        )}
         드래그로 회전 · 우클릭 드래그로 이동 · 휠로 확대
       </footer>
     </section>

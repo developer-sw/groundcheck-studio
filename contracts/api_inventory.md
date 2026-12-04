@@ -1,6 +1,6 @@
 # API 목록
 
-경로 앞에 `/api/v1`을 붙인다. API는 설계 계약이며 아직 구현된 서비스가 아니다.
+경로 앞에 `/api/v1`을 붙인다. 표에는 전체 설계 경로가 포함된다. 실제 제공 범위는 [구현 상태](../docs/implementation-status.md)에서 확인한다.
 
 | Method | Path | 목적 | Request | Response | HTTP |
 |---|---|---|---|---|---|
@@ -16,9 +16,12 @@
 | PUT | /projects/{project_id}/members/{user_id} | Set existing account role; no automatic invitation message | SetMember | Member | 200 |
 | GET | /projects/{project_id}/sources | List immutable source versions | — | SourceVersion | 200 |
 | POST | /projects/{project_id}/uploads | Reserve private upload | UploadRequest | UploadSession | 201 |
+| PUT | /projects/{project_id}/uploads/{upload_id}/content | Verify signature, length and hash of reserved bytes | application/octet-stream | BytesStored | 200 |
 | POST | /projects/{project_id}/uploads/finalize | Verify uploaded bytes and hash | FinalizeUpload | SourceVersion | 200 |
 | GET | /projects/{project_id}/sources/{source_version_id} | Get source metadata | — | SourceVersion | 200 |
 | GET | /projects/{project_id}/sources/{source_version_id}/download | Authorized short-lived source URL | — | DownloadLink | 200 |
+| GET | /projects/{project_id}/sources/{source_version_id}/content | Download original with ticket and current authorization | — | application/octet-stream | 200 |
+| GET | /projects/{project_id}/geometry-assets/{asset_id}/content | Read original IFC element or display triangles | — | application/octet-stream | 200 |
 | POST | /projects/{project_id}/imports | Run import adapter | ImportRequest | Job | 202 |
 | GET | /projects/{project_id}/imports/{import_result_id} | Get completeness and mapping warnings | — | ImportResult | 200 |
 | GET | /projects/{project_id}/imports/{import_result_id}/candidates | Read import candidates for explicit selection | — | ImportCandidate | 200 |
@@ -81,6 +84,8 @@
 | POST | /projects/{project_id}/share-links | Create explicit read-only expiring snapshot link | CreateShare | ShareLink | 201 |
 | DELETE | /projects/{project_id}/share-links/{share_id} | Revoke snapshot link | — | ShareLink | 200 |
 | GET | /projects/{project_id}/jobs/{job_id} | Read durable job status | — | Job | 200 |
+| GET | /projects/{project_id}/jobs | List project import jobs and their input versions | — | PageImportJob | 200 |
+| POST | /projects/{project_id}/jobs/{job_id}/retry | Retry failed or cancelled import as a new attempt | — | Job | 200 |
 | POST | /projects/{project_id}/jobs/{job_id}/cancel | Request cancellation; no scene mutation | CancelRequest | Job | 200 |
 | GET | /projects/{project_id}/events | Cursor replay of project events | — | Event | 200 |
 | GET | /projects/{project_id}/events/stream | SSE stream with project-ordered Last-Event-ID replay | — | Event | 200 |

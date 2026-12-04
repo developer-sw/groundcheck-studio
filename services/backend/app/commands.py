@@ -68,6 +68,13 @@ def preview(db, project, change_id, actor):
     base = change["base_scene_revision_id"]
     revision = str(uuid4())
     previous = read_one(db, "scenes", "scene_revision_id", project, base)
+    if change["origin"] == "import" and previous["synthetic"]:
+        previous["synthetic"] = not db.execute(
+            """SELECT 1 FROM evidence e JOIN source_versions s
+                ON s.project_id=e.project_id AND s.id=e.source_version_id
+               WHERE e.project_id=%s AND e.id=ANY(%s) AND s.document->>'synthetic'='false' LIMIT 1""",
+            (project, change["evidence_ids"]),
+        ).fetchone()
     insert_row(
         db, "scenes", {**previous, "scene_revision_id": revision, "parent_revision_id": base}
     )

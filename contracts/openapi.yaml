@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.1.0
+  version: 1.2.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -881,6 +881,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UploadSession'
+        '413':
+          description: Upload rejected or temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '400':
           description: Structured error
           content:
@@ -972,6 +978,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SourceVersion'
+        '503':
+          description: Upload rejected or temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Upload rejected or temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '400':
           description: Structured error
           content:
@@ -7008,6 +7026,446 @@ paths:
         in: path
         required: true
         schema: *id003
+  /projects/{project_id}/uploads/{upload_id}/content:
+    put:
+      operationId: store_upload_bytes
+      summary: Verify and store private upload bytes
+      tags:
+      - source
+      parameters:
+      - in: path
+        name: project_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: path
+        name: upload_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BytesStored'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /projects/{project_id}/sources/{source_version_id}/content:
+    get:
+      operationId: source_bytes
+      summary: Read a source using a short-lived ticket and current membership
+      tags:
+      - source
+      parameters:
+      - in: path
+        name: project_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: path
+        name: source_version_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: query
+        name: ticket
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /projects/{project_id}/jobs:
+    get:
+      operationId: list_import_jobs
+      summary: Read import jobs for this project
+      tags:
+      - source
+      parameters:
+      - in: path
+        name: project_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: cursor
+        schema:
+          type: string
+          minLength: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageImportJob'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /projects/{project_id}/jobs/{job_id}/retry:
+    post:
+      operationId: retry_import
+      summary: Queue a failed or cancelled import again
+      tags:
+      - source
+      parameters:
+      - in: path
+        name: project_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: path
+        name: job_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /projects/{project_id}/geometry-assets/{asset_id}/content:
+    get:
+      operationId: asset_bytes
+      summary: Read immutable source geometry or display mesh
+      tags:
+      - source
+      parameters:
+      - in: path
+        name: project_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: path
+        name: asset_id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     BearerAuth:
@@ -7215,6 +7673,16 @@ components:
     EvidenceAnchor:
       type: object
       properties:
+        import_result_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
         evidence_id:
           type: string
           minLength: 1
@@ -7268,6 +7736,15 @@ components:
     SourceVersion:
       type: object
       properties:
+        size_bytes:
+          type: integer
+          minimum: 0
+        data_policy:
+          type: string
+          enum:
+          - synthetic_only
+          - external_ai_allowed
+          - external_ai_disabled
         source_version_id:
           type: string
           minLength: 1
@@ -7327,6 +7804,20 @@ components:
     Calibration:
       type: object
       properties:
+        page:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        control_points:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalibrationPoint'
+        source_axis:
+          type: string
+          enum:
+          - y_up
+          - y_down
         calibration_version_id:
           type: string
           minLength: 1
@@ -8476,6 +8967,7 @@ components:
       - $ref: '#/components/schemas/DeleteEntity'
       - $ref: '#/components/schemas/SetLock'
       - $ref: '#/components/schemas/ReplaceVertical'
+      - $ref: '#/components/schemas/UpdateImportedEntity'
     ChangeSet:
       type: object
       properties:
@@ -8745,6 +9237,30 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        source_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        mapping_profile_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        calibration_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        adapter_version:
+          type: integer
+          minimum: 1
       required:
       - job_id
       - project_id
@@ -9166,6 +9682,38 @@ components:
         candidate_requirement_count:
           type: integer
           minimum: 0
+        source_unit:
+          type: string
+          minLength: 1
+        metres_per_unit:
+          anyOf:
+          - type: number
+          - type: 'null'
+        axis:
+          type: string
+          enum:
+          - y_up
+          - y_down
+        text_count:
+          type: integer
+          minimum: 0
+        calibration_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        mapping_profile_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        adapter_version:
+          type: integer
+          minimum: 1
       required:
       - import_result_id
       - project_id
@@ -9210,6 +9758,8 @@ components:
     ImportCandidate:
       type: object
       properties:
+        feature:
+          $ref: '#/components/schemas/SourceFeature'
         candidate_id:
           type: string
           minLength: 1
@@ -9225,6 +9775,7 @@ components:
           enum:
           - entity
           - requirement
+          - source_feature
         entity:
           anyOf:
           - $ref: '#/components/schemas/SceneEntity'
@@ -9284,6 +9835,11 @@ components:
     MappingProfile:
       type: object
       properties:
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
         mapping_profile_id:
           type: string
           minLength: 1
@@ -10599,4 +11155,112 @@ components:
           - type: 'null'
       required:
       - receipt
+      additionalProperties: false
+    SourceFeature:
+      type: object
+      properties:
+        key:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        geometry:
+          anyOf:
+          - $ref: '#/components/schemas/SceneGeometry'
+          - type: 'null'
+        attributes:
+          type: object
+          additionalProperties: true
+        evidence_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - key
+      - label
+      - layer
+      - geometry
+      - attributes
+      - evidence_id
+      additionalProperties: false
+    CalibrationPoint:
+      type: object
+      properties:
+        source:
+          $ref: '#/components/schemas/Vec2'
+        target:
+          $ref: '#/components/schemas/Vec2'
+      required:
+      - source
+      - target
+      additionalProperties: false
+    BytesStored:
+      type: object
+      properties:
+        upload_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        size_bytes:
+          type: integer
+          minimum: 0
+      required:
+      - upload_id
+      - size_bytes
+      additionalProperties: false
+    PageImportJob:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    UpdateImportedEntity:
+      type: object
+      properties:
+        type:
+          const: update_imported_entity
+        entity:
+          $ref: '#/components/schemas/SceneEntity'
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        previous_candidate_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - type
+      - entity
+      - requirement_ids
+      - previous_candidate_id
+      - candidate_id
       additionalProperties: false

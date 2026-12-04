@@ -1,0 +1,174 @@
+"""Private content-addressed originals and derivative assets in the configured S3 bucket."""
+
+import hashlib
+import os
+from datetime import UTC, datetime, timedelta
+from functools import cache
+from uuid import uuid4
+
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
+from psycopg.types.json import Jsonb
+
+from .store import Problem, checked, read_one
+
+MAX_BYTES = 32 * 1024 * 1024
+TYPES = {
+    "pdf": {"application/pdf"},
+    "image": {"image/png", "image/jpeg"},
+    "ifc": {"application/x-step", "application/ifc", "application/octet-stream"},
+    "dxf": {"image/vnd.dxf", "application/dxf", "application/octet-stream", "image/x-dxf"},
+}
+
+
+@cache
+def client():
+    return boto3.client("s3", region_name="us-east-1", endpoint_url=os.environ["S3_ENDPOINT"])
+
+
+def get_blob(key):
+    try:
+        stream = client().get_object(Bucket=os.environ["S3_BUCKET"], Key=key)["Body"]
+        try:
+            return stream.read()
+        finally:
+            stream.close()
+    except (ClientError, BotoCoreError) as exc:
+        raise Problem(503, "STORAGE_UNAVAILABLE", "Cannot read the stored file.") from exc
+
+
+def put_blob(project, category, data):
+    digest = hashlib.sha256(data).hexdigest()
+    key = f"projects/{project}/{category}/{digest}"
+    try:
+        try:
+            client().head_object(Bucket=os.environ["S3_BUCKET"], Key=key)
+        except ClientError as exc:
+            if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 404:
+                raise
+            client().put_object(Bucket=os.environ["S3_BUCKET"], Key=key, Body=data)
+        if hashlib.sha256(get_blob(key)).hexdigest() != digest:
+            raise Problem(503, "STORAGE_INTEGRITY", "Stored bytes do not match the content hash.")
+    except (ClientError, BotoCoreError) as exc:
+        raise Problem(503, "STORAGE_UNAVAILABLE", "Cannot store the file.") from exc
+    return key, digest
+
+
+def detect(data):
+    h = data[:65536]
+    if h.startswith(b"%PDF-"):
+        return "pdf", "application/pdf"
+    if h.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image", "image/png"
+    if h.startswith(b"\xff\xd8\xff"):
+        return "image", "image/jpeg"
+    if h.lstrip().startswith(b"ISO-10303-21;") and b"IFC" in h.upper():
+        return "ifc", "application/x-step"
+    import re
+
+    if h.startswith(b"AutoCAD Binary DXF") or re.search(
+        rb"(?:^|\n)\s*0\s*\r?\nSECTION\s*\r?\n\s*2\s*\r?\n", h
+    ):
+        return "dxf", "image/vnd.dxf"
+    raise Problem(422, "UNSUPPORTED_FORMAT", "The file header is unrecognized or damaged.")
+
+
+def policy(db, p):
+    return db.execute(
+        "SELECT document->>'data_policy' AS policy FROM projects WHERE project_id=%s", (p,)
+    ).fetchone()["policy"]
+
+
+def reserve(db, p, actor, body):
+    checked("UploadRequest", body)
+    if body["kind"] not in TYPES or body["mime_type"] not in TYPES[body["kind"]]:
+        raise Problem(422, "UNSUPPORTED_FORMAT", "Choose a supported file format and MIME type.")
+    if body["size_bytes"] > MAX_BYTES:
+        raise Problem(413, "FILE_TOO_LARGE", "Maximum upload size is 32 MiB.")
+    if len(body["name"]) > 240 or any(c in body["name"] for c in ("/", "\\", "\0", "\r", "\n")):
+        raise Problem(422, "INVALID_FILENAME", "Use a file name without a directory.")
+    pol = policy(db, p)
+    if pol == "synthetic_only" and not body["synthetic"]:
+        raise Problem(403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only.")
+    uid = str(uuid4())
+    old = db.execute(
+        "SELECT id FROM source_versions WHERE project_id=%s AND document->>'sha256'=%s AND document->'synthetic'=%s",
+        (p, body["sha256"], Jsonb(body["synthetic"])),
+    ).fetchone()
+    from uuid import NAMESPACE_URL, uuid5
+
+    sid = str(uuid5(NAMESPACE_URL, f"groundcheck/{p}/{body['sha256']}/{body['synthetic']}"))
+    until = datetime.now(UTC) + timedelta(minutes=20)
+    session = checked(
+        "UploadSession",
+        {
+            "upload_id": uid,
+            "source_version_id": old["id"] if old else sid,
+            "upload_url": f"/api/v1/projects/{p}/uploads/{uid}/content",
+            "expires_at": until.isoformat(),
+        },
+    )
+    db.execute(
+        "INSERT INTO uploads(project_id,id,actor,request,session,data_policy,expires_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+        (p, uid, actor, Jsonb(body), Jsonb(session), pol, until),
+    )
+    return session
+
+
+def own_upload(db, p, uid, actor):
+    row = read_one(db, "uploads", "id", p, uid)
+    if row["actor"] != actor:
+        raise Problem(403, "FORBIDDEN", "This upload belongs to another user.")
+    if row["expires_at"] < datetime.now(UTC) and not row["source_id"]:
+        raise Problem(410, "UPLOAD_EXPIRED", "Reserve another upload.")
+    return row
+
+
+def receive(db, p, uid, actor, data):
+    row = own_upload(db, p, uid, actor)
+    req = row["request"]
+    if len(data) != req["size_bytes"] or hashlib.sha256(data).hexdigest() != req["sha256"]:
+        raise Problem(422, "CONTENT_MISMATCH", "Size or SHA-256 differs from the reservation.")
+    kind, mime = detect(data)
+    if kind != req["kind"] or (kind == "image" and mime != req["mime_type"]):
+        raise Problem(422, "FORMAT_MISMATCH", "File signature differs from the declaration.")
+    if policy(db, p) == "synthetic_only" and not req["synthetic"]:
+        raise Problem(403, "SOURCE_POLICY_DENIED", "Synthetic sources required.")
+    put_blob(p, "originals", bytes(data))
+    db.execute("UPDATE uploads SET received=true WHERE project_id=%s AND id=%s", (p, uid))
+    return checked("BytesStored", {"upload_id": uid, "size_bytes": len(data)})
+
+
+def finalize(db, p, actor, body):
+    checked("FinalizeUpload", body)
+    row = own_upload(db, p, body["upload_id"], actor)
+    req = row["request"]
+    if not row["received"] or req["sha256"] != body["sha256"]:
+        raise Problem(422, "CONTENT_MISMATCH", "Upload and verify the reserved bytes first.")
+    if policy(db, p) == "synthetic_only" and not req["synthetic"]:
+        raise Problem(403, "SOURCE_POLICY_DENIED", "Synthetic sources required.")
+    sid = row["session"]["source_version_id"]
+    key = f"projects/{p}/originals/{req['sha256']}"
+    data = get_blob(key)
+    if len(data) != req["size_bytes"] or hashlib.sha256(data).hexdigest() != req["sha256"]:
+        raise Problem(503, "STORAGE_INTEGRITY", "Invalid original bytes.")
+    _, mime = detect(data)
+    source = checked(
+        "SourceVersion",
+        {k: req[k] for k in ("kind", "synthetic", "name", "size_bytes", "sha256")}
+        | {
+            "mime_type": mime,
+            "source_version_id": sid,
+            "storage_key": key,
+            "project_id": p,
+            "revision_label": req["sha256"][:12],
+            "status": "uploaded",
+            "data_policy": row["data_policy"],
+        },
+    )
+    db.execute(
+        "INSERT INTO source_versions VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+        (p, sid, Jsonb(source)),
+    )
+    db.execute("UPDATE uploads SET source_id=%s WHERE project_id=%s AND id=%s", (sid, p, row["id"]))
+    return read_one(db, "source_versions", "id", p, sid)["document"]

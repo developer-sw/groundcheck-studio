@@ -9,6 +9,12 @@ x-backend: &backend
 x-db-env: &db-env
   DATABASE_URL: postgresql://groundcheck:${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs}@db:5432/groundcheck
 
+x-storage-env: &storage-env
+  AWS_ACCESS_KEY_ID: groundcheck
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Missing object store key}
+  S3_ENDPOINT: http://objects:8333
+  S3_BUCKET: groundcheck
+
 services:
   db:
     image: postgis/postgis:17-3.5
@@ -42,11 +48,7 @@ services:
       db: { condition: service_healthy }
       objects: { condition: service_started }
     environment:
-      <<: *db-env
-      AWS_ACCESS_KEY_ID: groundcheck
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Missing object store key}
-      S3_ENDPOINT: http://objects:8333
-      S3_BUCKET: groundcheck
+      <<: [*db-env, *storage-env]
     command: ["sh", "-ec", "python -m services.backend.app.manage migrate && python scripts/seed_object_store.py && python -m services.backend.app.manage seed"]
 
   api:
@@ -54,7 +56,7 @@ services:
     depends_on:
       init: { condition: service_completed_successfully }
     environment:
-      <<: *db-env
+      <<: [*db-env, *storage-env]
       APP_ENV: ${APP_ENV:-production}
       DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
@@ -72,7 +74,8 @@ services:
     <<: *backend
     depends_on:
       init: { condition: service_completed_successfully }
-    environment: *db-env
+    environment:
+      <<: [*db-env, *storage-env]
     command: ["python", "-m", "services.backend.app.worker"]
 
   web:

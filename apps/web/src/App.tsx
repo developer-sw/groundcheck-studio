@@ -15,6 +15,8 @@ import { ObjectEdit } from './ObjectEdit'
 import { Inspector, Entities } from './Objects'
 import { Model } from './ModelView'
 import { Plan } from './Plan'
+import { SourcesScreen, sourcesURL } from './SourcesScreen'
+import { SceneArchive, sceneURL } from './SceneArchive'
 
 type Placement = {
   item: Item
@@ -30,7 +32,18 @@ export default function App() {
     window.addEventListener('pageshow', refreshRestoredPage)
     return () => window.removeEventListener('pageshow', refreshRestoredPage)
   }, [])
-  const id = new URLSearchParams(window.location.search).get('project')
+  const params = new URLSearchParams(window.location.search)
+  const id = params.get('project')
+  const revision = params.get('revision')
+  if (id && revision && params.get('view') === 'scene')
+    return <SceneArchive project={id} revision={revision} />
+  if (
+    id &&
+    (params.get('view') === 'sources' ||
+      params.has('source') ||
+      params.has('evidence'))
+  )
+    return <SourcesScreen projectId={id} />
   return id ? <StudioScreen key={id} projectId={id} /> : <Projects />
 }
 function StudioScreen({ projectId }: { projectId: string }) {
@@ -176,6 +189,9 @@ function StudioScreen({ projectId }: { projectId: string }) {
           {data && (
             <div className="branch">
               <span>{data.branch.name}</span>
+              <a className="action" href={sourcesURL(projectId)}>
+                자료 반입
+              </a>
               <b
                 data-testid="branch-version"
                 data-version={data.branch.branch_version}
@@ -337,9 +353,23 @@ function StudioScreen({ projectId }: { projectId: string }) {
                     }
                   />
                 )}
-                {view !== 'plan' && <Model entities={data.scene.entities} />}
+                {view !== 'plan' && (
+                  <Model projectId={projectId} entities={data.scene.entities} />
+                )}
               </div>
               <div className="history-tools">
+                {data.scene.parent_revision_id && (
+                  <a
+                    className="action"
+                    href={sceneURL(
+                      projectId,
+                      data.scene.parent_revision_id,
+                      selected,
+                    )}
+                  >
+                    이전 장면
+                  </a>
+                )}
                 <span>{editable ? '서버 버전에 저장' : '읽기 전용 장면'}</span>
                 {editable && (
                   <button
@@ -354,6 +384,22 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
               </div>
               <Inspector entity={entity} readOnly={!editable} />
+              {!!entity?.evidence_ids.length && (
+                <nav
+                  className="source-links"
+                  aria-label="선택 객체의 원문 근거"
+                >
+                  {entity.evidence_ids.map((id, i) => (
+                    <a
+                      className="action"
+                      href={sourcesURL(projectId, null, id)}
+                      key={id}
+                    >
+                      원문 근거 {i + 1}
+                    </a>
+                  ))}
+                </nav>
+              )}
               {editable && entity && (
                 <ObjectEdit
                   key={entity.entity_id + ':' + data.context.review_context_id}

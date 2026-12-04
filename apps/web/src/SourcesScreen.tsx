@@ -1,0 +1,948 @@
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Domain } from '@groundcheck/contracts'
+import { loadStudio, type Studio } from './api'
+import * as sourceApi from './sourceApi'
+import { Brand, projectURL, roles } from './Projects'
+import { CalibrationForm } from './CalibrationForm'
+import { GeometryPreview } from './CalibrationPreview'
+import { sceneURL } from './SceneArchive'
+import { DrawingSource } from './DrawingSource'
+import { DocumentSource } from './DocumentSource'
+import { kinds, type XY } from './model'
+import './sources.css'
+
+export function sourcesURL(
+  project: string,
+  source?: string | null,
+  evidence?: string | null,
+  job?: string | null,
+) {
+  const params = new URLSearchParams({ project, view: 'sources' })
+  if (source) params.set('source', source)
+  if (evidence) params.set('evidence', evidence)
+  if (job) params.set('job', job)
+  return '?' + params
+}
+const stateLabels = {
+  queued: '대기',
+  running: '처리 중',
+  succeeded: '완료',
+  failed: '실패',
+  cancelled: '취소',
+}
+const reportLabels = {
+  ready: '검수 가능',
+  needs_review: '검수 필요',
+  partial: '부분 성공',
+  failed: '실패',
+}
+const sourcePolicies = {
+  synthetic_only: '합성 자료만 허용',
+  external_ai_disabled: '외부 AI 사용 안 함',
+  external_ai_allowed: '외부 AI 사용 허용',
+}
+type Task = (work: () => Promise<void>) => void
+type Source = sourceApi.Source
+type Result = sourceApi.Result
+type Candidate = sourceApi.Candidate
+function jobURL(p: string, j: sourceApi.Job, s: string) {
+  return sourcesURL(p, s, null, j.job_id)
+}
+function downloadable(bytes: Uint8Array, source: Source) {
+  const url = URL.createObjectURL(
+    new Blob([new Uint8Array(bytes)], { type: source.mime_type }),
+  )
+  const link = document.createElement('a')
+  link.href = url
+  link.download = source.name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
+export function SourcesScreen({ projectId }: { projectId: string }) {
+  const params = new URLSearchParams(location.search),
+    path = { project_id: projectId }
+  const requested = params.get('source'),
+    requestedJob = params.get('job'),
+    requestedEvidence = params.get('evidence')
+  const client = useQueryClient()
+  const studio = useQuery({
+    queryKey: ['studio', projectId, 'branch_main'],
+    queryFn: () => loadStudio(projectId),
+    retry: false,
+  })
+  const library = useQuery({
+    queryKey: ['sources', projectId],
+    queryFn: () => sourceApi.sources(path),
+    retry: false,
+  })
+  const jobList = useQuery({
+    queryKey: ['import-jobs', projectId],
+    queryFn: () => sourceApi.jobs(path),
+    retry: false,
+    refetchInterval: (q) =>
+      q.state.data?.some((j) => j.status === 'running' || j.status === 'queued')
+        ? 900
+        : false,
+  })
+  const opening = useQuery({
+    queryKey: ['evidence-anchor', projectId, requestedEvidence],
+    queryFn: () => sourceApi.anchor(projectId, requestedEvidence!),
+    enabled: !!requestedEvidence,
+    retry: false,
+  })
+  const sourceId = opening.data?.source_version_id ?? requested
+  const source = library.data?.find((s) => s.source_version_id === sourceId)
+  const manifestId = studio.data?.context.source_manifest_version_id
+  const inputs = useQuery({
+    queryKey: ['manifest-inputs', projectId, manifestId],
+    queryFn: () => sourceApi.pinnedInputs(projectId, manifestId!),
+    enabled: !!manifestId,
+    retry: false,
+  })
+  const activeCal =
+    sourceApi.activeCalibration(
+      inputs.data,
+      sourceId,
+      source?.kind === 'pdf' ? opening.data?.page : undefined,
+    )?.calibration_version_id ?? null
+  const activeMapping =
+    inputs.data?.mappings.find((v) => v.source_version_id === sourceId)
+      ?.mapping_profile_id ?? null
+  const history = (jobList.data ?? [])
+    .filter((j) => j.source_version_id === sourceId)
+    .sort((a, b) => (b.adapter_version ?? 1) - (a.adapter_version ?? 1))
+  const job =
+    history.find(
+      (j) => j.job_id === (requestedJob ?? opening.data?.import_result_id),
+    ) ??
+    (requestedJob || opening.data?.import_result_id
+      ? undefined
+      : (history.find(
+          (j) =>
+            (j.calibration_version_id ?? null) === activeCal &&
+            (j.mapping_profile_id ?? null) === activeMapping,
+        ) ?? history[0]))
+  const resultId =
+    opening.data?.import_result_id ??
+    (job?.status === 'succeeded' ? job.result_id : null)
+  const parsed = useQuery({
+    queryKey: ['import', projectId, resultId],
+    queryFn: () => sourceApi.report(projectId, resultId!),
+    enabled: !!resultId,
+    retry: false,
+  })
+  const items = useQuery({
+    queryKey: ['candidates', projectId, resultId],
+    queryFn: () => sourceApi.candidates(projectId, resultId!),
+    enabled: !!resultId,
+    retry: false,
+  })
+  const active = useRef(false)
+  const [synthetic, setSynthetic] = useState(false),
+    [file, setFile] = useState<File | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('')
+  const canWrite =
+    !!studio.data &&
+    !studio.data.project.archived &&
+    ['owner', 'editor'].includes(studio.data.membership.role)
+  const task: Task = async (work) => {
+    if (active.current) return
+    active.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await work()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '자료 작업 실패')
+      await Promise.all([
+        studio.refetch(),
+        library.refetch(),
+        jobList.refetch(),
+      ])
+    } finally {
+      active.current = false
+      setBusy(false)
+    }
+  }
+  const queryError =
+    studio.error ??
+    library.error ??
+    jobList.error ??
+    opening.error ??
+    inputs.error ??
+    parsed.error ??
+    items.error
+  const openJob = (j: sourceApi.Job, id: string) => {
+    location.assign(jobURL(projectId, j, id))
+  }
+  return (
+    <>
+      <Brand>
+        <a className="back-projects" href={projectURL(projectId)}>
+          배치 스튜디오
+        </a>
+      </Brand>
+      <main className="sources-screen">
+        <div className="project-heading">
+          <div>
+            <div className="project-path">
+              프로젝트 <span>/</span> {studio.data?.project.name ?? projectId}
+            </div>
+            <h1>자료 반입 및 검수</h1>
+          </div>
+          {studio.data && (
+            <span className="branch">
+              {roles[studio.data.membership.role]} ·{' '}
+              {sourcePolicies[studio.data.project.data_policy]}
+            </span>
+          )}
+        </div>
+        {(error || queryError) && (
+          <div role="alert" className="alert">
+            {error || queryError?.message}
+            <button
+              onClick={() => {
+                setError('')
+                void client.invalidateQueries()
+              }}
+            >
+              다시 조회
+            </button>
+          </div>
+        )}
+        <div className="source-layout">
+          <aside className="source-bank">
+            <h2>프로젝트 원본</h2>
+            {canWrite && (
+              <form
+                className="source-upload"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (file)
+                    task(async () => {
+                      const saved = await sourceApi.upload(
+                        projectId,
+                        file,
+                        synthetic,
+                      )
+                      await library.refetch()
+                      const j = await sourceApi.startImport(
+                        projectId,
+                        saved.source_version_id,
+                        sourceApi.activeCalibration(
+                          inputs.data,
+                          saved.source_version_id,
+                        )?.calibration_version_id ?? null,
+                        inputs.data?.mappings.find(
+                          (v) =>
+                            v.source_version_id === saved.source_version_id,
+                        )?.mapping_profile_id ?? null,
+                      )
+                      openJob(j, saved.source_version_id)
+                    })
+                }}
+              >
+                <label>
+                  원본 파일
+                  <input
+                    aria-label="원본 파일"
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.dxf,.ifc"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={synthetic}
+                    onChange={(e) => setSynthetic(e.target.checked)}
+                  />{' '}
+                  합성 시연 자료
+                </label>
+                <button className="action primary" disabled={busy || !file}>
+                  업로드 및 반입
+                </button>
+              </form>
+            )}
+            <nav aria-label="원본 버전 목록">
+              {(library.data ?? []).map((s) => (
+                <a
+                  href={sourcesURL(projectId, s.source_version_id)}
+                  key={s.source_version_id}
+                  aria-current={
+                    s.source_version_id === sourceId ? 'page' : undefined
+                  }
+                >
+                  <strong>{s.name}</strong>
+                  <small>
+                    {s.kind.toUpperCase()} · {s.revision_label} ·{' '}
+                    {s.synthetic ? '합성' : '업로드 자료'}
+                  </small>
+                </a>
+              ))}
+            </nav>
+          </aside>
+          <div className="source-content">
+            {!source && (
+              <section>
+                <h2>
+                  {library.isLoading || opening.isLoading
+                    ? '원본을 불러오는 중'
+                    : sourceId
+                      ? '이 프로젝트에서 해당 원본 버전을 찾을 수 없습니다'
+                      : '원본을 선택하세요'}
+                </h2>
+              </section>
+            )}
+            {source && (
+              <section className="source-card">
+                <div className="source-toolbar">
+                  <div>
+                    <h2>{source.name}</h2>
+                    <small>
+                      {source.kind.toUpperCase()} · {source.revision_label} ·{' '}
+                      {source.synthetic ? '합성 자료' : '업로드 자료'}
+                    </small>
+                  </div>
+                  <button
+                    className="action"
+                    onClick={() =>
+                      task(async () => {
+                        downloadable(
+                          await sourceApi.original(projectId, sourceId!),
+                          source,
+                        )
+                      })
+                    }
+                  >
+                    원본 다운로드
+                  </button>
+                </div>
+                <details>
+                  <summary>파일 버전과 무결성</summary>
+                  <dl>
+                    <dt>원본 버전</dt>
+                    <dd>{source.source_version_id}</dd>
+                    <dt>SHA-256</dt>
+                    <dd>{source.sha256}</dd>
+                    <dt>사용 정책</dt>
+                    <dd>
+                      {source.data_policy
+                        ? sourcePolicies[source.data_policy]
+                        : '초기 합성 자료'}
+                    </dd>
+                    <dt>크기</dt>
+                    <dd>{source.size_bytes ?? '미기록'} B</dd>
+                  </dl>
+                </details>
+                {canWrite &&
+                  ['pdf', 'dxf', 'ifc', 'image'].includes(source.kind) && (
+                    <button
+                      className="action"
+                      disabled={
+                        busy ||
+                        job?.status === 'queued' ||
+                        job?.status === 'running'
+                      }
+                      onClick={() =>
+                        task(async () =>
+                          openJob(
+                            await sourceApi.startImport(
+                              projectId,
+                              source.source_version_id,
+                              activeCal,
+                              activeMapping,
+                            ),
+                            source.source_version_id,
+                          ),
+                        )
+                      }
+                    >
+                      새 반입 작업
+                    </button>
+                  )}
+                {!!history.length && (
+                  <label>
+                    반입 작업
+                    <select
+                      aria-label="반입 작업 선택"
+                      value={job?.job_id ?? ''}
+                      onChange={(e) =>
+                        location.assign(
+                          sourcesURL(
+                            projectId,
+                            source.source_version_id,
+                            null,
+                            e.target.value,
+                          ),
+                        )
+                      }
+                    >
+                      {history.map((j) => (
+                        <option key={j.job_id} value={j.job_id}>
+                          {stateLabels[j.status]} · 파서 v
+                          {j.adapter_version ?? 1} · {j.job_id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {job && (
+                  <div
+                    className="source-job"
+                    role="status"
+                    data-testid="import-job"
+                    data-status={job.status}
+                  >
+                    <b>{stateLabels[job.status]}</b> {job.progress_stage} · 시도{' '}
+                    {job.attempt} {job.error_code}
+                    {canWrite && ['queued', 'running'].includes(job.status) && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          task(async () => {
+                            await sourceApi.cancelJob(projectId, job.job_id)
+                            await jobList.refetch()
+                          })
+                        }
+                      >
+                        작업 취소
+                      </button>
+                    )}
+                    {canWrite &&
+                      ['cancelled', 'failed'].includes(job.status) && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            task(async () => {
+                              await sourceApi.retryJob(projectId, job.job_id)
+                              await jobList.refetch()
+                            })
+                          }
+                        >
+                          재시도
+                        </button>
+                      )}
+                  </div>
+                )}
+              </section>
+            )}
+            {source && studio.data && (
+              <Review
+                key={source.source_version_id + ':' + (resultId ?? '')}
+                source={source}
+                result={parsed.data}
+                candidates={items.data ?? []}
+                snapshot={studio.data}
+                canWrite={canWrite}
+                initialAnchor={opening.data}
+                task={task}
+                busy={busy}
+                openJob={(j) => openJob(j, source.source_version_id)}
+                refresh={async () => {
+                  await studio.refetch()
+                }}
+              />
+            )}
+          </div>
+        </div>
+      </main>
+    </>
+  )
+}
+
+function Review({
+  source,
+  result,
+  candidates,
+  snapshot,
+  canWrite,
+  initialAnchor,
+  task,
+  busy,
+  openJob,
+  refresh,
+}: {
+  source: Source
+  result?: Result
+  candidates: Candidate[]
+  snapshot: Studio
+  canWrite: boolean
+  initialAnchor?: Domain['EvidenceAnchor']
+  task: Task
+  busy: boolean
+  openJob: (job: sourceApi.Job) => void
+  refresh: () => Promise<void>
+}) {
+  const pid = snapshot.project.project_id
+  const [focus, setFocus] = useState<string | null>(null),
+    [checked, setChecked] = useState<string[]>([]),
+    [mappingEdits, setMapping] = useState<Record<string, string>>({}),
+    [prepared, setPrepared] = useState<sourceApi.Prepared | null>(null),
+    [receipt, setReceipt] = useState<{
+      value: Domain['CommandReceipt']
+      entityId: string
+    } | null>(null)
+  const [picker, setPicker] = useState<((p: XY, page: number) => void) | null>(
+    null,
+  )
+  const [displayPage, setDisplayPage] = useState(1)
+  const selected = candidates.find(
+    (c) => c.candidate_id === (focus ?? initialAnchor?.candidate_id),
+  )
+  const evidenceId =
+    selected?.feature?.evidence_id ?? initialAnchor?.evidence_id
+  const anchor = useQuery({
+    queryKey: ['evidence-anchor', pid, evidenceId],
+    queryFn: () => sourceApi.anchor(pid, evidenceId!),
+    enabled: !!evidenceId,
+    retry: false,
+  })
+  const isDocument = source.kind === 'pdf' || source.kind === 'image'
+  const bytes = useQuery({
+    queryKey: ['source-bytes', pid, source.source_version_id],
+    queryFn: () => sourceApi.original(pid, source.source_version_id),
+    enabled: isDocument,
+    retry: false,
+    staleTime: Infinity,
+  })
+  const manifest = useQuery({
+    queryKey: [
+      'manifest-inputs',
+      pid,
+      snapshot.context.source_manifest_version_id,
+    ],
+    queryFn: () =>
+      sourceApi.pinnedInputs(pid, snapshot.context.source_manifest_version_id),
+    retry: false,
+  })
+  const pinned = sourceApi.isPinned(manifest.data, source, result)
+  const cal = useQuery({
+    queryKey: ['calibration', pid, result?.calibration_version_id],
+    queryFn: () =>
+      sourceApi.getCalibration(pid, result!.calibration_version_id!),
+    enabled: !!result?.calibration_version_id,
+    retry: false,
+  })
+  const profile = useQuery({
+    queryKey: ['mapping', pid, result?.mapping_profile_id],
+    queryFn: () => sourceApi.getMapping(pid, result!.mapping_profile_id!),
+    enabled: !!result?.mapping_profile_id,
+    retry: false,
+  })
+  const savedMapping = Object.fromEntries(
+    (profile.data?.entries ?? []).map((v) => [v.source_path, v.target_field]),
+  )
+  const mapping = { ...savedMapping, ...mappingEdits }
+  const mappingChanged = Object.entries(mappingEdits).some(
+    ([layer, target]) => target !== (savedMapping[layer] ?? ''),
+  )
+  const layers = [
+    ...new Set(candidates.flatMap((c) => (c.feature ? [c.feature.layer] : []))),
+  ]
+  const attrs = selected?.feature?.attributes ?? {}
+  function candidatePage(candidate?: Candidate) {
+    const feature = candidate?.feature
+    if (typeof feature?.attributes.page === 'number')
+      return feature.attributes.page
+    if (
+      feature?.evidence_id &&
+      feature.evidence_id === anchor.data?.evidence_id
+    )
+      return anchor.data.page
+    return null
+  }
+  const applicable = (candidate: Candidate) =>
+    !!candidate.entity &&
+    (source.kind !== 'pdf' ||
+      (cal.data?.page != null && cal.data.page === candidatePage(candidate)))
+  const box =
+    Array.isArray(attrs.bbox) && attrs.bbox.every((n) => typeof n === 'number')
+      ? (attrs.bbox as number[])
+      : undefined
+  function select(id: string) {
+    setFocus(id)
+    const candidate = candidates.find((c) => c.candidate_id === id)
+    if (candidate?.feature?.evidence_id)
+      history.replaceState(
+        null,
+        '',
+        sourcesURL(
+          pid,
+          source.source_version_id,
+          candidate.feature.evidence_id,
+          result?.import_result_id,
+        ),
+      )
+  }
+  function toggle(id: string) {
+    setPrepared(null)
+    setReceipt(null)
+    setChecked((prev) =>
+      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id],
+    )
+  }
+  useEffect(() => {
+    if (prepared && prepared.etag !== snapshot.etag) setPrepared(null)
+  }, [snapshot.etag, prepared])
+  return (
+    <>
+      {(bytes.error ||
+        anchor.error ||
+        manifest.error ||
+        cal.error ||
+        profile.error) && (
+        <p className="alert" role="alert">
+          {
+            (
+              bytes.error ??
+              anchor.error ??
+              manifest.error ??
+              cal.error ??
+              profile.error
+            )?.message
+          }
+        </p>
+      )}
+      {isDocument &&
+        bytes.data &&
+        (source.kind === 'pdf' || source.kind === 'image') && (
+          <section className="source-card">
+            <DocumentSource
+              bytes={bytes.data}
+              kind={source.kind}
+              page={
+                candidatePage(selected) ??
+                anchor.data?.page ??
+                cal.data?.page ??
+                1
+              }
+              bbox={anchor.data ? box : undefined}
+              pageWidth={
+                typeof attrs.page_width === 'number'
+                  ? attrs.page_width
+                  : undefined
+              }
+              pageHeight={
+                typeof attrs.page_height === 'number'
+                  ? attrs.page_height
+                  : undefined
+              }
+              onPick={picker ?? undefined}
+              onPageChange={setDisplayPage}
+            />
+          </section>
+        )}
+      {(source.kind === 'ifc' || source.kind === 'dxf') && result && (
+        <DrawingSource
+          candidates={candidates}
+          selected={selected?.candidate_id ?? null}
+          onSelect={select}
+          kind={source.kind}
+        />
+      )}
+      {anchor.data && (
+        <section className="source-card" data-testid="evidence-anchor">
+          <h3>선택한 원문 근거</h3>
+          <p>
+            {anchor.data.page && `${anchor.data.page}쪽 · `}
+            {anchor.data.locator}
+          </p>
+          {anchor.data.quote && <blockquote>{anchor.data.quote}</blockquote>}
+        </section>
+      )}
+      {result && (
+        <section className="source-card">
+          <div className="source-toolbar">
+            <h2>반입 결과</h2>
+            <b>{reportLabels[result.status]}</b>
+          </div>
+          <p>
+            지원 {result.supported_count} · 미지원 {result.unsupported_count} ·
+            텍스트 {result.text_count ?? 0} · 파서 v
+            {result.adapter_version ?? 1} · 원본 단위{' '}
+            {result.source_unit ?? '미상'}
+          </p>
+          <p>
+            {source.kind === 'pdf' && cal.data?.page != null
+              ? `검토한 보정 버전 사용 · 원본 ${cal.data.page}쪽`
+              : result.calibration_required
+                ? '좌표 보정 필요'
+                : result.metres_per_unit != null
+                  ? `1 원본 단위 = ${result.metres_per_unit} m`
+                  : '검토한 보정 버전 사용'}
+          </p>
+          {!!result.warnings.length && (
+            <details>
+              <summary>처리 경고 {result.warnings.length}건</summary>
+              <ul>
+                {result.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {canWrite && (
+            <>
+              <CalibrationForm
+                key={cal.data?.calibration_version_id ?? 'new'}
+                initial={
+                  source.kind === 'pdf' && cal.data?.page == null
+                    ? undefined
+                    : cal.data
+                }
+                pdfPage={source.kind === 'pdf' ? displayPage : null}
+                result={result}
+                candidates={candidates}
+                entities={snapshot.scene.entities}
+                frameId={snapshot.scene.frame_version_id}
+                busy={busy}
+                armPick={
+                  isDocument ? (handler) => setPicker(() => handler) : null
+                }
+                onSave={(cal) =>
+                  task(async () => {
+                    const c = await sourceApi.postCalibration(pid, cal)
+                    openJob(
+                      await sourceApi.startImport(
+                        pid,
+                        source.source_version_id,
+                        c.calibration_version_id,
+                        result.mapping_profile_id ?? null,
+                      ),
+                    )
+                  })
+                }
+              />
+              <details className="source-options">
+                <summary>레이어·유형 매핑</summary>
+                {layers.map((layer) => (
+                  <label key={layer}>
+                    {layer}
+                    <select
+                      aria-label={`${layer} 매핑`}
+                      value={mapping[layer] ?? ''}
+                      onChange={(e) =>
+                        setMapping((prev) => ({
+                          ...prev,
+                          [layer]: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">매핑 안 함</option>
+                      {Object.entries(kinds).map(([key, v]) => (
+                        <option key={key} value={key}>
+                          {v[0]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <button
+                  className="action"
+                  disabled={busy || profile.isLoading || !mappingChanged}
+                  onClick={() =>
+                    task(async () => {
+                      const m = await sourceApi.postMapping(
+                        pid,
+                        source,
+                        result,
+                        mapping,
+                      )
+                      openJob(
+                        await sourceApi.startImport(
+                          pid,
+                          source.source_version_id,
+                          result.calibration_version_id ?? null,
+                          m.mapping_profile_id,
+                        ),
+                      )
+                    })
+                  }
+                >
+                  매핑 저장 및 재반입
+                </button>
+              </details>
+            </>
+          )}
+        </section>
+      )}
+      {result && (
+        <section className="source-card">
+          <div className="source-toolbar">
+            <h2>후보 검수</h2>
+            <span>{checked.length}개 선택</span>
+          </div>
+          <div className="source-candidates">
+            {candidates.map((c) => (
+              <div
+                key={c.candidate_id}
+                className={
+                  selected?.candidate_id === c.candidate_id ? 'current' : ''
+                }
+              >
+                <input
+                  type="checkbox"
+                  aria-label={`${c.feature?.key ?? c.candidate_id} 적용 선택`}
+                  disabled={!applicable(c) || !canWrite || busy}
+                  checked={checked.includes(c.candidate_id)}
+                  onChange={() => toggle(c.candidate_id)}
+                />
+                <button onClick={() => select(c.candidate_id)}>
+                  <b>{c.feature?.label ?? c.entity?.label ?? c.candidate_id}</b>
+                  <small>
+                    {c.feature?.key} ·{' '}
+                    {c.entity ? kinds[c.entity.kind][0] : '원문 후보'}
+                    {c.warnings.length ? ' · ' + c.warnings.join(' · ') : ''}
+                  </small>
+                </button>
+              </div>
+            ))}
+          </div>
+          {canWrite && (
+            <div className="source-controls">
+              <span>
+                {pinned
+                  ? '현재 검토 맥락에 포함됨'
+                  : '원본·보정·매핑 기준을 검토 후 활성화하세요.'}
+              </span>
+              <button
+                className="action"
+                disabled={busy || pinned || !manifest.data}
+                onClick={() =>
+                  task(async () => {
+                    await sourceApi.activateManifest(
+                      snapshot,
+                      result,
+                      source.kind,
+                    )
+                    setPrepared(null)
+                    await refresh()
+                  })
+                }
+              >
+                자료 기준 활성화
+              </button>
+              <button
+                className="action"
+                disabled={busy || !pinned || !checked.length}
+                onClick={() =>
+                  task(async () => {
+                    setReceipt(null)
+                    setPrepared(
+                      await sourceApi.prepareImport(
+                        snapshot,
+                        result.import_result_id,
+                        checked,
+                      ),
+                    )
+                  })
+                }
+              >
+                선택 후보 미리보기
+              </button>
+            </div>
+          )}
+          {prepared && (
+            <section className="source-preview">
+              <h3>장면 변경 미리보기</h3>
+              <GeometryPreview
+                caption="저장할 후보 장면 · m"
+                matrix={[1, 0, 0, 0, 1, 0, 0, 0, 1]}
+                geometry={prepared.proposed.map((e) => e.geometry)}
+                entities={snapshot.scene.entities}
+              />
+              <ul>
+                {prepared.change.commands.map((cmd, i) => {
+                  if (cmd.type !== 'update_imported_entity')
+                    return (
+                      <li key={i}>
+                        배치 · {'entity' in cmd ? cmd.entity.label : cmd.type}
+                      </li>
+                    )
+                  const before = snapshot.scene.entities.find(
+                    (e) => e.entity_id === cmd.entity.entity_id,
+                  )
+                  if (!before) return null
+                  return (
+                    <li key={i} data-testid="recalibration-comparison">
+                      <strong>{cmd.entity.label} · 기존 객체 재보정</strong>
+                      <div>객체 ID {before.entity_id}</div>
+                      <div>
+                        현재 위치 (m){' '}
+                        <code>{JSON.stringify(before.geometry)}</code>
+                      </div>
+                      <div>
+                        승인 후 위치 (m){' '}
+                        <code>{JSON.stringify(cmd.entity.geometry)}</code>
+                      </div>
+                      <a
+                        href={sceneURL(
+                          pid,
+                          snapshot.scene.scene_revision_id,
+                          before.entity_id,
+                        )}
+                      >
+                        현재 장면 버전 열기
+                      </a>
+                      {' · '}
+                      <a href={sourcesURL(pid, null, before.evidence_ids[0])}>
+                        이전 원문
+                      </a>
+                      {' · '}
+                      <a
+                        href={sourcesURL(pid, null, cmd.entity.evidence_ids[0])}
+                      >
+                        새 보정 원문
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul>
+              <details>
+                <summary>검토할 후보 버전</summary>
+                <code>{prepared.preview.candidate_scene_revision_id}</code>
+                <p>{prepared.preview.candidate_sha256}</p>
+              </details>
+              <button
+                className="action primary"
+                disabled={busy}
+                onClick={() =>
+                  task(async () => {
+                    const r = await sourceApi.applyImport(prepared)
+                    setReceipt({
+                      value: r,
+                      entityId: prepared.proposed[0]?.entity_id ?? '',
+                    })
+                    setPrepared(null)
+                    setChecked([])
+                    await refresh()
+                  })
+                }
+              >
+                장면에 적용
+              </button>
+            </section>
+          )}
+          {receipt && (
+            <p role="status" data-testid="import-receipt">
+              버전 {receipt.value.branch_version} 저장됨 ·{' '}
+              <a
+                href={
+                  projectURL(pid) +
+                  '&entity=' +
+                  encodeURIComponent(receipt.entityId)
+                }
+              >
+                배치 스튜디오 열기
+              </a>
+            </p>
+          )}
+        </section>
+      )}
+    </>
+  )
+}

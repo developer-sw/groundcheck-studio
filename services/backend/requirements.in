@@ -8,3 +8,9 @@ httpx>=0.28,<0.29
 pytest>=8,<10
 boto3>=1.38,<2
 PyJWT[crypto]>=2.10,<3
+ifcopenshell==0.9.0.post1
+ezdxf==1.4.5
+Pillow==13.0.0
+pypdfium2==5.15.2
+pypdf==6.21.4
+pdfplumber==0.11.11

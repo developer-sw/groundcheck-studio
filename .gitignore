@@ -41,6 +41,7 @@ ENV/
 
 # Local data and temporary files
 .local/
+apps/web/public/pdf-assets/
 data/local/
 tmp/
 temp/

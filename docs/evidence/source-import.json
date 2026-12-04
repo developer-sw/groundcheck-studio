@@ -1,0 +1,327 @@
+{
+  "browser": "158.0.8127.107",
+  "screenshots": [
+    "import-pdf-anchor.png",
+    "import-image-calibration.png",
+    "import-ifc-source.png",
+    "import-ifc-model.png"
+  ],
+  "sources": [
+    {
+      "file": "documents/garden-notes.pdf",
+      "sha256": "4f282c4750cb52ec4071f3c52ce25100fa56e9cd54f447876eb2356e54d85161",
+      "bytes": 1831,
+      "id": "56eb41da-5b76-5fce-b318-7f6c48466b5b",
+      "job": "cf5f0d00-ae53-4549-afa2-98e0a9f96849",
+      "status": "succeeded",
+      "report": {
+        "axis": "y_down",
+        "status": "partial",
+        "warnings": [
+          "p1: TEXT_CLIPPED (8)"
+        ],
+        "project_id": "4489a275-d65d-4dd3-b7bf-aeb12aac502b",
+        "text_count": 11,
+        "source_unit": "pt",
+        "metres_per_unit": null,
+        "supported_count": 13,
+        "import_result_id": "cf5f0d00-ae53-4549-afa2-98e0a9f96849",
+        "source_version_id": "56eb41da-5b76-5fce-b318-7f6c48466b5b",
+        "unsupported_count": 1,
+        "mapping_profile_id": null,
+        "calibration_required": true,
+        "calibration_version_id": null,
+        "candidate_entity_count": 0,
+        "candidate_requirement_count": 0
+      },
+      "sceneBeforeReview": "0e5f6623-9d2d-499c-8b17-beaa59652d16"
+    },
+    {
+      "file": "documents/scanned-plan.pdf",
+      "sha256": "c92d6dd204805e4a2ad28615a93de7c21b0083b5e5124ba726b97fbec5b48194",
+      "bytes": 17560,
+      "id": "c6c3cab5-3b49-5f2d-8a6a-5fa114cc74b0",
+      "job": "87f4d53b-9d71-4520-88c4-fe5e4d6bad31",
+      "status": "succeeded",
+      "report": {
+        "axis": "y_down",
+        "status": "needs_review",
+        "warnings": [],
+        "project_id": "4489a275-d65d-4dd3-b7bf-aeb12aac502b",
+        "text_count": 5,
+        "source_unit": "pt",
+        "metres_per_unit": null,
+        "supported_count": 6,
+        "import_result_id": "87f4d53b-9d71-4520-88c4-fe5e4d6bad31",
+        "source_version_id": "c6c3cab5-3b49-5f2d-8a6a-5fa114cc74b0",
+        "unsupported_count": 0,
+        "mapping_profile_id": null,
+        "calibration_required": true,
+        "calibration_version_id": null,
+        "candidate_entity_count": 0,
+        "candidate_requirement_count": 0
+      },
+      "sceneBeforeReview": "0e5f6623-9d2d-499c-8b17-beaa59652d16"
+    },
+    {
+      "file": "documents/garden-plan.png",
+      "sha256": "5888bd5d10e606aa200063886a64d4dfa0d65037578d20251e746c84763809de",
+      "bytes": 15852,
+      "id": "0fc8d7aa-3102-53f1-b89c-f62cc3e8d2b9",
+      "job": "825c9f98-8e10-4188-96ee-c0e65b156e28",
+      "status": "succeeded",
+      "report": {
+        "axis": "y_down",
+        "status": "needs_review",
+        "warnings": [],
+        "project_id": "4489a275-d65d-4dd3-b7bf-aeb12aac502b",
+        "text_count": 6,
+        "source_unit": "px",
+        "metres_per_unit": null,
+        "supported_count": 7,
+        "import_result_id": "825c9f98-8e10-4188-96ee-c0e65b156e28",
+        "source_version_id": "0fc8d7aa-3102-53f1-b89c-f62cc3e8d2b9",
+        "unsupported_count": 0,
+        "mapping_profile_id": null,
+        "calibration_required": true,
+        "calibration_version_id": null,
+        "candidate_entity_count": 0,
+        "candidate_requirement_count": 0
+      },
+      "sceneBeforeReview": "0e5f6623-9d2d-499c-8b17-beaa59652d16"
+    },
+    {
+      "file": "dxf/landscape-mm.dxf",
+      "sha256": "7fa5deca46b7bcc83a7647f81e36f2ce7d6fe4d1da16a42b4fd91da5ba7a56da",
+      "bytes": 21440,
+      "id": "6b5a0d6d-c0dd-5f34-9af5-e5dd924b24cd",
+      "job": "aa3353f7-018d-48e4-916e-f6327dc92b0b",
+      "status": "succeeded",
+      "report": {
+        "axis": "y_up",
+        "status": "partial",
+        "warnings": [
+          "43 (CIRCLE): curve approximated",
+          "44 (LWPOLYLINE): curve approximated",
+          "45 (SOLID): unsupported entity type"
+        ],
+        "project_id": "4489a275-d65d-4dd3-b7bf-aeb12aac502b",
+        "text_count": 1,
+        "source_unit": "mm",
+        "metres_per_unit": 0.001,
+        "supported_count": 6,
+        "import_result_id": "aa3353f7-018d-48e4-916e-f6327dc92b0b",
+        "source_version_id": "6b5a0d6d-c0dd-5f34-9af5-e5dd924b24cd",
+        "unsupported_count": 1,
+        "mapping_profile_id": null,
+        "calibration_required": false,
+        "calibration_version_id": null,
+        "candidate_entity_count": 5,
+        "candidate_requirement_count": 0
+      },
+      "sceneBeforeReview": "d3a13b4f-77e7-434f-896e-2b313b8588f7"
+    },
+    {
+      "file": "ifc/landscape-mm.ifc",
+      "sha256": "5b0119523b7b0b89fcfd82c27d3e568c9ebfd0f1d75995391440b252c0f3a97c",
+      "bytes": 1606,
+      "id": "2524a080-69c8-5146-9424-1927fd2ce05f",
+      "job": "a5ec237c-7d96-4347-b11f-668180977bb8",
+      "status": "succeeded",
+      "report": {
+        "axis": "y_up",
+        "status": "partial",
+        "warnings": [
+          "2Rk6dWkVj0kxqQyWmR4T05: IFC_NO_REPRESENTATION"
+        ],
+        "project_id": "4489a275-d65d-4dd3-b7bf-aeb12aac502b",
+        "text_count": 0,
+        "source_unit": "mm",
+        "metres_per_unit": 0.001,
+        "supported_count": 1,
+        "import_result_id": "a5ec237c-7d96-4347-b11f-668180977bb8",
+        "source_version_id": "2524a080-69c8-5146-9424-1927fd2ce05f",
+        "unsupported_count": 1,
+        "mapping_profile_id": null,
+        "calibration_required": false,
+        "calibration_version_id": null,
+        "candidate_entity_count": 1,
+        "candidate_requirement_count": 0
+      },
+      "sceneBeforeReview": "8ded93d4-f8da-4304-a11b-a8d6e004b7cb"
+    }
+  ],
+  "applied": [
+    {
+      "key": "p1-page_outline-1",
+      "entityId": "92d7021f-c1d5-5a03-a85b-ab85bafa2f31",
+      "scene": "d3a13b4f-77e7-434f-896e-2b313b8588f7",
+      "context": "f10228ee-c705-4c55-a24a-43fd6092d5e2",
+      "receipt": "1d47b79a-f340-4b93-857d-c7a728302aea",
+      "manifest": "cec687f8-e03f-4e78-99c6-f179b7e9111e",
+      "evidence": "0e8ec58d-d811-5e97-99b7-e8670c835893",
+      "locator": "page=1; bbox=0.0000,0.0000,720.0000,360.0000"
+    },
+    {
+      "key": "40/3E/3A",
+      "entityId": "a8515cdf-e167-54e2-aa8f-a82bc91b8fc7",
+      "scene": "8ded93d4-f8da-4304-a11b-a8d6e004b7cb",
+      "context": "2cc4d8ed-bef2-4e21-a707-47b50ef20f6c",
+      "receipt": "074a4e1e-ebc6-4131-8492-d5e43f57f1a6",
+      "manifest": "dead040b-3ac3-4739-b143-59d86b75ffb0",
+      "evidence": "144b3e3a-caa4-5233-afab-9a23a43cbc01",
+      "locator": "40/3E/3A"
+    },
+    {
+      "key": "2Rk6dWkVj0kxqQyWmR4T02",
+      "entityId": "b5f5e437-0429-5caa-92a6-41ae2d1dcb93",
+      "scene": "ba2dd018-3570-49df-a761-e9eaaaf1e8cc",
+      "context": "ee640504-b051-47d1-bd07-66867c1f53ca",
+      "receipt": "4374a8f0-9841-4fe2-96e3-3f5a444308fa",
+      "manifest": "9a9c2a58-fb7a-4678-a07d-48a8bfbdc867",
+      "evidence": "ecbf92d1-ff4e-5d16-ba6d-3ddc0312fced",
+      "locator": "2Rk6dWkVj0kxqQyWmR4T02"
+    }
+  ],
+  "project": "4489a275-d65d-4dd3-b7bf-aeb12aac502b",
+  "pdf": {
+    "page": 2,
+    "quote": "COURTYARD B",
+    "initialInk": {
+      "count": 1942,
+      "sourceInk": [
+        34.666666666666664,
+        50.666666666666664,
+        179.33333333333331,
+        64.66666666666666
+      ],
+      "screenInk": [
+        403.78125,
+        -159.03125,
+        620.78125,
+        -138.03125
+      ],
+      "screenMarker": [
+        403.72625732421875,
+        -159.64125061035156,
+        622.456298828125,
+        -136.99124145507812
+      ],
+      "display": [
+        450,
+        675
+      ]
+    },
+    "rotatedInk": {
+      "count": 2895,
+      "sourceInk": [
+        34.63587921847247,
+        50.65165876777251,
+        180.10657193605684,
+        64.51421800947868
+      ],
+      "screenInk": [
+        1074.5670912322275,
+        547.9110235346359,
+        1100.5593898104266,
+        820.6685723801065
+      ],
+      "screenMarker": [
+        1072.981201171875,
+        547.9000244140625,
+        1101.293701171875,
+        821.3125
+      ],
+      "display": [
+        843.75,
+        562.5
+      ]
+    }
+  },
+  "calibration": {
+    "id": "01677a43-31aa-47b7-8e65-140b9b84a6e2",
+    "controlPoints": [
+      {
+        "source": [
+          0,
+          0
+        ],
+        "target": [
+          20,
+          10
+        ]
+      },
+      {
+        "source": [
+          100,
+          0
+        ],
+        "target": [
+          20,
+          20
+        ]
+      },
+      {
+        "source": [
+          0,
+          100
+        ],
+        "target": [
+          30,
+          10
+        ]
+      }
+    ],
+    "matrix": [
+      0,
+      0.1,
+      20,
+      0.1,
+      0,
+      10,
+      0,
+      0,
+      1
+    ],
+    "residual_m": 0
+  },
+  "dxf": {
+    "mapping": "e79cd5ff-5312-4978-8633-6c62cbf36e23",
+    "handle": "40/3E/3A",
+    "coordinates": [
+      [
+        12,
+        4
+      ],
+      [
+        12,
+        8
+      ]
+    ]
+  },
+  "ifc": {
+    "guid": "2Rk6dWkVj0kxqQyWmR4T02",
+    "nativeSha256": "a19d991fe7dbdcc330adfadaaa10a5b724b93d638a99a4645590c43074e5edcb",
+    "meshId": "15b7ddd6-58be-5e1c-a391-f18bea6fb040",
+    "triangles": 12,
+    "vertices": 8,
+    "meshPick": [
+      7,
+      22,
+      1.9
+    ],
+    "postgis": {
+      "area_m2": 8,
+      "height_status": "unknown",
+      "mesh": "15b7ddd6-58be-5e1c-a391-f18bea6fb040"
+    }
+  },
+  "restored": {
+    "context": "ee640504-b051-47d1-bd07-66867c1f53ca",
+    "scene": "ba2dd018-3570-49df-a761-e9eaaaf1e8cc",
+    "version": 7,
+    "objects": 3,
+    "ifcEvidence": "ecbf92d1-ff4e-5d16-ba6d-3ddc0312fced",
+    "pdfEvidence": "12dcaf07-47a5-5ca3-9796-e4faa1d15d3e"
+  }
+}

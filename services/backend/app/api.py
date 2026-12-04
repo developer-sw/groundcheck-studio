@@ -9,6 +9,7 @@ from psycopg import OperationalError
 from .access import Actor, Document, Key, authorize, mutate
 from . import commands, undo
 from .projects_api import router as projects_router
+from .sources_api import router as sources_router
 from .store import Problem, checked, connect, read_one, scene
 
 app = FastAPI(title="GroundCheck Studio", version="0.1")
@@ -170,3 +171,4 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
 
 app.include_router(api)
 app.include_router(projects_router)
+app.include_router(sources_router)

@@ -371,6 +371,18 @@
         },
         "synthetic": {
           "type": "boolean"
+        },
+        "import_result_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
         }
       },
       "required": [
@@ -443,6 +455,18 @@
         "revision_label": {
           "type": "string",
           "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data_policy": {
+          "type": "string",
+          "enum": [
+            "synthetic_only",
+            "external_ai_allowed",
+            "external_ai_disabled"
+          ]
         }
       },
       "required": [
@@ -529,6 +553,30 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
           },
           "uniqueItems": true
+        },
+        "control_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CalibrationPoint"
+          }
+        },
+        "source_axis": {
+          "type": "string",
+          "enum": [
+            "y_up",
+            "y_down"
+          ]
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -765,7 +813,10 @@
         },
         "footprint_mode": {
           "type": "string",
-          "enum": ["catalog_rectangle", "reference"]
+          "enum": [
+            "catalog_rectangle",
+            "reference"
+          ]
         },
         "canonical_geometry_asset": {
           "anyOf": [
@@ -1999,6 +2050,9 @@
         },
         {
           "$ref": "#/$defs/ReplaceVertical"
+        },
+        {
+          "$ref": "#/$defs/UpdateImportedEntity"
         }
       ]
     },
@@ -2358,6 +2412,49 @@
               "type": "null"
             }
           ]
+        },
+        "source_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mapping_profile_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calibration_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "adapter_version": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
@@ -2903,6 +3000,61 @@
         "candidate_requirement_count": {
           "type": "integer",
           "minimum": 0
+        },
+        "source_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metres_per_unit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "axis": {
+          "type": "string",
+          "enum": [
+            "y_up",
+            "y_down"
+          ]
+        },
+        "text_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "calibration_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mapping_profile_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "adapter_version": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
@@ -2976,7 +3128,8 @@
           "type": "string",
           "enum": [
             "entity",
-            "requirement"
+            "requirement",
+            "source_feature"
           ]
         },
         "entity": {
@@ -3005,6 +3158,9 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "feature": {
+          "$ref": "#/$defs/SourceFeature"
         }
       },
       "required": [
@@ -3129,6 +3285,12 @@
             ],
             "additionalProperties": false
           }
+        },
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
         }
       },
       "required": [
@@ -4655,6 +4817,129 @@
       },
       "required": [
         "receipt"
+      ],
+      "additionalProperties": false
+    },
+    "SourceFeature": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geometry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SceneGeometry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "layer",
+        "geometry",
+        "attributes",
+        "evidence_id"
+      ],
+      "additionalProperties": false
+    },
+    "CalibrationPoint": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "target": {
+          "$ref": "#/$defs/Vec2"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "BytesStored": {
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "upload_id",
+        "size_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateImportedEntity": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "update_imported_entity"
+        },
+        "entity": {
+          "$ref": "#/$defs/SceneEntity"
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "previous_candidate_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "type",
+        "entity",
+        "requirement_ids",
+        "previous_candidate_id",
+        "candidate_id"
       ],
       "additionalProperties": false
     }
