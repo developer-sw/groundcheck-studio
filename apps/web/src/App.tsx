@@ -1,197 +1,129 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { loadStudio, translate, type Studio } from './api'
-import { kinds, vertices, useUI, type Entity, type XY } from './model'
-import { Plan } from './Plan'
+import {
+  commitEdit,
+  loadStudio,
+  StudioError,
+  type Edit,
+  type Studio,
+} from './api'
+import { useUI, type XY } from './model'
+import { Brand, ProjectSettings, Projects, roles } from './Projects'
+import { Catalog } from './Catalog'
+import { placedEntity, placeable, type Item } from './editing'
+import { ObjectEdit } from './ObjectEdit'
+import { Inspector, Entities } from './Objects'
 import { Model } from './ModelView'
+import { Plan } from './Plan'
 
-const fmt = (n: number) => Number(n.toFixed(3)).toString()
-const valueState = { assumed: '가정', known: '확인', unknown: '미확인' }
-const properties: Record<string, string> = {
-  canopy_radius_m: '수관 반경',
-  rootball_depth_m: '근분 깊이',
-  width_m: '폭',
-  diameter_m: '직경',
-  depth_m: '깊이',
-  soil_depth_m: '토심',
+type Placement = {
+  item: Item
+  snapshot: Studio
+  xy: XY | null
+  entityId: string
 }
-function Inspector({ entity: e }: { entity?: Entity }) {
-  const first = e && vertices(e)[0]
-  return (
-    <section
-      className="inspector"
-      data-testid="inspector"
-      data-entity-id={e?.entity_id}
-      data-x={first?.[0]}
-      data-y={first?.[1]}
-    >
-      <div className="inspector-heading">
-        <h2>객체 속성</h2>
-        {e && <code>{e.entity_id}</code>}
-      </div>
-      {e && first ? (
-        <>
-          <div className="fields">
-            <div className="name-field">
-              <small>선택 객체</small>
-              <strong>{e.label}</strong>
-              <span>
-                {kinds[e.kind][0]} · {e.locked ? '잠김' : '편집 가능'}
-              </span>
-            </div>
-            <div>
-              <small>
-                {e.geometry.type === 'point' ? '위치' : '첫 꼭짓점'}{' '}
-                <em>/ m</em>
-              </small>
-              <p>
-                <b>X</b> {fmt(first[0])} <b>Y</b> {fmt(first[1])}
-              </p>
-            </div>
-            <div>
-              <small>
-                표고 범위 <em>/ m</em>
-              </small>
-              <p>
-                {e.vertical.z_min_m === null || e.vertical.z_max_m === null
-                  ? '미확인'
-                  : `${fmt(e.vertical.z_min_m)} – ${fmt(e.vertical.z_max_m)}`}
-              </p>
-              <span>
-                {valueState[e.vertical.status]}
-                {e.vertical.note ? ' · ' + e.vertical.note : ''}
-              </span>
-            </div>
-          </div>
-          {!!e.properties.length && (
-            <dl className="props">
-              {e.properties.map((p) => (
-                <div key={p.key}>
-                  <dt>{properties[p.key] || p.key}</dt>
-                  <dd>
-                    {p.value === null
-                      ? '미확인'
-                      : [
-                          p.value === true
-                            ? '예'
-                            : p.value === false
-                              ? '아니요'
-                              : p.value,
-                          p.unit,
-                        ]
-                          .filter((v) => v != null)
-                          .join(' ')}
-                    {p.value !== null && p.state === 'assumed' && (
-                      <small>가정</small>
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </>
-      ) : (
-        <p className="empty">목록이나 뷰에서 객체를 선택하세요.</p>
-      )}
-    </section>
-  )
-}
-
-function Entities({ entities }: { entities: Entity[] }) {
-  const { selected, select } = useUI()
-  const [filter, setFilter] = useState('')
-  const term = filter.trim().toLowerCase()
-  const list = entities.filter((e) =>
-    [e.label, e.entity_id, kinds[e.kind][0]].some((s) =>
-      s.toLowerCase().includes(term),
-    ),
-  )
-  return (
-    <aside className="objects">
-      <div className="object-heading">
-        <h2>장면 객체</h2>
-        <span>{entities.length}</span>
-      </div>
-      <div className="search">
-        <i aria-hidden="true" />
-        <input
-          aria-label="객체 검색"
-          placeholder="이름 또는 ID 검색"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      </div>
-      <div className="object-scroll" aria-label="장면 객체 목록">
-        {list.map((e) => (
-          <button
-            key={e.entity_id}
-            className="object"
-            aria-pressed={e.entity_id === selected}
-            data-entity-id={e.entity_id}
-            onClick={() => select(e.entity_id)}
-          >
-            <span
-              className={'symbol ' + e.kind}
-              style={{ backgroundColor: kinds[e.kind][1] }}
-            />
-            <span className="object-label">
-              {e.label}
-              <small>{e.entity_id}</small>
-            </span>
-            {e.locked && <span className="lock" aria-label="잠김" />}
-          </button>
-        ))}
-        {!list.length && <p className="empty">검색 결과가 없습니다.</p>}
-      </div>
-    </aside>
-  )
-}
-
 export default function App() {
-  const query = useQuery({
-    queryKey: ['studio', 'project_demo', 'branch_main'],
-    queryFn: loadStudio,
-    retry: false,
-    refetchOnWindowFocus: false,
-  })
-  const { data } = query
-  const { selected, select, view, setView } = useUI()
-  const started = useRef(false)
   useEffect(() => {
-    if (!data || started.current) return
-    started.current = true
-    select(
-      data.scene.entities.find((e) => e.kind === 'tree')?.entity_id ??
-        data.scene.entities[0]?.entity_id ??
-        null,
-    )
-  }, [data, select])
-  const inflight = useRef(false)
-  const save = useMutation({
-    mutationFn: ({
-      snapshot,
-      id,
-      delta,
-    }: {
-      snapshot: Studio
-      id: string
-      delta: XY
-    }) => translate(snapshot, id, delta),
+    function refreshRestoredPage(event: PageTransitionEvent) {
+      if (event.persisted) location.reload()
+    }
+    window.addEventListener('pageshow', refreshRestoredPage)
+    return () => window.removeEventListener('pageshow', refreshRestoredPage)
+  }, [])
+  const id = new URLSearchParams(window.location.search).get('project')
+  return id ? <StudioScreen key={id} projectId={id} /> : <Projects />
+}
+function StudioScreen({ projectId }: { projectId: string }) {
+  const query = useQuery({
+    queryKey: ['studio', projectId, 'branch_main'],
+    queryFn: () => loadStudio(projectId),
+    refetchOnWindowFocus: false,
     retry: false,
-    onSettled: async () => {
+    networkMode: 'always',
+  })
+  const denied =
+    query.error instanceof StudioError &&
+    [401, 403, 404].includes(query.error.status)
+  const data = denied ? undefined : query.data
+  const { selected, select, view, setView } = useUI()
+  const [settings, setSettings] = useState(false),
+    [tab, setTab] = useState<'entities' | 'catalog'>('entities'),
+    [placement, setPlacement] = useState<Placement | null>(null)
+  const started = useRef(false),
+    inflight = useRef(false)
+  useEffect(() => {
+    if (!data) return
+    if (!started.current) {
+      const pinned = new URL(location.href).searchParams.get('entity')
+      const first =
+        data.scene.entities.find((e) => e.entity_id === pinned) ??
+        data.scene.entities.find((e) => e.kind === 'tree') ??
+        data.scene.entities[0]
+      select(first?.entity_id ?? null)
+      started.current = true
+      return
+    }
+    if (
+      selected &&
+      !data.scene.entities.some((e) => e.entity_id === selected)
+    ) {
+      select(null)
+      return
+    }
+    const url = new URL(location.href)
+    if (selected) url.searchParams.set('entity', selected)
+    else url.searchParams.delete('entity')
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
+  }, [data, selected, select])
+  const save = useMutation({
+    mutationFn: ({ snapshot, edit }: { snapshot: Studio; edit: Edit }) =>
+      commitEdit(snapshot, edit),
+    networkMode: 'always',
+    retry: false,
+    onSettled: async (receipt, _error, { edit }) => {
       try {
-        await query.refetch()
+        const current = await query.refetch()
+        if (receipt) {
+          setPlacement(null)
+          if (
+            'selectId' in edit &&
+            edit.selectId &&
+            current.data?.scene.entities.some(
+              (e) => e.entity_id === edit.selectId,
+            )
+          ) {
+            select(edit.selectId)
+            setTab('entities')
+          }
+        }
       } finally {
         inflight.current = false
       }
     },
   })
-  const move = (id: string, delta: XY) => {
-    if (!data || inflight.current || query.isError || query.isFetching) return
+  const editable =
+    !!data &&
+    !data.project.archived &&
+    ['owner', 'editor'].includes(data.membership.role)
+  const busy = save.isPending || query.isError || query.isFetching
+  function commit(edit: Edit, snapshot = data) {
+    if (!snapshot || !editable || inflight.current || busy) return
     inflight.current = true
-    save.mutate({ snapshot: data, id, delta })
+    save.mutate({ snapshot, edit })
   }
-  const e = data?.scene.entities.find((item) => item.entity_id === selected)
+  const move = (entity_id: string, [x, y]: XY) =>
+    commit({
+      commands: [
+        {
+          type: 'translate_entity',
+          entity_id,
+          delta_m: [x, y, 0],
+          requirement_ids: [],
+        },
+      ],
+      reason: '2D 평면도에서 객체 이동',
+    })
+  const entity = data?.scene.entities.find((e) => e.entity_id === selected)
   const sync = query.isError
     ? '연결 확인 필요'
     : save.isPending
@@ -201,32 +133,43 @@ export default function App() {
         : save.isError
           ? '저장 실패'
           : '저장됨'
+  const choose = (item: Item) => {
+    if (!data) return
+    setPlacement({
+      item,
+      snapshot: data,
+      xy: null,
+      entityId: crypto.randomUUID(),
+    })
+    if (editable && view === 'model') setView('split')
+  }
+  const sameVersion = placement?.snapshot.etag === data?.etag
+  const canPlace =
+    !!placement && placeable(placement.item) && editable && sameVersion
+  const ghost =
+    placement?.xy && canPlace
+      ? placedEntity(placement.item, placement.xy, placement.entityId)
+      : null
   return (
     <>
-      <header className="brandbar">
-        <div className="brand">
-          <span className="logo">
-            <i />
-            <i />
-            <i />
-          </span>
-          GroundCheck <em>Studio</em>
-        </div>
-        <div className="service-name">조경 계획 워크스페이스</div>
+      <Brand>
+        <a className="back-projects" href={location.pathname}>
+          프로젝트 목록
+        </a>
         <span
-          className={`sync ${save.isError || query.isError ? 'failed' : ''}`}
+          className={`sync ${query.isError || save.isError ? 'failed' : ''}`}
           data-testid="save-state"
           role="status"
         >
           <i />
           {sync}
         </span>
-      </header>
+      </Brand>
       <main>
         <div className="project-heading">
           <div>
             <div className="project-path">
-              프로젝트 <span>/</span> {data?.project.name ?? '기준 단지'}
+              프로젝트 <span>/</span> {data?.project.name ?? projectId}
             </div>
             <h1>조경 배치 스튜디오</h1>
           </div>
@@ -239,16 +182,26 @@ export default function App() {
               >
                 v{data.branch.branch_version}
               </b>
+              <button
+                className="action"
+                aria-expanded={settings}
+                onClick={() => setSettings(!settings)}
+              >
+                프로젝트 설정
+              </button>
             </div>
           )}
         </div>
+        {data && settings && (
+          <ProjectSettings data={data} refresh={query.refetch} />
+        )}
         {(query.isError || save.isError) && (
           <div role="alert" className="alert">
             <div>
               <strong>
                 {query.isError
                   ? '서버 상태를 확인할 수 없습니다.'
-                  : '이동을 저장하지 못했습니다.'}
+                  : '변경을 저장하지 못했습니다.'}
               </strong>
               <p>
                 {(query.error ?? save.error)?.message}
@@ -260,6 +213,7 @@ export default function App() {
             <button
               onClick={() => {
                 save.reset()
+                setPlacement(null)
                 void query.refetch()
               }}
             >
@@ -269,7 +223,36 @@ export default function App() {
         )}
         {data ? (
           <div className="layout">
-            <Entities entities={data.scene.entities} />
+            <aside className="objects">
+              <div className="library-tabs">
+                {(
+                  [
+                    ['entities', '객체'],
+                    ['catalog', '카탈로그'],
+                  ] as const
+                ).map(([choice, label]) => (
+                  <button
+                    aria-pressed={tab === choice}
+                    key={choice}
+                    onClick={() => {
+                      setTab(choice)
+                      if (choice === 'entities') setPlacement(null)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {tab === 'entities' ? (
+                <Entities entities={data.scene.entities} />
+              ) : (
+                <Catalog
+                  catalog={data.catalog}
+                  item={placement?.item ?? null}
+                  choose={choose}
+                />
+              )}
+            </aside>
             <div className="workspace">
               <div className="workspace-tools">
                 <div className="workspace-name">
@@ -277,6 +260,9 @@ export default function App() {
                   {data.scene.synthetic && (
                     <span className="synthetic">합성 시연 데이터</span>
                   )}
+                  <span className="user-role">
+                    {roles[data.membership.role]}
+                  </span>
                 </div>
                 <div className="switch" aria-label="화면 구성">
                   {(
@@ -296,24 +282,91 @@ export default function App() {
                   ))}
                 </div>
               </div>
+              {placement && editable && (
+                <div className="place-bar">
+                  <div>
+                    <strong>{placement.item.name}</strong>
+                    <p>
+                      {!sameVersion
+                        ? '저장 버전이 달라졌습니다. 항목을 다시 선택하세요.'
+                        : !canPlace
+                          ? '필수 배치 제원이 없습니다.'
+                          : ghost && placement.xy
+                            ? `X ${placement.xy[0].toFixed(2)} · Y ${placement.xy[1].toFixed(2)} m · 임시 배치`
+                            : '평면도에서 배치할 위치를 선택하세요.'}
+                    </p>
+                  </div>
+                  <button
+                    className="action primary"
+                    disabled={!ghost || busy}
+                    onClick={() => {
+                      if (ghost)
+                        commit(
+                          {
+                            commands: [
+                              {
+                                type: 'add_entity',
+                                entity: ghost,
+                                requirement_ids: [],
+                              },
+                            ],
+                            reason: '카탈로그 항목 배치',
+                            selectId: ghost.entity_id,
+                          },
+                          placement.snapshot,
+                        )
+                    }}
+                  >
+                    배치 확정
+                  </button>
+                  <button className="action" onClick={() => setPlacement(null)}>
+                    취소
+                  </button>
+                </div>
+              )}
               <div className={'views ' + view}>
                 {view !== 'model' && (
                   <Plan
                     entities={data.scene.entities}
                     move={move}
-                    disabled={
-                      save.isPending || query.isError || query.isFetching
+                    disabled={busy || !editable}
+                    placing={canPlace}
+                    ghost={ghost}
+                    pick={(xy) =>
+                      setPlacement((prev) => (prev ? { ...prev, xy } : null))
                     }
                   />
                 )}
                 {view !== 'plan' && <Model entities={data.scene.entities} />}
               </div>
-              <Inspector entity={e} />
+              <div className="history-tools">
+                <span>{editable ? '서버 버전에 저장' : '읽기 전용 장면'}</span>
+                {editable && (
+                  <button
+                    className="action"
+                    disabled={busy || !data.latest}
+                    onClick={() => {
+                      if (data.latest) commit({ undo: data.latest.receipt_id })
+                    }}
+                  >
+                    최근 변경 되돌리기
+                  </button>
+                )}
+              </div>
+              <Inspector entity={entity} readOnly={!editable} />
+              {editable && entity && (
+                <ObjectEdit
+                  key={entity.entity_id + ':' + data.context.review_context_id}
+                  entity={entity}
+                  disabled={busy}
+                  commit={commit}
+                />
+              )}
               <details className="revisions">
                 <summary>저장 버전 정보</summary>
                 <dl>
                   {Object.entries(data.context)
-                    .filter(([k]) => k !== 'project_id')
+                    .filter(([key]) => key !== 'project_id')
                     .map(([key, value]) => (
                       <div key={key}>
                         <dt>{key}</dt>

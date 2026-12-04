@@ -57,6 +57,10 @@ services:
       <<: *db-env
       APP_ENV: ${APP_ENV:-production}
       DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health')"]
@@ -79,6 +83,11 @@ services:
       api: { condition: service_healthy }
     environment:
       API_PROXY_TARGET: http://api:8000
+      APP_ENV: ${APP_ENV:-production}
+      VITE_OIDC_ISSUER: ${OIDC_ISSUER:-}
+      VITE_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      VITE_OIDC_SCOPE: ${OIDC_SCOPE:-openid profile}
+      VITE_OIDC_RESOURCE: ${OIDC_RESOURCE:-}
       STUDIO_LOCAL_AUTH: ${STUDIO_LOCAL_AUTH:-false}
     ports: ["127.0.0.1:5173:5173"]
 

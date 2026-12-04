@@ -1,23 +1,18 @@
-import os
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, FastAPI, Header, Response
+from fastapi import APIRouter, FastAPI, Header, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import OperationalError
-from psycopg.types.json import Jsonb
-from pydantic import JsonValue, RootModel
 
-from . import commands
-from .store import Problem, checked, connect, digest, read_one, scene
+from .access import Actor, Document, Key, authorize, mutate
+from . import commands, undo
+from .projects_api import router as projects_router
+from .store import Problem, checked, connect, read_one, scene
 
 app = FastAPI(title="GroundCheck Studio", version="0.1")
 api = APIRouter(prefix="/api/v1")
-
-
-class Document(RootModel[dict[str, JsonValue]]):
-    """JSON envelope. The canonical Draft 2020-12 schema validates each domain DTO."""
 
 
 def error_response(problem):
@@ -51,58 +46,6 @@ async def unavailable(request, exc):
     return error_response(
         Problem(503, "STORAGE_UNAVAILABLE", "The project database is unavailable.")
     )
-
-
-def identity(authorization: Annotated[str | None, Header()] = None):
-    # Local fixture identities are accepted only in the explicitly enabled development runtime.
-    if (
-        os.getenv("APP_ENV") == "development"
-        and os.getenv("DEV_AUTH_ENABLED") == "true"
-        and authorization in ("Bearer local-editor", "Bearer local-viewer")
-    ):
-        return authorization.removeprefix("Bearer ")
-    raise Problem(401, "UNAUTHENTICATED", "An authorized session is required.")
-
-
-Actor = Annotated[str, Depends(identity)]
-Key = Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=120)]
-
-
-def authorize(db, project, actor, write=False):
-    member = db.execute(
-        "SELECT role FROM memberships WHERE project_id=%s AND user_id=%s FOR SHARE",
-        (project, actor),
-    ).fetchone()
-    if not member or (write and member["role"] not in ("editor", "owner")):
-        raise Problem(403, "FORBIDDEN", "Insufficient project permissions.")
-
-
-def mutate(project, actor, key, operation, payload, action):
-    with connect() as db:
-        authorize(db, project, actor, write=True)
-        # Serialize this project's short commands. Both the dedup lookup and the branch CAS
-        # see the preceding transaction's commit under PostgreSQL READ COMMITTED.
-        db.execute("SELECT project_id FROM projects WHERE project_id=%s FOR UPDATE", (project,))
-        fingerprint = digest(payload)
-        prior = db.execute(
-            """SELECT request_sha256,response FROM command_receipts
-                              WHERE project_id=%s AND actor=%s AND operation=%s AND key=%s""",
-            (project, actor, operation, key),
-        ).fetchone()
-        if prior:
-            if prior["request_sha256"] != fingerprint:
-                raise Problem(
-                    409,
-                    "IDEMPOTENCY_PAYLOAD_MISMATCH",
-                    "This key already identifies a different request.",
-                )
-            return prior["response"]
-        result = action(db)
-        db.execute(
-            "INSERT INTO command_receipts VALUES (%s,%s,%s,%s,%s,%s)",
-            (project, actor, operation, key, fingerprint, Jsonb(result)),
-        )
-    return result
 
 
 @api.get("/health")
@@ -179,7 +122,7 @@ def preview_change(project_id: str, change_set_id: str, actor: Actor, key: Key):
         key,
         "preview_change_set",
         {"change_set_id": change_set_id},
-        lambda db: commands.preview(db, project_id, change_set_id),
+        lambda db: commands.preview(db, project_id, change_set_id, actor),
     )
 
 
@@ -210,4 +153,20 @@ def apply_change(
     )
 
 
+@api.get("/projects/{project_id}/branches/{branch_id}/receipts/latest")
+def latest_receipt(project_id: str, branch_id: str, actor: Actor):
+    with connect() as db:
+        authorize(db, project_id, actor)
+        return checked("LatestReceipt", undo.latest(db, project_id, branch_id, actor))
+
+
+@api.post("/projects/{project_id}/branches/{branch_id}/undo-proposals", status_code=201)
+def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, key: Key):
+    return mutate(
+        project_id, actor, key, "propose_undo", {"branch_id": branch_id, "body": doc.root},
+        lambda db: undo.propose(db, project_id, branch_id, actor, checked("UndoRequest", doc.root)),
+    )
+
+
 app.include_router(api)
+app.include_router(projects_router)

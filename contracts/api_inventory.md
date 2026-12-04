@@ -9,6 +9,8 @@
 | GET | /projects | List authorized projects | — | Project | 200 |
 | POST | /projects | Create project | CreateProject | Project | 201 |
 | GET | /projects/{project_id} | Get project | — | Project | 200 |
+| PATCH | /projects/{project_id} | Update name or data policy as owner | UpdateProject | Project | 200 |
+| GET | /projects/{project_id}/membership | Read own role | — | Member | 200 |
 | POST | /projects/{project_id}/clones | Clone pinned context into a new project | CloneProject | Job | 202 |
 | GET | /projects/{project_id}/members | List project members | — | Member | 200 |
 | PUT | /projects/{project_id}/members/{user_id} | Set existing account role; no automatic invitation message | SetMember | Member | 200 |
@@ -52,6 +54,7 @@
 | POST | /projects/{project_id}/change-sets/{change_set_id}/preview | Validate and summarize exact change payload | — | ChangePreview | 200 |
 | POST | /projects/{project_id}/branches/{branch_id}/change-sets/{change_set_id}/apply | CAS and atomic command commit | ApplyRequest | CommandReceipt | 200 |
 | POST | /projects/{project_id}/branches/{branch_id}/undo-proposals | Prepare inverse commands at current context | UndoRequest | ChangeSet | 201 |
+| GET | /projects/{project_id}/branches/{branch_id}/receipts/latest | Find actor's latest undoable edit | — | LatestReceipt | 200 |
 | POST | /projects/{project_id}/merge-previews | Three-way merge with explicit conflicts | MergePreviewRequest | MergePreview | 200 |
 | POST | /projects/{project_id}/proposals | Interpret natural-language change request | CreateProposal | Job | 202 |
 | GET | /projects/{project_id}/proposals/{proposal_id} | Read model proposal and clarifications | — | Proposal | 200 |

@@ -1,10 +1,16 @@
 import { createStudioClient, type Domain } from '@groundcheck/contracts'
-import type { XY } from './model'
+import { studioFetch } from './auth'
 
-const api = createStudioClient({ baseUrl: '/api/v1' })
-const projectPath = { project_id: 'project_demo' }
-const branchPath = { ...projectPath, branch_id: 'branch_main' }
-
+const api = createStudioClient({ baseUrl: '/api/v1', fetch: studioFetch })
+const uniqueHeader = () => ({ 'Idempotency-Key': crypto.randomUUID() })
+export class StudioError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
 function read<T>({
   data,
   error,
@@ -15,100 +21,176 @@ function read<T>({
   response: Response
 }): T {
   if (data !== undefined && response.ok) return data
-  const explanations: Record<string, string> = {
+  const messages: Record<string, string> = {
     ETAG_MISMATCH: '다른 편집자가 먼저 저장했습니다.',
     CONTEXT_CONFLICT: '편집 기준 버전이 변경되었습니다.',
     LOCKED_ENTITY: '잠긴 객체입니다.',
-    INVALID_GEOMETRY: '이 위치로 이동할 수 없습니다.',
+    INVALID_GEOMETRY: '유효한 공간 형상을 입력하세요.',
   }
-  throw new Error(
+  throw new StudioError(
     error
-      ? [explanations[error.code] || error.message, error.code].join(' · ')
+      ? [messages[error.code] ?? error.message, error.code].join(' · ')
       : `서버 응답 ${response.status}`,
+    response.status,
   )
 }
 
-export async function loadStudio() {
-  const [projectResponse, branchResponse] = await Promise.all([
-    api.GET('/projects/{project_id}', { params: { path: projectPath } }),
+export const projectPage = async (cursor?: string) =>
+  read(await api.GET('/projects', { params: { query: { cursor } } }))
+export const createProject = async (body: Domain['CreateProject']) =>
+  read(
+    await api.POST('/projects', { params: { header: uniqueHeader() }, body }),
+  )
+export const updateProject = async (
+  project_id: string,
+  body: Domain['UpdateProject'],
+) =>
+  read(
+    await api.PATCH('/projects/{project_id}', {
+      params: { path: { project_id }, header: uniqueHeader() },
+      body,
+    }),
+  )
+export const memberPage = async (project_id: string, cursor?: string) =>
+  read(
+    await api.GET('/projects/{project_id}/members', {
+      params: { path: { project_id }, query: { cursor } },
+    }),
+  )
+export const setMember = async (
+  project_id: string,
+  user_id: string,
+  role: Domain['Member']['role'],
+) =>
+  read(
+    await api.PUT('/projects/{project_id}/members/{user_id}', {
+      params: { path: { project_id, user_id }, header: uniqueHeader() },
+      body: { role },
+    }),
+  )
+
+export async function evidence(project_id: string, evidence_id: string) {
+  const anchor = read(
+    await api.GET('/projects/{project_id}/evidence/{evidence_id}', {
+      params: { path: { project_id, evidence_id } },
+    }),
+  )
+  const source = read(
+    await api.GET('/projects/{project_id}/sources/{source_version_id}', {
+      params: {
+        path: { project_id, source_version_id: anchor.source_version_id },
+      },
+    }),
+  )
+  return { anchor, source }
+}
+
+export async function loadStudio(project_id: string) {
+  const path = { project_id },
+    branchPath = { project_id, branch_id: 'branch_main' }
+  const [pr, br, member] = await Promise.all([
+    api.GET('/projects/{project_id}', { params: { path } }),
     api.GET('/projects/{project_id}/branches/{branch_id}', {
       params: { path: branchPath },
     }),
+    api.GET('/projects/{project_id}/membership', { params: { path } }),
   ])
-  const project = read(projectResponse),
-    branch = read(branchResponse)
-  const etag = branchResponse.response.headers.get('etag')
-  if (!etag) throw new Error('서버에서 편집 기준 ETag를 받지 못했습니다.')
+  const project = read(pr),
+    branch = read(br),
+    membership = read(member)
+  const etag = br.response.headers.get('etag')
+  if (!etag) throw Error('서버에서 편집 기준 ETag를 받지 못했습니다.')
   const context = read(
     await api.GET('/projects/{project_id}/contexts/{review_context_id}', {
       params: {
-        path: {
-          ...projectPath,
-          review_context_id: branch.active_review_context_id,
+        path: { ...path, review_context_id: branch.active_review_context_id },
+      },
+    }),
+  )
+  const [scene, catalog, latest] = await Promise.all([
+    api
+      .GET('/projects/{project_id}/scenes/{scene_revision_id}', {
+        params: {
+          path: { ...path, scene_revision_id: context.scene_revision_id },
         },
-      },
-    }),
-  )
-  const scene = read(
-    await api.GET('/projects/{project_id}/scenes/{scene_revision_id}', {
-      params: {
-        path: { ...projectPath, scene_revision_id: context.scene_revision_id },
-      },
-    }),
-  )
-  return { project, branch, etag, scene, context }
+      })
+      .then(read),
+    api
+      .GET('/projects/{project_id}/catalogs/{catalog_version_id}', {
+        params: {
+          path: { ...path, catalog_version_id: context.catalog_version_id },
+        },
+      })
+      .then(read),
+    api
+      .GET('/projects/{project_id}/branches/{branch_id}/receipts/latest', {
+        params: { path: branchPath },
+      })
+      .then(read),
+  ])
+  return {
+    project,
+    branch,
+    membership,
+    etag,
+    scene,
+    context,
+    catalog,
+    latest: latest.receipt,
+  }
 }
 export type Studio = Awaited<ReturnType<typeof loadStudio>>
+export type Edit =
+  | { commands: Domain['Command'][]; reason: string; selectId?: string }
+  | { undo: string }
 
-export async function translate(
-  snapshot: Studio,
-  entity_id: string,
-  [dx, dy]: XY,
-) {
-  const change_set_id = crypto.randomUUID()
-  const path = { ...projectPath, change_set_id }
-  const key = (action: string) => ({
-    'Idempotency-Key': `${change_set_id}:${action}`,
-  })
-  const change: Domain['ChangeSet'] = {
-    change_set_id,
-    ...branchPath,
-    base_scene_revision_id: snapshot.scene.scene_revision_id,
-    base_review_context_id: snapshot.context.review_context_id,
-    origin: 'manual',
-    reason: '2D 평면도에서 객체 이동',
-    commands: [
-      {
-        type: 'translate_entity',
-        entity_id,
-        delta_m: [dx, dy, 0],
-        requirement_ids: [],
-      },
-    ],
-    evidence_ids: [],
-  }
-  read(
-    await api.POST('/projects/{project_id}/change-sets', {
-      params: { path: projectPath, header: key('create') },
-      body: change,
-    }),
-  )
+export async function commitEdit(snapshot: Studio, edit: Edit) {
+  const { project_id, branch_id } = snapshot.branch
+  const branchPath = { project_id, branch_id }
+  const operation = crypto.randomUUID()
+  const key = (step: string) => ({ 'Idempotency-Key': `${operation}:${step}` })
+  const base_review_context_id = snapshot.context.review_context_id
+  const change =
+    'undo' in edit
+      ? read(
+          await api.POST(
+            '/projects/{project_id}/branches/{branch_id}/undo-proposals',
+            {
+              params: { path: branchPath, header: key('undo') },
+              body: { receipt_id: edit.undo, base_review_context_id },
+            },
+          ),
+        )
+      : read(
+          await api.POST('/projects/{project_id}/change-sets', {
+            params: { path: { project_id }, header: key('create') },
+            body: {
+              ...branchPath,
+              change_set_id: operation,
+              base_review_context_id,
+              base_scene_revision_id: snapshot.scene.scene_revision_id,
+              origin: 'manual',
+              commands: edit.commands,
+              reason: edit.reason,
+              evidence_ids: [],
+            },
+          }),
+        )
+  const path = { project_id, change_set_id: change.change_set_id }
   const preview = read(
     await api.POST(
       '/projects/{project_id}/change-sets/{change_set_id}/preview',
-      {
-        params: { path, header: key('preview') },
-      },
+      { params: { path, header: key('preview') } },
     ),
   )
   if (preview.blocking_errors.length)
-    throw new Error(preview.blocking_errors.join(' · '))
+    throw Error(preview.blocking_errors.join(' · '))
   const apply = () =>
     api.POST(
       '/projects/{project_id}/branches/{branch_id}/change-sets/{change_set_id}/apply',
       {
         params: {
-          path: { ...path, ...branchPath },
+          path: { ...path, branch_id },
           header: { ...key('apply'), 'If-Match': snapshot.etag },
         },
         body: {
@@ -120,10 +202,11 @@ export async function translate(
         },
       },
     )
-  // A lost response may follow a committed transaction. Retry the exact application once.
-  const response = await apply().catch((e) => {
-    if (e instanceof TypeError) return apply()
-    throw e
-  })
-  return read(response)
+  // Reuse the entire request, including its key, after an ambiguous network failure.
+  return read(
+    await apply().catch((error) => {
+      if (error instanceof TypeError) return apply()
+      throw error
+    }),
+  )
 }

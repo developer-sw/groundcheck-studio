@@ -24,12 +24,24 @@ export function siteBounds(entities: Entity[]) {
     ys = points.map((p) => p[1])
   const limits = points.length
     ? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-    : [0, 1, 0, 1]
+    : [-15, 15, -10, 10]
   return {
     cx: (limits[0] + limits[1]) / 2,
     cy: (limits[2] + limits[3]) / 2,
     width: Math.max(limits[1] - limits[0], 1),
     height: Math.max(limits[3] - limits[2], 1),
+  }
+}
+
+// Unscaled projects start with a useful viewport in local meters. These
+// display bounds do not add a site boundary or a surveyed measurement.
+export function viewportBounds(entities: Entity[]) {
+  const bounds = siteBounds(entities)
+  if (entities.some((e) => e.kind === 'site_boundary')) return bounds
+  return {
+    ...bounds,
+    width: Math.max(30, bounds.width),
+    height: Math.max(20, bounds.height),
   }
 }
 

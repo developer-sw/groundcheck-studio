@@ -10,13 +10,13 @@ docker compose up -d --no-build
 docker compose ps -a
 ```
 
-[Studio](http://127.0.0.1:5173)에서 예시 수목을 선택해 평면에서 끌면 버전 번호가 바뀐다. 입체 모델에서 같은 수목을 클릭하고 새로고침해 위치를 다시 확인할 수 있다. [API 상태](http://127.0.0.1:8000/api/v1/health)에서 서버 응답을 확인한다. DB는 로컬 15432, S3는 8333 포트를 사용한다.
+[Studio](http://127.0.0.1:5173) 첫 화면에서 합성 단지를 열거나 새 프로젝트를 만든다. 새 프로젝트의 카탈로그에서 ‘합성 휴게시설’을 선택하고 평면에서 위치를 찍은 뒤 ‘배치 확정’을 누른다. 평면·입체 모델·목록에서 같은 객체를 선택해 편집하고, ‘최근 변경 되돌리기’로 자신의 마지막 저장을 취소할 수 있다. [API 상태](http://127.0.0.1:8000/api/v1/health)에서 서버 응답을 확인한다. DB는 로컬 15432, S3는 8333 포트를 사용한다.
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
 ## 검증
 
-저장소 루트에서 Python 3.13과 Node 24로 실행한다. 브라우저 시험은 이 로컬 시연 프로젝트의 수목을 이동하고 API 컨테이너를 재시작한다. DB 단위 시험은 각 시험 전용 스키마를 사용한다.
+저장소 루트에서 Python 3.13과 Node 24로 실행한다. DB 통합 시험은 시험 전용 스키마를 사용한다. `test:editing`은 별도 프로젝트를 생성해 편집한다. 기존 첫 저장 시험인 `test:browser`는 시연 프로젝트에 이동 이력을 추가하고 API를 재시작하므로, 기존 장면을 유지하려면 이 시험은 CI의 독립 볼륨에서 실행한다.
 
 ```powershell
 npm.cmd ci
@@ -31,16 +31,32 @@ npm.cmd run typecheck
 npm.cmd run build
 docker compose exec -T api python -m pytest -q services/backend/tests
 $env:CHROME_CHANNEL = 'chrome'
-npm.cmd run test:browser
+npm.cmd run test:editing
 ```
 
 Chrome이 없는 환경에서는 `npx.cmd playwright install chromium`을 실행하고 `CHROME_CHANNEL`을 비운다. CI도 같은 검사 명령을 사용한다. 브라우저 실행은 실제 화면 캡처와 receipt·좌표를 `.local/acceptance/`에 기록한다.
 
+## 외부 OIDC 연결
+
+공급자에 Authorization Code + PKCE를 사용하는 공개 SPA 클라이언트와 별도의 API 리소스를 등록한다. 브라우저의 콜백은 로컬 `http://127.0.0.1:5173/auth/callback`, 배포 시 `https://<Studio 호스트>/auth/callback`이다. 공급자에 정확한 콜백과 브라우저 origin을 등록한다.
+
+| .env 설정 | 등록할 값 |
+|---|---|
+| `APP_ENV`, `DEV_AUTH_ENABLED`, `STUDIO_LOCAL_AUTH` | `production`, `false`, `false` |
+| `OIDC_ISSUER` | discovery 문서의 HTTPS issuer. 끝 슬래시까지 토큰의 iss와 일치 |
+| `OIDC_JWKS_URL` | 같은 공급자의 HTTPS 공개 서명 키 주소 |
+| `OIDC_CLIENT_ID` | 공개 SPA 클라이언트 ID |
+| `OIDC_AUDIENCE` | API의 고유 audience. SPA 클라이언트 ID와 별도 등록 |
+| `OIDC_SCOPE` | openid와 공급자가 API access token 발급에 요구하는 위임 범위 |
+| `OIDC_RESOURCE` | 공급자가 resource 인자를 요구할 때 등록한 리소스 식별자 |
+
+설정 후 `docker compose up -d --no-build`로 환경을 반영한다. API는 RS256 서명과 issuer, audience, 만료, 발행 시각 및 subject를 검증하고 프로젝트 멤버십을 DB에서 확인한다. SPA에는 클라이언트 비밀키가 필요하지 않다. 실제 공급자 연동은 미검증이며, 이번 수용 시험은 테스트 발급자의 키로 서명한 JWT와 실제 프로젝트 인가 경로를 사용했다.
+
 ## 구현 결정
 
 - 서버는 도메인 JSON Schema로 Pydantic 입력 본문과 응답 DTO를 검증한다. PostGIS 공간 검사, 프로젝트 멤버십, 잠금, 기준 버전, 멱등성은 별도로 검사한다. [계약 생성](contract-generation.md)
-- 권위 있는 좌표는 로컬 미터 XY와 구조화된 높이 구간이다. 3D 변환은 `(x, z, -y)`이고 렌더러의 높이 보조값은 DB에 쓰지 않는다. 현재 수동 명령은 `translate_entity`의 수평 이동을 처리한다.
+- 기준 좌표는 로컬 미터 XY와 구조화된 높이 구간이다. 3D 변환은 `(x, z, -y)`이고 렌더러의 높이 보조값은 DB에 쓰지 않는다. 회전은 적용 가능한 선·면의 평면 정점을 변환해 계약의 `replace_geometry`로 보낸다.
 - preview는 불변 후보를 기록하고 apply가 branch를 전진시킨다. 같은 프로젝트의 짧은 쓰기를 트랜잭션에서 직렬화한다. 인가, 멱등성 확인, 기준 버전 확인 순서를 지켜 응답 유실 후 동일 요청을 복구할 수 있다.
-- 다섯 메타데이터 버전과 장면 버전을 각각 복합 외래 키로 묶는다. 요구사항 집합만 달라지는 새 context도 표현할 수 있다. 현재 웹의 쓰기 경로는 장면 이동이다.
-- 로컬 S3 호환 구현으로 SeaweedFS를 사용한다. fixture가 지정한 키에 원본 바이트를 적재한다. 기본 Compose의 공개 포트는 루프백에 바인딩한다. 개발 인증을 켜려면 API의 `APP_ENV=development`, `DEV_AUTH_ENABLED=true`와 웹 프록시의 `STUDIO_LOCAL_AUTH=true`가 필요하다. 로컬 에디터 세션은 개발용이며 외부 OIDC는 E02 후속이다.
+- 다섯 메타데이터 버전과 장면 버전을 각각 복합 외래 키로 묶는다. 검토 입력을 변경하면 장면을 그대로 두고 새 context와 branch version을 발급한다. 실행 취소는 저장 영수증으로부터 현재 장면에 적용할 역명령을 만들고 같은 preview·apply를 거친다.
+- 로컬 S3 호환 구현으로 SeaweedFS를 사용한다. fixture가 지정한 키에 원본 바이트를 적재한다. 기본 Compose의 공개 포트는 루프백에 바인딩한다. 개발 인증을 켜려면 API의 `APP_ENV=development`, `DEV_AUTH_ENABLED=true`와 웹 프록시의 `STUDIO_LOCAL_AUTH=true`가 필요하다.
 - 릴리스 버전은 npm·Python 잠금 파일에 기록한다. 검증 조합은 React 19/R3F 9, Node 24/Vite 7이다. [R3F 호환 표](https://r3f.docs.pmnd.rs/getting-started/installation) · [Vite](https://vite.dev/guide/) · [SeaweedFS](https://github.com/seaweedfs/seaweedfs)

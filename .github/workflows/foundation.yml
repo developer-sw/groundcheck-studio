@@ -28,6 +28,7 @@ jobs:
       - run: docker compose exec -T api python -m pytest -q services/backend/tests
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run test:editing
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

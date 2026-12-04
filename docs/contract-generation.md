@@ -1,6 +1,6 @@
 # 계약 생성과 합성 자료 일치 검증
 
-필드와 열거형은 `contracts/domain.schema.json`의 JSON Schema 2020-12 정의에서, HTTP 경로·헤더·본문은 `contracts/openapi.yaml`에서 읽는다. 두 파일에 공통으로 실린 정의 96개는 로컬 참조 경로만 정규화하면 일치한다. 생성할 때마다 이 조건을 검사하므로 한쪽만 수정해서는 생성 검증을 통과할 수 없다.
+필드와 열거형은 `contracts/domain.schema.json`의 JSON Schema 2020-12 정의에서, HTTP 경로·헤더·본문은 `contracts/openapi.yaml`에서 읽는다. 두 파일에 공통으로 실린 정의 98개는 로컬 참조 경로만 정규화하면 일치한다. 생성할 때마다 이 조건을 검사한다. API 1.1.0은 프로젝트 기본정보 수정, 내 멤버십 조회, 최근 실행 취소 대상 조회를 포함해 HTTP 작업 80개를 정의한다.
 
 ## 재생성
 
@@ -24,7 +24,7 @@ npm.cmd run test:contracts
 
 `demo_bundle.json`과 `change_set.json`을 두 언어에서 독립적으로 검증한다. 생성 타입을 사용하는 TypeScript와 Python이 각각 15개 객체의 정점, 미터 단위 이동량, 높이 상태를 읽고 두 수목에 예제 이동을 적용한다. 이어서 각 정점의 표시 좌표 (x, z, −y), 여섯 버전의 검토 맥락 및 객체 ID가 양쪽에서 일치하는지 비교한다. 미확인 z는 null로 유지한다. 별도 앱·DB 시험 결과는 [수용 결과](acceptance-results.md)에 기록한다.
 
-`scripts/observe-studio-contracts.mjs`는 브라우저 시험 중 프로젝트·브랜치·맥락·장면 조회와 ChangeSet 생성·미리보기·적용을 관측한다. OpenAPI에 정의된 경로 인자, 멱등성 키, If-Match, 요청·응답 본문, 응답 코드와 브랜치 ETag를 검증한다. 브라우저에서 필수 작업 7개의 성공 응답을 모두 관측해야 이 검사를 통과한다.
+`scripts/observe-studio-contracts.mjs`는 브라우저가 호출한 API의 경로 인자, 멱등성 키, If-Match, 요청·응답 본문, 응답 코드와 브랜치 ETag를 OpenAPI와 대조한다. 기존 첫 저장 시험은 필수 작업 7개를 검사한다. 확장 편집 시험은 프로젝트 생성부터 실행 취소까지 검사하며, 최신 로컬 실행에서 서로 다른 작업 18개를 관측했다.
 
 ## 반입 기준 SHA-256
 

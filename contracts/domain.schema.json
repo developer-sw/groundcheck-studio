@@ -4615,6 +4615,44 @@
         "branch"
       ],
       "additionalProperties": false
+    },
+    "UpdateProject": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data_policy": {
+          "type": "string",
+          "enum": [
+            "synthetic_only",
+            "external_ai_allowed",
+            "external_ai_disabled"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "LatestReceipt": {
+      "type": "object",
+      "properties": {
+        "receipt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "receipt"
+      ],
+      "additionalProperties": false
     }
   }
 }

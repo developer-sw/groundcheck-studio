@@ -1,0 +1,83 @@
+{
+  "browser": "158.0.8127.107",
+  "project": "c5763a5c-08af-4735-b345-ca18d860470f",
+  "entityId": "93cce061-8c6e-4f26-b834-208af2229374",
+  "steps": [
+    {
+      "label": "카탈로그 배치",
+      "version": 2,
+      "receipt": "7bde24ed-d335-42e1-9def-4604b2389821",
+      "context": "2a57f9b7-96b0-43b9-8af8-83a8ed4829e4"
+    },
+    {
+      "label": "평면 이동",
+      "version": 3,
+      "receipt": "ad8f087b-2b7b-479d-8a47-f4ffbb9fae9c",
+      "context": "9fa8f6de-0908-46f4-941d-537233fa769e"
+    },
+    {
+      "label": "회전",
+      "version": 4,
+      "receipt": "f6681dd3-7209-4b6e-805d-32bdafa63f21",
+      "context": "96bb96ac-2a58-4694-86fd-5192782ebe28"
+    },
+    {
+      "label": "속성 수정",
+      "version": 5,
+      "receipt": "c538a151-c17d-4ecc-ba34-de60dca87901",
+      "context": "82add08f-c2c4-4da4-b562-c224b775afc3"
+    },
+    {
+      "label": "잠금",
+      "version": 6,
+      "receipt": "8d90313f-2287-4bd0-bf26-6ea963df5966",
+      "context": "753c8437-78b1-47fe-849f-58771c3db826"
+    },
+    {
+      "label": "잠금 해제",
+      "version": 7,
+      "receipt": "dfa8e841-2f34-4808-9094-614d9c98bfbf",
+      "context": "c6ffd086-c63e-4b6a-a643-ed59b76b21d9"
+    },
+    {
+      "label": "삭제",
+      "version": 8,
+      "receipt": "d215f5ff-2a83-446e-b812-2ec282261a26",
+      "context": "5746c5c4-eec7-4673-a333-369d2c590c0b"
+    },
+    {
+      "label": "삭제 실행 취소",
+      "version": 9,
+      "receipt": "222688be-524c-4ca0-9df5-ff49de33f796",
+      "context": "a73dd109-a487-41c8-b552-ea9597088462"
+    }
+  ],
+  "operations": [
+    "apply_change_set",
+    "create_change_set",
+    "create_project",
+    "get_branch",
+    "get_catalog",
+    "get_context",
+    "get_evidence",
+    "get_membership",
+    "get_project",
+    "get_scene",
+    "get_source",
+    "latest_receipt",
+    "list_members",
+    "list_projects",
+    "preview_change_set",
+    "propose_undo",
+    "set_member",
+    "update_project"
+  ],
+  "demoBefore": {
+    "project_id": "project_demo",
+    "branch_id": "branch_main",
+    "name": "사전 기준안",
+    "head_revision_id": "ab451ca2-f826-4c65-9eb0-356cb7241cab",
+    "active_review_context_id": "cf165e19-0441-4945-b1b5-625ef2d5c9e5",
+    "branch_version": 3
+  }
+}

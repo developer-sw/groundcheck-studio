@@ -15,7 +15,8 @@
     "typecheck": "npm run typecheck -w @groundcheck/web",
     "build": "npm run build -w @groundcheck/web",
     "dev": "npm run dev -w @groundcheck/web",
-    "test:browser": "node scripts/test-browser.mjs"
+    "test:browser": "node scripts/test-browser.mjs",
+    "test:editing": "node scripts/test-editing-browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

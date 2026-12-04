@@ -2,18 +2,9 @@
 
 import copy
 import json
-import os
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-import psycopg
-import pytest
-from fastapi.testclient import TestClient
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
-
-from services.backend.app.api import app
-from services.backend.app.manage import migrate
 from services.backend.app.store import ROOT, connect, seed_bundle
 from services.backend.app.worker import claim, finish, run_one
 
@@ -22,32 +13,6 @@ BRANCH = P + "/branches/branch_main"
 CHANGES = P + "/change-sets"
 BUNDLE = json.loads((ROOT / "fixtures/demo_bundle.json").read_text(encoding="utf8"))
 EXAMPLE = json.loads((ROOT / "fixtures/change_set.json").read_text(encoding="utf8"))
-
-
-@pytest.fixture
-def client(monkeypatch):
-    url = os.environ["DATABASE_URL"]
-    schema_name = "scene_test_" + uuid4().hex
-    schema = sql.Identifier(schema_name)
-    with psycopg.connect(url) as db:
-        db.execute("CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public")
-        db.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
-    try:
-        monkeypatch.setenv(
-            "DATABASE_URL", make_conninfo(url, options=f"-c search_path={schema_name},public")
-        )
-        monkeypatch.setenv("APP_ENV", "development")
-        monkeypatch.setenv("DEV_AUTH_ENABLED", "true")
-        with connect() as db:
-            migrate(db)
-            assert seed_bundle(db, BUNDLE)
-            assert not seed_bundle(db, BUNDLE)
-            migrate(db)
-        with TestClient(app, headers={"Authorization": "Bearer local-editor"}) as session:
-            yield session
-    finally:
-        with psycopg.connect(url) as db:
-            db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
 
 
 def post(client, path, payload=None, **headers):

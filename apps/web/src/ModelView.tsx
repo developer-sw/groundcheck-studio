@@ -22,6 +22,7 @@ import {
   kinds,
   numberProperty,
   siteBounds,
+  viewportBounds,
   toThree,
   useUI,
   vertices,
@@ -115,21 +116,37 @@ function Solid({ e, color }: { e: Entity; color: string }) {
       (e.vertical.z_max_m ?? base + radius * 2) - base,
     )
     return (
-      <group position={toThree([...g.coordinates, base])}>
-        <mesh position={[0, height * 0.27, 0]}>
-          <cylinderGeometry
-            args={[radius * 0.09, radius * 0.13, height * 0.54, 7]}
-          />
-          <meshStandardMaterial color="#8e714e" />
-        </mesh>
-        <mesh
-          position={[0, height * 0.64, 0]}
-          scale={[radius, height * 0.36, radius]}
-          rotation={[0.22, 0.6, 0.1]}
-        >
-          <icosahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial color={color} flatShading />
-        </mesh>
+      <group
+        position={toThree([...g.coordinates, base])}
+        rotation={[
+          0,
+          (numberProperty(e, 'rotation_deg', 0) * Math.PI) / 180,
+          0,
+        ]}
+      >
+        {e.kind === 'facility' ? (
+          <mesh position={[0, height / 2, 0]}>
+            <boxGeometry args={[2 * radius, height, radius]} />
+            <meshStandardMaterial color={color} />
+          </mesh>
+        ) : (
+          <>
+            <mesh position={[0, height * 0.27, 0]}>
+              <cylinderGeometry
+                args={[radius * 0.09, radius * 0.13, height * 0.54, 7]}
+              />
+              <meshStandardMaterial color="#8e714e" />
+            </mesh>
+            <mesh
+              position={[0, height * 0.64, 0]}
+              scale={[radius, height * 0.36, radius]}
+              rotation={[0.22, 0.6, 0.1]}
+            >
+              <icosahedronGeometry args={[1, 1]} />
+              <meshStandardMaterial color={color} flatShading />
+            </mesh>
+          </>
+        )}
       </group>
     )
   }
@@ -237,7 +254,7 @@ class ModelBoundary extends Component<PropsWithChildren, { failed: boolean }> {
 
 export function Model({ entities }: { entities: Entity[] }) {
   const { selected, select } = useUI()
-  const bounds = siteBounds(entities)
+  const bounds = viewportBounds(entities)
   const [reset, setReset] = useState(0)
   const e = entities.find((obj) => obj.entity_id === selected)
   const label = useRef<HTMLSpanElement>(null)
