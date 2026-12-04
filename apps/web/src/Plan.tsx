@@ -1,10 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Stage, Layer, Group, Circle, Line, Path, Text } from 'react-konva'
+import {
+  Stage,
+  Layer,
+  Group,
+  Circle,
+  Line,
+  Path,
+  Rect,
+  Text,
+} from 'react-konva'
 import type Konva from 'konva'
 import {
   kinds,
   numberProperty,
-  siteBounds,
+  viewportBounds,
   useUI,
   vertices,
   type Entity,
@@ -44,22 +53,36 @@ function PlanShape({
     const [x, y] = g.coordinates
     const radius = numberProperty(e, 'canopy_radius_m', 1.4)
     return (
-      <Group x={x} y={-y}>
-        <Circle
-          radius={radius}
-          fill={active ? '#80bb74' : '#82a977'}
-          stroke={color}
-          strokeWidth={pixels * 1.3}
-          hitStrokeWidth={pixels * 6}
-        />
-        <Circle
-          x={-radius * 0.17}
-          y={-radius * 0.16}
-          radius={radius * 0.65}
-          fill="#a6c79b"
-          listening={false}
-        />
-        <Circle radius={0.24} fill="#496b50" listening={false} />
+      <Group x={x} y={-y} rotation={-numberProperty(e, 'rotation_deg', 0)}>
+        {e.kind === 'facility' ? (
+          <Rect
+            x={-radius}
+            y={-radius / 2}
+            width={2 * radius}
+            height={radius}
+            fill={kinds.facility[1]}
+            stroke={color}
+            strokeWidth={pixels}
+          />
+        ) : (
+          <>
+            <Circle
+              radius={radius}
+              fill={active ? '#80bb74' : '#82a977'}
+              stroke={color}
+              strokeWidth={pixels * 1.3}
+              hitStrokeWidth={pixels * 6}
+            />
+            <Circle
+              x={-radius * 0.17}
+              y={-radius * 0.16}
+              radius={radius * 0.65}
+              fill="#a6c79b"
+              listening={false}
+            />
+            <Circle radius={0.24} fill="#496b50" listening={false} />
+          </>
+        )}
         {active && (
           <Circle
             radius={radius + pixels * 4}
@@ -139,10 +162,16 @@ export function Plan({
   entities,
   disabled,
   move,
+  placing,
+  ghost,
+  pick,
 }: {
   entities: Entity[]
   disabled: boolean
   move: (id: string, delta: XY) => void
+  placing: boolean
+  ghost: Entity | null
+  pick: (xy: XY) => void
 }) {
   const { ref, width, height } = usePanelSize()
   const { selected, select } = useUI()
@@ -150,7 +179,7 @@ export function Plan({
   const [pan, setPan] = useState<XY>([0, 0])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
-  const bounds = siteBounds(entities)
+  const bounds = viewportBounds(entities)
   const fit = Math.max(
     0.01,
     Math.min((width - 48) / bounds.width, (height - 76) / bounds.height),
@@ -182,6 +211,13 @@ export function Plan({
     if (e.target !== e.target.getStage()) return
     setPan([e.target.x(), e.target.y()])
   }
+  function pickPosition(e: Konva.KonvaEventObject<Event>) {
+    const stage = e.target.getStage()
+    const pointer = stage?.getPointerPosition()
+    if (placing && !disabled && pointer)
+      pick([(pointer.x - ox) / scale, (oy - pointer.y) / scale])
+    else if (e.target === stage && tool === 'select') select(null)
+  }
 
   return (
     <section className="view-card">
@@ -193,6 +229,7 @@ export function Plan({
           {(['select', 'pan'] as const).map((mode) => (
             <button
               key={mode}
+              disabled={placing}
               aria-pressed={tool === mode}
               onClick={() => setTool(mode)}
             >
@@ -217,15 +254,13 @@ export function Plan({
         <Stage
           width={width}
           height={height}
-          draggable={tool === 'pan'}
+          draggable={!placing && tool === 'pan'}
           x={pan[0]}
           y={pan[1]}
           onDragMove={stageDrag}
           onDragEnd={stageDrag}
-          onClick={(e) => {
-            if (e.target === e.target.getStage() && tool === 'select')
-              select(null)
-          }}
+          onClick={pickPosition}
+          onTap={pickPosition}
           onWheel={(e) => {
             e.evt.preventDefault()
             const p = e.target.getStage()?.getPointerPosition()
@@ -243,8 +278,10 @@ export function Plan({
               {ordered.map((e) => (
                 <Group
                   key={e.entity_id}
-                  draggable={tool === 'select' && !disabled && !e.locked}
-                  listening={tool === 'select'}
+                  draggable={
+                    !placing && tool === 'select' && !disabled && !e.locked
+                  }
+                  listening={!placing && tool === 'select'}
                   onClick={() => select(e.entity_id)}
                   onTap={() => select(e.entity_id)}
                   onDragStart={() => {
@@ -271,10 +308,15 @@ export function Plan({
                   />
                 </Group>
               ))}
+              {ghost && (
+                <Group opacity={0.65} listening={false}>
+                  <PlanShape entity={ghost} active scale={scale} />
+                </Group>
+              )}
             </Group>
           </Layer>
         </Stage>
-        {anchor && guide && (
+        {!placing && anchor && guide && (
           <span
             className="map-caption"
             style={{
@@ -308,7 +350,11 @@ export function Plan({
         </div>
       </div>
       <footer className="view-foot">
-        드래그로 객체 이동 · 휠로 확대 및 축소
+        {placing
+          ? '평면도를 클릭해 배치할 위치 선택'
+          : disabled
+            ? '객체를 눌러 선택 · 휠로 확대 및 축소'
+            : '드래그로 객체 이동 · 휠로 확대 및 축소'}
       </footer>
     </section>
   )

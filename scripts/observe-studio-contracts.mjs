@@ -44,8 +44,7 @@ function assertJSON(type, location) {
   assert.equal(type?.split(";")[0].trim(), "application/json", `${location} must use application/json`);
 }
 
-async function checkExchange(response, url) {
-  const request = response.request();
+async function checkExchange(response, url, request) {
   const method = request.method();
   const path = url.pathname.slice(prefix.length);
   const route = routes.find((candidate) => candidate.method === method && candidate.pattern.test(path));
@@ -75,34 +74,49 @@ async function checkExchange(response, url) {
   }
   const contract = operation.responses[String(response.status())];
   assert.ok(contract, description + " undeclared status");
-  assertJSON(await response.headerValue("content-type"), description + " response");
+  const headers = response.headers();
+  assertJSON(headers["content-type"], description + " response");
   const body = await response.json();
   validate(contract.content["application/json"].schema, body, description + " response body");
   for (const [name, declaration] of Object.entries(contract.headers ?? {})) {
-    validate(declaration.schema, await response.headerValue(name), description + " response header " + name);
+    validate(declaration.schema, headers[name.toLowerCase()], description + " response header " + name);
   }
   if (operation.operationId === "get_branch" && response.ok()) {
-    assert.equal(await response.headerValue("etag"), `"${body.branch_version}"`, description + " branch ETag");
+    assert.equal(headers.etag, `"${body.branch_version}"`, description + " branch ETag");
   }
   return response.ok() ? operation.operationId : null;
 }
 
 /** Attach before navigation, then await verify() after the visible drag/save flow. */
-export function observeStudioContracts(page) {
+export async function observeStudioContracts(page, required = requiredOperations, { navigates = false } = {}) {
   const exchanges = [];
   const errors = [];
   function observe(response) {
     const url = new URL(response.url());
     if (!url.pathname.startsWith(prefix + "/") || response.request().method() === "OPTIONS") return;
-    exchanges.push(checkExchange(response, url).catch((error) => { errors.push(error); }));
+    exchanges.push(checkExchange(response, url, response.request()).catch((error) => { errors.push(error); }));
   }
-  page.on("response", observe);
+  // Project creation navigates as soon as the browser consumes the response.
+  // In this suite inspect the real server reply before passing it on to the browser.
+  const pattern = "**/api/v1/**";
+  async function relay(route) {
+    const reply = await route.fetch();
+    try {
+      exchanges.push(await checkExchange(reply, new URL(route.request().url()), route.request()));
+    } catch (error) {
+      errors.push(error);
+    }
+    await route.fulfill({ response: reply });
+  }
+  if (navigates) await page.route(pattern, relay);
+  else page.on("response", observe);
   return {
     async verify() {
-      page.off("response", observe);
+      if (navigates) await page.unroute(pattern, relay);
+      else page.off("response", observe);
       const operations = new Set((await Promise.all(exchanges)).filter(Boolean));
       if (errors.length) throw Error(errors.map((error) => error.message).join("\n"));
-      const missing = requiredOperations.filter((name) => !operations.has(name));
+      const missing = required.filter((name) => !operations.has(name));
       assert.equal(missing.length, 0, `No successful browser exchange for ${missing.join(", ")}`);
       return [...operations].sort();
     },

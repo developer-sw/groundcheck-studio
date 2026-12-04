@@ -146,7 +146,7 @@ def scene(db, project, revision):
     return checked("SceneRevision", {**document, "entities": entities})
 
 
-def seed_bundle(db, bundle):
+def seed_bundle(db, bundle, *, members=(("local-editor", "editor"), ("local-viewer", "viewer"))):
     validate_bundle(bundle)
     project = bundle["project"]["project_id"]
     created = db.execute(
@@ -155,7 +155,7 @@ def seed_bundle(db, bundle):
     ).fetchone()
     if not created:
         return False
-    for actor, role in (("local-editor", "editor"), ("local-viewer", "viewer")):
+    for actor, role in members:
         db.execute("INSERT INTO memberships VALUES (%s,%s,%s)", (project, actor, role))
     for key, table in (
         ("frame", "frames"),

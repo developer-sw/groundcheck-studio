@@ -5,6 +5,7 @@ export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, '../..', ''), ...process.env }
   return {
     plugins: [react()],
+    envDir: '../..',
     server: {
       host: '127.0.0.1',
       port: 5173,
@@ -13,7 +14,8 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000',
           headers:
-            mode === 'development' && env.STUDIO_LOCAL_AUTH === 'true'
+            mode === 'development' && env.APP_ENV === 'development' &&
+            !env.VITE_OIDC_ISSUER && env.STUDIO_LOCAL_AUTH === 'true'
               ? { Authorization: 'Bearer local-editor' }
               : {},
         },

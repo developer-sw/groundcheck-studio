@@ -86,8 +86,8 @@ try {
   context.setDefaultTimeout(30000);
   const page = await context.newPage(), other = await context.newPage();
   page.on('pageerror', err => console.error('Browser error:', err.message));
-  const audit = observeStudioContracts(page);
-  await Promise.all([page.goto('/'), other.goto('/')]);
+  const audit = await observeStudioContracts(page);
+  await Promise.all([page.goto('/?project=project_demo'), other.goto('/?project=project_demo')]);
   const before = await snapshot(page), original = coordinates(before);
   await version(other, before.branch.branch_version);
   const originalPick = await pickInModel(page, original);
