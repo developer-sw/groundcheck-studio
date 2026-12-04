@@ -21,6 +21,10 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] in ("spatial_check", "quantity"):
+        from .spatial_jobs import job_view as spatial_view
+
+        return spatial_view(db, p, jid)
     if row["kind"] == "scene_proposal":
         from .proposal_jobs import job_view as proposal_view
 

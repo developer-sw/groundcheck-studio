@@ -71,10 +71,12 @@
 | POST | /projects/{project_id}/generations | Generate constrained distinct alternatives | CreateGeneration | Job | 202 |
 | GET | /projects/{project_id}/generations/{generation_run_id} | Read solver status and alternatives | — | GenerationResult | 200 |
 | POST | /projects/{project_id}/checks | Check fixed review context | CreateCheck | Job | 202 |
+| GET | /projects/{project_id}/checks | List checks on the selected branch | — | PageCheckRun | 200 |
 | GET | /projects/{project_id}/checks/{check_run_id} | Get run and immutable findings | — | CheckRun | 200 |
 | POST | /projects/{project_id}/analyses | Run registered analysis against context | CreateAnalysis | Job | 202 |
 | GET | /projects/{project_id}/analyses/{analysis_run_id} | Get assumptions and analysis metrics | — | AnalysisRun | 200 |
 | POST | /projects/{project_id}/quantities | Compute quantities and scoped price totals | CreateCheck | Job | 202 |
+| GET | /projects/{project_id}/quantities | List quantity results on the selected branch | — | PageQuantityResult | 200 |
 | GET | /projects/{project_id}/quantities/{quantity_run_id} | Get versioned quantities | — | QuantityResult | 200 |
 | POST | /projects/{project_id}/comparisons | Compare contexts with compatibility checks | CreateComparison | Comparison | 200 |
 | GET | /projects/{project_id}/issues | List authorized review issues | — | Issue | 200 |

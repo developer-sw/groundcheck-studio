@@ -13,6 +13,7 @@ from .proposals_api import router as proposals_router
 from .requirements_extraction_api import router as extractions_router
 from .requirements_review import router as requirements_review_router
 from .sources_api import router as sources_router
+from .spatial_api import router as spatial_router
 from .store import Problem, checked, connect, read_one, scene
 
 app = FastAPI(title="GroundCheck Studio", version="0.1")
@@ -176,5 +177,6 @@ app.include_router(api)
 app.include_router(projects_router)
 app.include_router(proposals_router)
 app.include_router(sources_router)
+app.include_router(spatial_router)
 app.include_router(extractions_router)
 app.include_router(requirements_review_router)

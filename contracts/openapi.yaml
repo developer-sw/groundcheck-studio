@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.4.0
+  version: 1.5.1
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -4920,6 +4920,104 @@ paths:
         required: true
         schema: *id001
   /projects/{project_id}/checks:
+    get:
+      operationId: list_checks
+      tags:
+      - analysis
+      summary: List versioned checks for a branch
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageCheckRun'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: cursor
+        schema:
+          type: string
+          minLength: 1
+      - name: branch_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: branch_main
     post:
       operationId: create_check
       tags:
@@ -5266,6 +5364,104 @@ paths:
         required: true
         schema: *id001
   /projects/{project_id}/quantities:
+    get:
+      operationId: list_quantities
+      tags:
+      - analysis
+      summary: List versioned quantities for a branch
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuantityResult'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: cursor
+        schema:
+          type: string
+          minLength: 1
+      - name: branch_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: branch_main
     post:
       operationId: create_quantities
       tags:
@@ -5603,6 +5799,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       parameters:
+      - {name: branch_id, in: query, schema: {type: string, default: branch_main}}
       - name: project_id
         in: path
         required: true
@@ -8979,6 +9176,14 @@ components:
           uniqueItems: true
         synthetic:
           type: boolean
+        scope_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
       required:
       - rule_id
       - version
@@ -9014,6 +9219,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Rule'
+        quantity_policy:
+          $ref: '#/components/schemas/QuantityPolicy'
       required:
       - rule_pack_version_id
       - project_id
@@ -9058,6 +9265,8 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           - type: 'null'
+        price_basis:
+          $ref: '#/components/schemas/PriceBasis'
       required:
       - catalog_item_id
       - name
@@ -9295,6 +9504,41 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SceneGeometry'
           - type: 'null'
+        evaluator_key:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        enforcement:
+          type: string
+          enum:
+          - hard
+          - advisory
+        measured_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        threshold_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        delta:
+          anyOf:
+          - type: number
+          - type: 'null'
+        unit:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
       required:
       - finding_id
       - rule_id
@@ -9380,6 +9624,21 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        context:
+          $ref: '#/components/schemas/ReviewContext'
+        baseline_review_context_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        freshness:
+          type: string
+          enum:
+          - current
+          - candidate
+          - stale
       required:
       - check_run_id
       - review_context_id
@@ -9801,6 +10060,10 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           - type: 'null'
+        local_findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
       required:
       - preview_id
       - change_set_id
@@ -10233,6 +10496,45 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        check_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+                enum:
+                - open
+                - acknowledged
+                - resolved
+                - waived
+              actor:
+                type: string
+                minLength: 1
+              reason:
+                anyOf:
+                - type: string
+                  minLength: 1
+                - type: 'null'
+              updated_at:
+                type: string
+                format: date-time
+            required:
+            - status
+            - actor
+            - reason
+            - updated_at
+            additionalProperties: false
       required:
       - issue_id
       - project_id
@@ -10856,7 +11158,9 @@ components:
           type: string
           minLength: 1
         quantity:
-          type: number
+          anyOf:
+          - type: number
+          - type: 'null'
         unit:
           type: string
           minLength: 1
@@ -10884,6 +11188,110 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           uniqueItems: true
+        entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        formula:
+          type: string
+          minLength: 1
+        baseline_quantity:
+          anyOf:
+          - type: number
+          - type: 'null'
+        delta:
+          anyOf:
+          - type: number
+          - type: 'null'
+        moved_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        added_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        removed_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        subtotal:
+          anyOf:
+          - type: number
+          - type: 'null'
+        price_date:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        price_source:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        price_scope:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        excluded_reason:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        evidence_basis:
+          type: object
+          properties:
+            geometry_evidence_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+            width_evidence_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+            catalog_evidence_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+          required:
+          - geometry_evidence_ids
+          - width_evidence_ids
+          - catalog_evidence_ids
+          additionalProperties: false
       required:
       - catalog_item_id
       - category
@@ -10917,6 +11325,39 @@ components:
             $ref: '#/components/schemas/Metric'
         fingerprint:
           $ref: '#/components/schemas/RunFingerprint'
+        context:
+          $ref: '#/components/schemas/ReviewContext'
+        baseline_review_context_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        freshness:
+          type: string
+          enum:
+          - current
+          - candidate
+          - stale
+        path_area_method:
+          type: string
+          enum:
+          - design_width
+          - polygon_only
+        excluded_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        exclusion_reason:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
       required:
       - quantity_run_id
       - review_context_id
@@ -11378,6 +11819,16 @@ components:
           minLength: 1
           maxLength: 120
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        baseline_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
       required:
       - review_context_id
       additionalProperties: false
@@ -11498,6 +11949,16 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           - type: 'null'
+        check_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
       required:
       - review_context_id
       - entity_ids
@@ -12398,4 +12859,98 @@ components:
       required:
       - base_review_context_id
       - edits
+      additionalProperties: false
+    PriceBasis:
+      type: object
+      properties:
+        unit_price:
+          type: number
+          minimum: 0
+        unit:
+          type: string
+          enum:
+          - EA
+          - m
+          - m2
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        as_of:
+          type: string
+          format: date
+        source:
+          type: string
+          minLength: 1
+        included_scope:
+          type: string
+          minLength: 1
+      required:
+      - unit_price
+      - unit
+      - currency
+      - as_of
+      - source
+      - included_scope
+      additionalProperties: false
+    PageCheckRun:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckRun'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    PageQuantityResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuantityResult'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    QuantityPolicy:
+      type: object
+      properties:
+        path_area_method:
+          type: string
+          enum:
+          - design_width
+          - polygon_only
+        excluded_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        exclusion_reason:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - path_area_method
+      - excluded_entity_ids
+      - exclusion_reason
       additionalProperties: false

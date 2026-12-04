@@ -5,6 +5,9 @@ import { chromium } from 'playwright'
 
 const baseURL = 'http://127.0.0.1:5173'
 const dir = '.local/acceptance'
+const spatial = process.argv.includes('--spatial')
+  ? await import('./spatial-acceptance.mjs')
+  : null
 mkdirSync(dir, { recursive: true })
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || undefined,
@@ -45,7 +48,7 @@ async function snapshot() {
   return { branch, ctx, scene: await get('/scenes/' + branch.head_revision_id) }
 }
 async function seedDesign() {
-  const before = await snapshot()
+  let before = await snapshot()
   assert.equal(before.scene.entities.length, 0)
   const baseline = JSON.parse(
     readFileSync('fixtures/demo_bundle.json', 'utf8'),
@@ -53,6 +56,10 @@ async function seedDesign() {
   const entities = baseline.entities.filter((e) =>
     ['tree', 'utility', 'path', 'zone'].includes(e.kind),
   )
+  if (spatial) {
+    await spatial.configureSpatial(project, snapshot, request, entities)
+    before = await snapshot()
+  }
   const change = await request('POST', '/change-sets', {
     change_set_id: randomUUID(),
     project_id: project,
@@ -276,6 +283,7 @@ try {
   assert.deepEqual(await snapshot(), initial)
   const setA = await publish('초안의 보행 폭과 기존 수목 유지 확정')
   assert.equal(setA.requirements.length, 2)
+  if (spatial) await spatial.draftSpatial(context, report.versions[0].context)
   const revised = await extract([revision])
   const widthB = measured(revised, 'min_width', 1.8)
   assert.ok(widthB && !measured(revised, 'min_width', 1.5))
@@ -336,6 +344,7 @@ try {
     dir + '/requirements-browser.json',
     JSON.stringify(report, null, 2) + '\n',
   )
+  if (spatial) await spatial.finishSpatial(context, snapshot, request)
   console.log(
     'Passed Korean requirement review',
     project,

@@ -1,0 +1,217 @@
+{
+  "project": "4aebbc53-168f-4a0a-9530-a5e3134ecd58",
+  "browser": "158.0.8127.107",
+  "source": "20de2202-8865-535e-98a3-1fa579cad883",
+  "sha256": "be6f4d2efff6881d0e39e236f8bd72fe1247fea948deb4670c663d70e3017c09",
+  "anchors": [
+    "d17ff6b7-6b09-5618-9743-d4d16a18a839",
+    "9580951d-78b0-59b9-ab52-3ff035eec7a0",
+    "0b0b0400-08e3-51de-99e1-0b0299a3f79f"
+  ],
+  "stages": [
+    {
+      "context": "6ee9717b-7a97-4c34-8b46-2a07edf0c6fb",
+      "scene": "d9d8c70a-aa5c-44c3-84f8-7db06d9d1c82",
+      "check": "66d3f581-6a79-465a-a7f9-ef672d8d6aa6",
+      "model": "1.1+postgis.3.5.2",
+      "results": [
+        {
+          "unit": "m",
+          "delta": 0.2,
+          "message": "유효 토심과 식재 필요 깊이 측정값 1 m, 적용 기준 ≥ 0.8 m.",
+          "outcome": "pass",
+          "rule_id": "rule_soil",
+          "geometry": {
+            "type": "point",
+            "coordinates": [
+              3,
+              3
+            ]
+          },
+          "severity": "warning",
+          "entity_ids": [
+            "soil_a",
+            "tree_pass"
+          ],
+          "finding_id": "f203a2ef-f4dc-5831-a3a1-40a9a1e5d6e5",
+          "enforcement": "advisory",
+          "evidence_ids": [
+            "0b0b0400-08e3-51de-99e1-0b0299a3f79f",
+            "d17ff6b7-6b09-5618-9743-d4d16a18a839"
+          ],
+          "evaluator_key": "soil_depth",
+          "measured_value": 1,
+          "missing_inputs": [],
+          "requirement_ids": [],
+          "threshold_value": 0.8
+        },
+        {
+          "unit": "m",
+          "delta": null,
+          "message": "유효 토심과 식재 필요 깊이 판정에 필요한 입력을 확인해 주세요.",
+          "outcome": "unknown",
+          "rule_id": "rule_soil",
+          "geometry": {
+            "type": "point",
+            "coordinates": [
+              13,
+              3
+            ]
+          },
+          "severity": "warning",
+          "entity_ids": [
+            "tree_missing"
+          ],
+          "finding_id": "ba80739c-1cd8-5def-8bbf-c300da3fef5e",
+          "enforcement": "advisory",
+          "evidence_ids": [
+            "0b0b0400-08e3-51de-99e1-0b0299a3f79f"
+          ],
+          "evaluator_key": "soil_depth",
+          "measured_value": null,
+          "missing_inputs": [
+            "해당 위치를 포함하는 토심 조사구역과 확인된 유효 토심"
+          ],
+          "requirement_ids": [],
+          "threshold_value": 0.8
+        },
+        {
+          "unit": "m",
+          "delta": null,
+          "message": "유효 토심과 식재 필요 깊이 판정에 필요한 입력을 확인해 주세요.",
+          "outcome": "unknown",
+          "rule_id": "rule_soil",
+          "geometry": {
+            "type": "point",
+            "coordinates": [
+              8,
+              3
+            ]
+          },
+          "severity": "warning",
+          "entity_ids": [
+            "soil_a",
+            "soil_b",
+            "tree_conflict"
+          ],
+          "finding_id": "a8b5d297-46ee-5089-b9c8-fb0b651ac85e",
+          "enforcement": "advisory",
+          "evidence_ids": [
+            "0b0b0400-08e3-51de-99e1-0b0299a3f79f",
+            "9580951d-78b0-59b9-ab52-3ff035eec7a0",
+            "d17ff6b7-6b09-5618-9743-d4d16a18a839"
+          ],
+          "evaluator_key": "soil_depth",
+          "measured_value": null,
+          "missing_inputs": [
+            "같은 위치의 확인된 토심 자료가 상충합니다(조사 A 1 m, 조사 B 0.6 m). 적용할 조사자료 검수"
+          ],
+          "requirement_ids": [],
+          "threshold_value": 0.8
+        }
+      ]
+    },
+    {
+      "context": "34d7666b-41a2-42e9-bdc9-103e66cad535",
+      "scene": "ad816c3f-27b3-48d7-bd25-e2012e3327dd",
+      "check": "2b012fc0-1da5-4044-af5f-5051f20eddb0",
+      "model": "1.1+postgis.3.5.2",
+      "results": [
+        {
+          "unit": "m",
+          "delta": 0.2,
+          "message": "유효 토심과 식재 필요 깊이 측정값 1 m, 적용 기준 ≥ 0.8 m.",
+          "outcome": "pass",
+          "rule_id": "rule_soil",
+          "geometry": {
+            "type": "point",
+            "coordinates": [
+              3,
+              3
+            ]
+          },
+          "severity": "warning",
+          "entity_ids": [
+            "soil_a",
+            "tree_pass"
+          ],
+          "finding_id": "7cfa1370-f6b1-5ba1-a87c-baed8b8be82b",
+          "enforcement": "advisory",
+          "evidence_ids": [
+            "0b0b0400-08e3-51de-99e1-0b0299a3f79f",
+            "d17ff6b7-6b09-5618-9743-d4d16a18a839"
+          ],
+          "evaluator_key": "soil_depth",
+          "measured_value": 1,
+          "missing_inputs": [],
+          "requirement_ids": [],
+          "threshold_value": 0.8
+        },
+        {
+          "unit": "m",
+          "delta": null,
+          "message": "유효 토심과 식재 필요 깊이 판정에 필요한 입력을 확인해 주세요.",
+          "outcome": "unknown",
+          "rule_id": "rule_soil",
+          "geometry": {
+            "type": "point",
+            "coordinates": [
+              13,
+              3
+            ]
+          },
+          "severity": "warning",
+          "entity_ids": [
+            "tree_missing"
+          ],
+          "finding_id": "6bcae041-3506-59bb-81f8-a10ec5a8d0fa",
+          "enforcement": "advisory",
+          "evidence_ids": [
+            "0b0b0400-08e3-51de-99e1-0b0299a3f79f"
+          ],
+          "evaluator_key": "soil_depth",
+          "measured_value": null,
+          "missing_inputs": [
+            "해당 위치를 포함하는 토심 조사구역과 확인된 유효 토심"
+          ],
+          "requirement_ids": [],
+          "threshold_value": 0.8
+        },
+        {
+          "unit": "m",
+          "delta": null,
+          "message": "유효 토심과 식재 필요 깊이 판정에 필요한 입력을 확인해 주세요.",
+          "outcome": "unknown",
+          "rule_id": "rule_soil",
+          "geometry": {
+            "type": "point",
+            "coordinates": [
+              8,
+              3
+            ]
+          },
+          "severity": "warning",
+          "entity_ids": [
+            "soil_a",
+            "soil_b",
+            "tree_conflict"
+          ],
+          "finding_id": "5b67be7f-d53c-58cb-ae35-e212b8beec1d",
+          "enforcement": "advisory",
+          "evidence_ids": [
+            "0b0b0400-08e3-51de-99e1-0b0299a3f79f",
+            "9580951d-78b0-59b9-ab52-3ff035eec7a0",
+            "d17ff6b7-6b09-5618-9743-d4d16a18a839"
+          ],
+          "evaluator_key": "soil_depth",
+          "measured_value": null,
+          "missing_inputs": [
+            "같은 위치의 확인된 토심 자료가 상충합니다(조사 A 1 m, 조사 B 0.6 m). 적용할 조사자료 검수"
+          ],
+          "requirement_ids": [],
+          "threshold_value": 0.8
+        }
+      ]
+    }
+  ]
+}

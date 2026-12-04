@@ -1,0 +1,1067 @@
+{
+  "extraction": "replay",
+  "edit": "local_rules",
+  "calculation": "PostGIS",
+  "externalModelCalls": 0,
+  "stages": [
+    {
+      "tag": "draft",
+      "check": "20ff3f32-62e8-4f05-a21b-7e805628158a",
+      "quantity": "8ad942e2-4c65-4573-a13f-86cc6a519b79",
+      "context": {
+        "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+        "review_context_id": "3661e56a-b80e-4c1b-aad9-d211190055a1",
+        "scene_revision_id": "8f3a0082-b3f7-4bf4-a84c-7ad824d963e7",
+        "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+        "rule_pack_version_id": "e53c4e49-d1aa-4815-93d4-64c3852a9629",
+        "requirement_set_version_id": "23189146-f120-4210-a8ec-a037d87449b8",
+        "source_manifest_version_id": "7b06dc34-ae87-4952-9ceb-bd1acf6c7d89",
+        "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+      },
+      "freshness": "current",
+      "inputHash": "20748c6cffdc80edacf9478c25d915fc5eb501c48767ecb3b2bf017cf6bcb09e",
+      "finding": {
+        "unit": "m",
+        "delta": 0,
+        "message": "보행로 등록 설계 폭 측정값 1.5 m, 적용 기준 ≥ 1.5 m.",
+        "outcome": "pass",
+        "rule_id": "req.7c8ac375-67da-53e4-9c8d-67a8498e3f98",
+        "geometry": {
+          "type": "polyline",
+          "coordinates": [
+            [
+              5,
+              20
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              100,
+              55
+            ]
+          ]
+        },
+        "severity": "blocking",
+        "entity_ids": [
+          "route_main"
+        ],
+        "finding_id": "6e14bd94-c00b-5ea6-acd3-397102456aad",
+        "enforcement": "hard",
+        "evidence_ids": [
+          "53d6f802-4c9b-5aa3-9c6a-eb73d85a4157",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "path_width",
+        "measured_value": 1.5,
+        "missing_inputs": [],
+        "requirement_ids": [
+          "45d85327-e807-5f87-8e46-a931bb5806b5"
+        ],
+        "threshold_value": 1.5
+      },
+      "area": {
+        "unit": "m2",
+        "delta": null,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "category": "path_paving",
+        "currency": "KRW",
+        "quantity": 195,
+        "subtotal": 195000,
+        "warnings": [],
+        "entity_ids": [
+          "route_main"
+        ],
+        "price_date": "2026-12-04",
+        "unit_price": 1000,
+        "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+        "price_state": "known",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": "Studio 수용 시험용 합성 단가표",
+        "catalog_item_id": "synthetic_paving_sample",
+        "excluded_reason": null,
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": null,
+        "removed_entity_ids": []
+      },
+      "trees": {
+        "unit": "EA",
+        "delta": null,
+        "formula": "장면의 고유 객체 ID 수",
+        "category": "tree",
+        "currency": null,
+        "quantity": 8,
+        "subtotal": null,
+        "warnings": [],
+        "entity_ids": [
+          "tree_001",
+          "tree_002",
+          "tree_003",
+          "tree_004",
+          "tree_005",
+          "tree_006",
+          "tree_007",
+          "tree_008"
+        ],
+        "price_date": null,
+        "unit_price": null,
+        "price_scope": null,
+        "price_state": "unknown",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": null,
+        "catalog_item_id": "catalog_tree_demo",
+        "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": null,
+        "removed_entity_ids": []
+      },
+      "db": {
+        "area": 195,
+        "width": 1.5,
+        "length": 130,
+        "vertices": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ],
+        "handLength": 130,
+        "handArea": 195
+      }
+    },
+    {
+      "tag": "revised",
+      "check": "fb504c53-2bea-425d-a2c6-f2bb2422c194",
+      "quantity": "35892111-80a9-4f42-b183-b9ca9aead20a",
+      "context": {
+        "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+        "review_context_id": "83e4b43d-71cb-4543-a4b6-faa2fd513c5f",
+        "scene_revision_id": "8f3a0082-b3f7-4bf4-a84c-7ad824d963e7",
+        "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+        "rule_pack_version_id": "e53c4e49-d1aa-4815-93d4-64c3852a9629",
+        "requirement_set_version_id": "ff3ebf77-c72d-4a68-89a5-63e8fbf560e8",
+        "source_manifest_version_id": "f175d622-9cf1-4bb6-a682-635461a0395d",
+        "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+      },
+      "freshness": "current",
+      "inputHash": "c157d498315368b164452a6f6bb0ebe1fb6a2e8f1a10b5a419dcf44df0ad9f25",
+      "finding": {
+        "unit": "m",
+        "delta": -0.3,
+        "message": "보행로 등록 설계 폭 측정값 1.5 m, 적용 기준 ≥ 1.8 m.",
+        "outcome": "fail",
+        "rule_id": "req.1885ff05-4db6-5cfc-b1c3-f9268a77907e",
+        "geometry": {
+          "type": "polyline",
+          "coordinates": [
+            [
+              5,
+              20
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              100,
+              55
+            ]
+          ]
+        },
+        "severity": "blocking",
+        "entity_ids": [
+          "route_main"
+        ],
+        "finding_id": "ec015b11-3f35-597d-830e-bfdb01b1e66f",
+        "enforcement": "hard",
+        "evidence_ids": [
+          "415a93b3-3ded-595f-9361-6272312849de",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "path_width",
+        "measured_value": 1.5,
+        "missing_inputs": [],
+        "requirement_ids": [
+          "37754d32-241f-52fc-9d79-9e4869a41571"
+        ],
+        "threshold_value": 1.8
+      },
+      "area": {
+        "unit": "m2",
+        "delta": null,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "category": "path_paving",
+        "currency": "KRW",
+        "quantity": 195,
+        "subtotal": 195000,
+        "warnings": [],
+        "entity_ids": [
+          "route_main"
+        ],
+        "price_date": "2026-12-04",
+        "unit_price": 1000,
+        "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+        "price_state": "known",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": "Studio 수용 시험용 합성 단가표",
+        "catalog_item_id": "synthetic_paving_sample",
+        "excluded_reason": null,
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": null,
+        "removed_entity_ids": []
+      },
+      "trees": {
+        "unit": "EA",
+        "delta": null,
+        "formula": "장면의 고유 객체 ID 수",
+        "category": "tree",
+        "currency": null,
+        "quantity": 8,
+        "subtotal": null,
+        "warnings": [],
+        "entity_ids": [
+          "tree_001",
+          "tree_002",
+          "tree_003",
+          "tree_004",
+          "tree_005",
+          "tree_006",
+          "tree_007",
+          "tree_008"
+        ],
+        "price_date": null,
+        "unit_price": null,
+        "price_scope": null,
+        "price_state": "unknown",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": null,
+        "catalog_item_id": "catalog_tree_demo",
+        "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": null,
+        "removed_entity_ids": []
+      },
+      "db": {
+        "area": 195,
+        "width": 1.5,
+        "length": 130,
+        "vertices": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ],
+        "handLength": 130,
+        "handArea": 195
+      }
+    },
+    {
+      "tag": "candidate",
+      "check": "c0b01b86-84e7-4c21-9340-d52efd96d50b",
+      "quantity": "be640740-ea33-43b0-bd77-8a2184836018",
+      "context": {
+        "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+        "review_context_id": "053cbf12-1d78-488e-9cc2-53f03d0fd6f1",
+        "scene_revision_id": "b530c67f-f0b2-4552-bae1-103afc0a7233",
+        "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+        "rule_pack_version_id": "e53c4e49-d1aa-4815-93d4-64c3852a9629",
+        "requirement_set_version_id": "ff3ebf77-c72d-4a68-89a5-63e8fbf560e8",
+        "source_manifest_version_id": "f175d622-9cf1-4bb6-a682-635461a0395d",
+        "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+      },
+      "freshness": "candidate",
+      "inputHash": "5e20b51f9ff9a3459f9242913feed18753914d6b0ec3286f5589ca68d16d8c66",
+      "finding": {
+        "unit": "m",
+        "delta": 0,
+        "message": "보행로 등록 설계 폭 측정값 1.8 m, 적용 기준 ≥ 1.8 m.",
+        "outcome": "pass",
+        "rule_id": "req.1885ff05-4db6-5cfc-b1c3-f9268a77907e",
+        "geometry": {
+          "type": "polyline",
+          "coordinates": [
+            [
+              5,
+              20
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              100,
+              55
+            ]
+          ]
+        },
+        "severity": "blocking",
+        "entity_ids": [
+          "route_main"
+        ],
+        "finding_id": "615681d6-6a47-511b-9fa4-7667e089791f",
+        "enforcement": "hard",
+        "evidence_ids": [
+          "415a93b3-3ded-595f-9361-6272312849de",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "path_width",
+        "measured_value": 1.8,
+        "missing_inputs": [],
+        "requirement_ids": [
+          "37754d32-241f-52fc-9d79-9e4869a41571"
+        ],
+        "threshold_value": 1.8
+      },
+      "area": {
+        "unit": "m2",
+        "delta": 39,
+        "formula": "중심선 130 m × 일정 설계 폭 1.8 m",
+        "category": "path_paving",
+        "currency": "KRW",
+        "quantity": 234,
+        "subtotal": 234000,
+        "warnings": [],
+        "entity_ids": [
+          "route_main"
+        ],
+        "price_date": "2026-12-04",
+        "unit_price": 1000,
+        "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+        "price_state": "known",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": "Studio 수용 시험용 합성 단가표",
+        "catalog_item_id": "synthetic_paving_sample",
+        "excluded_reason": null,
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 195,
+        "removed_entity_ids": []
+      },
+      "trees": {
+        "unit": "EA",
+        "delta": 0,
+        "formula": "장면의 고유 객체 ID 수",
+        "category": "tree",
+        "currency": null,
+        "quantity": 8,
+        "subtotal": null,
+        "warnings": [],
+        "entity_ids": [
+          "tree_001",
+          "tree_002",
+          "tree_003",
+          "tree_004",
+          "tree_005",
+          "tree_006",
+          "tree_007",
+          "tree_008"
+        ],
+        "price_date": null,
+        "unit_price": null,
+        "price_scope": null,
+        "price_state": "unknown",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": null,
+        "catalog_item_id": "catalog_tree_demo",
+        "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 8,
+        "removed_entity_ids": []
+      },
+      "db": {
+        "area": 234,
+        "width": 1.8,
+        "length": 130,
+        "vertices": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ],
+        "handLength": 130,
+        "handArea": 234
+      }
+    },
+    {
+      "tag": "saved",
+      "check": "43cd94f0-6336-4dd0-80c3-23a8dbd616ce",
+      "quantity": "032f85dd-1e0d-4ad0-9a01-0c75c0dd9ba2",
+      "context": {
+        "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+        "review_context_id": "053cbf12-1d78-488e-9cc2-53f03d0fd6f1",
+        "scene_revision_id": "b530c67f-f0b2-4552-bae1-103afc0a7233",
+        "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+        "rule_pack_version_id": "e53c4e49-d1aa-4815-93d4-64c3852a9629",
+        "requirement_set_version_id": "ff3ebf77-c72d-4a68-89a5-63e8fbf560e8",
+        "source_manifest_version_id": "f175d622-9cf1-4bb6-a682-635461a0395d",
+        "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+      },
+      "freshness": "current",
+      "inputHash": "5e20b51f9ff9a3459f9242913feed18753914d6b0ec3286f5589ca68d16d8c66",
+      "finding": {
+        "unit": "m",
+        "delta": 0,
+        "message": "보행로 등록 설계 폭 측정값 1.8 m, 적용 기준 ≥ 1.8 m.",
+        "outcome": "pass",
+        "rule_id": "req.1885ff05-4db6-5cfc-b1c3-f9268a77907e",
+        "geometry": {
+          "type": "polyline",
+          "coordinates": [
+            [
+              5,
+              20
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              100,
+              55
+            ]
+          ]
+        },
+        "severity": "blocking",
+        "entity_ids": [
+          "route_main"
+        ],
+        "finding_id": "615681d6-6a47-511b-9fa4-7667e089791f",
+        "enforcement": "hard",
+        "evidence_ids": [
+          "415a93b3-3ded-595f-9361-6272312849de",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "path_width",
+        "measured_value": 1.8,
+        "missing_inputs": [],
+        "requirement_ids": [
+          "37754d32-241f-52fc-9d79-9e4869a41571"
+        ],
+        "threshold_value": 1.8
+      },
+      "area": {
+        "unit": "m2",
+        "delta": 39,
+        "formula": "중심선 130 m × 일정 설계 폭 1.8 m",
+        "category": "path_paving",
+        "currency": "KRW",
+        "quantity": 234,
+        "subtotal": 234000,
+        "warnings": [],
+        "entity_ids": [
+          "route_main"
+        ],
+        "price_date": "2026-12-04",
+        "unit_price": 1000,
+        "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+        "price_state": "known",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": "Studio 수용 시험용 합성 단가표",
+        "catalog_item_id": "synthetic_paving_sample",
+        "excluded_reason": null,
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 195,
+        "removed_entity_ids": []
+      },
+      "trees": {
+        "unit": "EA",
+        "delta": 0,
+        "formula": "장면의 고유 객체 ID 수",
+        "category": "tree",
+        "currency": null,
+        "quantity": 8,
+        "subtotal": null,
+        "warnings": [],
+        "entity_ids": [
+          "tree_001",
+          "tree_002",
+          "tree_003",
+          "tree_004",
+          "tree_005",
+          "tree_006",
+          "tree_007",
+          "tree_008"
+        ],
+        "price_date": null,
+        "unit_price": null,
+        "price_scope": null,
+        "price_state": "unknown",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": null,
+        "catalog_item_id": "catalog_tree_demo",
+        "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 8,
+        "removed_entity_ids": []
+      },
+      "db": {
+        "area": 234,
+        "width": 1.8,
+        "length": 130,
+        "vertices": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ],
+        "handLength": 130,
+        "handArea": 234
+      }
+    },
+    {
+      "tag": "undo",
+      "check": "23e1e660-ac38-48a6-bb3c-57d5a21593e7",
+      "quantity": "e2615a52-d117-49e6-9ad9-e5f4da51df2d",
+      "context": {
+        "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+        "review_context_id": "19e047a2-c8c4-4f8f-916b-503a6424ca4d",
+        "scene_revision_id": "4b519a97-a01e-4c7b-a0ad-530d56ca6d1e",
+        "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+        "rule_pack_version_id": "e53c4e49-d1aa-4815-93d4-64c3852a9629",
+        "requirement_set_version_id": "ff3ebf77-c72d-4a68-89a5-63e8fbf560e8",
+        "source_manifest_version_id": "f175d622-9cf1-4bb6-a682-635461a0395d",
+        "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+      },
+      "freshness": "current",
+      "inputHash": "f75cfe08712855ce20b8f714d8649ef76f924411c1a43dd1d35fe4dbe8b5dcff",
+      "finding": {
+        "unit": "m",
+        "delta": -0.3,
+        "message": "보행로 등록 설계 폭 측정값 1.5 m, 적용 기준 ≥ 1.8 m.",
+        "outcome": "fail",
+        "rule_id": "req.1885ff05-4db6-5cfc-b1c3-f9268a77907e",
+        "geometry": {
+          "type": "polyline",
+          "coordinates": [
+            [
+              5,
+              20
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              100,
+              55
+            ]
+          ]
+        },
+        "severity": "blocking",
+        "entity_ids": [
+          "route_main"
+        ],
+        "finding_id": "84e61d21-c750-509a-b194-aa0ed39b81fa",
+        "enforcement": "hard",
+        "evidence_ids": [
+          "415a93b3-3ded-595f-9361-6272312849de",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "path_width",
+        "measured_value": 1.5,
+        "missing_inputs": [],
+        "requirement_ids": [
+          "37754d32-241f-52fc-9d79-9e4869a41571"
+        ],
+        "threshold_value": 1.8
+      },
+      "area": {
+        "unit": "m2",
+        "delta": 0,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "category": "path_paving",
+        "currency": "KRW",
+        "quantity": 195,
+        "subtotal": 195000,
+        "warnings": [],
+        "entity_ids": [
+          "route_main"
+        ],
+        "price_date": "2026-12-04",
+        "unit_price": 1000,
+        "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+        "price_state": "known",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": "Studio 수용 시험용 합성 단가표",
+        "catalog_item_id": "synthetic_paving_sample",
+        "excluded_reason": null,
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 195,
+        "removed_entity_ids": []
+      },
+      "trees": {
+        "unit": "EA",
+        "delta": 0,
+        "formula": "장면의 고유 객체 ID 수",
+        "category": "tree",
+        "currency": null,
+        "quantity": 8,
+        "subtotal": null,
+        "warnings": [],
+        "entity_ids": [
+          "tree_001",
+          "tree_002",
+          "tree_003",
+          "tree_004",
+          "tree_005",
+          "tree_006",
+          "tree_007",
+          "tree_008"
+        ],
+        "price_date": null,
+        "unit_price": null,
+        "price_scope": null,
+        "price_state": "unknown",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": null,
+        "catalog_item_id": "catalog_tree_demo",
+        "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 8,
+        "removed_entity_ids": []
+      },
+      "db": {
+        "area": 195,
+        "width": 1.5,
+        "length": 130,
+        "vertices": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ],
+        "handLength": 130,
+        "handArea": 195
+      }
+    },
+    {
+      "tag": "moved",
+      "check": "b8da2d71-9e94-4baf-afc8-a8c5fca80527",
+      "quantity": "97f8e1c7-03cb-4f15-84d6-003e63a3861a",
+      "context": {
+        "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+        "review_context_id": "73aaa166-5e98-4b02-ab40-6d8c61896f6b",
+        "scene_revision_id": "a4d92c49-8982-4954-b716-b9f1113cef8b",
+        "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+        "rule_pack_version_id": "e53c4e49-d1aa-4815-93d4-64c3852a9629",
+        "requirement_set_version_id": "ff3ebf77-c72d-4a68-89a5-63e8fbf560e8",
+        "source_manifest_version_id": "f175d622-9cf1-4bb6-a682-635461a0395d",
+        "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+      },
+      "freshness": "current",
+      "inputHash": "19037434e240de9e9f8410ba49f3e39f2047a7a20a1f6eb3a5ad0c0788d866db",
+      "finding": {
+        "unit": "m",
+        "delta": -0.3,
+        "message": "보행로 등록 설계 폭 측정값 1.5 m, 적용 기준 ≥ 1.8 m.",
+        "outcome": "fail",
+        "rule_id": "req.1885ff05-4db6-5cfc-b1c3-f9268a77907e",
+        "geometry": {
+          "type": "polyline",
+          "coordinates": [
+            [
+              5,
+              20
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              100,
+              55
+            ]
+          ]
+        },
+        "severity": "blocking",
+        "entity_ids": [
+          "route_main"
+        ],
+        "finding_id": "3d2f6186-09a9-50fe-ad33-202939b48d74",
+        "enforcement": "hard",
+        "evidence_ids": [
+          "415a93b3-3ded-595f-9361-6272312849de",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "path_width",
+        "measured_value": 1.5,
+        "missing_inputs": [],
+        "requirement_ids": [
+          "37754d32-241f-52fc-9d79-9e4869a41571"
+        ],
+        "threshold_value": 1.8
+      },
+      "area": {
+        "unit": "m2",
+        "delta": 0,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "category": "path_paving",
+        "currency": "KRW",
+        "quantity": 195,
+        "subtotal": 195000,
+        "warnings": [],
+        "entity_ids": [
+          "route_main"
+        ],
+        "price_date": "2026-12-04",
+        "unit_price": 1000,
+        "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+        "price_state": "known",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": "Studio 수용 시험용 합성 단가표",
+        "catalog_item_id": "synthetic_paving_sample",
+        "excluded_reason": null,
+        "added_entity_ids": [],
+        "moved_entity_ids": [],
+        "baseline_quantity": 195,
+        "removed_entity_ids": []
+      },
+      "trees": {
+        "unit": "EA",
+        "delta": 0,
+        "formula": "장면의 고유 객체 ID 수",
+        "category": "tree",
+        "currency": null,
+        "quantity": 8,
+        "subtotal": null,
+        "warnings": [],
+        "entity_ids": [
+          "tree_001",
+          "tree_002",
+          "tree_003",
+          "tree_004",
+          "tree_005",
+          "tree_006",
+          "tree_007",
+          "tree_008"
+        ],
+        "price_date": null,
+        "unit_price": null,
+        "price_scope": null,
+        "price_state": "unknown",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "price_source": null,
+        "catalog_item_id": "catalog_tree_demo",
+        "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+        "added_entity_ids": [],
+        "moved_entity_ids": [
+          "tree_001",
+          "tree_002"
+        ],
+        "baseline_quantity": 8,
+        "removed_entity_ids": []
+      },
+      "db": {
+        "area": 195,
+        "width": 1.5,
+        "length": 130,
+        "vertices": [
+          [
+            5,
+            20
+          ],
+          [
+            100,
+            20
+          ],
+          [
+            100,
+            55
+          ]
+        ],
+        "handLength": 130,
+        "handArea": 195
+      }
+    }
+  ],
+  "project": "01349704-9f98-4e60-b1a2-bee482565e6c",
+  "browser": "158.0.8127.107",
+  "issue": {
+    "id": "4a1d3c51-81b9-4c49-acd1-46a5d565c70a",
+    "history": [
+      {
+        "status": "acknowledged",
+        "actor": "local-editor",
+        "reason": "담당자가 개정 원문을 확인함.",
+        "updated_at": "2026-12-04T11:15:31.963814+00:00"
+      },
+      {
+        "status": "open",
+        "actor": "local-editor",
+        "reason": null,
+        "updated_at": "2026-12-04T11:15:31.739041+00:00"
+      }
+    ]
+  },
+  "utility": {
+    "tree": "tree_001",
+    "planar": {
+      "unit": "m",
+      "delta": -1.5,
+      "message": "관로 중심선까지의 평면 거리 측정값 0 m, 적용 기준 ≥ 1.5 m.",
+      "outcome": "fail",
+      "rule_id": "rule_utility_screen",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          30,
+          30
+        ]
+      },
+      "severity": "warning",
+      "entity_ids": [
+        "tree_001",
+        "utility_001"
+      ],
+      "finding_id": "46c89e2b-1f7f-5680-afac-e1deca1ce71b",
+      "enforcement": "advisory",
+      "evidence_ids": [
+        "ev_demo_brief",
+        "ev_demo_scene"
+      ],
+      "evaluator_key": "planar_utility_clearance",
+      "measured_value": 0,
+      "missing_inputs": [],
+      "requirement_ids": [],
+      "threshold_value": 1.5
+    },
+    "vertical": {
+      "unit": "m",
+      "delta": null,
+      "message": "높이 범위 사이 수직 이격 판정에 필요한 입력을 확인해 주세요.",
+      "outcome": "unknown",
+      "rule_id": "rule_utility_screen",
+      "geometry": {
+        "type": "point",
+        "coordinates": [
+          30,
+          30
+        ]
+      },
+      "severity": "warning",
+      "entity_ids": [
+        "tree_001",
+        "utility_001"
+      ],
+      "finding_id": "4ddae8e3-b559-57ee-b924-ef917b3fb563",
+      "enforcement": "advisory",
+      "evidence_ids": [
+        "ev_demo_brief",
+        "ev_demo_scene"
+      ],
+      "evaluator_key": "utility_vertical_clearance",
+      "measured_value": null,
+      "missing_inputs": [
+        "관로의 확인된 높이 범위",
+        "높이 기준면",
+        "대상 객체의 확인된 높이 범위",
+        "확인된 관경",
+        "확인된 관로 깊이"
+      ],
+      "requirement_ids": [],
+      "threshold_value": null
+    }
+  },
+  "changedRule": {
+    "check": "f3208a18-433b-47f6-bdb0-470baa777adc",
+    "context": {
+      "project_id": "01349704-9f98-4e60-b1a2-bee482565e6c",
+      "review_context_id": "25f456b1-15c8-484b-8831-075e145e84a6",
+      "scene_revision_id": "a4d92c49-8982-4954-b716-b9f1113cef8b",
+      "requirement_set_version_id": "ff3ebf77-c72d-4a68-89a5-63e8fbf560e8",
+      "rule_pack_version_id": "b2842a48-5637-4343-8c35-6c2ec712cbc8",
+      "catalog_version_id": "21e5d0e0-9c9b-4d93-998c-75ccf1586ba2",
+      "source_manifest_version_id": "f175d622-9cf1-4bb6-a682-635461a0395d",
+      "analysis_profile_version_id": "3d9c7edb-e9a1-4aeb-a220-fa00e03d9b4f"
+    },
+    "scope": [
+      "tree_001"
+    ],
+    "outcomes": [
+      {
+        "unit": "m",
+        "delta": 2.5,
+        "message": "관로 중심선까지의 평면 거리 측정값 3 m, 적용 기준 ≥ 0.5 m.",
+        "outcome": "pass",
+        "rule_id": "rule_utility_screen",
+        "geometry": {
+          "type": "point",
+          "coordinates": [
+            31,
+            33
+          ]
+        },
+        "severity": "warning",
+        "entity_ids": [
+          "tree_001",
+          "utility_001"
+        ],
+        "finding_id": "e71a08ea-0bac-5dba-9a19-d5a6c36b365c",
+        "enforcement": "advisory",
+        "evidence_ids": [
+          "ev_demo_brief",
+          "ev_demo_scene"
+        ],
+        "evaluator_key": "planar_utility_clearance",
+        "measured_value": 3,
+        "missing_inputs": [],
+        "requirement_ids": [],
+        "threshold_value": 0.5
+      }
+    ]
+  },
+  "changedTakeoff": {
+    "run": "54b2f616-a3d4-43aa-9038-b2ad1ba07379",
+    "trees": {
+      "unit": "EA",
+      "delta": -1,
+      "formula": "장면의 고유 객체 ID 수",
+      "category": "tree",
+      "currency": null,
+      "quantity": 7,
+      "subtotal": null,
+      "warnings": [],
+      "entity_ids": [
+        "tree_002",
+        "tree_003",
+        "tree_004",
+        "tree_005",
+        "tree_006",
+        "tree_007",
+        "tree_008"
+      ],
+      "price_date": null,
+      "unit_price": null,
+      "price_scope": null,
+      "price_state": "unknown",
+      "evidence_ids": [
+        "ev_demo_brief",
+        "ev_demo_scene"
+      ],
+      "price_source": null,
+      "catalog_item_id": "catalog_tree_demo",
+      "excluded_reason": "통화·기준일·출처·포함 범위를 갖춘 단가 미제공",
+      "added_entity_ids": [],
+      "moved_entity_ids": [],
+      "baseline_quantity": 8,
+      "removed_entity_ids": []
+    },
+    "area": {
+      "unit": "m2",
+      "delta": null,
+      "formula": "포장 경계 실면적 산식 · 경계 폴리곤 필요",
+      "category": "path_paving",
+      "currency": "KRW",
+      "quantity": null,
+      "subtotal": null,
+      "warnings": [],
+      "entity_ids": [
+        "route_main"
+      ],
+      "price_date": "2026-12-04",
+      "unit_price": 1000,
+      "price_scope": "포장재 공급만 포함. 노무·세금·할증 제외.",
+      "price_state": "known",
+      "evidence_ids": [
+        "ev_demo_brief",
+        "ev_demo_scene"
+      ],
+      "price_source": "Studio 수용 시험용 합성 단가표",
+      "catalog_item_id": "synthetic_paving_sample",
+      "excluded_reason": "선택한 산식에 필요한 형상 또는 치수 미확인",
+      "added_entity_ids": [],
+      "moved_entity_ids": [],
+      "baseline_quantity": 195,
+      "removed_entity_ids": []
+    },
+    "excluded": [
+      "tree_001"
+    ]
+  }
+}

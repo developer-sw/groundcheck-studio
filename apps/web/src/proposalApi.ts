@@ -4,6 +4,11 @@ import { api, read, uniqueHeader, type Studio } from './api'
 export type Proposal = Domain['Proposal']
 export type Mode = NonNullable<Domain['CreateProposal']['mode']>
 export type Scene = Domain['SceneRevision']
+export type CandidateView = {
+  scene: Scene
+  contextId: string
+  baselineId: string
+}
 export type Preview = Domain['ChangePreview']
 
 export function startProposal(

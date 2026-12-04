@@ -879,7 +879,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List versioned checks for a branch */
+        get: operations["list_checks"];
         put?: never;
         /** Check fixed review context */
         post: operations["create_check"];
@@ -947,7 +948,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List versioned quantities for a branch */
+        get: operations["list_quantities"];
         put?: never;
         /** Compute quantities and scoped price totals */
         post: operations["create_quantities"];
@@ -1635,6 +1637,7 @@ export interface components {
             enforcement: "hard" | "advisory";
             evidence_ids: string[];
             synthetic: boolean;
+            scope_entity_ids?: string[];
         };
         RulePack: {
             rule_pack_version_id: string;
@@ -1642,6 +1645,7 @@ export interface components {
             label: string;
             synthetic: boolean;
             rules: components["schemas"]["Rule"][];
+            quantity_policy?: components["schemas"]["QuantityPolicy"];
         };
         CatalogItem: {
             catalog_item_id: string;
@@ -1651,6 +1655,7 @@ export interface components {
             properties: components["schemas"]["TypedValue"][];
             evidence_ids: string[];
             mesh_asset_id: string | null;
+            price_basis?: components["schemas"]["PriceBasis"];
         };
         CatalogVersion: {
             catalog_version_id: string;
@@ -1702,6 +1707,14 @@ export interface components {
             missing_inputs: string[];
             evidence_ids: string[];
             geometry: components["schemas"]["SceneGeometry"] | null;
+            evaluator_key?: string;
+            /** @enum {string} */
+            enforcement?: "hard" | "advisory";
+            measured_value?: number | null;
+            threshold_value?: number | null;
+            delta?: number | null;
+            unit?: string | null;
+            requirement_ids?: string[];
         };
         RunFingerprint: {
             engine: string;
@@ -1721,6 +1734,10 @@ export interface components {
             fingerprint: components["schemas"]["RunFingerprint"];
             findings: components["schemas"]["Finding"][];
             error_code: string | null;
+            context?: components["schemas"]["ReviewContext"];
+            baseline_review_context_id?: string | null;
+            /** @enum {string} */
+            freshness?: "current" | "candidate" | "stale";
         };
         /** @enum {string} */
         Freshness: "current" | "stale";
@@ -1818,6 +1835,7 @@ export interface components {
             blocking_errors: string[];
             warnings: string[];
             preview_check_run_id: string | null;
+            local_findings?: components["schemas"]["Finding"][];
         };
         ApplyRequest: {
             preview_id: string;
@@ -1901,6 +1919,16 @@ export interface components {
             status: "open" | "acknowledged" | "resolved" | "waived";
             assignee_user_id: string | null;
             resolution_reason: string | null;
+            check_run_id?: string;
+            branch_id?: string;
+            history?: {
+                /** @enum {string} */
+                status: "open" | "acknowledged" | "resolved" | "waived";
+                actor: string;
+                reason: string | null;
+                /** Format: date-time */
+                updated_at: string;
+            }[];
         };
         Comment: {
             comment_id: string;
@@ -2036,13 +2064,31 @@ export interface components {
         QuantityRow: {
             catalog_item_id: string | null;
             category: string;
-            quantity: number;
+            quantity: number | null;
             unit: string;
             unit_price: number | null;
             currency: string | null;
             /** @enum {string} */
             price_state: "known" | "assumed" | "unknown";
             evidence_ids: string[];
+            entity_ids?: string[];
+            formula?: string;
+            baseline_quantity?: number | null;
+            delta?: number | null;
+            moved_entity_ids?: string[];
+            added_entity_ids?: string[];
+            removed_entity_ids?: string[];
+            subtotal?: number | null;
+            price_date?: string | null;
+            price_source?: string | null;
+            price_scope?: string | null;
+            excluded_reason?: string | null;
+            warnings?: string[];
+            evidence_basis?: {
+                geometry_evidence_ids: string[];
+                width_evidence_ids: string[];
+                catalog_evidence_ids: string[];
+            };
         };
         QuantityResult: {
             quantity_run_id: string;
@@ -2050,6 +2096,14 @@ export interface components {
             rows: components["schemas"]["QuantityRow"][];
             metrics: components["schemas"]["Metric"][];
             fingerprint: components["schemas"]["RunFingerprint"];
+            context?: components["schemas"]["ReviewContext"];
+            baseline_review_context_id?: string | null;
+            /** @enum {string} */
+            freshness?: "current" | "candidate" | "stale";
+            /** @enum {string} */
+            path_area_method?: "design_width" | "polygon_only";
+            excluded_entity_ids?: string[];
+            exclusion_reason?: string | null;
         };
         ShareLink: {
             share_id: string;
@@ -2157,6 +2211,8 @@ export interface components {
         };
         CreateCheck: {
             review_context_id: string;
+            baseline_review_context_id?: string;
+            branch_id?: string;
         };
         CreateAnalysis: {
             review_context_id: string;
@@ -2182,6 +2238,8 @@ export interface components {
             title: string;
             description: string;
             assignee_user_id: string | null;
+            check_run_id?: string;
+            branch_id?: string;
         };
         UpdateIssue: {
             /** @enum {string} */
@@ -2403,6 +2461,30 @@ export interface components {
                 property_key: string;
                 value: number;
             }[];
+        };
+        PriceBasis: {
+            unit_price: number;
+            /** @enum {string} */
+            unit: "EA" | "m" | "m2";
+            currency: string;
+            /** Format: date */
+            as_of: string;
+            source: string;
+            included_scope: string;
+        };
+        PageCheckRun: {
+            items: components["schemas"]["CheckRun"][];
+            next_cursor: string | null;
+        };
+        PageQuantityResult: {
+            items: components["schemas"]["QuantityResult"][];
+            next_cursor: string | null;
+        };
+        QuantityPolicy: {
+            /** @enum {string} */
+            path_area_method: "design_width" | "polygon_only";
+            excluded_entity_ids: string[];
+            exclusion_reason: string | null;
         };
     };
     responses: never;
@@ -8907,6 +8989,122 @@ export interface operations {
             };
         };
     };
+    list_checks: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageCheckRun"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     create_check: {
         parameters: {
             query?: never;
@@ -9369,6 +9567,122 @@ export interface operations {
             };
         };
     };
+    list_quantities: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuantityResult"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     create_quantities: {
         parameters: {
             query?: never;
@@ -9721,6 +10035,7 @@ export interface operations {
     list_issues: {
         parameters: {
             query?: {
+                branch_id?: string;
                 cursor?: string;
                 limit?: number;
             };
