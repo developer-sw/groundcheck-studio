@@ -54,6 +54,7 @@ def run(snap, text, scope=None):
         "선택한 보행로를 방금 승인한 1.8m 기준에 맞춰 줘",
         "선택한 보행로를 승인 기준에 맞춰 줘",
         "선택한 보행로 폭을 1800 mm로 변경해 줘",
+        "잠긴 시설을 삭제하지 말고 보행로 폭을 1.8m로 변경해 줘",
         "주 출입구에서 놀이터까지 계획 보행로를 1.8 m 이상으로 검토하고 기존 수목 8개와 잠긴 시설은 유지해 주세요. 관로 깊이가 미상이면 확인 필요로 남겨 주세요.",
     ],
 )
@@ -196,8 +197,7 @@ def test_unsupported_deletion_identifies_locked_object_and_retention_evidence(sn
         result = run(snapshot, text, ["facility_001"])
         assert result["outcome"] == "blocked" and not result["edits"]
         assert any(
-            i["entity_id"] == "facility_001" and "잠긴 객체" in i["reason"]
-            for i in result["issues"]
+            i["entity_id"] == "facility_001" and "잠겨" in i["reason"] for i in result["issues"]
         )
         assert result["evidence_ids"]
     tree_rule = next(r for r in snapshot["requirements"] if r["requirement_id"] == "req_trees")

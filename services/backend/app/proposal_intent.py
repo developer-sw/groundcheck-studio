@@ -84,7 +84,13 @@ def compact(text):
 def relevant_clause(text):
     # Keep preservation instructions out of both mutation target and quantity extraction.
     parts = re.split(r"[,;\n。]|(?<!\d)\.(?!\d)|(?:하고|하며|하고서|하되|두고|말고)\s+", text)
-    return " ".join(p for p in parts if p and not PRESERVE.search(p)).strip()
+    return " ".join(
+        p
+        for p in parts
+        if p
+        and not PRESERVE.search(p)
+        and not re.search(r"(?:삭제|제거|이동|철거|해제)하지\s*(?:$|말|않|마)", p)
+    ).strip()
 
 
 def metric(text):
@@ -303,7 +309,7 @@ def unsupported_action(snapshot, entities, text):
         if entity["locked"]:
             issues.append(
                 issue(
-                    f"{entity['label']}은(는) 잠긴 객체입니다. 잠금 해제와 객체 변경을 적용할 수 없습니다.",
+                    f"‘{entity['label']}’ 객체는 잠겨 있습니다. 잠금 해제와 객체 변경을 적용할 수 없습니다.",
                     eid,
                     reqs,
                 )
@@ -486,11 +492,11 @@ def explain(snapshot, entities, keys):
                 for c in tied_conditions(r, key)
             ]
             lines.append(
-                f"{e['label']}의 {DISPLAY[key]}은(는) {shown}입니다."
+                f"‘{e['label']}’ 객체의 {DISPLAY[key]} 값은 {shown}입니다."
                 + (" 승인 조건 " + ", ".join(bounds) + "." if bounds else "")
             )
         if e["locked"]:
-            lines.append(f"{e['label']}은(는) 잠긴 객체입니다.")
+            lines.append(f"‘{e['label']}’ 객체는 잠겨 있습니다.")
         if ambiguous:
             lines.append("동일한 이름의 구간이 여러 개여서 일부 요구사항의 연결이 미확인입니다.")
     return plan(
@@ -608,7 +614,7 @@ def interpret_grounded(snapshot, reading):
             "선택에 잠긴 객체가 포함되어 있습니다.",
             ids,
             issues=[
-                issue(f"{e['label']}은(는) 잠겨 있습니다.", e["entity_id"])
+                issue(f"‘{e['label']}’ 객체는 잠겨 있습니다.", e["entity_id"])
                 for e in entities
                 if e["locked"]
             ],
@@ -640,7 +646,7 @@ def grounded_value(snapshot, entities, key, lines, by_requirement, reading):
             main,
         )
     ):
-        return ask(f"적용할 최종 {DISPLAY[key]}을(를) 하나의 수치와 단위로 지정해 주세요.", ids)
+        return ask(f"적용할 최종 {DISPLAY[key]} 값을 하나의 수치와 단위로 지정해 주세요.", ids)
     if reading and (
         (literal and reading["value_quote"] not in [h.group(0) for h in literal])
         or (not literal and reading["value_quote"] is not None)
@@ -656,7 +662,7 @@ def grounded_value(snapshot, entities, key, lines, by_requirement, reading):
                     snapshot, [(e, key, v) for e, v in zip(entities, values, strict=True)]
                 )
         return ask(
-            f"최종 {DISPLAY[key]}을(를) 얼마로 변경할까요? 수치와 단위 또는 적용할 승인 기준을 지정해 주세요.",
+            f"최종 {DISPLAY[key]} 값은 얼마인가요? 수치와 단위 또는 적용할 승인 기준을 지정해 주세요.",
             ids,
         )
     amount = next(iter(amounts))
