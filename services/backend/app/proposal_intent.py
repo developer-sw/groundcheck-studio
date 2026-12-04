@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from . import proposal_provider
 from .editing import LENGTH_KEYS
-from .proposal_provider import PROMPT_VERSION, SCHEMA_VERSION
+from .proposal_provider import PROMPT_VERSION, SCHEMA_VERSION, stored_dimension_keys
 from .requirement_conflicts import SYMBOL, action, constraints, permits
 from .store import finite
 from .structured_responses import ProviderError
@@ -19,7 +19,7 @@ __all__ = [
     "interpret",
     "validate_revision",
 ]
-ENGINE_VERSION = "proposal-grounding/1"
+ENGINE_VERSION = "proposal-grounding/2"
 
 KINDS = {
     "path": r"보행로|산책로|보도|동선|경로",
@@ -63,9 +63,15 @@ UNIT = {
     "미터": Decimal(1),
 }
 BASIS = re.compile(r"승인|확정|요구\s*조건|기준|개정\s*요구")
-EXPLAIN = re.compile(
-    r"설명|알려|보여|얼마|몇\s*(?:m|미터)|조회|확인만|왜|어떻게\s*(?:되|돼)|(?:바꾸지|수정하지|변경하지)\s*(?:말|않|마)"
+EXPLAIN = re.compile(r"설명|알려|보여|얼마|몇\s*(?:m|미터)|조회|확인만|왜|어떻게\s*(?:되|돼)")
+NEGATED = re.compile(
+    r"지\s*(?:는|도)?\s*(?:말|마|않|못)|면\s*안\s*(?:돼|되)|필요(?:가|는)?\s*없|금지|"
+    r"(?<![가-힣])(?:안|못)\s*(?:돼|되|됨|해|할|바[꾸꿔]|넓[히혀]|좁[히혀]|늘[리려]|줄[이여]|높[이여]|낮[추춰]|키[우워]|변경|조정|수정|설정|적용|확대|축소)"
 )
+DIRECTIONAL = re.compile(
+    r"늘[리려]|줄[이여]|넓[히혀게]|좁[히혀게]|높여|낮[추춰]|키[워우]|확대|확장|축소|증가|감소|상향|하향"
+)
+ABSOLUTE_TARGET = re.compile(r"\s*(?:으로|로|까지|이상|이하|기준|목표)")
 ACTION = re.compile(
     r"변경|수정|조정|맞[춰추]|넓[혀히게]|좁혀|높여|낮춰|설정|바[꾸꿔]|늘[려리]|줄[여이]|확장|축소|검토|제안|적용|만들|으로\s*해|로\s*해"
 )
@@ -83,7 +89,9 @@ def compact(text):
 
 def relevant_clause(text):
     # Keep preservation instructions out of both mutation target and quantity extraction.
-    parts = re.split(r"[,;\n。]|(?<!\d)\.(?!\d)|(?:하고|하며|하고서|하되|두고|말고)\s+", text)
+    parts = re.split(
+        r"[,;\n。]|(?<!\d)\.(?!\d)|(?:하고|하며|하고서|하되|두고)\s+|(?<=말고)\s+", text
+    )
     return " ".join(
         p
         for p in parts
@@ -549,6 +557,18 @@ def approved_metric(snapshot, entities):
     return set.intersection(*possibilities) if possibilities else set()
 
 
+def selected_metric(snapshot, entities):
+    if len(entities) != 1 or snapshot["scope_entity_ids"] != [entities[0]["entity_id"]]:
+        return set()
+    e = entities[0]
+    keys = stored_dimension_keys(e)
+    # A selected entity may have several distinct dimensions. Its displayed value
+    # only resolves an omitted metric if no other saved or reviewed dimension can fit.
+    if len(keys) == 1 and current(e, keys[0]) is not None:
+        return set(keys) | approved_metric(snapshot, entities)
+    return set()
+
+
 def interpret(snapshot, mode, model=None):
     if mode == "live":
         reading, actual = proposal_provider.live_intent(snapshot, model)
@@ -579,7 +599,7 @@ def interpret_grounded(snapshot, reading):
                 ids,
             )
     keys = metric(main or text)
-    if EXPLAIN.search(main or text):
+    if EXPLAIN.search(main or text) or NEGATED.search(main or text):
         return explain(snapshot, entities, keys)
     if UNSUPPORTED.search(main):
         return unsupported_action(snapshot, entities, main)
@@ -590,6 +610,8 @@ def interpret_grounded(snapshot, reading):
         by_requirement or (NUMBER.search(main) and re.search("이상|이하|최소|최대", main))
     ):
         keys = approved_metric(snapshot, entities)
+    if not keys and NUMBER.search(main):
+        keys = selected_metric(snapshot, entities)
     if len(keys) != 1:
         return ask(
             "변경할 치수 한 가지를 지정해 주세요. 예를 들어 보행로의 폭이나 시설의 길이를 지정할 수 있습니다.",
@@ -642,7 +664,7 @@ def grounded_value(snapshot, entities, key, lines, by_requirement, reading):
         len(amounts) > 1
         or any(len(list(NUMBER.finditer(line))) > 1 for line in lines)
         or re.search(
-            r"초과|미만|정도|내외|쯤|가량|전후|만큼|더\s*(?:넓|높|길|낮|크|작)|[\d.]\s*[-~∼～]\s*[\d.]|[\d.]\s*(?:에서|부터|또는|혹은|/)\s*[\d.]",
+            r"초과|미만|정도|내외|쯤|가량|전후|만큼|[\d.]\s*[-~∼～]\s*[\d.]|[\d.]\s*(?:에서|부터|또는|혹은|/)\s*[\d.]",
             main,
         )
     ):
@@ -670,11 +692,18 @@ def grounded_value(snapshot, entities, key, lines, by_requirement, reading):
     remainder = NUMBER.sub(" ", main)
     for e in entities:
         remainder = remainder.replace(e["entity_id"], "").replace(e["label"], "")
+    if any(
+        re.match(r"\s*(?:을|를)?\s*(?:더|씩|추가)", main[hit.end() :])
+        or (DIRECTIONAL.search(main) and not ABSOLUTE_TARGET.match(main[hit.end() :]))
+        for hit in literal
+    ):
+        return ask(
+            f"변화량을 최종 {DISPLAY[key]} 값으로 환산해 미터 또는 다른 길이 단위로 알려 주세요.",
+            ids,
+        )
     if re.search(
         r"(?<![A-Za-z0-9_])\d|배(?:로|만큼)|씩\s*(?:늘|줄|키|넓)|(?:늘|줄|키|넓)[가-힣 ]*씩",
         remainder,
-    ) or any(
-        re.match(r"\s*(?:늘려|줄여|낮춰|높여|넓혀|좁혀)", main[hit.end() :]) for hit in literal
     ):
         return ask("단위가 확인된 한 가지 최종 목표값을 지정해 주세요.", ids)
     if not amount.is_finite() or not finite_value(float(amount)):

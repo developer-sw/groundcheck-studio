@@ -85,6 +85,76 @@ def test_limit_direction_does_not_shrink_an_already_wide_route(snapshot):
     assert run(snapshot, "보행로 폭을 1.8m로 조정해 줘")["edits"][0]["after"] == 1.8
 
 
+@pytest.mark.parametrize("mode", ["local_rules", "live"])
+@pytest.mark.parametrize(
+    ("text", "quote", "expected"),
+    [
+        ("2m로 바꿔 줘", "2m", "change"),
+        ("200cm로 넓혀 줘", "200cm", "change"),
+        ("폭을 2000mm로 더 넓혀 줘", "2000mm", "change"),
+        ("2m로 넓히지 마", "2m", "explanation"),
+        ("폭을 2m로 늘리지 말아 줘", "2m", "explanation"),
+        ("2m로 넓히지는 말아 주세요", "2m", "explanation"),
+        ("폭을 2m로 변경하면안돼", "2m", "explanation"),
+        ("폭을 2m로 변경할 필요가 없어", "2m", "explanation"),
+        ("폭을 2m로 안 바꿔 줬으면 해", "2m", "explanation"),
+        ("폭을 2m로 좁히지 말고 현재 상태를 보여 줘", "2m", "explanation"),
+        ("2m 더 늘려 줘", "2m", "clarification"),
+        ("폭을 2m 더 늘려 줘", "2m", "clarification"),
+        ("폭을 2m를 더 넓혀 줘", "2m", "clarification"),
+        ("더 넓게 200cm만큼 변경해 줘", "200cm", "clarification"),
+        ("폭을 20cm씩 줄여 줘", "20cm", "clarification"),
+        ("폭을 2 더 늘려 줘", None, "clarification"),
+    ],
+)
+def test_short_target_negation_and_deltas_share_the_server_guard(
+    snapshot, monkeypatch, mode, text, quote, expected
+):
+    # Even a live model that requests an absolute edit on every phrase gets no
+    # authority to turn a prohibition or a delta into an absolute value.
+    monkeypatch.setattr(
+        intent.proposal_provider,
+        "live_intent",
+        lambda *_: (
+            {
+                "action": "set_dimension",
+                "property_key": "width_m",
+                "value_quote": quote,
+                "entity_ids": ["route_main"],
+            },
+            "test-snapshot",
+        ),
+    )
+    before = deepcopy(snapshot["entities"])
+    answer, model = intent.interpret(dict(snapshot, request_text=text), mode, "configured")
+    assert answer["outcome"] == expected
+    assert model == ("test-snapshot" if mode == "live" else None)
+    assert [
+        (e["entity_id"], e["property_key"], e["before"], e["after"]) for e in answer["edits"]
+    ] == ([("route_main", "width_m", 1.5, 2.0)] if expected == "change" else [])
+    assert snapshot["entities"] == before
+
+
+def test_implicit_dimension_requires_one_selected_unambiguous_existing_dimension(snapshot):
+    assert run(snapshot, "2m로 바꿔 줘", [])["outcome"] == "clarification"
+    e = next(e for e in snapshot["entities"] if e["entity_id"] == "route_main")
+    e["properties"].append(dict(e["properties"][0], key="length_m", value=100))
+    assert run(snapshot, "2m로 바꿔 줘")["outcome"] == "clarification"
+    assert run(snapshot, "보행로 폭을 2m로 바꿔 줘")["outcome"] == "change"
+    # Locked and non-path objects still follow the same type registry and authorization.
+    tree = next(e for e in snapshot["entities"] if e["entity_id"] == "tree_001")
+    tree["properties"] = [
+        {"key": "height_m", "unit": "m", "value": 3, "state": "known", "evidence_ids": []}
+    ]
+    tree["locked"] = False
+    result = run(snapshot, "4m로 바꿔 줘", [tree["entity_id"]])
+    assert [(e["property_key"], e["before"], e["after"]) for e in result["edits"]] == [
+        ("height_m", 3, 4)
+    ]
+    tree["locked"] = True
+    assert run(snapshot, "4m로 바꿔 줘", [tree["entity_id"]])["outcome"] == "blocked"
+
+
 @pytest.mark.parametrize(
     ("request_text", "outcome"),
     [
@@ -293,7 +363,11 @@ def test_http_model_is_advisory_and_cannot_supply_scope_values_or_commands(
         assert body["text"]["format"]["strict"] and body["store"] is False
         assert "tools" not in body
         assert "비공개 후보" not in body["input"] and "전송할 필요 없는 원문" not in body["input"]
-        assert not {"evidence", "entity_index", "geometry"} & set(json.loads(body["input"]))
+        projected = json.loads(body["input"])
+        assert not {"evidence", "entity_index", "geometry"} & set(projected)
+        [route] = projected["entities"]
+        assert route["stored_dimension_keys"] == ["width_m"]
+        assert set(route) == {"entity_id", "label", "kind", "locked", "stored_dimension_keys"}
         return httpx.Response(
             200,
             json={

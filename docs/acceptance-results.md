@@ -1,5 +1,9 @@
 # Studio 수용 결과
 
+## E06 한국어 변경량과 수목 설계 수고
+
+Windows Chrome 158에서 1.5m 보행로의 “2m로 바꿔 줘”를 승인하고 2m 저장과 1.5m 복원을 확인했다. “2m로 넓히지 마”는 변경 0건이었다. “2m 더 늘려 줘”에는 최종 폭을 묻는 질문이 표시됐다. 수목 두 개의 실제 3D 메시 높이는 각각 4.9257m와 3.9930m에서 설계 수고 7m로 바뀌었다. 후보·승인·새로고침·실행 취소와 과거 장면에서 기준점, 수관 반경 2m, 미확인 표고와 PostGIS 객체 버전을 대조했다. 서버 시험 190개가 통과했다. 실행 모드는 로컬 규칙이며 공급자 실호출은 0회다. Windows에서 `$env:CHROME_CHANNEL='chrome'` 설정 후 `npm.cmd run test:proposal-semantics`로 전용 프로젝트에서 재현할 수 있다. [실측 기록](evidence/proposal-semantics.json) · [표고 미확인 수목의 후보 화면](evidence/proposal-semantics-tree_002-candidate.png)
+
 ## E06 · 자연어 제안, 검토와 장면 승인
 
 Windows Chrome 158에서 새 합성 단지에 한국어 초안·개정본 DXF를 올려 E05 저장 응답을 재생하고, 검토자가 개정 폭 1.8m를 발행했다. 장면의 `route_main`은 이때까지 1.5m였다. 이후 자연어 제안의 fingerprint는 `local_rules`, 사람이 제안 행을 고쳐 재발행한 버전은 `manual`로 기록됐다. E05와 E06 모두 실제 OpenAI 호출은 0회다.

@@ -1,0 +1,428 @@
+{
+  "browser": "158.0.8127.107",
+  "mode": "local_rules",
+  "route": [
+    {
+      "text": "2m로 바꿔 줘",
+      "proposal": "6c62dd01-c807-4908-85be-ca44121280ff",
+      "outcome": "change",
+      "edits": [
+        {
+          "unit": "m",
+          "after": 2,
+          "before": 1.5,
+          "entity_id": "route_main",
+          "evidence_ids": [
+            "ev_demo_scene"
+          ],
+          "property_key": "width_m",
+          "requirement_ids": []
+        }
+      ],
+      "questions": [],
+      "baseScene": "dcfeaf5e-1ed1-45f9-806d-2cfc449bcad8",
+      "appliedAndUndone": "4e0b372d-3a05-4272-b86e-67bba7b049cd"
+    },
+    {
+      "text": "2m로 넓히지 마",
+      "proposal": "97a8601d-92f6-4aa5-84f5-503a24843e81",
+      "outcome": "explanation",
+      "edits": [],
+      "questions": [],
+      "baseScene": "d04dbd76-a5e9-489d-a9c9-711d3240c7a2"
+    },
+    {
+      "text": "2m 더 늘려 줘",
+      "proposal": "a7acf29a-6786-496a-987d-19965b0f81f2",
+      "outcome": "clarification",
+      "edits": [],
+      "questions": [
+        "변화량을 최종 폭 값으로 환산해 미터 또는 다른 길이 단위로 알려 주세요."
+      ],
+      "baseScene": "d04dbd76-a5e9-489d-a9c9-711d3240c7a2"
+    }
+  ],
+  "trees": [
+    {
+      "id": "tree_001",
+      "request": "수고를 7m로 변경해 줘",
+      "edit": {
+        "unit": "m",
+        "after": 7,
+        "before": null,
+        "entity_id": "tree_001",
+        "evidence_ids": [
+          "ev_demo_scene"
+        ],
+        "property_key": "height_m",
+        "requirement_ids": []
+      },
+      "original": {
+        "revision": "d04dbd76-a5e9-489d-a9c9-711d3240c7a2",
+        "minimum": [
+          28.00916989164065,
+          28.018893630783104,
+          -2.3841857821338408e-8
+        ],
+        "maximum": [
+          31.99083010835935,
+          31.981106369216896,
+          4.925696688032062
+        ],
+        "screenBase": [
+          164.13796316013637,
+          245.60390728952007
+        ],
+        "screenTop": [
+          164.13796316013637,
+          224.61712907224629
+        ],
+        "height": 4.92569671187392,
+        "radii": [
+          1.9908301083593507,
+          1.9811063692168958
+        ],
+        "center": [
+          30,
+          30,
+          2.462848332095102
+        ],
+        "screenHeight": 20.98677821727378
+      },
+      "candidate": {
+        "revision": "c3ffa88d-e875-448f-8fdf-9d18df78b3c4",
+        "minimum": [
+          28.00916989164065,
+          28.018893630783104,
+          1.4305114870438729e-8
+        ],
+        "maximum": [
+          31.99083010835935,
+          31.981106369216896,
+          7.000000000000001
+        ],
+        "screenBase": [
+          164.13796316013637,
+          245.60390712698833
+        ],
+        "screenTop": [
+          164.13796316013637,
+          215.7792029655319
+        ],
+        "height": 6.9999999856948865,
+        "radii": [
+          1.9908301083593507,
+          1.9811063692168958
+        ],
+        "center": [
+          30,
+          30,
+          3.5000000071525577
+        ],
+        "screenHeight": 29.824704161456424
+      },
+      "reloaded": {
+        "revision": "c3ffa88d-e875-448f-8fdf-9d18df78b3c4",
+        "minimum": [
+          28.00916989164065,
+          28.018893630783104,
+          1.4305114870438729e-8
+        ],
+        "maximum": [
+          31.99083010835935,
+          31.981106369216896,
+          7.000000000000001
+        ],
+        "screenBase": [
+          164.13796316013637,
+          245.60390712698833
+        ],
+        "screenTop": [
+          164.13796316013637,
+          215.7792029655319
+        ],
+        "height": 6.9999999856948865,
+        "radii": [
+          1.9908301083593507,
+          1.9811063692168958
+        ],
+        "center": [
+          30,
+          30,
+          3.5000000071525577
+        ],
+        "screenHeight": 29.824704161456424
+      },
+      "initialRow": {
+        "xy": [
+          30,
+          30
+        ],
+        "vertical": {
+          "note": "합성 표시값",
+          "status": "assumed",
+          "z_max_m": 5,
+          "z_min_m": 0
+        },
+        "properties": [
+          {
+            "key": "canopy_radius_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 2,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          },
+          {
+            "key": "rootball_depth_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 0.8,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          }
+        ],
+        "version_id": "49fef9e0-c8ab-49c3-a693-f6bac4be356a"
+      },
+      "candidateRow": {
+        "xy": [
+          30,
+          30
+        ],
+        "vertical": {
+          "note": "합성 표시값",
+          "status": "assumed",
+          "z_max_m": 5,
+          "z_min_m": 0
+        },
+        "properties": [
+          {
+            "key": "canopy_radius_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 2,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          },
+          {
+            "key": "rootball_depth_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 0.8,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          },
+          {
+            "key": "height_m",
+            "unit": "m",
+            "state": "known",
+            "value": 7,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          }
+        ],
+        "version_id": "b0ce582e-f107-47fa-947c-743c256f812b"
+      },
+      "applied": "c3ffa88d-e875-448f-8fdf-9d18df78b3c4",
+      "undo": "4976d0cd-51d6-4c83-93fd-09f8829f4a38",
+      "restoredOriginalEntityVersion": true,
+      "originalAndAppliedArchiveChecked": true
+    },
+    {
+      "id": "tree_002",
+      "request": "수고를 7m로 변경해 줘",
+      "edit": {
+        "unit": "m",
+        "after": 7,
+        "before": null,
+        "entity_id": "tree_002",
+        "evidence_ids": [
+          "ev_demo_scene"
+        ],
+        "property_key": "height_m",
+        "requirement_ids": []
+      },
+      "original": {
+        "revision": "4976d0cd-51d6-4c83-93fd-09f8829f4a38",
+        "minimum": [
+          43.009169891640646,
+          28.049169363378635,
+          -4.2915344167226976e-8
+        ],
+        "maximum": [
+          46.990830108359354,
+          31.950830636621365,
+          3.992995108572998
+        ],
+        "screenBase": [
+          232.51597103918238,
+          272.5897756310461
+        ],
+        "screenTop": [
+          232.51597103918238,
+          255.5769328660975
+        ],
+        "height": 3.9929951514883424,
+        "radii": [
+          1.9908301083593543,
+          1.9508306366213652
+        ],
+        "center": [
+          45,
+          30,
+          1.996497532828827
+        ],
+        "screenHeight": 17.0128427649486
+      },
+      "candidate": {
+        "revision": "138d47c7-37e8-41c5-8f4a-f2157faad862",
+        "minimum": [
+          43.009169891640646,
+          28.049169363378635,
+          1.4305114870438729e-8
+        ],
+        "maximum": [
+          46.990830108359354,
+          31.950830636621365,
+          7.000000000000001
+        ],
+        "screenBase": [
+          232.51597103918238,
+          272.5897753872485
+        ],
+        "screenTop": [
+          232.51597103918238,
+          242.76507122579213
+        ],
+        "height": 6.9999999856948865,
+        "radii": [
+          1.9908301083593543,
+          1.9508306366213652
+        ],
+        "center": [
+          45,
+          30,
+          3.5000000071525577
+        ],
+        "screenHeight": 29.824704161456367
+      },
+      "reloaded": {
+        "revision": "138d47c7-37e8-41c5-8f4a-f2157faad862",
+        "minimum": [
+          43.009169891640646,
+          28.049169363378635,
+          1.4305114870438729e-8
+        ],
+        "maximum": [
+          46.990830108359354,
+          31.950830636621365,
+          7.000000000000001
+        ],
+        "screenBase": [
+          232.51597103918238,
+          272.5897753872485
+        ],
+        "screenTop": [
+          232.51597103918238,
+          242.76507122579213
+        ],
+        "height": 6.9999999856948865,
+        "radii": [
+          1.9908301083593543,
+          1.9508306366213652
+        ],
+        "center": [
+          45,
+          30,
+          3.5000000071525577
+        ],
+        "screenHeight": 29.824704161456367
+      },
+      "initialRow": {
+        "xy": [
+          45,
+          30
+        ],
+        "vertical": {
+          "note": "시험용 표고 미확인",
+          "status": "unknown",
+          "z_max_m": null,
+          "z_min_m": null
+        },
+        "properties": [
+          {
+            "key": "canopy_radius_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 2,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          },
+          {
+            "key": "rootball_depth_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 0.8,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          }
+        ],
+        "version_id": "7389b43c-7fb3-4ba3-9172-9ef6ce4f264f"
+      },
+      "candidateRow": {
+        "xy": [
+          45,
+          30
+        ],
+        "vertical": {
+          "note": "시험용 표고 미확인",
+          "status": "unknown",
+          "z_max_m": null,
+          "z_min_m": null
+        },
+        "properties": [
+          {
+            "key": "canopy_radius_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 2,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          },
+          {
+            "key": "rootball_depth_m",
+            "unit": "m",
+            "state": "assumed",
+            "value": 0.8,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          },
+          {
+            "key": "height_m",
+            "unit": "m",
+            "state": "known",
+            "value": 7,
+            "evidence_ids": [
+              "ev_demo_scene"
+            ]
+          }
+        ],
+        "version_id": "3ca8c5c5-3084-47fc-a39e-f0c1be46e126"
+      },
+      "applied": "138d47c7-37e8-41c5-8f4a-f2157faad862",
+      "undo": "163a2997-3648-44c0-b8c5-5fde05b8fdf9",
+      "restoredOriginalEntityVersion": true,
+      "originalAndAppliedArchiveChecked": true
+    }
+  ],
+  "project": "7e0940f1-afa5-40f4-9314-85db53da822a"
+}
