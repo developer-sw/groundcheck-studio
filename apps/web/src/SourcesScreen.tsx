@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { loadStudio, type Studio } from './api'
@@ -469,6 +469,61 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   )
 }
 
+function ScenePropertyExcerpt({
+  bytes,
+  entityId,
+  propertyKey,
+}: {
+  bytes: Uint8Array
+  entityId: string
+  propertyKey: string
+}) {
+  const excerpt = useMemo(() => {
+    try {
+      const file: unknown = JSON.parse(new TextDecoder().decode(bytes))
+      if (
+        !file ||
+        typeof file !== 'object' ||
+        !('entities' in file) ||
+        !Array.isArray(file.entities)
+      )
+        return null
+      const i = file.entities.findIndex((e) => e?.entity_id === entityId),
+        entity = file.entities[i]
+      if (!Array.isArray(entity?.properties)) return null
+      const j = entity.properties.findIndex(
+          (p: { key?: string } | null) => p?.key === propertyKey,
+        ),
+        property = entity.properties[j]
+      return property
+        ? {
+            pointer: '/entities/' + i + '/properties/' + j,
+            value: property.value,
+            unit: property.unit,
+          }
+        : null
+    } catch {
+      return null
+    }
+  }, [bytes, entityId, propertyKey])
+  if (!excerpt)
+    return <p>이 원본 JSON에서 지정한 객체 속성을 찾을 수 없습니다.</p>
+  return (
+    <section
+      data-testid="source-property"
+      data-entity-id={entityId}
+      data-property-key={propertyKey}
+      data-source-pointer={excerpt.pointer}
+    >
+      <p>
+        원본 객체 <code>{entityId}</code> · <b>{propertyKey}</b> ·{' '}
+        {excerpt.value === null ? '미확인' : String(excerpt.value)}{' '}
+        {excerpt.unit ?? ''}
+      </p>
+      <code>{excerpt.pointer}</code>
+    </section>
+  )
+}
 function Review({
   source,
   result,
@@ -517,10 +572,19 @@ function Review({
     retry: false,
   })
   const isDocument = source.kind === 'pdf' || source.kind === 'image'
+  const linkParams = new URLSearchParams(location.search)
+  const entityId = linkParams.get('entity'),
+    propertyKey = linkParams.get('property')
+  const showSceneProperty =
+    !!entityId &&
+    !!propertyKey &&
+    source.kind === 'text' &&
+    /\.json$/i.test(source.name) &&
+    !!evidenceId
   const bytes = useQuery({
     queryKey: ['source-bytes', pid, source.source_version_id],
     queryFn: () => sourceApi.original(pid, source.source_version_id),
-    enabled: isDocument,
+    enabled: isDocument || showSceneProperty,
     retry: false,
     staleTime: Infinity,
   })
@@ -667,6 +731,13 @@ function Review({
             {anchor.data.locator}
           </p>
           {anchor.data.quote && <blockquote>{anchor.data.quote}</blockquote>}
+          {showSceneProperty && bytes.data && (
+            <ScenePropertyExcerpt
+              bytes={bytes.data}
+              entityId={entityId!}
+              propertyKey={propertyKey!}
+            />
+          )}
         </section>
       )}
       {result && (

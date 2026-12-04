@@ -73,7 +73,7 @@ def width(entities, eid="route_main"):
     return next(p["value"] for p in entity["properties"] if p["key"] == "width_m")
 
 
-def test_recent_approved_width_preview_concurrent_apply_and_exact_undo(client):
+def publish_revised_width(client):
     with connect() as db:
         db.execute("UPDATE memberships SET role='owner' WHERE user_id='local-editor'")
     source = brief(client, P, "brief-revised.dxf")
@@ -99,6 +99,11 @@ def test_recent_approved_width_preview_concurrent_apply_and_exact_undo(client):
         etag=client.get(BRANCH).headers["etag"],
     )
     assert published.status_code == 201, published.text
+    return req, published.json()
+
+
+def test_recent_approved_width_preview_concurrent_apply_and_exact_undo(client):
+    req, published = publish_revised_width(client)
     original = client.get(BRANCH)
     scene_before = scene_now(client)
     assert width(scene_before) == 1.5
@@ -171,7 +176,7 @@ def test_recent_approved_width_preview_concurrent_apply_and_exact_undo(client):
     ).json()
     assert (
         restored_context["requirement_set_version_id"]
-        == published.json()["requirement_set_version_id"]
+        == published["requirement_set_version_id"]
     )
     assert client.get(PROPOSALS + "/" + proposal["proposal_id"]).json() == proposal
 

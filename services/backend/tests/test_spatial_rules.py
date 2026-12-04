@@ -212,6 +212,75 @@ def test_path_endpoint_network_and_species_soil_thresholds(bundle):
         )
 
 
+@pytest.mark.parametrize(
+    ("soil_mm", "expected", "delta"), [(1000, "pass", 0.2), (600, "fail", -0.2)]
+)
+def test_soil_surveys_ignore_overlapping_non_soil_zones_and_unrelated_evidence(
+    bundle, soil_mm, expected, delta
+):
+    tree = object_(bundle, "tree", "tree_test", point(3, 3))
+    survey = object_(
+        bundle,
+        "zone",
+        "soil_survey",
+        rect(0, 0, 6, 6),
+        [
+            param("soil_depth_m", soil_mm, "mm", evidence_ids=["ev_soil_measurement"]),
+            param("height_m", 2, evidence_ids=["ev_unrelated_height"]),
+        ],
+    )
+    survey["evidence_ids"] = ["ev_survey_extent"]
+    playground = object_(bundle, "zone", "playground", rect(1, 1, 5, 5))
+    playground["evidence_ids"] = ["ev_playground"]
+    catalog = bundle["catalog"]["items"][0]
+    catalog["evidence_ids"] = ["ev_species"]
+    catalog["properties"][0].update(state="known", value=0.8, evidence_ids=["ev_rootball"])
+    catalog["properties"][1]["evidence_ids"] = ["ev_irrelevant_price"]
+    soil = rule("soil_depth", ["tree", "zone"])
+    with connect() as db:
+        [f] = calculate(db, bundle, [soil], [tree, survey, playground])
+        assert (f["outcome"], f["measured_value"], f["threshold_value"], f["delta"]) == (
+            expected,
+            soil_mm / 1000,
+            0.8,
+            delta,
+        )
+        assert f["entity_ids"] == ["soil_survey", "tree_test"]
+        assert {"ev_survey_extent", "ev_soil_measurement", "ev_rootball"} <= set(f["evidence_ids"])
+        assert not {"ev_playground", "ev_unrelated_height", "ev_irrelevant_price"}.intersection(
+            f["evidence_ids"]
+        )
+        # An explicit survey of unknown depth cannot contradict a confirmed observation.
+        pending = dict(
+            deepcopy(survey),
+            entity_id="pending_survey",
+            properties=[
+                param("soil_depth_m", None, state="unknown", evidence_ids=["ev_pending_depth"])
+            ],
+        )
+        [with_pending] = calculate(db, bundle, [soil], [tree, survey, pending, playground])
+        assert with_pending == f
+        [no_data] = calculate(db, bundle, [soil], [tree, playground])
+        assert no_data["outcome"] == "unknown" and no_data["entity_ids"] == ["tree_test"]
+        assert "ev_playground" not in no_data["evidence_ids"]
+        [only_pending] = calculate(db, bundle, [soil], [tree, pending, playground])
+        assert (
+            only_pending["outcome"] == "unknown"
+            and "ev_pending_depth" in only_pending["evidence_ids"]
+        )
+        conflicting = dict(
+            deepcopy(survey),
+            entity_id="other_survey",
+            label="추가 조사",
+            properties=[param("soil_depth_m", 0.7, evidence_ids=["ev_conflicting_survey"])],
+        )
+        [disagreement] = calculate(db, bundle, [soil], [tree, survey, conflicting, playground])
+        assert disagreement["outcome"] == "unknown" and disagreement["measured_value"] is None
+        assert "상충" in " ".join(disagreement["missing_inputs"])
+        assert {"ev_soil_measurement", "ev_conflicting_survey"} <= set(disagreement["evidence_ids"])
+        assert "ev_playground" not in disagreement["evidence_ids"]
+
+
 def test_accepted_width_count_historical_context_and_missing_facility(bundle):
     reqs = deepcopy(bundle["requirement_set"]["requirements"])
     reqs[0].update(target="주 출입구에서 놀이터까지 보행로", scope_entity_ids=[])

@@ -4036,6 +4036,47 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "evidence_basis": {
+          "type": "object",
+          "properties": {
+            "geometry_evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "uniqueItems": true
+            },
+            "width_evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "uniqueItems": true
+            },
+            "catalog_evidence_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "geometry_evidence_ids",
+            "width_evidence_ids",
+            "catalog_evidence_ids"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

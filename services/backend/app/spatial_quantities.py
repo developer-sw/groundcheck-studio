@@ -47,7 +47,8 @@ def translations(db, project, revision, baseline):
 @dataclass
 class Measure:
     values: dict = field(default_factory=dict)
-    evidence: set = field(default_factory=set)
+    geometry_evidence: set = field(default_factory=set)
+    width_evidence: set = field(default_factory=set)
     warnings: set = field(default_factory=set)
     formula: str = ""
 
@@ -58,12 +59,12 @@ class Measure:
         return round(sum(self.values.values()), 6)
 
 
-def metres(entity, key):
+def length_property(entity, key):
     for prop in entity["properties"]:
         if prop["key"] == key and prop["state"] in {"known", "assumed"} and prop["unit"] == "m":
             value = prop["value"]
             if type(value) in (int, float) and isfinite(value) and value > 0:
-                return value
+                return prop
     return None
 
 
@@ -72,22 +73,19 @@ def groups(db, project, scene, policy):
     shapes = dimensions(db, project, scene["scene_revision_id"], excluded)
     result = defaultdict(Measure)
 
-    def record(entity, category, unit, amount, formula, per_object=False):
+    def record(entity, category, unit, amount, formula, per_object=False, *, width_property=None):
         eid = entity["entity_id"]
         row = result[(category, unit, entity["catalog_item_id"], eid if per_object else "")]
         row.values[eid] = amount
-        row.evidence.update(entity["evidence_ids"])
+        row.geometry_evidence.update(entity["evidence_ids"])
+        if width_property is not None:
+            row.width_evidence.update(width_property["evidence_ids"])
+            if width_property["state"] == "assumed":
+                row.warnings.add("가정한 설계 폭으로 계산한 포장면적")
         if shapes[eid]["coincident"] > 1:
             row.warnings.add(
                 f"{eid} · 같은 품목과 도형을 가진 별도 객체가 있어 중복 배치 확인 필요"
             )
-        if (
-            category == "path_paving"
-            and any(p["key"] == "width_m" and p["state"] == "assumed" for p in entity["properties"])
-            and entity["geometry"]["type"] == "polyline"
-            and amount is not None
-        ):
-            row.warnings.add("가정한 설계 폭으로 계산한 포장면적")
         row.formula = formula
 
     for entity in scene["entities"]:
@@ -98,7 +96,7 @@ def groups(db, project, scene, policy):
         if kind == "path":
             if entity["geometry"]["type"] == "polyline":
                 length = shape["length"]
-                width = metres(entity, "width_m")
+                width = length_property(entity, "width_m")
                 record(entity, "path_length", "m", length, "PostGIS 중심선 길이", True)
                 if policy.get("path_area_method") == "polygon_only":
                     record(
@@ -123,9 +121,10 @@ def groups(db, project, scene, policy):
                         entity,
                         "path_paving",
                         "m2",
-                        length * width,
-                        f"중심선 {length:g} m × 일정 설계 폭 {width:g} m",
+                        length * width["value"],
+                        f"중심선 {length:g} m × 일정 설계 폭 {width['value']:g} m",
                         True,
+                        width_property=width,
                     )
             else:
                 record(
@@ -205,6 +204,7 @@ def compute(
         base = before.total if baseline_scene else None
         this_group, prior_group = set(now.values), set(before.values)
         item = items.get(item_id)
+        catalog_evidence = set((item or {}).get("evidence_ids", []))
         rows.append(
             {
                 "category": category,
@@ -221,7 +221,14 @@ def compute(
                 "moved_entity_ids": sorted(moved & this_group & prior_group),
                 "added_entity_ids": sorted(this_group - baseline_ids) if baseline_scene else [],
                 "removed_entity_ids": sorted(prior_group - current_ids) if baseline_scene else [],
-                "evidence_ids": sorted(now.evidence | set((item or {}).get("evidence_ids", []))),
+                "evidence_ids": sorted(
+                    now.geometry_evidence | now.width_evidence | catalog_evidence
+                ),
+                "evidence_basis": {
+                    "geometry_evidence_ids": sorted(now.geometry_evidence),
+                    "width_evidence_ids": sorted(now.width_evidence),
+                    "catalog_evidence_ids": sorted(catalog_evidence),
+                },
                 **price(item, unit, amount),
             }
         )

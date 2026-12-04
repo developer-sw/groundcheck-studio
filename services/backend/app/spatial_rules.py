@@ -15,7 +15,7 @@ from .proposal_intent import KINDS, named_entities
 from .requirement_conflicts import infer_operator
 from .store import Problem, finite, read_one
 
-ENGINE_VERSION = "spatial-checks/1"
+ENGINE_VERSION = "spatial-checks/1.1"
 EVALUATOR_VERSION = "1.0"
 # Required parameters can be explicitly unknown. That produces an unknown finding.
 # The registration schema also fixes parameter meaning, units and accepted input names.
@@ -249,13 +249,14 @@ class Evaluation:
         evaluator=None,
         requirements=(),
         extra=(),
+        include_property_evidence=True,
         identity=None,
     ):
         key = evaluator or rule["evaluator_key"]
         ids = sorted({e["entity_id"] for e in objects})
         sources = evidence(rule) | set(extra)
         for e in objects:
-            sources.update(evidence(e))
+            sources.update(evidence(e) if include_property_evidence else e["evidence_ids"])
         content = [
             self.context["review_context_id"],
             rule["rule_id"],
@@ -697,7 +698,11 @@ class Evaluation:
     def soil(self, r):
         trees = subjects(r, self.objects, {"zone"})
         zones = [
-            e for e in self.objects if e["kind"] == "zone" and e["geometry"]["type"] == "polygon"
+            e
+            for e in self.objects
+            if e["kind"] == "zone"
+            and e["geometry"]["type"] == "polygon"
+            and prop(e, "soil_depth_m")
         ]
         if not trees:
             self.emit(r, "not_applicable", "토심을 비교할 식재 객체가 없습니다.")
@@ -710,17 +715,32 @@ class Evaluation:
         for tree in trees:
             matches = selected_zones[tree["entity_id"]]
             catalog = self.catalog.get(tree.get("catalog_item_id"), {})
-            root = prop(tree, "rootball_depth_m") or (
-                prop(catalog, "rootball_depth_m") if catalog else {}
-            )
+            root = prop(tree, "rootball_depth_m")
+            sources = set()
+            if not root and catalog:
+                root = prop(catalog, "rootball_depth_m")
+                sources.update(catalog["evidence_ids"])
+            sources.update(root.get("evidence_ids", []))
             needed = metric(root, "m")
-            depths = {metric(prop(z, "soil_depth_m"), "m") for z in matches}
+            confirmed = [(z, metric(prop(z, "soil_depth_m"), "m")) for z in matches]
+            confirmed = [(z, depth) for z, depth in confirmed if depth is not None]
+            depths = {depth for _, depth in confirmed}
+            contributors = [z for z, _ in confirmed] if confirmed else matches
+            for zone in contributors:
+                sources.update(prop(zone, "soil_depth_m")["evidence_ids"])
             available = next(iter(depths)) if len(depths) == 1 else None
             missing = []
+            if not matches:
+                missing.append("해당 위치를 포함하는 토심 조사구역과 확인된 유효 토심")
+            elif not confirmed:
+                missing.append("토심 조사구역의 유효 토심 수치와 단위 확인")
+            elif len(depths) > 1:
+                observations = ", ".join(f"{z['label']} {depth:g} m" for z, depth in confirmed)
+                missing.append(
+                    f"같은 위치의 확인된 토심 자료가 상충합니다({observations}). 적용할 조사자료 검수"
+                )
             if needed is None:
                 missing.append("확인된 수종별 근분 깊이")
-            if available is None:
-                missing.append("해당 위치에서 일치하는 토심 구역과 확인된 토심")
             if setting_depth:
                 required = metric(setting_depth, "m")
                 if required is None:
@@ -735,13 +755,14 @@ class Evaluation:
             self.compare(
                 r,
                 "유효 토심과 식재 필요 깊이",
-                [tree, *matches],
+                [tree, *contributors],
                 available,
                 needed,
                 "m",
                 op,
                 missing=missing,
-                extra=evidence(catalog),
+                extra=sources,
+                include_property_evidence=False,
             )
 
     def approved_requirements(self, requirements, changed_paths=None):

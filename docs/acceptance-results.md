@@ -1,5 +1,11 @@
 # Studio 수용 결과
 
+## E07 원문과 토심 재검증
+
+Windows Chrome 158에서 후보와 저장 후의 포장면적 234㎡ 행을 눌러 개정 DXF의 TEXT #30과 인용 ‘같은 구간 1.8m 이상’을 확인했다. 실행 취소 뒤 195㎡ 행은 합성 장면 원본의 폭 속성(/entities/2/properties/0, 1.5m)을 열었다. 같은 장면의 폭 검사 기준은 계속 개정 DXF를 열었다. API의 입력별 근거와 고정 버전의 PostGIS 값을 함께 비교했다. [단계별 ID와 원문](evidence/spatial-width-sources.json)
+
+합성 토심 1.0m와 근분 0.8m의 차이는 +0.2m였다. 같은 위치에 놀이터를 추가한 뒤에도 통과했다. 토심 자료가 없는 수목과 두 자료가 1.0m·0.6m로 상충하는 수목은 각각 다른 미확인 사유를 표시했다. 창에서 원문 위치를 열고 같은 실행의 DB 판정과 대조했다. 서버 회귀 227개 통과. [실행 기록](evidence/soil-evidence.json) · [토심 결과 화면](evidence/soil-evidence.png)
+
 ## E07 공간 검사·수량·개략 비용
 
 Windows Chrome 158과 PostGIS 3.5.2에서 새 합성 단지에 한국어 DXF의 초안과 개정본을 올리고 폭 조건을 차례로 확정했다. 각 화면에 표시한 검토 맥락으로 검사·수량 API를 호출하고, 같은 장면 버전에 독립적인 SQL `ST_Length`와 좌표 차이 계산을 실행했다. E05는 저장 응답 재생, E06은 한국어 로컬 규칙, E07은 PostGIS였으며 외부 모델 호출은 0회였다. [단계별 버전과 실측값](evidence/spatial-browser.json) · [Windows 재현 절차](local-development.md#e07-공간-검사와-수량-시연)

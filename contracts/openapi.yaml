@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.5.0
+  version: 1.5.1
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -11260,6 +11260,38 @@ components:
           items:
             type: string
             minLength: 1
+        evidence_basis:
+          type: object
+          properties:
+            geometry_evidence_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+            width_evidence_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+            catalog_evidence_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+          required:
+          - geometry_evidence_ids
+          - width_evidence_ids
+          - catalog_evidence_ids
+          additionalProperties: false
       required:
       - catalog_item_id
       - category

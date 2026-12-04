@@ -134,7 +134,7 @@ def enqueue(db, p, actor, body, kind):
         "RunFingerprint",
         {
             "engine": ENGINE[kind],
-            "engine_version": "1.0+postgis." + version,
+            "engine_version": "1.1+postgis." + version,
             "schema_version": "1.0",
             "model_id": None,
             "prompt_version": None,

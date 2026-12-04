@@ -2084,6 +2084,11 @@ export interface components {
             price_scope?: string | null;
             excluded_reason?: string | null;
             warnings?: string[];
+            evidence_basis?: {
+                geometry_evidence_ids: string[];
+                width_evidence_ids: string[];
+                catalog_evidence_ids: string[];
+            };
         };
         QuantityResult: {
             quantity_run_id: string;

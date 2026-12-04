@@ -21,6 +21,83 @@ def calculate(context_id, baseline_id=None):
         return {r["category"]: r for r in rows}
 
 
+def test_formula_evidence_from_reviewed_dxf_through_preview_apply_and_undo(client):
+    from services.backend.app import worker
+    from services.backend.tests.test_proposal_jobs import (
+        enqueue,
+        preview_request,
+        publish_revised_width,
+    )
+    from services.backend.tests.test_proposal_jobs import (
+        result as proposal_result,
+    )
+    from services.backend.tests.test_scene_editing import propose
+    from services.backend.tests.test_scene_flow import BRANCH, CHANGES, P, post
+    from services.backend.tests.test_spatial_runs import request, result
+
+    requirement, _ = publish_revised_width(client)
+    [revised_anchor] = requirement["evidence_ids"]
+    anchor = client.get(P + "/evidence/" + revised_anchor).json()
+    assert anchor["locator_type"] == "dxf_entity" and "1.8" in anchor["quote"]
+
+    def paving(context_id):
+        jid = request(client, "quantities", context_id)
+        for _ in range(3):
+            assert worker.run_one()
+            if client.get(P + "/jobs/" + jid).json()["status"] == "succeeded":
+                break
+        doc = result(client, P, "quantities", jid)
+        assert doc["fingerprint"]["engine_version"].startswith("1.1+postgis.")
+        rows = {r["category"]: r for r in doc["rows"]}
+        assert not rows["path_length"]["evidence_basis"]["width_evidence_ids"]
+        assert rows["tree"]["evidence_basis"]["catalog_evidence_ids"]
+        row = rows["path_paving"]
+        with connect() as db:
+            stored = db.execute(
+                "SELECT document FROM spatial_results WHERE project_id='project_demo' AND run_id=%s",
+                (jid,),
+            ).fetchone()["document"]
+        assert row == next(r for r in stored["rows"] if r["category"] == "path_paving")
+        return jid, row
+
+    base = client.get(BRANCH).json()["active_review_context_id"]
+    initial_id, initial = paving(base)
+    assert initial["quantity"] == 195
+    assert initial["evidence_basis"]["width_evidence_ids"] == ["ev_demo_scene"]
+    proposal = proposal_result(
+        client, enqueue(client, "선택한 보행로를 방금 승인한 1.8m 기준에 맞춰 줘")
+    )
+    [change_id] = proposal["candidate_change_set_ids"]
+    path, body, preview = preview_request(client, change_id)
+    _, candidate = paving(preview["candidate_review_context_id"])
+    assert candidate["quantity"] == 234
+    change = client.get(CHANGES + "/" + change_id).json()
+    [operation] = change["commands"]
+    refs = operation["property"]["evidence_ids"]
+    assert revised_anchor in refs
+    assert candidate["evidence_basis"] == {
+        "geometry_evidence_ids": ["ev_demo_scene"],
+        "width_evidence_ids": sorted(refs),
+        "catalog_evidence_ids": [],
+    }
+    assert set(candidate["evidence_ids"]) == set(refs) | {"ev_demo_scene"}
+    approved = post(client, path, body, **{"If-Match": client.get(BRANCH).headers["etag"]})
+    assert approved.status_code == 200, approved.text
+    _, saved = paving(approved.json()["review_context_id"])
+    assert saved == candidate
+    undo = commit(client, propose(client, approved.json()))
+    _, restored = paving(undo["review_context_id"])
+    assert restored == initial and revised_anchor not in restored["evidence_ids"]
+    assert (
+        next(
+            r
+            for r in client.get(P + "/quantities/" + initial_id).json()["rows"]
+            if r["category"] == "path_paving"
+        )
+        == initial
+    )
+
+
 def test_pinned_takeoff_identifies_moves_additions_removals_and_design_width(client):
     original = calculate("ctx_demo_v1")
     assert original["tree"]["quantity"] == 8
@@ -148,6 +225,7 @@ def test_changed_takeoff_scope_keeps_object_history_and_unknown_area(client):
     assert tree_row["removed_entity_ids"] == [] and tree_row["moved_entity_ids"] == []
     assert "tree_001" not in tree_row["entity_ids"]
     assert area["baseline_quantity"] == 195 and area["quantity"] is None
+    assert area["evidence_basis"]["width_evidence_ids"] == []
     assert next(m for m in metrics if m["key"] == "path_paving")["missing_inputs"] == [
         "포장 경계 폴리곤"
     ]

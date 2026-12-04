@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -64,9 +64,12 @@ export async function configureSpatial(project, snapshot, request, entities) {
   audit.project = project
 }
 
-function independentlyMeasure(project, revision) {
+function independentlyMeasure(project, revision, quantityRun) {
   const sql = `SELECT jsonb_build_object('length',ST_Length(e.shape),'width',(p->>'value')::numeric,
-    'area',ST_Length(e.shape)*(p->>'value')::numeric,'vertices',ST_AsGeoJSON(e.shape)::json->'coordinates')
+    'area',ST_Length(e.shape)*(p->>'value')::numeric,'vertices',ST_AsGeoJSON(e.shape)::json->'coordinates',
+    'widthEvidence',p->'evidence_ids','storedBasis',(
+      SELECT row->'evidence_basis' FROM spatial_results sr CROSS JOIN LATERAL jsonb_array_elements(sr.document->'rows') row
+      WHERE sr.project_id=:'pid' AND sr.run_id=:'rid' AND row->>'category'='path_paving' AND (row->'entity_ids') ? :'eid'))
     FROM scene_entities s JOIN entity_versions e USING(project_id,entity_id,version_id)
     CROSS JOIN LATERAL jsonb_array_elements(e.attributes->'properties') p
     WHERE s.project_id=:'pid' AND s.scene_revision_id=:'rev' AND s.entity_id=:'eid' AND p->>'key'='width_m';`
@@ -92,6 +95,8 @@ function independentlyMeasure(project, revision) {
         'rev=' + revision,
         '-v',
         'eid=' + route.entity_id,
+        '-v',
+        'rid=' + quantityRun,
         '-f',
         '-',
       ],
@@ -110,6 +115,108 @@ function independentlyMeasure(project, revision) {
   assert.equal(hand, data.length)
   assert.equal(hand * data.width, data.area)
   return { ...data, handLength: hand, handArea: hand * data.width }
+}
+async function sourceDocument(page, evidenceId) {
+  const api = '/api/v1/projects/' + audit.project
+  const read = async (path) => {
+    const response = await page.request.get(api + path)
+    assert.equal(response.status(), 200, path)
+    return response.json()
+  }
+  const anchor = await read('/evidence/' + evidenceId)
+  const source = await read('/sources/' + anchor.source_version_id)
+  const { download_url } = await read(
+    '/sources/' + anchor.source_version_id + '/download',
+  )
+  const response = await page.request.get(download_url)
+  assert.equal(response.status(), 200)
+  const bytes = await response.body()
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), source.sha256)
+  return { anchor, source, bytes }
+}
+function readDxfText(bytes, handle) {
+  const lines = bytes.toString('utf8').split(/\r?\n/)
+  let type = null,
+    identifier = null,
+    text = null
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const code = lines[i].trim(),
+      value = lines[i + 1].trim()
+    if (code === '0') {
+      if (type === 'TEXT' && identifier === handle) return text
+      type = value
+      identifier = null
+      text = null
+    } else if (code === '5') identifier = value
+    else if (code === '1') text = value
+  }
+  return null
+}
+async function proveSourceLink(page, link, evidenceId, width) {
+  await link.first().waitFor()
+  assert.equal(
+    await link.count(),
+    1,
+    'One direct link in this provenance group',
+  )
+  const opening = page.context().waitForEvent('page')
+  await link.click()
+  const viewer = await opening
+  try {
+    await viewer.getByTestId('evidence-anchor').waitFor()
+    assert.equal(new URL(viewer.url()).searchParams.get('evidence'), evidenceId)
+    const { anchor, source, bytes } = await sourceDocument(viewer, evidenceId)
+    const details = {
+      evidenceId,
+      source: source.source_version_id,
+      file: source.name,
+      sha256: source.sha256,
+      locator: anchor.locator,
+    }
+    if (source.kind === 'dxf') {
+      // The intake deliberately gives the draft and revision the same filename.
+      // The downloaded original's digest identifies the precise revision.
+      assert.equal(source.name, '조경 요구서.dxf')
+      assert.equal(
+        source.sha256,
+        createHash('sha256')
+          .update(readFileSync('fixtures/requirements/brief-revised.dxf'))
+          .digest('hex'),
+      )
+      assert.equal(anchor.locator_type, 'dxf_entity')
+      assert.equal(anchor.locator, '30')
+      const text = readDxfText(bytes, anchor.locator)
+      assert.equal(text, anchor.quote)
+      assert.ok(text.includes(width + 'm'))
+      await viewer
+        .getByTestId('evidence-anchor')
+        .getByText(text, { exact: true })
+        .waitFor()
+      const drawing = viewer.getByTestId('drawing-source')
+      await drawing
+        .locator('g.selected[data-source-key="30"]')
+        .waitFor({ state: 'attached' })
+      assert.equal(
+        await drawing.locator('select').inputValue(),
+        anchor.candidate_id,
+      )
+      return { ...details, elementType: 'TEXT', value: width, quote: text }
+    }
+    assert.equal(source.name, 'demo_scene_source.json')
+    const raw = JSON.parse(bytes.toString('utf8'))
+    const i = raw.entities.findIndex((e) => e.entity_id === route.entity_id)
+    const j = raw.entities[i].properties.findIndex((p) => p.key === 'width_m')
+    const prop = raw.entities[i].properties[j]
+    assert.equal(prop.value, width)
+    assert.equal(prop.unit, 'm')
+    const pointer = '/entities/' + i + '/properties/' + j
+    const excerpt = viewer.getByTestId('source-property')
+    await excerpt.getByText(new RegExp(width + ' m')).waitFor()
+    assert.equal(await excerpt.getAttribute('data-source-pointer'), pointer)
+    return { ...details, pointer, value: prop.value, unit: prop.unit }
+  } finally {
+    await viewer.close()
+  }
 }
 
 async function panelFor(page) {
@@ -182,10 +289,20 @@ async function compare(
   const db = independentlyMeasure(
     audit.project,
     check.context.scene_revision_id,
+    qty.quantity_run_id,
   )
   assert.deepEqual(check.context, qty.context)
   assert.equal(area.quantity, db.handArea)
   assert.equal(db.width, width)
+  assert.deepEqual(area.evidence_basis, db.storedBasis)
+  assert.deepEqual(
+    [...area.evidence_basis.width_evidence_ids].sort(),
+    [...db.widthEvidence].sort(),
+  )
+  assert.deepEqual(
+    [...new Set(Object.values(area.evidence_basis).flat())].sort(),
+    [...area.evidence_ids].sort(),
+  )
   assert.equal(trees.quantity, 8)
   assert.equal(trees.subtotal, null)
   assert.equal(trees.price_state, 'unknown')
@@ -215,6 +332,63 @@ async function compare(
     area,
     trees,
     db,
+  }
+  if (['candidate', 'saved', 'undo'].includes(tag)) {
+    const approved = await page.request.get(
+      '/api/v1/projects/' +
+        audit.project +
+        '/requirement-sets/' +
+        check.context.requirement_set_version_id,
+    )
+    assert.equal(approved.status(), 200)
+    const req = (await approved.json()).requirements.find(
+      (r) =>
+        finding.requirement_ids.includes(r.requirement_id) &&
+        r.values.some((v) => v.key === 'min_width' && v.value === 1.8),
+    )
+    assert.ok(req)
+    const revisedId = req.evidence_ids[0]
+    const inputIds = area.evidence_basis.width_evidence_ids
+    const widthSource =
+      tag === 'undo'
+        ? route.properties.find((p) => p.key === 'width_m').evidence_ids[0]
+        : revisedId
+    assert.ok(inputIds.includes(widthSource))
+    const widthLinks = visibleRow.locator('[data-evidence-basis=width_m]')
+    stage.widthSource = await proveSourceLink(
+      page,
+      widthLinks.locator('a[data-evidence-id="' + widthSource + '"]'),
+      widthSource,
+      width,
+    )
+    if (tag === 'undo') {
+      assert.deepEqual(
+        inputIds,
+        route.properties.find((p) => p.key === 'width_m').evidence_ids,
+      )
+      assert.equal(
+        await widthLinks
+          .locator('a[data-evidence-id="' + revisedId + '"]')
+          .count(),
+        0,
+      )
+      await button(panel, '검사 결과').click()
+      const criterion = panel.locator(
+        '[data-testid=finding][data-finding-id="' +
+          finding.finding_id +
+          '"] [data-evidence-basis=requirement] a[data-evidence-id="' +
+          revisedId +
+          '"]',
+      )
+      stage.thresholdSource = await proveSourceLink(
+        page,
+        criterion,
+        revisedId,
+        min,
+      )
+      assert.notEqual(stage.widthSource.source, stage.thresholdSource.source)
+      await button(panel, '수량 결과').click()
+    }
   }
   audit.stages.push(stage)
   return { check, qty, stage }

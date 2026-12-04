@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { sceneURL } from './SceneArchive'
 import { sourcesURL } from './SourcesScreen'
 import type { Check, Takeoff, Finding } from './analysisApi'
+import { api, read } from './api'
+import { anchor as getAnchor } from './sourceApi'
 
 export const evaluatorNames: Record<string, string> = {
   path_width: '보행로 유효 폭',
@@ -40,23 +43,173 @@ function formatted(
   }).format(value)
   return unit ? n + ' ' + unit : n
 }
-function EvidenceLinks({ project, ids }: { project: string; ids: string[] }) {
+function EvidenceLink({
+  project,
+  id,
+  entity,
+  property,
+}: {
+  project: string
+  id: string
+  entity?: string
+  property?: string
+}) {
+  const anchor = useQuery({
+    queryKey: ['evidence-anchor', project, id],
+    queryFn: () => getAnchor(project, id),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const sourceId = anchor.data?.source_version_id
+  const source = useQuery({
+    queryKey: ['analysis-evidence-source', project, sourceId],
+    enabled: !!sourceId,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: () =>
+      api
+        .GET('/projects/{project_id}/sources/{source_version_id}', {
+          params: {
+            path: { project_id: project, source_version_id: sourceId! },
+          },
+        })
+        .then(read),
+  })
+  const url = new URL(sourcesURL(project, null, id), location.href)
+  if (entity && property) {
+    url.searchParams.set('entity', entity)
+    url.searchParams.set('property', property)
+  }
+  return (
+    <a
+      data-evidence-id={id}
+      data-source-version-id={sourceId}
+      href={url.search}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {source.data?.name ?? sourceId ?? id}
+      {anchor.data?.locator_type === 'dxf_entity'
+        ? ' · DXF 요소 ' + anchor.data.locator
+        : ''}
+    </a>
+  )
+}
+function EvidenceLinks({
+  project,
+  ids,
+  label = '원문 근거',
+  basis,
+  entity,
+  property,
+}: {
+  project: string
+  ids: string[]
+  label?: string
+  basis?: string
+  entity?: string
+  property?: string
+}) {
   return (
     ids.length > 0 && (
-      <nav aria-label="원문 근거" className="analysis-links">
-        {[...new Set(ids)].map((id, i) => (
-          <a
+      <nav
+        aria-label={label}
+        className="analysis-links"
+        data-evidence-basis={basis}
+      >
+        <strong>{label}</strong>
+        {[...new Set(ids)].map((id) => (
+          <EvidenceLink
+            project={project}
             key={id}
-            data-evidence-id={id}
-            href={sourcesURL(project, null, id)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            원문 근거 {i + 1}
-          </a>
+            id={id}
+            entity={entity}
+            property={property}
+          />
         ))}
       </nav>
     )
+  )
+}
+function FindingEvidence({
+  project,
+  finding,
+  requirements,
+}: {
+  project: string
+  finding: Finding
+  requirements: Domain['Requirement'][]
+}) {
+  const cited = new Set(
+    requirements
+      .filter((r) => finding.requirement_ids?.includes(r.requirement_id))
+      .flatMap((r) => [
+        ...r.evidence_ids,
+        ...r.values.flatMap((v) => v.evidence_ids),
+      ]),
+  )
+  return (
+    <>
+      <EvidenceLinks
+        project={project}
+        label="확정 기준 원문"
+        basis="requirement"
+        ids={finding.evidence_ids.filter((id) => cited.has(id))}
+      />
+      <EvidenceLinks
+        project={project}
+        label="검사 입력 근거"
+        basis="finding"
+        ids={finding.evidence_ids.filter((id) => !cited.has(id))}
+      />
+    </>
+  )
+}
+function FormulaEvidence({
+  project,
+  row,
+}: {
+  project: string
+  row: Domain['QuantityRow']
+}) {
+  const basis = row.evidence_basis
+  if (!basis)
+    return (
+      <div>
+        <p>
+          이전 실행입니다. 산식 입력별 근거를 보려면 같은 기준에서 수량을 다시
+          산출하세요.
+        </p>
+        <EvidenceLinks project={project} ids={row.evidence_ids} />
+      </div>
+    )
+  return (
+    <section aria-label="산식 근거" data-testid="formula-evidence">
+      <h4>산식 근거</h4>
+      <EvidenceLinks
+        project={project}
+        label="설계 폭 (width_m)"
+        basis="width_m"
+        ids={basis.width_evidence_ids}
+        entity={row.entity_ids?.length === 1 ? row.entity_ids[0] : undefined}
+        property="width_m"
+      />
+      <EvidenceLinks
+        project={project}
+        label="객체·형상 근거"
+        basis="geometry"
+        ids={basis.geometry_evidence_ids}
+      />
+      <EvidenceLinks
+        project={project}
+        label="카탈로그 근거"
+        basis="catalog"
+        ids={basis.catalog_evidence_ids}
+      />
+      {!basis.width_evidence_ids.length &&
+        !basis.geometry_evidence_ids.length &&
+        !basis.catalog_evidence_ids.length && <p>기록된 원문 근거 없음</p>}
+    </section>
   )
 }
 export function RunContext({
@@ -248,7 +401,11 @@ export function CheckResults({
                 </button>
               )}
             </div>
-            <EvidenceLinks project={project} ids={f.evidence_ids} />
+            <FindingEvidence
+              project={project}
+              finding={f}
+              requirements={requirements}
+            />
           </article>
         ))}
       {!run.findings.length && <p>이 실행의 검사 항목이 없습니다.</p>}
@@ -416,7 +573,7 @@ export function Quantities({
                 .join(' · ')}
             </p>
           )}
-          <EvidenceLinks project={project} ids={r.evidence_ids} />
+          <FormulaEvidence project={project} row={r} />
         </article>
       ))}
       {!run.rows.length && <p>산출할 객체가 없습니다.</p>}
