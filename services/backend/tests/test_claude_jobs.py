@@ -10,7 +10,8 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from services.backend.app import ai_accounting as ledger, worker
+from services.backend.app import ai_accounting as ledger
+from services.backend.app import claude_messages, worker
 from services.backend.app.store import ROOT, connect
 from services.backend.tests.test_extraction_jobs import brief, queue, request_for
 from services.backend.tests.test_import_flow import new_project, result, start, upload
@@ -99,7 +100,7 @@ def test_provider_approval_across_korean_midnight(
         assert ledger.policy(MODEL)[0] == Decimal("1")
 
 
-def transport(monkeypatch, action, *, allowed=True):
+def transport(monkeypatch, action, *, allowed=True, model=MODEL, max_input=100000):
     calls = []
     client = httpx.Client
 
@@ -107,12 +108,12 @@ def transport(monkeypatch, action, *, allowed=True):
         assert request.url.host == "api.anthropic.com"
         assert "x-api-key" in request.headers and "authorization" not in request.headers
         if request.method == "GET":
-            assert request.url.path == "/v1/models/" + MODEL
+            assert request.url.path == "/v1/models/" + model
             return httpx.Response(
                 200,
                 json={
-                    "id": MODEL,
-                    "max_input_tokens": 100000,
+                    "id": model,
+                    "max_input_tokens": max_input,
                     "max_tokens": 32768,
                     "capabilities": {"structured_outputs": {"supported": allowed}},
                 },
@@ -149,13 +150,28 @@ def intent():
     }
 
 
-def test_http_proposal_preview_then_apply(client, configured, monkeypatch):
+@pytest.mark.parametrize(
+    "reasoning_blocks",
+    [
+        [],
+        [
+            {"type": "thinking", "thinking": "", "signature": "mock-signature"},
+            {"type": "redacted_thinking", "data": "mock-opaque-data"},
+        ],
+    ],
+)
+def test_http_proposal_preview_then_apply(
+    client, configured, monkeypatch, reasoning_blocks
+):
     allow_live()
-    calls = transport(monkeypatch, lambda _: reply(intent()))
+    content = [*reasoning_blocks, {"type": "text", "text": json.dumps(intent())}]
+    calls = transport(monkeypatch, lambda _: reply(intent(), content=content))
     before = scene_now(client)
     jid = enqueue(client, "선택한 보행로의 폭을 2m로 변경해 줘", mode="live")
     assert worker.run_one() and scene_now(client) == before
-    proposal = client.get(P + "/proposals/" + jid).json()
+    response = client.get(P + "/proposals/" + jid)
+    assert response.status_code == 200, usage(client, P, jid)["error_code"]
+    proposal = response.json()
     assert proposal["fingerprint"]["engine"] == "anthropic_messages"
     assert proposal["edits"][0]["after"] == 2 and len(calls) == 1
     path, body, _ = preview_request(client, proposal["candidate_change_set_ids"][0])
@@ -180,7 +196,33 @@ def test_http_proposal_preview_then_apply(client, configured, monkeypatch):
     assert usage(client, P, jid) == audit
 
 
-def test_korean_new_source_http_extraction(client, configured, monkeypatch):
+@pytest.mark.parametrize(
+    "invalid_number", [False, True], ids=["structured", "non_json_number"]
+)
+def test_korean_new_source_http_extraction(
+    client, configured, monkeypatch, invalid_number
+):
+    model = "claude-sonnet-5-5"
+    for k, v in {
+        "MODEL": model,
+        "VERIFIED_CREDIT_USD": "35",
+        "TEAM_LIMIT_USD": "35",
+        "KEEP_USD": "10",
+        "INPUT_USD_PER_MTOK": "2",
+        "OUTPUT_USD_PER_MTOK": "10",
+    }.items():
+        monkeypatch.setenv("ANTHROPIC_" + k, v)
+    observed_usage = {
+        "input_tokens": 4591,
+        "output_tokens": 1987,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0,
+        },
+        "output_tokens_details": {"thinking_tokens": 949},
+    }
     project = new_project(client)
     write(client, "PATCH", project, {"data_policy": "external_ai_allowed"})
     raw = (ROOT / "fixtures/p2-claude/day2-brief.csv").read_bytes()
@@ -219,14 +261,47 @@ def test_korean_new_source_http_extraction(client, configured, monkeypatch):
         rows.append(dict(rows[0], key="height_m"))
         rows.append(dict(rows[2], key="height_m", strength="hard"))
         rows.append(dict(rows[1], key="ordered_height_m"))
-        return reply({"rows": rows})
+        if invalid_number:
+            rows[0]["value"] = float("nan")
+        # The transport envelope contains a string; validate its inner JSON separately.
+        return reply(
+            {"rows": rows},
+            model=model,
+            usage=observed_usage,
+            content=[
+                {
+                    "type": "thinking",
+                    "thinking": "mock-private-summary",
+                    "signature": "mock-private-signature",
+                },
+                {"type": "text", "text": json.dumps({"rows": rows})},
+            ],
+        )
 
-    calls = transport(monkeypatch, rows)
+    calls = transport(monkeypatch, rows, model=model, max_input=1_000_000)
     body = request_for(client, project, [source], "live")
     key = str(uuid4())
     first = queue(client, project, body, key=key).json()
     assert queue(client, project, body, key=key).json() == first
     assert worker.run_one() and len(calls) == 1
+    audit = usage(client, project, first["job_id"])
+    assert audit["state"] == "estimated"
+    assert Decimal(audit["reserved_usd"]) == Decimal("2.12")
+    assert Decimal(audit["cost_usd"]) == Decimal("0.029052")
+    assert (
+        audit["actual_model"] == model
+        and audit["usage"]["output_tokens_details.thinking_tokens"] == 949
+    )
+    if invalid_number:
+        assert (audit["status"], audit["error_code"]) == ("failed", "AI_INVALID_OUTPUT")
+        assert (
+            client.get(
+                project + "/requirement-extractions/" + first["job_id"]
+            ).status_code
+            == 409
+        )
+        return
+    assert audit["error_code"] is None
     record = client.get(project + "/requirement-extractions/" + first["job_id"]).json()
     candidates = [
         client.get(project + "/requirement-candidates/" + i).json()
@@ -240,7 +315,61 @@ def test_korean_new_source_http_extraction(client, configured, monkeypatch):
     ]  # This new empty project has no T-A.
     assert any(x.startswith("UNVERIFIED_CITATION") for x in record["warnings"])
     assert client.get(project + "/branches/branch_main").json() == before
-    assert usage(client, project, first["job_id"])["state"] == "estimated"
+    assert "mock-private" not in json.dumps([record, candidates, audit])
+
+
+@pytest.mark.parametrize(
+    "thinking, allowed",
+    [
+        (0, True),
+        (949, True),
+        (1987, True),
+        (1988, False),
+        (-1, False),
+        (0.5, False),
+        (False, False),
+        ("949", False),
+        (None, False),
+    ],
+)
+def test_thinking_is_a_subset_of_billed_output(thinking, allowed):
+    assert (
+        claude_messages.standard_usage(
+            {
+                "input_tokens": 4591,
+                "output_tokens": 1987,
+                "output_tokens_details": {"thinking_tokens": thinking},
+            }
+        )
+        is allowed
+    )
+
+
+@pytest.mark.parametrize(
+    "unpriced",
+    [
+        {"output_tokens_details": {"thinking_tokens": 949, "other_tokens": 1}},
+        {"output_tokens_details": []},
+        {"cache_read_input_tokens": 1},
+        {"cache_creation": {"ephemeral_1h_input_tokens": 1}},
+        {"server_tool_use": {"web_search_requests": 1}},
+        {"service_tier": "priority"},
+        {"speed": "fast"},
+        {"inference_geo": "us"},
+        {"future_charge": 1},
+        {"output_tokens": -1},
+        {"input_tokens": 1.5},
+    ],
+)
+def test_thinking_does_not_authorize_other_usage(unpriced):
+    assert not claude_messages.standard_usage(
+        {
+            "input_tokens": 4591,
+            "output_tokens": 1987,
+            "output_tokens_details": {"thinking_tokens": 949},
+            **unpriced,
+        }
+    )
 
 
 def test_tree_diameter_http_proposal_keeps_other_tree_and_support(
@@ -316,10 +445,16 @@ def test_tree_diameter_http_proposal_keeps_other_tree_and_support(
         ("network", "AI_CONNECTION_FAILED", "unresolved"),
         ("json", "AI_INVALID_OUTPUT", "unresolved"),
         ("schema", "AI_INVALID_OUTPUT", "estimated"),
+        ("text_json", "AI_INVALID_OUTPUT", "estimated"),
+        ("reasoning_only", "AI_INVALID_OUTPUT", "estimated"),
+        ("multiple_answers", "AI_INVALID_OUTPUT", "estimated"),
+        ("unexpected_block", "AI_INVALID_OUTPUT", "estimated"),
+        ("bad_reasoning_block", "AI_INVALID_OUTPUT", "estimated"),
         ("refusal", "AI_REFUSED", "estimated"),
         ("truncated", "AI_INCOMPLETE", "estimated"),
         ("usage", "AI_ACCOUNTING_PENDING", "unresolved"),
         ("malformed_counter", "AI_ACCOUNTING_PENDING", "unresolved"),
+        ("unpriced_detail", "AI_ACCOUNTING_PENDING", "unresolved"),
         ("unpriced_tier", "AI_ACCOUNTING_PENDING", "unresolved"),
     ],
 )
@@ -341,16 +476,34 @@ def test_claude_failure_is_explicit(
             return httpx.Response(200, text="incomplete")
         if variant == "schema":
             return reply({"rows": []})
+        answer = {"type": "text", "text": json.dumps(intent())}
+        reasoning = {
+            "type": "thinking",
+            "thinking": json.dumps(intent()),
+            "signature": "mock",
+        }
+        content = {
+            "text_json": [reasoning, {"type": "text", "text": "invalid json"}],
+            "reasoning_only": [reasoning],
+            "multiple_answers": [reasoning, answer, answer],
+            "unexpected_block": [answer, {"type": "tool_use"}],
+            "bad_reasoning_block": [{"type": "redacted_thinking", "data": 1}, answer],
+        }
+        if variant in content:
+            return reply(intent(), content=content[variant])
         if variant == "usage":
             return reply(intent(), usage={})
-        if variant in ("malformed_counter", "unpriced_tier"):
-            extra = (
-                {"cache_read_input_tokens": "invalid"}
-                if variant == "malformed_counter"
-                else {"speed": "fast"}
-            )
+        extras = {
+            "malformed_counter": {"cache_read_input_tokens": "invalid"},
+            "unpriced_detail": {
+                "output_tokens_details": {"thinking_tokens": 20, "new_charge": 1}
+            },
+            "unpriced_tier": {"speed": "fast"},
+        }
+        if variant in extras:
             return reply(
-                intent(), usage={"input_tokens": 150, "output_tokens": 40, **extra}
+                intent(),
+                usage={"input_tokens": 150, "output_tokens": 40, **extras[variant]},
             )
         return reply(
             intent(), stop_reason="refusal" if variant == "refusal" else "max_tokens"

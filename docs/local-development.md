@@ -117,6 +117,23 @@ docker compose exec -T api python -m services.backend.app.ai_accounting $studioP
 
 공급자를 지정하지 않은 기존 배포는 OpenAI Responses와 기존 `OPENAI_MODEL`, worker의 `OPENAI_API_KEY`를 사용한다. OpenAI 사용량에 Claude 크레딧은 적용하지 않는다. 공급자 오류가 발생하면 오류와 복구 방법을 확인한 뒤 사용자가 직접 새 실행 또는 수동 검수를 선택한다.
 
+### 이미 키를 등록한 IntelliJ PowerShell에서 워커 갱신
+
+수정 커밋이 있는 로컬 체크아웃에서, 기존 워커에 키를 전달했던 IntelliJ PowerShell 세션을 사용한다. Studio의 작업 목록에서 라이브 작업이 종료됐음을 확인한 뒤 실행한다. 아래 검사는 환경변수 이름의 존재 여부만 확인한다.
+
+```powershell
+if (-not (Test-Path Env:ANTHROPIC_API_KEY)) { throw '키를 등록했던 PowerShell 세션에서 실행하세요.' }
+docker compose build worker
+if ($LASTEXITCODE -ne 0) { throw '워커 이미지 빌드 실패' }
+docker compose up -d --no-deps --no-build --force-recreate worker
+if ($LASTEXITCODE -ne 0) { throw '워커 교체 실패' }
+docker compose ps worker
+```
+
+**미정산 실행 대조.** 운영진 또는 공급자의 청구 내역에서 요청 식별자·시각·모델과 실제 청구액을 대조한다. 청구액을 특정할 수 있을 때 위의 정산 명령에 확인 금액과 근거 참조를 입력한다. 미확인 동안 예약액은 팀 한도에 계속 포함된다. 정산은 원장에만 기록되며 이전 작업과 후보 발행 이력은 유지된다.
+
+**후속 라이브 재검증.** 동일 입력은 기존 미정산 건을 대조한 후, 지출 승인 유효기간·잔액·프로젝트와 각 원본의 외부 전송 허가를 확인하고 **요구 검수 → 라이브 → 새 추출**을 한 번 실행한다. 새 작업의 모델·입력 해시·사용량·추정액과 원본 셀의 값·단위·인용을 대조한다. 추정 비용은 입력 총량과 출력 총량으로만 계산한다. `output_tokens_details.thinking_tokens`는 출력 총량의 일부다. Sonnet 5.5는 추론 표시 생략이 기본이므로 별도 요청 파라미터가 필요하지 않다. [추론 표시](https://platform.claude.com/docs/en/build-with-claude/thinking) · [토큰 집계](https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost) · [모델 단가](https://platform.claude.com/docs/en/models/sonnet-5-5/overview)
+
 ## P1 관계와 업무 기준
 
 Windows에서 Docker Desktop, Node 24와 Chrome을 준비하고 저장소 루트에서 실행한다. 기존 볼륨에는 009가 추가된다. 브라우저 시험은 실행할 때마다 별도 합성 프로젝트를 만든다.
