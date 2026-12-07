@@ -213,3 +213,29 @@ AI 응답이 일부 필드에서 실패하면 성공 필드만 몰래 적용하�
 ## 10. 검증 스크립트의 범위
 
 `python tools/validate_contracts.py`는 schema 자체·예시 payload·객체/출처/버전 연결·OpenAPI 참조·좌표 변환의 수학적 왕복·일부 잘못된 예시의 거부를 확인한다. 백엔드·DB·렌더러·실제 모델이 없으므로 HTTP 동작, 공간 알고리즘 정확도, 동시성, 권한, 처리 속도는 시험하지 않는다. 구현 이후 06의 AT 기준으로 별도 실행 증거를 기록한다.
+
+## P1/P2 계약과 저장소 대조
+
+아래는 P0에서 실제 구현을 대조한 다음 작업의 설계다. P0의 실행 계약과 마이그레이션에는 신규 업무 타입을 등록하지 않는다. 현재 필드·열거형은 [도메인 스키마](../contracts/domain.schema.json)와 [OpenAPI](../contracts/openapi.yaml), 신규 계약의 의미는 [v2 원문 §4.4~5](08_day1_feedback_revision_v2.md)에 따른다.
+
+| 현재 코드·데이터 | P1에서 재사용할 의미와 추가 경계 |
+|---|---|
+| ReviewContext, contexts, scenes, entity_versions, scene_entities | 여섯 버전과 기존 ID·원문 해시를 유지한다. 형상·수량을 그래프에 복제하지 않는다. 객체 참조는 프로젝트·장면에서 확인하고, 문서 행은 원본 버전과 locator로 확인한다. |
+| ChangeSet, change_sets | base_scene_revision_id와 base_review_context_id, 검수한 commands·evidence_ids가 변경의 출발점이다. 관계 탐색은 후보를 만들며 자동으로 연관 부재를 수정하지 않는다. |
+| ChangePreview, previews | candidate_scene_revision_id·candidate_review_context_id, payload_sha256·candidate_sha256로 사용자가 본 후보와 명령을 확인한다. 영향 실행은 preview ID와 해시 및 업무 기준을 별도 참조한다. |
+| CommandReceipt, command_receipts, events | 기존 Apply 응답에는 장면·context·branch_version·event_sequence가 있다. 서버의 프로젝트/actor/operation/key와 요청 해시를 재사용한다. 업무 기준 활성화는 별도 operation·영수증으로 처리한다. 기존 events는 change_set_id가 필수라 업무 기준만 바뀐 기록에는 별도 활성화 이력 또는 호환 이벤트 타입이 필요하다. |
+| branches, branch_review_contexts | 신규 nullable active_impact_basis_version_id와 프로젝트 복합 FK를 계획한다. 현재 branch_version으로 If-Match를 재검사하고 같은 트랜잭션에서 활성화 이력과 영수증을 쓴다. 컨텍스트의 과거 장면 목록과 업무 기준 활성화 이력은 각각 보존한다. |
+| source_versions, evidence, source_manifests, catalogs, calibrations | 원본 해시·버전·인용 위치·보정과 price_basis의 단위/통화/기준일/포함 범위를 재사용한다. 별도 DataProvenance에 origin class, 판본·라이선스, 적용 위치·기간·검수자를 둔다. synthetic 및 data_policy는 각각 합성 여부와 전송 정책이므로 출처 등급과 독립적으로 대조한다. |
+| jobs, spatial_runs, spatial_results, spatial_issues, issue_decisions | job 임대·재검증·결과 단일 저장, 숫자·판정·현재성·사람의 처리를 분리하는 원칙을 재사용한다. 현재 공간 실행의 kind 제약과 단일 context만으로 양쪽 문서·후보·업무 기준을 표현할 수 없다. 후속 영향/준공 실행은 고정 참조를 갖고 기존 실행 ID로 수량·판정을 읽는다. |
+
+**신규 저장 경계.** P1은 dependency_graph_versions와 버전별 edges, impact_basis_versions, 단가/포함 범위·공정·발주 상태의 불변 입력 스냅샷, 원본에 연결된 출처 기록을 담당한다. 모든 참조에 프로젝트를 포함한다. 수목 객체·카탈로그 항목·발주 행은 타입이 다르므로 타입별 참조·대상 존재·원문 버전을 검증한다. 후보 관계를 검수 뒤 별도 확정 버전으로 발행한다. 업무 기준의 해시는 정규화된 입력 버전·해시와 적용 범위를 포함한다. 누락·단위 불일치·중복 포함 키·순환을 감지할 수 있도록 계약과 기대값을 정의한다. 실제 영향 비용 계산, 현장 요청·결정, 준공 대조, 벤치마크 실행 테이블은 P3 이후 해당 기능과 함께 도입한다.
+
+**호환성 및 이행 순서**
+
+1. 기존 버전으로 작성된 장면·context·preview·Apply 영수증·근거 예제와 DB 기준 해시를 확보한다. 현재 DTO 다수는 additionalProperties=false다. 기존 응답에 무조건 필드를 넣거나 과거 지문을 재계산하면 구형 클라이언트와 재전송이 깨진다.
+2. 새 DTO·경로와 읽기 협상을 먼저 정한다. 구형 Branch 응답은 기존 모양을 유지하고 업무 기준은 별도 조회 또는 명시적인 새 표현에서 제공한다. 새 SDK는 과거 필드 부재와 null을 모두 읽는다. SourceVersion.kind의 자료 형식, 업무 문서 분류, 출처·전송 정책을 각각 모델링한다. CSV·행/셀 locator를 지원하는 변경도 생성 SDK·서버에서 함께 버전 검증한다.
+3. 001~008 이후 새 마이그레이션에서 테이블과 nullable 포인터를 추가한다. 기존 행의 업무 기준은 비어 있는 상태로 읽는다. 검수된 입력이 있는 프로젝트에만 새 그래프·기준을 발행한다. 이행 전후 과거 원본 바이트/해시·형상·승인 결정·영수증을 대조한다.
+4. 새 기준을 활성화할 때 현재 권한, 같은 프로젝트·불변 참조, ETag, 중복 키를 검사한다. 구형 편집자가 장면을 저장해도 업무 포인터를 지우지 않도록 SQL의 갱신 열을 제한한다. 재전송·경합·타 프로젝트 참조, 구형 쓰기/신형 읽기 및 반대 조합을 시험한다. 롤백 시 새 쓰기를 중단하고 기존 읽기와 이미 저장한 버전을 보존한다.
+5. P2의 provider·usage·예산 예약은 현재 RunFingerprint에 임의 속성을 넣지 않는다. 실제 열거값은 live, replay, local_rules, manual, synthetic_fixture다. 통합 명세의 local_rule은 기존 local_rules에 대응한다. 새 사용량·비용은 버전 있는 부속 기록 또는 별도 DTO로 추가한다. 모델 응답이 도착해도 취소·권한 철회·임대 만료 뒤에는 업무 결과를 발행하지 않는다. 이미 발생한 공급자 사용량은 별도로 정산한다.
+
+대조한 코드와 실제 DDL은 [장면 명령](../services/backend/app/commands.py), [프로젝트 명령·영수증](../services/backend/app/access.py), [카탈로그 활성화](../services/backend/app/catalogs.py), [공간 실행](../services/backend/app/spatial_jobs.py), [마이그레이션 001~008](../services/backend/migrations)에 있다.
