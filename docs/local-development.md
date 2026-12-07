@@ -14,6 +14,66 @@ docker compose ps -a
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
+## P2 Claude 공급자와 예산
+
+### 과금 없는 Windows 재현
+
+Docker Desktop과 Node 24, Chrome이 설치된 PC에서 저장소 루트를 연다. 아래 브라우저 시험은 새 합성 프로젝트에서 요구 재생·수동 검수·로컬 제안·승인·복원을 수행한다. 백엔드 시험은 분리된 시험 DB와 HTTP 모의 응답을 사용한다.
+
+```powershell
+node scripts/init-env.mjs
+npm.cmd ci
+$env:AI_PROVIDER = 'anthropic'
+$env:ANTHROPIC_SPEND_APPROVED = 'false'
+docker compose up -d --build
+docker compose exec -T api python -m pytest -q services/backend/tests/test_claude_jobs.py
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:proposals
+node scripts/test-ai-accounting-browser.mjs
+```
+
+[Studio](http://127.0.0.1:5173)에서 **요구 검수**의 추출 방식 또는 장면 **자연어 편집**에서 실행 방식을 선택한다. 라이브를 선택하면 서버 공급자·모델·설정 상태를 확인할 수 있다. 과거 실행의 **실행 모드·사용량**을 펼치면 해당 실행의 모드·입력 해시와 과금 상태를 볼 수 있다. 실행 중인 작업은 같은 곳에서 취소한다. 원래 Compose 설정으로 돌아가려면 현재 PowerShell에서 설정한 두 환경변수를 제거한 뒤 `docker compose up -d`를 실행한다. [API 상태](http://127.0.0.1:8000/api/v1/health)
+
+### 직접 API 사용 승인 후 설정
+
+1. 지급 계정의 직접 API 사용 권한, 사용 가능한 **정확한 모델 ID**와 구조화 출력 지원, 잔액·만료일·사용 범위를 운영진 및 Anthropic 콘솔에서 확인한다. 실행 시 worker가 같은 키로 Models API를 조회해 ID·구조화 출력·최대 입력/출력을 확인하고 Messages API에 표준 요금으로 JSON Schema를 요청한다. [Models API](https://platform.claude.com/docs/en/api/models/list) · [Messages API](https://platform.claude.com/docs/en/api/messages/create) · [구조화 출력](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+2. 팀 비용 담당자가 승인한 아래 공개 설정값을 로컬의 Git 제외 `.env`에 입력한다. 실제 입력·출력 단가는 해당 모델, 긴 컨텍스트를 포함해 사용할 수 있는 **최대 적용 요율**을 기준으로 확인한다. 설정한 값은 앱의 추정·예약에 쓰인다. P3 이후를 위해 양수의 유보액을 설정한다. [Anthropic 가격표](https://platform.claude.com/docs/en/about-claude/pricing)
+
+| 설정 | 입력값 |
+|---|---|
+| `AI_PROVIDER`, `ANTHROPIC_MODEL` | `anthropic`, 키에 허용된 모델 ID |
+| `ANTHROPIC_VERIFIED_CREDIT_USD` | 이 원장에 최초 배정한 확인된 사용 가능 USD. 같은 계정의 외부 사용분을 반영해 팀 한도를 낮추고, 매 실행 때 잔액을 새로 충전한 것으로 입력하지 않는다. |
+| `ANTHROPIC_TEAM_LIMIT_USD`, `ANTHROPIC_KEEP_USD` | 팀 공통 지출 한도와 향후 단계 유보액 |
+| `ANTHROPIC_PRICE_DATE`, `ANTHROPIC_INPUT_USD_PER_MTOK`, `ANTHROPIC_OUTPUT_USD_PER_MTOK` | 확인한 가격 기준일(YYYY-MM-DD), 백만 토큰당 입력·출력 USD |
+| `ANTHROPIC_APPROVAL_UNTIL`, `ANTHROPIC_SPEND_APPROVED` | 직접 API 사용 기한 이내의 만료 시각과 비용 승인 여부. 시간대가 있는 예시 `2026-12-08T18:00:00+09:00`은 한국 시간 18시 정각부터 전송을 차단한다. 기존 `YYYY-MM-DD` 설정은 그 UTC 날짜가 끝날 때까지 유효하다. 명시적 승인 이후에만 `true` |
+
+3. 키는 아래 PowerShell 프롬프트에 숨김 입력한다. 값을 명령줄·채팅·파일에 붙여 넣거나 전체 Compose 환경을 로그로 출력하지 않는다. 이전 시험에서 설정한 세션 변수는 먼저 제거한다. Docker 관리자는 worker의 환경을 읽을 수 있으므로 신뢰하는 로컬 Docker 엔진에서 수행한다.
+
+```powershell
+Remove-Item Env:\AI_PROVIDER, Env:\ANTHROPIC_SPEND_APPROVED -ErrorAction SilentlyContinue
+$studioApiSecret = Read-Host 'Anthropic API Key' -AsSecureString
+try {
+    $env:ANTHROPIC_API_KEY = [System.Net.NetworkCredential]::new('', $studioApiSecret).Password
+    docker compose up -d --build api worker web
+} finally {
+    Remove-Item Env:\ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+    $studioApiSecret.Dispose()
+}
+```
+
+4. 전송을 허가받은 별도 프로젝트와 원본 판본을 사용한다. P1 데이터팩 원본은 전송 금지다. 새 합성 요구서로 시험할 때 **자료 반입**에서 원본별 정책을 확인하고 파싱을 끝낸 뒤, **요구 검수**에서 그 판본만 골라 라이브 추출한다. 예시 CSV의 R2C2(근원직경 8cm), R3C2(승인 지주 높이 1.2m), R4C2(발주 1.8m), R6C2(흉고직경·관계 미확인)를 사람이 원문과 대조한다. 요구 집합은 별도로 검수·발행한다. 장면에서는 선택한 객체와 승인 근거로 라이브 제안을 한 건 요청하고 미리보기 전후의 대상·값을 비교한 뒤 승인한다. 각 실행의 ID·요청 해시·실제 모델·사용량·예상/추정 비용·근거 및 사람의 차이 판정을 기록한다. [새 한국어 시험 원본](../fixtures/p2-claude/day2-brief.csv)
+5. 팀의 가용 금액은 `min(35, 확인 배정액, 팀 한도) − 향후 유보액 − 반영 사용액 − 미정산 예약액`이다(최소 0). 한 건의 최대 비용은 모델 최대 입력과 요청 최대 출력에 해당 단가를 곱해 예약한다. 모델 입력창이 크면 짧은 문서도 거절될 수 있다. 응답 유실·정산 실패는 미결 예약으로 남는다. 같은 입력 재전송에 앞서 공급자 내역을 확인한다. 청구 내역을 확인한 운영자만 종료된 작업에 대해 아래 명령을 실행한다. 마지막 인수에는 개인정보 없는 대조 참조번호를 사용한다. 반복 실행 시 같은 금액과 참조번호만 허용한다.
+
+```powershell
+$studioProject = Read-Host '프로젝트 ID'
+$studioJob = Read-Host '종료된 작업 ID'
+$confirmedUsd = Read-Host '공급자 내역에서 확인한 USD'
+$billingRef = Read-Host '대조 참조번호'
+docker compose exec -T api python -m services.backend.app.ai_accounting $studioProject $studioJob $confirmedUsd $billingRef
+```
+
+공급자를 지정하지 않은 기존 배포는 OpenAI Responses와 기존 `OPENAI_MODEL`, worker의 `OPENAI_API_KEY`를 사용한다. OpenAI 사용량에 Claude 크레딧은 적용하지 않는다. 공급자 오류가 발생하면 오류와 복구 방법을 확인한 뒤 사용자가 직접 새 실행 또는 수동 검수를 선택한다.
+
 ## P1 관계와 업무 기준
 
 Windows에서 Docker Desktop, Node 24와 Chrome을 준비하고 저장소 루트에서 실행한다. 기존 볼륨에는 009가 추가된다. 브라우저 시험은 실행할 때마다 별도 합성 프로젝트를 만든다.

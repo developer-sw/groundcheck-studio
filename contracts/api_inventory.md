@@ -121,3 +121,5 @@
 | GET | /projects/{project_id}/branches/{branch_id}/impact-basis/history | List immutable basis activation receipts | — | PageImpactBasisReceipt | 200 |
 | POST | /data-packs/{pack_id}/imports | Import a registered synthetic pack into a new owned project | ImportP1DataPack | P1DataPack | 201 |
 | GET | /projects/{project_id}/data-packs/{pack_id} | Read the manifest and immutable file/record references of an imported pack | — | P1DataPack | 200 |
+| GET | /projects/{project_id}/ai-provider | Read AI provider and shared Claude budget | — | AiProviderConfig | 200 |
+| GET | /projects/{project_id}/jobs/{job_id}/ai-usage | Read versioned AI execution usage | — | AiExecutionUsage | 200 |

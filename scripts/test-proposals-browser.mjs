@@ -62,6 +62,9 @@ async function start(selection) {
     .locator('.object[data-entity-id="' + selection + '"][aria-pressed=true]')
     .waitFor()
   await action(page, '자연어 장면 편집').click()
+  await panel.getByLabel('실행 방식', { exact: true }).selectOption('live')
+  await panel.getByTestId('ai-provider').waitFor()
+  report.configuredProvider = (await get('/ai-provider')).provider
   await panel
     .getByLabel('실행 방식', { exact: true })
     .selectOption('local_rules')
@@ -87,6 +90,7 @@ async function ask(text, outcome) {
     }),
   )
   assert.equal(proposal.fingerprint.execution_mode, 'local_rules')
+  assert.equal((await get('/jobs/' + proposal.proposal_id + '/ai-usage')).state, 'no_record')
   await page
     .locator(
       '[data-testid=proposal-result][data-proposal-id="' +

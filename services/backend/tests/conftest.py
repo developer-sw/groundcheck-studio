@@ -14,6 +14,15 @@ from services.backend.app.manage import migrate
 from services.backend.app.store import ROOT, connect, seed_bundle
 
 
+@pytest.fixture(autouse=True)
+def isolated_provider_settings(monkeypatch):
+    # Tests install their own mock transports and synthetic approval settings.
+    for name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_MODEL", "ANTHROPIC_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.setenv("ANTHROPIC_SPEND_APPROVED", "false")
+
+
 @pytest.fixture
 def client(monkeypatch):
     # Keep passwords out of connection strings rendered by pytest on connection failures.

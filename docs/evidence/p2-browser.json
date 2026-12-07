@@ -1,0 +1,21 @@
+{
+  "browser": "158.0.8127.108",
+  "project": "be01db57-189c-43da-90f3-5f82727034c1",
+  "provider": "anthropic",
+  "configuredModel": null,
+  "configurationIssue": "AI_NOT_CONFIGURED",
+  "extraction": {
+    "job": "608c3571-506c-44ee-a644-242fbf8ad21c",
+    "mode": "replay",
+    "input": "ca98960960896f16618e01b879eb3b295c2a0e46bccf4b923d23db9cdf57ccb9"
+  },
+  "proposal": {
+    "job": "b0e06f1f-0a28-4511-965e-55089c050b30",
+    "mode": "local_rules",
+    "input": "45d9bc4ce36298a2de8d7115385149d8472b7b2aa0a368385d8a9fd1577e5c53",
+    "before": 1.5,
+    "approved": 1.8,
+    "undo": 1.5
+  },
+  "modelHttpRequests": 0
+}

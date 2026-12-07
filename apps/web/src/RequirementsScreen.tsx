@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { AiProvider, AiUsage } from './AiExecution'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { loadStudio, StudioError } from './api'
@@ -426,6 +427,9 @@ export function RequirementsScreen({ project }: { project: string }) {
                   </select>
                 </label>
                 {mode === 'live' && (
+                  <AiProvider project={project} />
+                )}
+                {mode === 'live' && (
                   <small>
                     선택한 원본의 텍스트를 구성된 외부 AI로 전송합니다.
                     프로젝트와 원본의 사용 정책이 적용됩니다.
@@ -461,6 +465,7 @@ export function RequirementsScreen({ project }: { project: string }) {
               </section>
               <section className="req-section">
                 <h2>실행 기록</h2>
+                {record && <AiUsage project={project} job={record.job_id} status={record.status} canCancel={canStart} />}
                 <label>
                   추출 실행 선택
                   <select

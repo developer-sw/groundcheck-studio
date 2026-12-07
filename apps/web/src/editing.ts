@@ -15,6 +15,8 @@ export const parameterLabels: Record<string, string> = {
   height_m: '높이',
   soil_depth_m: '토심',
   diameter_m: '직경',
+  root_collar_diameter_m: '근원직경',
+  dbh_m: '흉고직경',
   depth_m: '깊이',
   rotation_deg: '방향각',
 }
@@ -27,6 +29,8 @@ export const propertyUnits = {
   height_m: 'm',
   soil_depth_m: 'm',
   diameter_m: 'm',
+  root_collar_diameter_m: 'm',
+  dbh_m: 'm',
   depth_m: 'm',
   rotation_deg: 'deg',
 } as const satisfies Record<string, Domain['TypedValue']['unit']>

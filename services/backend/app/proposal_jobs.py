@@ -1,12 +1,11 @@
 """Pin proposal inputs and run an interpreter without holding a database transaction over HTTP."""
 
-import os
 import re
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import commands, editing
+from . import ai_accounting, commands, editing
 from .access import authorize
 from .requirements_extractions import LeaseLost, keep_lease, permitted_sources, renew
 from .store import (
@@ -136,11 +135,11 @@ def enqueue(db, project, actor, body):
     branch = active_branch(db, project, "branch_main", body["review_context_id"])
     snapshot, source_ids = capture(db, project, request, branch)
     sources = require_access(db, project, actor, source_ids, mode)
-    model = (os.getenv("OPENAI_MODEL", "").strip() or None) if mode == "live" else None
+    engine, model = ai_accounting.configured_provider() if mode == "live" else ("openai", None)
     fingerprint = checked(
         "RunFingerprint",
         {
-            "engine": "openai_responses" if mode == "live" else "scene_rules",
+            "engine": ai_accounting.ENGINE[engine] if mode == "live" else "scene_rules",
             "engine_version": intent.ENGINE_VERSION,
             "schema_version": intent.SCHEMA_VERSION,
             "model_id": model,
@@ -436,9 +435,10 @@ def run_job(job):
                 renew(job)
                 recheck(db, project, run, run["actor"])
             # Provider latency cannot hold a lock on the branch, project or membership.
-            draft, actual_model = intent.interpret(
-                run["snapshot"], run["request"]["mode"], run["fingerprint"]["model_id"]
-            )
+            with ai_accounting.job_dispatch(job, run["fingerprint"], lambda db: recheck(db, project, run, run["actor"])):
+                draft, actual_model = intent.interpret(
+                    run["snapshot"], run["request"]["mode"], run["fingerprint"]["model_id"]
+                )
             with connect() as db:
                 persist(
                     db,

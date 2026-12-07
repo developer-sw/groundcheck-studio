@@ -60,6 +60,10 @@ const branchBasis: Domain["BranchImpactBasis"] = {
   branch_version: bundle.branch.branch_version, active_impact_basis_version_id: null,
 };
 const cases: { name: keyof Domain; value: unknown; valid: boolean }[] = [
+  { name: "AiProviderConfig", value: { provider: "anthropic", model: null, issue: "AI_NOT_CONFIGURED",
+    team_limit_usd: null, estimated_spent_usd: "0.00065", held_usd: "0.308", available_usd: null }, valid: true },
+  { name: "AiProviderConfig", value: { provider: "anthropic", model: null, issue: null,
+    team_limit_usd: 35.0, estimated_spent_usd: "0", held_usd: "0", available_usd: null }, valid: false },
   { name: "Branch", value: bundle.branch, valid: true },
   { name: "Branch", value: { ...bundle.branch, active_impact_basis_version_id: null }, valid: false },
   { name: "BranchImpactBasis", value: branchBasis, valid: true },
@@ -78,4 +82,4 @@ const pythonDecisions = execFileSync(
   { input: JSON.stringify(cases), encoding: "utf8" },
 );
 assert.deepEqual(JSON.parse(pythonDecisions), decisions);
-console.log(`TS/Python agree on ${cases.length} legacy branch and exact economic input cases.`);
+console.log(`TS/Python agree on ${cases.length} branch, cost and AI budget cases.`);

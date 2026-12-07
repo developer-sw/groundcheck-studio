@@ -1,6 +1,8 @@
 """Source-grounded requirement extraction and explicit, local review modes."""
 
 import json
+import csv
+from io import StringIO
 import re
 import unicodedata
 from decimal import Decimal
@@ -14,7 +16,7 @@ from .store import ROOT, checked, finite
 from .structured_responses import ProviderError, request_structured
 
 ENGINE_VERSION = "1"
-PROMPT_VERSION = "groundcheck-requirements-1"
+PROMPT_VERSION = "groundcheck-requirements-3"
 SCHEMA_VERSION = "1"
 FIXTURE_VERSION = "korean-brief-1"
 MAX_ROWS = 256
@@ -54,7 +56,13 @@ question for vague, missing, assumed or competing measurements. Preserve minimum
 use min_width or max_width for explicit limits; use retained_tree_count for trees to retain
 and pipe_depth for utility depth. Other value keys are descriptive ASCII identifiers. Use
 advisory strength unless the wording supports a binding requirement or preference. Do not invent
-entity IDs, accepted decisions, regulations, pages, document links, or measurement datums."""
+entity IDs, accepted decisions, regulations, pages, document links, or measurement datums.
+For a Korean diameter revision retain the full before/after quote and return the final value.
+Use root_collar_diameter_m for 근원직경, dbh_m for 흉고직경 and height_m for explicit height.
+Keep the literal entity identifier in target when present. Never derive a support height from a tree.
+For an order CSV row quote the entire record, use its entity_id, column name as topic and
+ordered_height_m as key. Orders are observations, not requirements. Ask when a linkage or
+scope is unspecified. Conflicting or replaced versions are separate candidates for human review."""
 
 
 def live(model, entries, instructions):
@@ -184,6 +192,21 @@ def grounded_measurement(row, quote):
     if value is None or not finite(value) or unit not in UNITS or UNCERTAIN.search(text):
         return None
     matches = list(MEASUREMENT.finditer(text))
+    key = row["key"]
+    topics = {"root_collar_diameter_m": "근원직경", "dbh_m": "흉고직경"}
+    if key in topics:
+        if topics[key] not in row["topic"].replace(" ", "") or unit_value(value, unit)[0] != "m":
+            return None
+        if len(matches) == 2 and re.fullmatch(
+            r"\s*(?:에서|→|->)\s*", text[matches[0].end() : matches[1].start()]
+        ):
+            matches = matches[1:]
+    elif any(term in text.replace(" ", "") for term in topics.values()):
+        return None
+    if key in ("height_m", "ordered_height_m") and (
+        unit_value(value, unit)[0] != "m" or not re.search(r"높이|수고|height", row["topic"], re.I)
+    ):
+        return None
     if len(matches) != 1 or re.search(NUMBER, MEASUREMENT.sub(" ", text)):
         return None
     measure = matches[0]
@@ -215,6 +238,60 @@ def grounded_measurement(row, quote):
     ):
         return None
     return float(amount), canonical
+
+
+def order_value(row, source):
+    if source["locator_type"] != "csv_row" or "ordered_height_m" not in source.get("headers", []):
+        return None
+    if (
+        row["quote"] != source["quote"]
+        or row["key"] != "ordered_height_m"
+        or row["topic"] != "ordered_height_m"
+    ):
+        return None
+    values = dict(zip(source["headers"], next(csv.reader(StringIO(source["quote"]))), strict=True))
+    if not values.get("entity_id") or row["target"] != values["entity_id"]:
+        return None
+    cell = values["ordered_height_m"]
+    if (
+        row["unit"] == "m"
+        and row["value"] is not None
+        and finite(row["value"])
+        and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", cell)
+    ):
+        if Decimal(cell) == Decimal(str(row["value"])):
+            return float(cell), "m"
+    return None
+
+
+def is_order_height(source):
+    if source["locator_type"] == "csv_row" and "ordered_height_m" in source.get("headers", []):
+        return True
+    text = source["quote"]
+    return bool(
+        re.search(r"발주|주문|purchase[ _-]*order|ordered", text, re.I)
+        and re.search(r"높이|수고|height", text, re.I)
+    )
+
+
+def ground_targets(candidates, entities):
+    for candidate in candidates:
+        target = candidate["target"]
+        explicit = [
+            e
+            for e in entities
+            if re.search(
+                r"(?<![A-Za-z0-9_-])" + re.escape(e["entity_id"]) + r"(?![A-Za-z0-9_-])", target
+            )
+        ]
+        matches = explicit or [e for e in entities if e["label"] == target]
+        req = candidate["requirement"]
+        if len(matches) == 1:
+            req["scope_entity_ids"] = [matches[0]["entity_id"]]
+        elif len(matches) > 1 or re.search(r"\b[A-Z]+-[A-Za-z0-9]+", target):
+            candidate["clarification_questions"].append(
+                "장면의 정확한 대상 ID와 적용 범위를 선택해 주세요."
+            )
 
 
 def verified_span(quote, original):
@@ -257,13 +334,36 @@ def make_candidates(run_id, entries, rows):
             s if s and s.strip() and s in quote else "미확인" for s in (row["target"], row["topic"])
         ]
         target, topic = fields
+        ordered = order_value(row, source)
+        height_claim = row["key"] in ("height_m", "ordered_height_m") or bool(
+            re.search(r"높이|수고|height", topic, re.I)
+        )
+        order_height = height_claim and is_order_height(source)
+        if ordered:
+            topic = row["topic"]
         questions = list(dict.fromkeys(q.strip() for q in row["questions"] if q.strip()))
         proposed = (
             grounded_measurement(row, quote)
             if "미확인" not in fields and not UNCERTAIN.search(source["quote"])
             else None
         )
-        if any(label and label not in quote for label in (row["target"], row["topic"])):
+        if ordered:
+            proposed = ordered
+        elif order_height != (row["key"] == "ordered_height_m"):
+            proposed = None
+            questions.append(
+                "발주 기록과 승인된 설계 규격 중 어느 근거에 해당하는지 확인해 주세요."
+            )
+        elif (
+            row["key"] in ("root_collar_diameter_m", "dbh_m")
+            and len(list(MEASUREMENT.finditer(source["quote"]))) > 1
+        ):
+            # A shortened citation must not silently select the superseded diameter.
+            if quote != source["quote"].strip():
+                proposed = None
+        if not ordered and any(
+            label and label not in quote for label in (row["target"], row["topic"])
+        ):
             warnings.append(f"UNVERIFIED_TARGET_OR_TOPIC:{index}")
         if not proposed and row["value"] is not None:
             warnings.append(f"UNVERIFIED_MEASUREMENT:{index}")
@@ -282,7 +382,9 @@ def make_candidates(run_id, entries, rows):
             "revision": 1,
             "text": quote,
             "status": "proposed",
-            "strength": row["strength"],
+            "strength": "advisory"
+            if order_height or row["key"] == "ordered_height_m"
+            else row["strength"],
             "target": target,
             "topic": topic,
             "scope_entity_ids": [],

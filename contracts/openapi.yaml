@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.7.0
+  version: 1.8.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -9101,6 +9101,174 @@ paths:
               '404': {$ref: '#/components/responses/P1Error'}
               '409': {$ref: '#/components/responses/P1Error'}
               '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/ai-provider:
+    get:
+      operationId: getAiProvider
+      tags:
+      - ai
+      summary: Read AI provider and shared Claude budget
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderConfig'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+  /projects/{project_id}/jobs/{job_id}/ai-usage:
+    get:
+      operationId: getAiUsage
+      tags:
+      - ai
+      summary: Read versioned AI execution usage
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExecutionUsage'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: &p2Id
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: job_id
+        in: path
+        required: true
+        schema: *p2Id
 components:
   responses:
     P1Error:
@@ -15193,3 +15361,169 @@ components:
                 - {type: 'null'}
         required: [items, next_cursor]
         additionalProperties: false
+
+    AiProviderConfig:
+      type: object
+      properties:
+        provider:
+          enum:
+          - openai
+          - anthropic
+        model:
+          type:
+          - string
+          - 'null'
+        issue:
+          type:
+          - string
+          - 'null'
+        team_limit_usd:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]+)?$
+        estimated_spent_usd:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]+)?$
+        held_usd:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]+)?$
+        available_usd:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]+)?$
+      required:
+      - provider
+      - model
+      - issue
+      - team_limit_usd
+      - estimated_spent_usd
+      - held_usd
+      - available_usd
+      additionalProperties: false
+    AiExecutionUsage:
+      type: object
+      properties:
+        version:
+          const: 1
+        job_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+          - cancelled
+        mode:
+          type: string
+          enum:
+          - live
+          - replay
+          - synthetic_fixture
+          - manual
+          - local_rules
+        provider:
+          enum:
+          - openai
+          - anthropic
+          - null
+        input_sha256:
+          type: string
+        wire_sha256:
+          type:
+          - string
+          - 'null'
+        requested_model:
+          type:
+          - string
+          - 'null'
+        actual_model:
+          type:
+          - string
+          - 'null'
+        state:
+          enum:
+          - no_record
+          - reserved
+          - unresolved
+          - estimated
+          - released
+          - unpriced
+          - reconciled
+        usage:
+          type:
+          - object
+          - 'null'
+          additionalProperties:
+            type: integer
+            minimum: 0
+        reserved_usd:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]+)?$
+        cost_usd:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]+)?$
+        pricing:
+          anyOf:
+          - type: object
+            properties:
+              model:
+                type: string
+              as_of:
+                type: string
+              input_per_million:
+                type: string
+              output_per_million:
+                type: string
+              currency:
+                const: USD
+            required:
+            - model
+            - as_of
+            - input_per_million
+            - output_per_million
+            - currency
+            additionalProperties: false
+          - type: 'null'
+        started_at:
+          type:
+          - string
+          - 'null'
+        finished_at:
+          type:
+          - string
+          - 'null'
+        error_code:
+          type:
+          - string
+          - 'null'
+      required:
+      - version
+      - job_id
+      - status
+      - mode
+      - provider
+      - input_sha256
+      - wire_sha256
+      - requested_model
+      - actual_model
+      - state
+      - usage
+      - reserved_usd
+      - cost_usd
+      - pricing
+      - started_at
+      - finished_at
+      - error_code
+      additionalProperties: false

@@ -15,6 +15,19 @@ x-storage-env: &storage-env
   S3_ENDPOINT: http://objects:8333
   S3_BUCKET: groundcheck
 
+x-ai-config: &ai-config
+  AI_PROVIDER: ${AI_PROVIDER:-openai}
+  OPENAI_MODEL: ${OPENAI_MODEL:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+  ANTHROPIC_SPEND_APPROVED: ${ANTHROPIC_SPEND_APPROVED:-false}
+  ANTHROPIC_APPROVAL_UNTIL: ${ANTHROPIC_APPROVAL_UNTIL:-}
+  ANTHROPIC_VERIFIED_CREDIT_USD: ${ANTHROPIC_VERIFIED_CREDIT_USD:-}
+  ANTHROPIC_TEAM_LIMIT_USD: ${ANTHROPIC_TEAM_LIMIT_USD:-}
+  ANTHROPIC_KEEP_USD: ${ANTHROPIC_KEEP_USD:-}
+  ANTHROPIC_PRICE_DATE: ${ANTHROPIC_PRICE_DATE:-}
+  ANTHROPIC_INPUT_USD_PER_MTOK: ${ANTHROPIC_INPUT_USD_PER_MTOK:-}
+  ANTHROPIC_OUTPUT_USD_PER_MTOK: ${ANTHROPIC_OUTPUT_USD_PER_MTOK:-}
+
 services:
   db:
     image: postgis/postgis:17-3.5
@@ -56,10 +69,9 @@ services:
     depends_on:
       init: { condition: service_completed_successfully }
     environment:
-      <<: [*db-env, *storage-env]
+      <<: [*db-env, *storage-env, *ai-config]
       APP_ENV: ${APP_ENV:-production}
       DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
-      OPENAI_MODEL: ${OPENAI_MODEL:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
@@ -76,8 +88,8 @@ services:
     depends_on:
       init: { condition: service_completed_successfully }
     environment:
-      <<: [*db-env, *storage-env]
-      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      <<: [*db-env, *storage-env, *ai-config]
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     command: ["python", "-m", "services.backend.app.worker"]
 

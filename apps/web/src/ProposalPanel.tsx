@@ -1,3 +1,4 @@
+import { AiProvider, AiUsage } from './AiExecution'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
@@ -242,6 +243,7 @@ export function ProposalPanel({
             />
           </label>
           <div className="proposal-actions">
+            {mode === 'live' && <AiProvider project={project} />}
             <label>
               실행 방식
               <select
@@ -261,6 +263,7 @@ export function ProposalPanel({
             </button>
           </div>
         </div>
+        {job && <AiUsage project={project} job={job.job_id} status={job.status} canCancel={canEdit} />}
         <fieldset className="proposal-scope">
           <legend>요청 대상</legend>
           <label className="scope-filter">
