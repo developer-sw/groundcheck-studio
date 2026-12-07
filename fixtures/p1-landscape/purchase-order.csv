@@ -1,0 +1,4 @@
+procurement_item_id,entity_id,label,ordered_height_m,quantity,unit,stage
+PO-A,S-A,삼각 지주대,1.8,1,EA,ordered
+PO-B,S-B,삼각 지주대,1.8,1,EA,ordered
+PO-X,S-X,지주대,,1,EA,unknown

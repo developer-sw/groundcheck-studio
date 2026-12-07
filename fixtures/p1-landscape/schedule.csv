@@ -1,0 +1,4 @@
+task_id,description,predecessors,duration_days
+A,수목 규격 확인,,2
+B,작업 구역 준비,,4
+C,조경 설치 완료,A+B,1

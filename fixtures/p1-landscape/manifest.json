@@ -1,0 +1,375 @@
+{
+  "pack_id": "landscape-support-v1",
+  "edition": "2026-12 R2",
+  "scope": "합성 A 식재구역 · 수목·지주 시험",
+  "files": [
+    {
+      "name": "requirements-draft.pdf",
+      "data_class": "synthetic",
+      "sha256": "8da577a5d0c2a785f5c2d960511bca628c829ebce7b7f93c81f1427102f80908",
+      "sample": {
+        "key": "p1-native_text-4",
+        "locator": "page=1; bbox=44.2200,235.3980,260.3370,245.6390",
+        "quote": "T-A 느티나무의 근원직경은 20cm로 계획한다."
+      }
+    },
+    {
+      "name": "requirements-approved.pdf",
+      "data_class": "synthetic",
+      "sha256": "031071f6c927106fab337c79e80898a726b0ffb5c878cbb245f7966ef2fa8282",
+      "sample": {
+        "key": "p1-native_text-5",
+        "locator": "page=1; bbox=44.7700,273.3980,216.9860,283.6060",
+        "quote": "S-A 지주대의 승인 높이는 1.2m이다."
+      }
+    },
+    {
+      "name": "support-spec.pdf",
+      "data_class": "synthetic",
+      "sha256": "049b965af92bddab16af386fbd8532e19b81f9d5cece7b9279603dc1dafa5c20",
+      "sample": {
+        "key": "p1-native_text-4",
+        "locator": "page=1; bbox=44.7700,235.3980,303.1710,245.5730",
+        "quote": "S-A는 T-A와 연결된 삼각 지주대이며 높이는 1.2m이다."
+      }
+    },
+    {
+      "name": "planting-plan.dxf",
+      "data_class": "synthetic",
+      "sha256": "2adb70db553e3ab251a4a41700363f99a476eaf23670c2f449ce9780cd953241",
+      "sample": {
+        "key": "37",
+        "locator": "37",
+        "quote": "T-A"
+      }
+    },
+    {
+      "name": "support-detail.dxf",
+      "data_class": "synthetic",
+      "sha256": "def47c4f306cd19746d6f5b88f8a4e63c73840df097b7675296302d7469009ad",
+      "sample": {
+        "key": "37",
+        "locator": "37",
+        "quote": "SD-01 / S-A height 1.2 m"
+      }
+    },
+    {
+      "name": "as-built.dxf",
+      "data_class": "synthetic",
+      "sha256": "1114074ebe804356c45ec88f8d1f77235cfe5d2e0df873d4ea1dfa96ac68d92d",
+      "sample": {
+        "key": "45",
+        "locator": "45",
+        "quote": "S-A reported 1.8 m"
+      }
+    },
+    {
+      "name": "planting-quantities.csv",
+      "data_class": "synthetic",
+      "sha256": "ce30f4d94d4c4b4c700ae1bd2c8034eb1db61ceef28481b1fc06d15403bfd4e0",
+      "sample": {
+        "key": "R2C5",
+        "locator": "R2C5",
+        "quote": "8"
+      }
+    },
+    {
+      "name": "purchase-order.csv",
+      "data_class": "synthetic",
+      "sha256": "b3b52e43f6b2ceae10f7b752b1076d0c7c0a0573e9485da0f47dbc52f021bd18",
+      "sample": {
+        "key": "R2C4",
+        "locator": "R2C4",
+        "quote": "1.8"
+      }
+    },
+    {
+      "name": "as-built-quantities.csv",
+      "data_class": "synthetic",
+      "sha256": "60b6652349598fb2790a0425619e9d4f0bec698f8fcc8c23013cd86dc857682d",
+      "sample": {
+        "key": "R2C4",
+        "locator": "R2C4",
+        "quote": "1.8"
+      }
+    },
+    {
+      "name": "cost-assumptions.csv",
+      "data_class": "test_assumption",
+      "sha256": "56a60c8480744a3a9d2d89811913566a489ed09435a3533c7ffd2846bea33292",
+      "sample": {
+        "key": "R4C6",
+        "locator": "R4C6",
+        "quote": "1000000"
+      }
+    },
+    {
+      "name": "schedule.csv",
+      "data_class": "test_assumption",
+      "sha256": "cbf2f279869626a673392737aefffb35e061bd8cc18dab9263ab7b8289eb410c",
+      "sample": {
+        "key": "R4C3",
+        "locator": "R4C3",
+        "quote": "A+B"
+      }
+    },
+    {
+      "name": "public-references.csv",
+      "data_class": "public_reference",
+      "sha256": "14d9092820978d5d8c6a65dd5bc06b3ecbad09471ba7e9b7e0d2863a55340805",
+      "sample": {
+        "key": "R2C1",
+        "locator": "R2C1",
+        "quote": "kds-kcs-2024-743"
+      }
+    }
+  ],
+  "expectations": {
+    "diameter": {
+      "entity": "T-A",
+      "metric": "root_collar_diameter_cm",
+      "before": 20,
+      "after": 8,
+      "unit": "cm",
+      "before_evidence": [
+        "requirements-draft.pdf",
+        "p1-native_text-4"
+      ],
+      "after_evidence": [
+        "requirements-approved.pdf",
+        "p1-native_text-4"
+      ]
+    },
+    "support": {
+      "entity": "S-A",
+      "approved_m": 1.2,
+      "ordered_m": 1.8,
+      "order": "PO-A",
+      "source": [
+        "purchase-order.csv",
+        "R2C4"
+      ]
+    },
+    "unrelated": [
+      "T-B",
+      "S-B",
+      "PO-B"
+    ],
+    "unconfirmed": [
+      "T-X",
+      "S-X",
+      "PO-X"
+    ],
+    "same_label": [
+      "T-A",
+      "T-B"
+    ],
+    "cost": {
+      "currency": "KRW",
+      "wrong_material": "1000000",
+      "recovery": "200000",
+      "separate_rework": "600000",
+      "early_review": "100000",
+      "late_extra": "1400000",
+      "potential_avoidance": "1300000",
+      "source_rows": [
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "formula": "wrong_material - recovery + separate_rework; late_extra - early_review"
+    },
+    "schedule": {
+      "unit": "day",
+      "A_plus_days": [
+        0,
+        1,
+        3
+      ],
+      "expected_finish_days": [
+        5,
+        5,
+        6
+      ],
+      "formula": "max(A + delay, B) + C",
+      "source_rows": [
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    "as_built": {
+      "basis": "R2 승인안",
+      "different_height": "S-A",
+      "normal": "S-B",
+      "missing_quantity_row": "S-X",
+      "evidence": [
+        "as-built.dxf#45",
+        "as-built-quantities.csv#R2C4"
+      ]
+    }
+  },
+  "expected_results_status": "고정한 독립 정답. P3 경제·공정 계산 및 P4 준공 대조 미수행.",
+  "cases": [
+    {
+      "accepted_at": "P1 입력; P3 탐색 대기",
+      "scope": "T-A / S-A / PO-A",
+      "at": [
+        "AT-32",
+        "AT-33"
+      ],
+      "pins": [
+        {
+          "file": "requirements-draft.pdf",
+          "page": 1,
+          "key": "p1-native_text-4"
+        },
+        {
+          "file": "requirements-approved.pdf",
+          "page": 1,
+          "key": "p1-native_text-4"
+        },
+        {
+          "file": "support-spec.pdf",
+          "page": 1,
+          "key": "p1-native_text-4"
+        },
+        {
+          "file": "planting-plan.dxf",
+          "handles": [
+            "36",
+            "3C"
+          ]
+        },
+        {
+          "file": "support-detail.dxf",
+          "handles": [
+            "36",
+            "37"
+          ]
+        },
+        {
+          "file": "planting-quantities.csv",
+          "cells": [
+            "R2",
+            "R2C5",
+            "R2C6"
+          ]
+        },
+        {
+          "file": "purchase-order.csv",
+          "cells": [
+            "R2",
+            "R2C4"
+          ]
+        }
+      ],
+      "expected": "근원직경 20→8cm · 승인 지주 1.2m · 발주 1.8m. T-A↔S-A는 검수된 재검토 순환. 방향·속성별 방문으로 종료."
+    },
+    {
+      "accepted_at": "P1 관계 후보·결측만 확인",
+      "scope": "T-B/S-B/PO-B 및 T-X/S-X/PO-X",
+      "at": [
+        "AT-32",
+        "AT-33",
+        "AT-37"
+      ],
+      "pins": [
+        {
+          "file": "planting-quantities.csv",
+          "cells": [
+            "R3",
+            "R4"
+          ]
+        },
+        {
+          "file": "purchase-order.csv",
+          "cells": [
+            "R3",
+            "R4"
+          ]
+        },
+        {
+          "file": "support-spec.pdf",
+          "page": 1,
+          "key": "p1-native_text-6"
+        }
+      ],
+      "expected": "T-B는 동명이지만 독립 ID. S-B/PO-B 1.8m 일치. T-X 매핑 미확정이며 PO-X 규격·단가 미확인."
+    },
+    {
+      "accepted_at": "P3 계산 대기",
+      "scope": "PO-A 동일 변경·비교 조건",
+      "at": [
+        "AT-36",
+        "AT-37"
+      ],
+      "pins": [
+        {
+          "file": "cost-assumptions.csv",
+          "cells": [
+            "R2",
+            "R3",
+            "R4",
+            "R5",
+            "R6",
+            "R7",
+            "R8"
+          ]
+        }
+      ],
+      "answer_ref": "expectations.cost",
+      "expected": "정상 계획 비용과 별도로 140만·10만·130만원. S-X 누락 단가는 부분 미산정."
+    },
+    {
+      "accepted_at": "P3 계산 대기",
+      "scope": "A/B 동시 착수, C의 두 선행 작업 완료 후 착수",
+      "at": [
+        "AT-38"
+      ],
+      "pins": [
+        {
+          "file": "schedule.csv",
+          "cells": [
+            "R2",
+            "R3",
+            "R4"
+          ]
+        }
+      ],
+      "answer_ref": "expectations.schedule",
+      "expected": "총 종료 기간 5/5/6일"
+    },
+    {
+      "accepted_at": "P4 비교 대기",
+      "scope": "합성 최종 승인 R2 대비 준공 시험도서",
+      "at": [
+        "AT-41",
+        "AT-42"
+      ],
+      "pins": [
+        {
+          "file": "requirements-approved.pdf",
+          "page": 1,
+          "key": "p1-native_text-5"
+        },
+        {
+          "file": "as-built.dxf",
+          "handles": [
+            "45"
+          ]
+        },
+        {
+          "file": "as-built-quantities.csv",
+          "cells": [
+            "R2",
+            "R3"
+          ]
+        }
+      ],
+      "answer_ref": "expectations.as_built",
+      "expected": "S-A 높이 차이, S-B 정상, S-X 행 누락. 실제 시공 상태 미검증."
+    }
+  ]
+}

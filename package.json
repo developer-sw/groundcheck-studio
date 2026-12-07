@@ -24,7 +24,8 @@
     "test:proposal-semantics": "node scripts/test-proposal-semantics.mjs",
     "test:spatial": "node scripts/test-requirements-browser.mjs --spatial",
     "test:environment": "node scripts/test-environment-browser.mjs",
-    "test:specialist": "node scripts/test-specialist-browser.mjs"
+    "test:specialist": "node scripts/test-specialist-browser.mjs",
+    "test:impact": "node scripts/test-impact-browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

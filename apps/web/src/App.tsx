@@ -28,6 +28,8 @@ import { environmentHighlight, OverlayLegend } from './EnvironmentOverlay'
 import type { Feature } from './environmentApi'
 import { focusEntity, type Highlight } from './FindingHighlight'
 import { LocalFindings } from './LocalFindings'
+import { ImpactScreen } from './ImpactScreen'
+import { impactURL } from './impactApi'
 
 type Placement = {
   item: Item
@@ -46,6 +48,8 @@ export default function App() {
   const params = new URLSearchParams(window.location.search)
   const id = params.get('project')
   const revision = params.get('revision')
+  if (id && params.get('view') === 'impact')
+    return <ImpactScreen key={id} project={id} />
   if (id && params.get('view') === 'requirements')
     return <RequirementsScreen key={id} project={id} />
   if (id && revision && params.get('view') === 'scene')
@@ -290,6 +294,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <a className="action" href={requirementsURL(projectId)}>
                 요구사항 검수
               </a>
+              <a className="action" href={impactURL(projectId)}>관계·업무 기준</a>
               <button
                 className="action"
                 aria-expanded={analysisOpen}

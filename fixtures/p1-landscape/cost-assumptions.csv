@@ -1,0 +1,8 @@
+line_id,category,inclusion_key,quantity,unit,unit_price,currency,as_of,scope,recovers_line_id
+plan-before,normal_change,plan_d1,1,EA,120000,KRW,2026-12-01,초안 설계 지주대 계획비,
+plan-after,normal_change,plan_r2,1,EA,100000,KRW,2026-12-01,개정 설계 지주대 계획비,
+wrong,wrong_order,material_po_a,1,lot,1000000,KRW,2026-12-01,S-A 잘못 발주한 자재 구입비,
+refund,recovery,returned_material_po_a,1,lot,200000,KRW,2026-12-01,S-A 자재 환급액,wrong
+rebuild,rework,onsite_rework,1,lot,600000,KRW,2026-12-01,회수 자재비를 제외한 재시공비,
+early,early_review,early_correction,1,lot,100000,KRW,2026-12-01,조기 검토 및 수정비,
+unknown,normal_change,unpriced_support_x,1,EA,,KRW,2026-12-01,S-X 단가 미확보,

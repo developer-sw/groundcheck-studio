@@ -7,3 +7,6 @@ fixtures/* text eol=lf
 fixtures/imports/**/*.dxf -text whitespace=cr-at-eol
 fixtures/requirements/*.dxf -text whitespace=cr-at-eol
 fixtures/imports/**/*.ifc -text whitespace=-blank-at-eof
+# P1's raw DXF and CSV files are identified by their authored byte hashes.
+fixtures/p1-landscape/*.dxf -text whitespace=cr-at-eol
+fixtures/p1-landscape/*.csv -text whitespace=cr-at-eol

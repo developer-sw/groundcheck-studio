@@ -1,0 +1,53 @@
+{
+  "browser": "158.0.8127.108",
+  "project": "c86a2135-533f-5672-9e95-e500680c06a0",
+  "manifestSha256": "0a174adf517c2ed9348a965140488010193484849a0b4f5ed67e06f1a1dd2abf",
+  "files": 12,
+  "scope": "합성 A 식재구역 · 수목·지주 시험",
+  "graph": {
+    "draft": "4189383c-c137-4f60-8e49-c45949e5cb76",
+    "reviewed": "9c67d5c7-cbc0-4a10-95a9-f99ab2b51078",
+    "published": "0d4d716f-fdf4-49be-b4fe-820d3211171a"
+  },
+  "csv": {
+    "version": "e992f738-3ab9-5877-aa56-a6479c2980ae",
+    "locator": "R2",
+    "quote": "PO-A,S-A,삼각 지주대,1.8,1,EA,ordered"
+  },
+  "officialRecord": "public-references-R2",
+  "economicInput": {
+    "id": "99b31edc-a4de-4132-b7a8-980a1732b029",
+    "line": {
+      "unit": "lot",
+      "as_of": "2026-12-01",
+      "scope": "합성 A 식재구역 · 수목·지주 시험",
+      "state": "assumed",
+      "line_id": "wrong",
+      "category": "wrong_order",
+      "currency": "KRW",
+      "quantity": "1",
+      "price_unit": "lot",
+      "unit_price": "1000000",
+      "inclusion_key": "material_po_a",
+      "provenance_id": "cost-assumptions-R4",
+      "included_scope": "S-A 잘못 발주한 자재 구입비",
+      "recovers_line_id": null
+    },
+    "scheduleState": "unknown"
+  },
+  "originalScene": "e204d0c7-d581-4b79-8ba1-3361f600fd9c",
+  "contextId": "c7d1c6b7-979c-41c4-933d-61d11a894f18",
+  "receipt": "e8329a8e-3f45-45a7-99a3-306651d2f017",
+  "staleTabStatus": 412,
+  "db": {
+    "active": "9c9add4a-9cd6-45a4-a224-410d602d4a84",
+    "scene": "e204d0c7-d581-4b79-8ba1-3361f600fd9c",
+    "context": "c7d1c6b7-979c-41c4-933d-61d11a894f18",
+    "history": 1,
+    "draft": "candidate",
+    "published": 1
+  },
+  "restored": "basis-r2",
+  "restoredReceipt": "d2ac7cb1-dd7d-4653-8343-89e4cc763922",
+  "externalModelCalls": 0
+}

@@ -122,6 +122,11 @@ def insert_row(db, table, row):
     db.execute(query, list(row.values()))
 
 
+def branch_document(row):
+    fields = DOMAIN["$defs"]["Branch"]["properties"]
+    return checked("Branch", {field: row[field] for field in fields})
+
+
 def scene(db, project, revision):
     document = read_one(db, "scenes", "scene_revision_id", project, revision)
     rows = db.execute(

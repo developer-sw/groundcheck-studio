@@ -14,6 +14,7 @@ from .store import Problem, checked, read_one
 
 MAX_BYTES = 32 * 1024 * 1024
 TYPES = {
+    "csv": {"text/csv"},
     "specialist_result": {"application/json"},
     "pdf": {"application/pdf"},
     "image": {"image/png", "image/jpeg"},
@@ -66,7 +67,7 @@ def put_blob(project, category, data):
     return key, digest
 
 
-def detect(data):
+def detect(data, declared_kind=None):
     h = data[:65536]
     if h.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{"):
         return "specialist_result", "application/json"
@@ -84,6 +85,14 @@ def detect(data):
         rb"(?:^|\n)\s*0\s*\r?\nSECTION\s*\r?\n\s*2\s*\r?\n", h
     ):
         return "dxf", "image/vnd.dxf"
+    if declared_kind == "csv":
+        from .adapters.tabular import parse
+
+        try:
+            parse(data)
+        except ValueError as exc:
+            raise Problem(422, "INVALID_CSV", "Use a UTF-8 CSV with a unique header and matching rows.") from exc
+        return "csv", "text/csv"
     raise Problem(
         422, "UNSUPPORTED_FORMAT", "The file header is unrecognized or damaged."
     )
@@ -186,7 +195,7 @@ def receive(db, p, uid, actor, data):
         raise Problem(
             422, "CONTENT_MISMATCH", "Size or SHA-256 differs from the reservation."
         )
-    kind, mime = detect(data)
+    kind, mime = detect(data, req["kind"])
     if kind != req["kind"] or (kind == "image" and mime != req["mime_type"]):
         raise Problem(
             422, "FORMAT_MISMATCH", "File signature differs from the declaration."
@@ -222,7 +231,7 @@ def finalize(db, p, actor, body):
         or hashlib.sha256(data).hexdigest() != req["sha256"]
     ):
         raise Problem(503, "STORAGE_INTEGRITY", "Invalid original bytes.")
-    _, mime = detect(data)
+    _, mime = detect(data, req["kind"])
     source = checked(
         "SourceVersion",
         {k: req[k] for k in ("kind", "synthetic", "name", "size_bytes", "sha256")}

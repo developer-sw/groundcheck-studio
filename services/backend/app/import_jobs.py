@@ -74,6 +74,8 @@ def enqueue(db, p, body):
     branch = read_one(db, "branches", "branch_id", p, "branch_main")
     cid = body["calibration_version_id"]
     mid = body["mapping_profile_id"]
+    if source["kind"] == "csv" and (cid or mid):
+        raise Problem(422, "NON_SPATIAL_SOURCE", "CSV rows do not use spatial calibration or mapping.")
     if cid:
         cal = read_one(db, "calibrations", "id", p, cid)["document"]
         frame = read_one(db, "scenes", "scene_revision_id", p, branch["head_revision_id"])[

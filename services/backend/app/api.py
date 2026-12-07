@@ -8,6 +8,8 @@ from psycopg import OperationalError
 
 from . import commands, undo
 from .access import Actor, Document, Key, authorize, mutate
+from .landscape_pack_api import router as landscape_pack_router
+from .foundation_api import router as foundation_router
 from .physical_api import router as physical_router
 from .projects_api import router as projects_router
 from .proposals_api import router as proposals_router
@@ -15,7 +17,7 @@ from .requirements_extraction_api import router as extractions_router
 from .requirements_review import router as requirements_review_router
 from .sources_api import router as sources_router
 from .spatial_api import router as spatial_router
-from .store import Problem, checked, connect, read_one, scene
+from .store import Problem, branch_document, checked, connect, read_one, scene
 
 app = FastAPI(title="GroundCheck Studio", version="0.1")
 api = APIRouter(prefix="/api/v1")
@@ -78,7 +80,7 @@ def get_branch(project_id: str, branch_id: str, response: Response, actor: Actor
         branch = read_one(db, "branches", "branch_id", project_id, branch_id)
         response.headers["ETag"] = '"{}"'.format(branch["branch_version"])
         response.headers["Cache-Control"] = "no-store"
-        return checked("Branch", branch)
+        return branch_document(branch)
 
 
 @api.get("/projects/{project_id}/contexts/{review_context_id}")
@@ -175,7 +177,9 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
 
 
 app.include_router(api)
+app.include_router(foundation_router)
 app.include_router(projects_router)
+app.include_router(landscape_pack_router)
 app.include_router(proposals_router)
 app.include_router(physical_router)
 app.include_router(sources_router)

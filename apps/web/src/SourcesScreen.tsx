@@ -262,7 +262,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                   <input
                     aria-label="원본 파일"
                     type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,.dxf,.ifc,.json"
+                    accept=".pdf,.png,.jpg,.jpeg,.dxf,.ifc,.json,.csv"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                   />
                 </label>
@@ -361,7 +361,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                   </dl>
                 </details>
                 {canWrite &&
-                  ['pdf', 'dxf', 'ifc', 'image'].includes(source.kind) && (
+                  ['pdf', 'dxf', 'ifc', 'image', 'csv'].includes(source.kind) && (
                     <button
                       className="action"
                       disabled={
@@ -773,6 +773,13 @@ function Review({
           kind={source.kind}
         />
       )}
+      {source.kind === 'csv' && selected?.feature && anchor.data && (
+        <section className="source-card" data-testid="csv-location">
+          <h3>CSV 원문 위치</h3>
+          <p>{selected.feature.key} · {source.name}</p>
+          <pre style={{ whiteSpace: 'pre-wrap' }}>{anchor.data.quote ?? '빈 셀'}</pre>
+        </section>
+      )}
       {source.kind === 'specialist_result' && bytes.data && (
         <SpecialistDocument
           bytes={bytes.data}
@@ -812,7 +819,7 @@ function Review({
             {result.source_unit ?? '미상'}
           </p>
           <p>
-            {source.kind === 'pdf' && cal.data?.page != null
+            {source.kind === 'csv' ? 'CSV 행·셀 원문' : source.kind === 'pdf' && cal.data?.page != null
               ? `검토한 보정 버전 사용 · 원본 ${cal.data.page}쪽`
               : result.calibration_required
                 ? '좌표 보정 필요'
@@ -830,7 +837,7 @@ function Review({
               </ul>
             </details>
           )}
-          {canWrite && (
+          {canWrite && source.kind !== 'csv' && (
             <>
               <CalibrationForm
                 key={cal.data?.calibration_version_id ?? 'new'}

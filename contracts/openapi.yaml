@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.6.0
+  version: 1.7.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -8436,7 +8436,679 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReviseProposal'
+  /projects/{project_id}/dependency-graphs:
+      get:
+          operationId: list_dependency_graph_versions
+          summary: List project dependency graph versions
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: limit
+              in: query
+              schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+          -   name: cursor
+              in: query
+              schema: {type: string}
+          responses:
+              '200':
+                  description: List project dependency graph versions
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/PageDependencyGraphVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+      post:
+          operationId: create_dependency_graph_version
+          summary: Register an immutable dependency graph version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/CreateDependencyGraph'}
+          responses:
+              '201':
+                  description: Register an immutable dependency graph version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DependencyGraphVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/dependency-graphs/{graph_id}:
+      get:
+          operationId: get_dependency_graph_version
+          summary: Read an exact dependency graph version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: graph_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read an exact dependency graph version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DependencyGraphVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/provenance:
+      get:
+          operationId: list_data_provenance_versions
+          summary: List project data provenance versions
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: limit
+              in: query
+              schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+          -   name: cursor
+              in: query
+              schema: {type: string}
+          responses:
+              '200':
+                  description: List project data provenance versions
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/PageDataProvenance'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+      post:
+          operationId: create_data_provenance_version
+          summary: Register an immutable data provenance version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/CreateDataProvenance'}
+          responses:
+              '201':
+                  description: Register an immutable data provenance version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DataProvenance'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/provenance/{provenance_id}:
+      get:
+          operationId: get_data_provenance_version
+          summary: Read an exact data provenance version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: provenance_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read an exact data provenance version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DataProvenance'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/landscape-records:
+      get:
+          operationId: list_landscape_record_versions
+          summary: List project landscape record versions
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: limit
+              in: query
+              schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+          -   name: cursor
+              in: query
+              schema: {type: string}
+          responses:
+              '200':
+                  description: List project landscape record versions
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/PageLandscapeRecord'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+      post:
+          operationId: create_landscape_record_version
+          summary: Register an immutable landscape record version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/CreateLandscapeRecord'}
+          responses:
+              '201':
+                  description: Register an immutable landscape record version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/LandscapeRecord'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/landscape-records/{record_id}:
+      get:
+          operationId: get_landscape_record_version
+          summary: Read an exact landscape record version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: record_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read an exact landscape record version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/LandscapeRecord'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/economic-inputs:
+      get:
+          operationId: list_economic_input_versions
+          summary: List project economic input versions
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: limit
+              in: query
+              schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+          -   name: cursor
+              in: query
+              schema: {type: string}
+          responses:
+              '200':
+                  description: List project economic input versions
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/PageEconomicInputVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+      post:
+          operationId: create_economic_input_version
+          summary: Register an immutable economic input version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/CreateEconomicInput'}
+          responses:
+              '201':
+                  description: Register an immutable economic input version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/EconomicInputVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/economic-inputs/{input_id}:
+      get:
+          operationId: get_economic_input_version
+          summary: Read an exact economic input version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: input_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read an exact economic input version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/EconomicInputVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/impact-bases:
+      get:
+          operationId: list_impact_basis_versions
+          summary: List project impact basis versions
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: limit
+              in: query
+              schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+          -   name: cursor
+              in: query
+              schema: {type: string}
+          responses:
+              '200':
+                  description: List project impact basis versions
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/PageImpactBasisVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+      post:
+          operationId: create_impact_basis_version
+          summary: Register an immutable impact basis version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/CreateImpactBasis'}
+          responses:
+              '201':
+                  description: Register an immutable impact basis version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/ImpactBasisVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/impact-bases/{basis_id}:
+      get:
+          operationId: get_impact_basis_version
+          summary: Read an exact impact basis version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: basis_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read an exact impact basis version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/ImpactBasisVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/dependency-graphs/{graph_id}/reviews:
+      post:
+          operationId: review_dependency_graph
+          summary: Record edge review decisions in a new draft version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: graph_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/ReviewDependencyGraph'}
+          responses:
+              '201':
+                  description: Record edge review decisions in a new draft version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DependencyGraphVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/dependency-graphs/{graph_id}/publish:
+      post:
+          operationId: publish_dependency_graph
+          summary: Publish verified edges in a new graph version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: graph_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/PublishDependencyGraph'}
+          responses:
+              '201':
+                  description: Publish verified edges in a new graph version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DependencyGraphVersion'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/provenance/{provenance_id}/reviews:
+      post:
+          operationId: review_data_provenance
+          summary: Record provenance review in a new version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: provenance_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/ReviewDataProvenance'}
+          responses:
+              '201':
+                  description: Record provenance review in a new version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/DataProvenance'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/branches/{branch_id}/impact-basis:
+      get:
+          operationId: get_branch_impact_basis
+          summary: Read branch business basis independently of its spatial context
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: branch_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read branch business basis independently of its spatial context
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/BranchImpactBasis'}
+                  headers:
+                      ETag:
+                          description: Current branch version tag
+                          schema: {type: string}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+      put:
+          operationId: activate_impact_basis
+          summary: Activate or clear a business basis at the reviewed branch version
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: branch_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          -   name: If-Match
+              in: header
+              required: true
+              schema: {type: string}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/ActivateImpactBasis'}
+          responses:
+              '200':
+                  description: Activate or clear a business basis at the reviewed branch version
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/ImpactBasisReceipt'}
+                  headers:
+                      ETag:
+                          description: Current branch version tag
+                          schema: {type: string}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+              '412': {$ref: '#/components/responses/P1Error'}
+              '428': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/branches/{branch_id}/impact-basis/history:
+      get:
+          operationId: list_basis_activations
+          summary: List immutable basis activation receipts
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: branch_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: limit
+              in: query
+              schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+          -   name: cursor
+              in: query
+              schema: {type: string}
+          responses:
+              '200':
+                  description: List immutable basis activation receipts
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/PageImpactBasisReceipt'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /data-packs/{pack_id}/imports:
+      post:
+          operationId: import_p1_data_pack
+          summary: Import a registered synthetic pack into a new owned project
+          tags: [impact-foundation]
+          parameters:
+          -   name: pack_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: Idempotency-Key
+              in: header
+              required: true
+              schema: {type: string, minLength: 8, maxLength: 120}
+          requestBody:
+              required: true
+              content:
+                  application/json:
+                      schema: {$ref: '#/components/schemas/ImportP1DataPack'}
+          responses:
+              '201':
+                  description: Import a registered synthetic pack into a new owned project
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/P1DataPack'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
+  /projects/{project_id}/data-packs/{pack_id}:
+      get:
+          operationId: get_p1_data_pack
+          summary: Read the manifest and immutable file/record references of an imported pack
+          tags: [impact-foundation]
+          parameters:
+          -   name: project_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          -   name: pack_id
+              in: path
+              required: true
+              schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+          responses:
+              '200':
+                  description: Read the manifest and immutable file/record references of an imported pack
+                  content:
+                      application/json:
+                          schema: {$ref: '#/components/schemas/P1DataPack'}
+              '401': {$ref: '#/components/responses/P1Error'}
+              '403': {$ref: '#/components/responses/P1Error'}
+              '404': {$ref: '#/components/responses/P1Error'}
+              '409': {$ref: '#/components/responses/P1Error'}
+              '422': {$ref: '#/components/responses/P1Error'}
 components:
+  responses:
+    P1Error:
+      description: Structured project, authorization, version or validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
   securitySchemes:
     BearerAuth:
       type: http
@@ -8680,6 +9352,8 @@ components:
           - dxf_entity
           - ifc_entity
           - workshop_note
+          - csv_row
+          - csv_cell
         page:
           anyOf:
           - type: integer
@@ -8744,6 +9418,7 @@ components:
           - text
           - workshop_note
           - specialist_result
+          - csv
         synthetic:
           type: boolean
         storage_key:
@@ -11638,6 +12313,7 @@ components:
           - text
           - workshop_note
           - specialist_result
+          - csv
         synthetic:
           type: boolean
         allow_external_ai:
@@ -13535,3 +14211,985 @@ components:
       - items
       - next_cursor
       additionalProperties: false
+    SourcePin:
+        type: object
+        properties:
+            source_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            evidence_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+        required: [source_version_id, source_sha256, evidence_id]
+        additionalProperties: false
+        description: The evidence must belong to this exact immutable source version in the project.
+    DependencyRef:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [scene_entity, catalog_item, requirement, rule, document_row, procurement_item]
+            id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+        required: [kind, id, version_id]
+        additionalProperties: false
+        description: Version is the scene, catalog, requirement set, rule pack, or source version respectively. Document
+            and procurement IDs identify evidence anchors. Source names and labels are not identifiers.
+    DependencyEdgeInput:
+        type: object
+        properties:
+            edge_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            from_ref: {$ref: '#/components/schemas/DependencyRef'}
+            to_ref: {$ref: '#/components/schemas/DependencyRef'}
+            trigger_fields:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 180}
+                minItems: 1
+                maxItems: 64
+                uniqueItems: true
+            relation_type:
+                type: string
+                enum: [requires_review, paired_spec, quantity_link, procurement_link, located_in]
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            requirement_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+            rule_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+            evidence:
+                type: array
+                items: {$ref: '#/components/schemas/SourcePin'}
+                minItems: 1
+                maxItems: 64
+                uniqueItems: true
+        required:
+        - edge_id
+        - from_ref
+        - to_ref
+        - trigger_fields
+        - relation_type
+        - scope
+        - requirement_ids
+        - rule_ids
+        - evidence
+        additionalProperties: false
+    DependencyEdge:
+        type: object
+        properties:
+            edge_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            from_ref: {$ref: '#/components/schemas/DependencyRef'}
+            to_ref: {$ref: '#/components/schemas/DependencyRef'}
+            trigger_fields:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 180}
+                minItems: 1
+                maxItems: 64
+                uniqueItems: true
+            relation_type:
+                type: string
+                enum: [requires_review, paired_spec, quantity_link, procurement_link, located_in]
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            requirement_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+            rule_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+            evidence:
+                type: array
+                items: {$ref: '#/components/schemas/SourcePin'}
+                minItems: 1
+                maxItems: 64
+                uniqueItems: true
+            review_status:
+                type: string
+                enum: [candidate, verified, rejected]
+            reviewer:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+            reviewed_at:
+                anyOf:
+                - {type: string, format: date-time}
+                - {type: 'null'}
+        required:
+        - edge_id
+        - from_ref
+        - to_ref
+        - trigger_fields
+        - relation_type
+        - scope
+        - requirement_ids
+        - rule_ids
+        - evidence
+        - review_status
+        - reviewer
+        - reviewed_at
+        additionalProperties: false
+    CreateDependencyGraph:
+        type: object
+        properties:
+            graph_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_context_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            edges:
+                type: array
+                items: {$ref: '#/components/schemas/DependencyEdgeInput'}
+                minItems: 1
+                maxItems: 500
+        required: [graph_version_id, review_context_id, source_manifest_version_id, edges]
+        additionalProperties: false
+    DependencyEdgeDecision:
+        type: object
+        properties:
+            edge_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_status:
+                type: string
+                enum: [verified, rejected]
+        required: [edge_id, review_status]
+        additionalProperties: false
+    ReviewDependencyGraph:
+        type: object
+        properties:
+            graph_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            decisions:
+                type: array
+                items: {$ref: '#/components/schemas/DependencyEdgeDecision'}
+                minItems: 1
+                maxItems: 500
+                uniqueItems: true
+        required: [graph_version_id, decisions]
+        additionalProperties: false
+    PublishDependencyGraph:
+        type: object
+        properties:
+            graph_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+        required: [graph_version_id]
+        additionalProperties: false
+    DependencyGraphVersion:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            graph_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_context_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            parent_graph_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            edges:
+                type: array
+                items: {$ref: '#/components/schemas/DependencyEdge'}
+                minItems: 1
+                maxItems: 500
+            status:
+                type: string
+                enum: [draft, published]
+            sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            created_by: {type: string, minLength: 1, maxLength: 180}
+            created_at: {type: string, format: date-time}
+        required:
+        - project_id
+        - graph_version_id
+        - review_context_id
+        - source_manifest_version_id
+        - parent_graph_version_id
+        - edges
+        - status
+        - sha256
+        - created_by
+        - created_at
+        additionalProperties: false
+        description: Review and publication create new immutable versions. Only verified edges may be published. A relation
+            is a scoped review dependency, not an edit, a statutory rule or an impact calculation. For later traversal
+            visit (typed reference, edge, trigger) once and report limits and unvisited scope.
+    CreateDataProvenance:
+        type: object
+        properties:
+            provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            data_class:
+                type: string
+                enum: [public_reference, authorized_project, synthetic, test_assumption]
+            source: {$ref: '#/components/schemas/SourcePin'}
+            edition: {type: string, minLength: 1, maxLength: 2000}
+            issued_on:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            valid_from:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            valid_until:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            license: {type: string, minLength: 1, maxLength: 2000}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            external_transfer:
+                type: string
+                enum: [denied, project_approval_required]
+            origin_url:
+                anyOf:
+                - {type: string, format: uri, pattern: '^https?://'}
+                - {type: 'null'}
+            uncertainty:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+            missing_inputs:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+        required:
+        - provenance_id
+        - data_class
+        - source
+        - edition
+        - issued_on
+        - valid_from
+        - valid_until
+        - license
+        - scope
+        - external_transfer
+        - origin_url
+        - uncertainty
+        - missing_inputs
+        additionalProperties: false
+    ReviewDataProvenance:
+        type: object
+        properties:
+            provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_status:
+                type: string
+                enum: [verified, rejected]
+        required: [provenance_id, review_status]
+        additionalProperties: false
+    DataProvenance:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            data_class:
+                type: string
+                enum: [public_reference, authorized_project, synthetic, test_assumption]
+            source: {$ref: '#/components/schemas/SourcePin'}
+            edition: {type: string, minLength: 1, maxLength: 2000}
+            issued_on:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            valid_from:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            valid_until:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            license: {type: string, minLength: 1, maxLength: 2000}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            external_transfer:
+                type: string
+                enum: [denied, project_approval_required]
+            origin_url:
+                anyOf:
+                - {type: string, format: uri, pattern: '^https?://'}
+                - {type: 'null'}
+            uncertainty:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+            missing_inputs:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+            parent_provenance_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            review_status:
+                type: string
+                enum: [candidate, verified, rejected]
+            reviewer:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+            reviewed_at:
+                anyOf:
+                - {type: string, format: date-time}
+                - {type: 'null'}
+            sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        required:
+        - project_id
+        - provenance_id
+        - data_class
+        - source
+        - edition
+        - issued_on
+        - valid_from
+        - valid_until
+        - license
+        - scope
+        - external_transfer
+        - origin_url
+        - uncertainty
+        - missing_inputs
+        - parent_provenance_id
+        - review_status
+        - reviewer
+        - reviewed_at
+        - sha256
+        additionalProperties: false
+        description: Origin class is independent of synthetic flag and transmission permission. Source and project policies
+            still apply; a public citation is not permission to redistribute or transfer.
+    TreeAttributes:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [tree]
+            species:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            height_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            root_collar_diameter_cm:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            dbh_cm:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            canopy_radius_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            rootball_depth_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            quantity_source_ref: {$ref: '#/components/schemas/DependencyRef'}
+        required: [kind, species, height_m, root_collar_diameter_cm, dbh_cm, canopy_radius_m, rootball_depth_m]
+        additionalProperties: false
+    SupportAttributes:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [support]
+            support_type:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            height_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            specification:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            linked_tree_entity_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            criterion_requirement_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            quantity_source_ref: {$ref: '#/components/schemas/DependencyRef'}
+        required: [kind, support_type, height_m, specification, linked_tree_entity_id, criterion_requirement_id]
+        additionalProperties: false
+    FacilityAttributes:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [facility]
+            facility_type:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            specification:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            installation_scope:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+        required: [kind, facility_type, specification, installation_scope]
+        additionalProperties: false
+    PavingAttributes:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [paving]
+            material_type:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            quantity_unit:
+                anyOf:
+                -   type: string
+                    enum: [m2]
+                - {type: 'null'}
+            quantity_source_ref: {$ref: '#/components/schemas/DependencyRef'}
+            price_provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+        required: [kind, material_type, quantity_unit]
+        additionalProperties: false
+    UtilityAttributes:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [utility]
+            pipe_type:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 2000}
+                - {type: 'null'}
+            diameter_mm:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            depth_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            protection_width_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+        required: [kind, pipe_type, diameter_mm, depth_m, protection_width_m]
+        additionalProperties: false
+    PlantingSpaceAttributes:
+        type: object
+        properties:
+            kind:
+                type: string
+                enum: [planting_space]
+            soil_depth_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+            slab_depth_limit_m:
+                anyOf:
+                - {type: number, minimum: 0}
+                - {type: 'null'}
+        required: [kind, soil_depth_m, slab_depth_limit_m]
+        additionalProperties: false
+    LandscapeAttributes:
+        oneOf:
+        - {$ref: '#/components/schemas/TreeAttributes'}
+        - {$ref: '#/components/schemas/SupportAttributes'}
+        - {$ref: '#/components/schemas/FacilityAttributes'}
+        - {$ref: '#/components/schemas/PavingAttributes'}
+        - {$ref: '#/components/schemas/UtilityAttributes'}
+        - {$ref: '#/components/schemas/PlantingSpaceAttributes'}
+    CreateLandscapeRecord:
+        type: object
+        properties:
+            record_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_context_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            target: {$ref: '#/components/schemas/DependencyRef'}
+            provenance_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 1
+                maxItems: 500
+                uniqueItems: true
+            attributes: {$ref: '#/components/schemas/LandscapeAttributes'}
+        required: [record_id, review_context_id, target, provenance_ids, attributes]
+        additionalProperties: false
+        description: Coordinates and authoritative quantities are read from the pinned target or quantity evidence.
+    LandscapeRecord:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            record_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_context_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            target: {$ref: '#/components/schemas/DependencyRef'}
+            provenance_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 1
+                maxItems: 500
+                uniqueItems: true
+            attributes: {$ref: '#/components/schemas/LandscapeAttributes'}
+            sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        required: [project_id, record_id, review_context_id, target, provenance_ids, attributes, sha256]
+        additionalProperties: false
+    CostInputLine:
+        type: object
+        properties:
+            line_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            category:
+                type: string
+                enum:
+                - normal_change
+                - wrong_order
+                - recovery
+                - return_reorder
+                - demolition_disposal
+                - rework
+                - labor
+                - equipment
+                - early_review
+                - review_hours
+            inclusion_key: {type: string, minLength: 1, maxLength: 180}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            included_scope: {type: string, minLength: 1, maxLength: 2000}
+            quantity:
+                anyOf:
+                -   type: string
+                    pattern: ^(0|[1-9][0-9]{0,17})(\.[0-9]{1,6})?$
+                    description: Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert
+                        to a binary float for accounting.
+                - {type: 'null'}
+            unit:
+                type: string
+                enum: [EA, m, m2, m3, h, day, lot]
+            unit_price:
+                anyOf:
+                -   type: string
+                    pattern: ^(0|[1-9][0-9]{0,17})(\.[0-9]{1,6})?$
+                    description: Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert
+                        to a binary float for accounting.
+                - {type: 'null'}
+            price_unit:
+                type: string
+                enum: [EA, m, m2, m3, h, day, lot]
+            currency: {type: string, pattern: '^[A-Z]{3}$'}
+            as_of:
+                anyOf:
+                - {type: string, format: date}
+                - {type: 'null'}
+            state:
+                type: string
+                enum: [known, assumed, unknown]
+            provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            recovers_line_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+        required:
+        - line_id
+        - category
+        - inclusion_key
+        - scope
+        - included_scope
+        - quantity
+        - unit
+        - unit_price
+        - price_unit
+        - currency
+        - as_of
+        - state
+        - provenance_id
+        - recovers_line_id
+        additionalProperties: false
+        description: One accounting inclusion per key. A recovery identifies its original line and uses a positive amount.
+            The category supplies its direction. Missing unit prices are null. The included_scope records what labor, taxes, transport
+            or materials the rate covers.
+    ProcurementInput:
+        type: object
+        properties:
+            item_ref: {$ref: '#/components/schemas/DependencyRef'}
+            stage:
+                type: string
+                enum: [planned, ordered, delivered, installed, unknown]
+            provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+        required: [item_ref, stage, provenance_id]
+        additionalProperties: false
+    ScheduleTaskInput:
+        type: object
+        properties:
+            task_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            duration_days:
+                type: string
+                pattern: ^(0|[1-9][0-9]{0,17})(\.[0-9]{1,6})?$
+                description: Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert to a
+                    binary float for accounting.
+            predecessor_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+            provenance_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+        required: [task_id, duration_days, predecessor_ids, provenance_id]
+        additionalProperties: false
+    ScheduleInput:
+        type: object
+        properties:
+            state:
+                type: string
+                enum: [known, unknown]
+            tasks:
+                type: array
+                items: {$ref: '#/components/schemas/ScheduleTaskInput'}
+                minItems: 0
+                maxItems: 500
+            missing_inputs:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+        required: [state, tasks, missing_inputs]
+        additionalProperties: false
+        description: Known task inputs form a DAG. Missing duration, dependencies or support for an authoritative schedule
+            must remain explicit. No estimated completion date is implicit.
+    CreateEconomicInput:
+        type: object
+        properties:
+            input_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            cost_policy: {type: string, minLength: 1, maxLength: 2000}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            assumptions:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+            cost_lines:
+                type: array
+                items: {$ref: '#/components/schemas/CostInputLine'}
+                minItems: 0
+                maxItems: 500
+            procurement:
+                type: array
+                items: {$ref: '#/components/schemas/ProcurementInput'}
+                minItems: 0
+                maxItems: 500
+            schedule: {$ref: '#/components/schemas/ScheduleInput'}
+        required:
+        - input_version_id
+        - source_manifest_version_id
+        - cost_policy
+        - scope
+        - assumptions
+        - cost_lines
+        - procurement
+        - schedule
+        additionalProperties: false
+    EconomicInputVersion:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            input_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            cost_policy: {type: string, minLength: 1, maxLength: 2000}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            assumptions:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+            cost_lines:
+                type: array
+                items: {$ref: '#/components/schemas/CostInputLine'}
+                minItems: 0
+                maxItems: 500
+            procurement:
+                type: array
+                items: {$ref: '#/components/schemas/ProcurementInput'}
+                minItems: 0
+                maxItems: 500
+            schedule: {$ref: '#/components/schemas/ScheduleInput'}
+            sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        required:
+        - project_id
+        - input_version_id
+        - source_manifest_version_id
+        - cost_policy
+        - scope
+        - assumptions
+        - cost_lines
+        - procurement
+        - schedule
+        - sha256
+        additionalProperties: false
+    CreateImpactBasis:
+        type: object
+        properties:
+            impact_basis_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            graph_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            input_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            assumptions:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+        required:
+        - impact_basis_version_id
+        - graph_version_id
+        - input_version_id
+        - source_manifest_version_id
+        - scope
+        - assumptions
+        additionalProperties: false
+    ImpactBasisVersion:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            impact_basis_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            graph_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            input_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            scope: {type: string, minLength: 1, maxLength: 2000}
+            assumptions:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 2000}
+                minItems: 0
+                maxItems: 100
+                uniqueItems: true
+            graph_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            input_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            manifest_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            created_by: {type: string, minLength: 1, maxLength: 180}
+            created_at: {type: string, format: date-time}
+        required:
+        - project_id
+        - impact_basis_version_id
+        - graph_version_id
+        - input_version_id
+        - source_manifest_version_id
+        - scope
+        - assumptions
+        - graph_sha256
+        - input_sha256
+        - manifest_sha256
+        - sha256
+        - created_by
+        - created_at
+        additionalProperties: false
+    BranchImpactBasis:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            branch_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            branch_version: {type: integer, minimum: 1}
+            active_impact_basis_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+        required: [project_id, branch_id, branch_version, active_impact_basis_version_id]
+        additionalProperties: false
+    ActivateImpactBasis:
+        type: object
+        properties:
+            impact_basis_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+        required: [impact_basis_version_id]
+        additionalProperties: false
+    ImpactBasisReceipt:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            branch_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            branch_version: {type: integer, minimum: 1}
+            active_impact_basis_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            receipt_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            previous_basis_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            actor: {type: string, minLength: 1, maxLength: 180}
+            activated_at: {type: string, format: date-time}
+        required:
+        - project_id
+        - branch_id
+        - branch_version
+        - active_impact_basis_version_id
+        - receipt_id
+        - previous_basis_version_id
+        - actor
+        - activated_at
+        additionalProperties: false
+    P1DataPackFile:
+        type: object
+        properties:
+            name: {type: string, minLength: 1, maxLength: 2000}
+            source_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            kind:
+                type: string
+                enum: [pdf, dxf, csv, text]
+        required: [name, source_version_id, sha256, kind]
+        additionalProperties: false
+    ImportP1DataPack:
+        type: object
+        properties:
+            name: {type: string, minLength: 1, maxLength: 150}
+        required: [name]
+        additionalProperties: false
+    P1DataPack:
+        type: object
+        properties:
+            project_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            pack_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            manifest_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            source_manifest_version_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            review_context_id: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+            graph_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            input_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            impact_basis_version_id:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                - {type: 'null'}
+            files:
+                type: array
+                items: {$ref: '#/components/schemas/P1DataPackFile'}
+                minItems: 1
+                maxItems: 500
+            provenance_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+            record_ids:
+                type: array
+                items: {type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$'}
+                minItems: 0
+                maxItems: 500
+                uniqueItems: true
+        required:
+        - project_id
+        - pack_id
+        - manifest_sha256
+        - source_manifest_version_id
+        - review_context_id
+        - graph_version_id
+        - input_version_id
+        - impact_basis_version_id
+        - files
+        - provenance_ids
+        - record_ids
+        additionalProperties: false
+    PageDependencyGraphVersion:
+        type: object
+        properties:
+            items:
+                type: array
+                items: {$ref: '#/components/schemas/DependencyGraphVersion'}
+                minItems: 0
+                maxItems: 100
+            next_cursor:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+        required: [items, next_cursor]
+        additionalProperties: false
+    PageDataProvenance:
+        type: object
+        properties:
+            items:
+                type: array
+                items: {$ref: '#/components/schemas/DataProvenance'}
+                minItems: 0
+                maxItems: 100
+            next_cursor:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+        required: [items, next_cursor]
+        additionalProperties: false
+    PageLandscapeRecord:
+        type: object
+        properties:
+            items:
+                type: array
+                items: {$ref: '#/components/schemas/LandscapeRecord'}
+                minItems: 0
+                maxItems: 100
+            next_cursor:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+        required: [items, next_cursor]
+        additionalProperties: false
+    PageEconomicInputVersion:
+        type: object
+        properties:
+            items:
+                type: array
+                items: {$ref: '#/components/schemas/EconomicInputVersion'}
+                minItems: 0
+                maxItems: 100
+            next_cursor:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+        required: [items, next_cursor]
+        additionalProperties: false
+    PageImpactBasisVersion:
+        type: object
+        properties:
+            items:
+                type: array
+                items: {$ref: '#/components/schemas/ImpactBasisVersion'}
+                minItems: 0
+                maxItems: 100
+            next_cursor:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+        required: [items, next_cursor]
+        additionalProperties: false
+    PageImpactBasisReceipt:
+        type: object
+        properties:
+            items:
+                type: array
+                items: {$ref: '#/components/schemas/ImpactBasisReceipt'}
+                minItems: 0
+                maxItems: 100
+            next_cursor:
+                anyOf:
+                - {type: string, minLength: 1, maxLength: 180}
+                - {type: 'null'}
+        required: [items, next_cursor]
+        additionalProperties: false

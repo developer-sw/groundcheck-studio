@@ -6,7 +6,7 @@ from psycopg.types.json import Jsonb
 
 from .editing import CATALOG_KINDS, validate_catalog_item
 from .rule_inputs import compatible_pack, compatible_thresholds
-from .store import Problem, checked, insert_row, read_one, scene
+from .store import Problem, branch_document, checked, insert_row, read_one, scene
 
 
 def evidence_ids(document):
@@ -152,7 +152,7 @@ def activate(db, project, branch_id, etag, body):
     )
     versions = {k: v for k, v in body.items() if k != "base_review_context_id"}
     if all(previous[k] == v for k, v in versions.items()):
-        return checked("Branch", branch)
+        return branch_document(branch)
     compatible_versions(db, project, body)
     context = checked(
         "ReviewContext", {**versions, "project_id": project, "review_context_id": str(uuid4())}
@@ -165,4 +165,4 @@ def activate(db, project, branch_id, etag, body):
     ).fetchone()
     if not updated:
         raise Problem(412, "ETAG_MISMATCH", "Another edit changed the branch.")
-    return checked("Branch", updated)
+    return branch_document(updated)

@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
+import { ImpactPackForm } from './ImpactPackForm'
 import {
   projectPage,
   createProject,
@@ -159,24 +160,27 @@ export function Projects() {
               </button>
             )}
           </section>
-          <form
-            className="tool-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              add.mutate()
-            }}
-          >
-            <h2>새 프로젝트</h2>
-            <ProjectInputs {...{ name, setName, policy, setPolicy }} />
-            <p>빈 장면과 합성 예시 카탈로그로 시작합니다.</p>
-            {add.isError && <p role="alert">{add.error.message}</p>}
-            <button
-              className="action primary"
-              disabled={!name.trim() || add.isPending}
+          <div className="project-create-options">
+            <form
+              className="tool-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                add.mutate()
+              }}
             >
-              프로젝트 만들기
-            </button>
-          </form>
+              <h2>새 프로젝트</h2>
+              <ProjectInputs {...{ name, setName, policy, setPolicy }} />
+              <p>빈 장면과 합성 예시 카탈로그로 시작합니다.</p>
+              {add.isError && <p role="alert">{add.error.message}</p>}
+              <button
+                className="action primary"
+                disabled={!name.trim() || add.isPending}
+              >
+                프로젝트 만들기
+              </button>
+            </form>
+            <ImpactPackForm />
+          </div>
         </div>
       </main>
     </>

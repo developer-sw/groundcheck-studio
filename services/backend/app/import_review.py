@@ -46,7 +46,19 @@ def assets(db, p, source, frame, eid, item, m, zscale):
     }, values[1][0]
 
 
-def publish(db, job, parsed):
+def source_anchor(source, jid, item):
+    key = item["key"]
+    return checked("EvidenceAnchor", {
+        "evidence_id": stable(jid, "anchor", key),
+        "source_version_id": source["source_version_id"],
+        "locator_type": item["locator_type"], "page": item["page"],
+        "quote": item["quote"], "locator": item["locator"],
+        "verification": "candidate", "synthetic": source["synthetic"],
+        "import_result_id": jid, "candidate_id": stable(jid, "candidate", key),
+    })
+
+
+def publish(db, job, parsed, *, seeded_anchors=None):
     from .import_jobs import heartbeat
 
     p, jid = job["project_id"], job["job_id"]
@@ -76,28 +88,17 @@ def publish(db, job, parsed):
     supported = spatial = text_count = 0
     last_beat = time.monotonic()
     for item in parsed["items"]:
-        if time.monotonic() - last_beat > 3:
+        if seeded_anchors is None and time.monotonic() - last_beat > 3:
             heartbeat(job, "publishing")
             last_beat = time.monotonic()
         key = item["key"]
-        cid = stable(jid, "candidate", key)
-        eid = stable(jid, "anchor", key)
-        anchor = checked(
-            "EvidenceAnchor",
-            {
-                "evidence_id": eid,
-                "source_version_id": sid,
-                "locator_type": item["locator_type"],
-                "page": item["page"],
-                "quote": item["quote"],
-                "locator": item["locator"],
-                "verification": "candidate",
-                "synthetic": source["synthetic"],
-                "import_result_id": jid,
-                "candidate_id": cid,
-            },
-        )
-        db.execute("INSERT INTO evidence VALUES (%s,%s,%s,%s)", (p, eid, sid, Jsonb(anchor)))
+        anchor = source_anchor(source, jid, item)
+        cid, eid = anchor["candidate_id"], anchor["evidence_id"]
+        if seeded_anchors is None:
+            db.execute("INSERT INTO evidence VALUES (%s,%s,%s,%s)", (p, eid, sid, Jsonb(anchor)))
+        elif seeded_anchors.get(eid) != anchor:
+            # A trusted pack writes its initial scene and all parsed anchors in one transaction.
+            raise Problem(422, "PACK_ANCHOR_MISMATCH", "Seeded evidence differs from the parsed source.")
         transform = m if sheet is None or item["page"] == sheet else None
         canon, mesh = assets(db, p, source, frame, eid, item, transform, factor)
         feature = checked(
@@ -173,7 +174,7 @@ def publish(db, job, parsed):
             "supported_count": supported,
             "unsupported_count": parsed["unsupported_count"],
             "warnings": warnings,
-            "calibration_required": m is None,
+            "calibration_required": m is None and source["kind"] != "csv",
             "candidate_entity_count": spatial,
             "candidate_requirement_count": 0,
             "text_count": text_count,
