@@ -1,0 +1,139 @@
+.project-create-options {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.impact-workspace {
+  max-width: 1180px;
+  margin: 0 auto 48px;
+}
+.impact-workspace section {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: clamp(16px, 3vw, 32px);
+}
+.impact-workspace h2 {
+  margin-top: 0;
+}
+.impact-workspace h3 {
+  margin-top: 24px;
+}
+.impact-tabs,
+.impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+.impact-workspace button {
+  color: #234d36;
+  background: #f1f5ee;
+  border: 1px solid #bdccbd;
+  border-radius: 5px;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+.impact-workspace button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.impact-tabs button[aria-pressed='true'],
+.impact-workspace button.primary {
+  color: white;
+  background: #294c38;
+}
+.impact-workspace label {
+  display: grid;
+  gap: 5px;
+  color: #304735;
+  margin: 10px 0;
+  font-size: 0.9rem;
+}
+.impact-workspace input,
+.impact-workspace select,
+.impact-workspace textarea {
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #b8c6b6;
+  border-radius: 4px;
+  background: white;
+  color: #172b20;
+}
+.impact-workspace details {
+  padding: 10px 0;
+}
+.impact-workspace summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.impact-editor {
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.impact-editor form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px 16px;
+  align-items: end;
+}
+.impact-editor button {
+  width: fit-content;
+  align-self: center;
+}
+.impact-table {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.impact-table table {
+  border-collapse: collapse;
+  min-width: 640px;
+  width: 100%;
+  font-size: 0.88rem;
+}
+.impact-table th,
+.impact-table td {
+  text-align: left;
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.impact-table th {
+  color: #344a3b;
+  background: #f0f4ec;
+}
+.impact-workspace small {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #465a4a;
+  margin: 4px 0;
+}
+.impact-workspace code,
+.impact-workspace dd,
+.impact-workspace li {
+  overflow-wrap: anywhere;
+}
+.impact-workspace dl {
+  display: grid;
+  gap: 3px;
+  margin: 12px 0;
+}
+.impact-workspace dt {
+  font-weight: 600;
+  margin-top: 6px;
+}
+.impact-workspace dd {
+  margin: 0;
+}
+.impact-workspace a {
+  color: #205c40;
+}
+.impact-records {
+  display: grid;
+  gap: 4px;
+}
+.impact-records details {
+  border-bottom: 1px solid var(--line);
+}

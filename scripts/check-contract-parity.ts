@@ -46,3 +46,36 @@ const expected = JSON.parse(execFileSync(python, [fileURLToPath(new URL("scripts
 // Serialize JS -0 as JSON zero before comparing with the Python projection.
 assert.deepEqual(JSON.parse(JSON.stringify({ context: bundle.review_context, positions })), expected);
 console.log(`TS/Python agree on ${positions.length} entity projections, ${deltas.size} translations and the review context.`);
+
+// Exercise the wire boundary independently in AJV and the Python backend's schema dialect.
+// The price exceeds the safe integer range of a JS number and must survive as decimal text.
+const rate: Domain["CostInputLine"] = {
+  line_id: "rate_1", category: "wrong_order", inclusion_key: "order-1", scope: "garden-A",
+  included_scope: "Material only, excluding installation and returns",
+  quantity: "1", unit: "EA", unit_price: "9007199254740993.000001", price_unit: "EA",
+  currency: "KRW", as_of: "2026-12-08", state: "known", provenance_id: "prov_1", recovers_line_id: null,
+};
+const branchBasis: Domain["BranchImpactBasis"] = {
+  project_id: bundle.branch.project_id, branch_id: bundle.branch.branch_id,
+  branch_version: bundle.branch.branch_version, active_impact_basis_version_id: null,
+};
+const cases: { name: keyof Domain; value: unknown; valid: boolean }[] = [
+  { name: "Branch", value: bundle.branch, valid: true },
+  { name: "Branch", value: { ...bundle.branch, active_impact_basis_version_id: null }, valid: false },
+  { name: "BranchImpactBasis", value: branchBasis, valid: true },
+  { name: "CostInputLine", value: rate, valid: true },
+  { name: "CostInputLine", value: { ...rate, state: "unknown", unit_price: null }, valid: true },
+  { name: "CostInputLine", value: { ...rate, quantity: "-1" }, valid: false },
+  { name: "CostInputLine", value: { ...rate, unit_price: 100 }, valid: false },
+  { name: "CostInputLine", value: { ...rate, unit_price: "0.0000001" }, valid: false },
+];
+const decisions = cases.map(({ name, value }) =>
+  ajv.compile({ $ref: schema.$id + "#/$defs/" + name })(value),
+);
+assert.deepEqual(decisions, cases.map(({ valid }) => valid));
+const pythonDecisions = execFileSync(
+  python, [fileURLToPath(new URL("scripts/contract-projection.py", root)), "--validate-batch"],
+  { input: JSON.stringify(cases), encoding: "utf8" },
+);
+assert.deepEqual(JSON.parse(pythonDecisions), decisions);
+console.log(`TS/Python agree on ${cases.length} legacy branch and exact economic input cases.`);

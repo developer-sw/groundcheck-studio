@@ -1,6 +1,7 @@
 """Reference projection of fixture coordinates and manual moves for the TS parity check."""
 
 import json
+import sys
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -14,6 +15,14 @@ def read(path):
 
 
 domain = read("contracts/domain.schema.json")
+
+if sys.argv[1:] == ["--validate-batch"]:
+    results = []
+    for case in json.load(sys.stdin):
+        schema = {**domain, "$ref": "#/$defs/" + case["name"]}
+        results.append(Draft202012Validator(schema, format_checker=FormatChecker()).is_valid(case["value"]))
+    print(json.dumps(results))
+    sys.exit(0)
 
 
 def validated_fixture(filename, definition):

@@ -24,6 +24,10 @@ def main(kind, source, output, version):
             result = parse(data, version=version)
         elif version != CURRENT_VERSIONS.get(kind):
             raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
+        elif kind == "csv":
+            from .adapters.tabular import parse
+
+            result = parse(data)
         elif kind == "ifc":
             from .adapters.ifc import parse
 

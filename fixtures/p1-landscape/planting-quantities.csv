@@ -1,0 +1,7 @@
+quantity_row_id,entity_id,label,species,root_collar_diameter_cm,dbh_cm,height_m,canopy_radius_m,rootball_depth_m,quantity,unit
+Q-A,T-A,느티나무,느티나무,8,,3.2,1.1,0.45,1,EA
+Q-B,T-B,느티나무,느티나무,20,14,4.5,1.6,0.65,1,EA
+Q-X,T-X,수종 미확인,,,,,,,1,EA
+Q-SA,S-A,삼각 지주대,,,,,,,1,EA
+Q-SB,S-B,삼각 지주대,,,,,,,1,EA
+Q-SX,S-X,규격 미확인 지주대,,,,,,,1,EA

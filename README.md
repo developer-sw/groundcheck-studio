@@ -20,6 +20,8 @@ GroundCheck Studio는 아파트 조경의 초기기획과 협업을 위한 서�
 
 **환경 분석**에서는 수목의 유효 토심, 보행로의 구간별 유효 폭, 시간별 그림자와 지표 흐름을 검토합니다. 각 결과에서 계산에 쓴 입력과 근거, 당시 장면을 열 수 있습니다. [합성 측량 사례 실행](docs/local-development.md#e08-환경-분석-시연)
 
+**관계·업무 기준**에서는 합성 조경 데이터팩을 별도 프로젝트로 열어 수목·지주·발주 행의 원문을 확인하고 관계를 검수·발행합니다. 발행한 그래프와 경제 입력으로 업무 기준을 고정하고 과거 기준도 다시 열 수 있습니다. [Windows P1 시연](docs/local-development.md#p1-관계와-업무-기준) · [합성 시험 자료](fixtures/p1-landscape/manifest.json)
+
 ## 기술 구성
 
 - 프론트엔드는 React·TypeScript·Vite를 사용합니다. Konva 평면도와 React Three Fiber 입체 모델은 같은 장면을 읽습니다.

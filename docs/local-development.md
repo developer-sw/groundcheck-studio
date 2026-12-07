@@ -14,6 +14,31 @@ docker compose ps -a
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
+## P1 관계와 업무 기준
+
+Windows에서 Docker Desktop, Node 24와 Chrome을 준비하고 저장소 루트에서 실행한다. 기존 볼륨에는 009가 추가된다. 브라우저 시험은 실행할 때마다 별도 합성 프로젝트를 만든다.
+
+```powershell
+node scripts/init-env.mjs
+npm.cmd ci
+docker compose build api web
+docker compose up -d --no-build
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:impact
+```
+
+1. [Studio](http://127.0.0.1:5173) 첫 화면의 **데이터팩 프로젝트명**을 입력하고 **데이터팩으로 프로젝트 만들기**를 누른다. **관계·업무 기준**에서 수목 T-A와 지주 S-A 관계를 고르고 발주 행을 가리키는 근거를 열면 선택한 원본 판본의 행·셀을 확인할 수 있다.
+2. **관계 후보 입력**에서 두 대상과 관계 유형·변경 속성·범위·원문 근거를 지정한다. **입력 목록에 추가 → 후보 그래프 저장 → 관계 확인 → 확인된 관계만 발행** 순서로 각 버전을 만든다. 그래프 버전을 바꾸면 후보 상태와 검수 이후 상태를 다시 열 수 있다.
+3. **부재·출처**에서 수목의 직경 항목, 지주 제원과 검수한 참고자료의 판본·범위를 확인한다. **업무 기준 → 업무 기준 만들기**에서 발행 그래프·같은 매니페스트의 경제 입력·가정을 고르고 **업무 기준 저장 → 선택한 기준 활성화**를 누른다. 새로고침 후 활성 기준을 확인한다. 두 탭에서 같은 branch 버전으로 활성화를 시도하면 먼저 저장된 기준을 유지하고 다른 탭에 충돌을 표시한다.
+4. 같은 탭의 **경제 입력 등록**에서 원장 행, 적용할 작업 범위, 단가의 포함 범위·수량·단위·기준일과 검수된 출처를 입력한다. **비용 행 추가**를 누른 뒤 비용 산정 정책과 공정 미확인 사유를 기록하고 **입력 버전 저장**을 누른다. 새 버전의 ID로 저장한 값과 근거를 다시 조회할 수 있다.
+5. 자동 시연이 남긴 `.local/acceptance/p1-browser.json` 및 `p1-*.png`에서 장면·검토 맥락·업무 기준 버전과 브라우저 관측을 확인한다. 원본 12개의 SHA-256과 독립 기대값은 [시험 매니페스트](../fixtures/p1-landscape/manifest.json)에 있다.
+
+Compose API에서 기존 DB 호환성·관계 및 비용 입력 검증·실제 파일 파싱 회귀를 반복할 수 있다.
+
+```powershell
+docker compose exec -T api python -m pytest -q services/backend/tests/test_impact_migration.py services/backend/tests/test_foundation.py services/backend/tests/test_landscape_pack.py
+```
+
 ## E08 환경 분석 시연
 
 프로젝트 루트에서 PowerShell로 실행한다. 기존 볼륨에 마이그레이션 008을 추가한다. 기본 합성 단지와 별도로 합성 측량 프로젝트를 만들며, 같은 명령을 다시 실행하면 그 프로젝트의 저장 상태를 유지한다.

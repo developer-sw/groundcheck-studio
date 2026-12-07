@@ -55,6 +55,8 @@ def calibration(db, p, body):
     sid = body["source_version_id"]
     source = read_one(db, "source_versions", "id", p, sid)["document"]
     sheet = body.get("page")
+    if source["kind"] == "csv":
+        fail("NON_SPATIAL_SOURCE", "CSV records have row and column locations, not spatial control points.")
     if source["kind"] == "pdf":
         if (
             sheet is None

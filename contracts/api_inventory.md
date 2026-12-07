@@ -98,3 +98,26 @@
 | POST | /projects/{project_id}/jobs/{job_id}/cancel | Request cancellation; no scene mutation | CancelRequest | Job | 200 |
 | GET | /projects/{project_id}/events | Cursor replay of project events | — | Event | 200 |
 | GET | /projects/{project_id}/events/stream | SSE stream with project-ordered Last-Event-ID replay | — | Event | 200 |
+| GET | /projects/{project_id}/dependency-graphs | List project dependency graph versions | — | PageDependencyGraphVersion | 200 |
+| POST | /projects/{project_id}/dependency-graphs | Register an immutable dependency graph version | CreateDependencyGraph | DependencyGraphVersion | 201 |
+| GET | /projects/{project_id}/dependency-graphs/{graph_id} | Read an exact dependency graph version | — | DependencyGraphVersion | 200 |
+| GET | /projects/{project_id}/provenance | List project data provenance versions | — | PageDataProvenance | 200 |
+| POST | /projects/{project_id}/provenance | Register an immutable data provenance version | CreateDataProvenance | DataProvenance | 201 |
+| GET | /projects/{project_id}/provenance/{provenance_id} | Read an exact data provenance version | — | DataProvenance | 200 |
+| GET | /projects/{project_id}/landscape-records | List project landscape record versions | — | PageLandscapeRecord | 200 |
+| POST | /projects/{project_id}/landscape-records | Register an immutable landscape record version | CreateLandscapeRecord | LandscapeRecord | 201 |
+| GET | /projects/{project_id}/landscape-records/{record_id} | Read an exact landscape record version | — | LandscapeRecord | 200 |
+| GET | /projects/{project_id}/economic-inputs | List project economic input versions | — | PageEconomicInputVersion | 200 |
+| POST | /projects/{project_id}/economic-inputs | Register an immutable economic input version | CreateEconomicInput | EconomicInputVersion | 201 |
+| GET | /projects/{project_id}/economic-inputs/{input_id} | Read an exact economic input version | — | EconomicInputVersion | 200 |
+| GET | /projects/{project_id}/impact-bases | List project impact basis versions | — | PageImpactBasisVersion | 200 |
+| POST | /projects/{project_id}/impact-bases | Register an immutable impact basis version | CreateImpactBasis | ImpactBasisVersion | 201 |
+| GET | /projects/{project_id}/impact-bases/{basis_id} | Read an exact impact basis version | — | ImpactBasisVersion | 200 |
+| POST | /projects/{project_id}/dependency-graphs/{graph_id}/reviews | Record edge review decisions in a new draft version | ReviewDependencyGraph | DependencyGraphVersion | 201 |
+| POST | /projects/{project_id}/dependency-graphs/{graph_id}/publish | Publish verified edges in a new graph version | PublishDependencyGraph | DependencyGraphVersion | 201 |
+| POST | /projects/{project_id}/provenance/{provenance_id}/reviews | Record provenance review in a new version | ReviewDataProvenance | DataProvenance | 201 |
+| GET | /projects/{project_id}/branches/{branch_id}/impact-basis | Read branch business basis independently of its spatial context | — | BranchImpactBasis | 200 |
+| PUT | /projects/{project_id}/branches/{branch_id}/impact-basis | Activate or clear a business basis at the reviewed branch version | ActivateImpactBasis | ImpactBasisReceipt | 200 |
+| GET | /projects/{project_id}/branches/{branch_id}/impact-basis/history | List immutable basis activation receipts | — | PageImpactBasisReceipt | 200 |
+| POST | /data-packs/{pack_id}/imports | Import a registered synthetic pack into a new owned project | ImportP1DataPack | P1DataPack | 201 |
+| GET | /projects/{project_id}/data-packs/{pack_id} | Read the manifest and immutable file/record references of an imported pack | — | P1DataPack | 200 |

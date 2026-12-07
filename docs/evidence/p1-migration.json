@@ -1,0 +1,246 @@
+{
+  "baseline": "516f3514cdb6dfb75a6f796123d48d62494d7021",
+  "migration": "009_impact_foundation.sql",
+  "comparison": "Read-only REPEATABLE READ snapshots. Project each old column, md5(to_jsonb(row)::text), count duplicates, require every original digest/count after migration and after browser writes. The table digest is SHA-256 over the sorted original hashes joined with LF and no trailing delimiter.",
+  "legacy_tables": 44,
+  "original_rows": 5729,
+  "original_rows_preserved_after_migration": 5729,
+  "original_rows_preserved_after_browser": 5729,
+  "new_tables": [
+    "data_provenance_versions",
+    "dependency_edges",
+    "dependency_graph_versions",
+    "economic_input_versions",
+    "impact_basis_activations",
+    "impact_basis_versions",
+    "landscape_records",
+    "p1_data_packs"
+  ],
+  "old_branches": 38,
+  "old_branches_without_basis_immediately_after_migration": 38,
+  "original_s3_key_sha256_pairs_matched_before_and_after_migration": 53,
+  "final_s3_key_sha256_pairs_checked": 101,
+  "final_s3_key_sha256_pairs_matched": 101,
+  "details": [
+    {
+      "table": "accounts",
+      "original_rows": 3,
+      "original_multiset_sha256": "0f46e1dbd5b11ec2bba4110931db628243624f87c838faf8edef3570ff05b3bd"
+    },
+    {
+      "table": "analysis_profiles",
+      "original_rows": 43,
+      "original_multiset_sha256": "237c31f06388a4d6bd63c98af04ade0c45e7e0e4eaf3238f737ccede74d9cefc"
+    },
+    {
+      "table": "branch_review_contexts",
+      "original_rows": 216,
+      "original_multiset_sha256": "47dd731a12e9a27a26dc89e6d0f6773adbd4119f27fc351b31f2469e82a8634d"
+    },
+    {
+      "table": "branches",
+      "original_rows": 38,
+      "original_multiset_sha256": "20a82b2624e2b0538b2b13ead4de8fcd68d0c88538e12dbf4ac7c25fe13c7cf1"
+    },
+    {
+      "table": "calibrations",
+      "original_rows": 9,
+      "original_multiset_sha256": "65928f743208c9ae94639b73a346abc1d35b6aa70a0b8d03040b8e4c03b49977"
+    },
+    {
+      "table": "catalogs",
+      "original_rows": 43,
+      "original_multiset_sha256": "00ef52d2fbb696b92b5b53a958fc5a27575c3e6e5e1e538266b7490fab1e17c8"
+    },
+    {
+      "table": "change_sets",
+      "original_rows": 122,
+      "original_multiset_sha256": "c6663c2f89b083c8c1f7ed12d88cf877438af2cbd237fa1b2daf6787c0b79bbb"
+    },
+    {
+      "table": "command_receipts",
+      "original_rows": 939,
+      "original_multiset_sha256": "3e55d65c356e7296a7025fa5b839b628638e89f900c5422ee89583df7a21ce96"
+    },
+    {
+      "table": "contexts",
+      "original_rows": 223,
+      "original_multiset_sha256": "db9700f347690846732bb9c554eecb54bcf40bf31e6b38730bfc70a9aa5ef666"
+    },
+    {
+      "table": "entity_versions",
+      "original_rows": 346,
+      "original_multiset_sha256": "4b4679bb16bcb73dc871ad39ffdb0b99c9e76444a010980ec88574f1e177843a"
+    },
+    {
+      "table": "events",
+      "original_rows": 116,
+      "original_multiset_sha256": "adc4fbf24307e244aa38fdf35ea9db36911391859bac6d2638c0bcbc75577ab8"
+    },
+    {
+      "table": "evidence",
+      "original_rows": 418,
+      "original_multiset_sha256": "182b12b70108f48a319ff3e5b43f2971f97a0329645cc11ccc48def5460aafd2"
+    },
+    {
+      "table": "extraction_runs",
+      "original_rows": 37,
+      "original_multiset_sha256": "297f1b9966e87177862a409623a08e3665f20a0644a926473ef8127833256e4b"
+    },
+    {
+      "table": "frames",
+      "original_rows": 38,
+      "original_multiset_sha256": "67286e51769ce6c4a038817271ec86191aec131d15903c722bf65787920537a3"
+    },
+    {
+      "table": "geometry_assets",
+      "original_rows": 6,
+      "original_multiset_sha256": "3d6787bcc872baa4de40a86c0679006dc08d1d785017fb5c236c96ad403c9a78"
+    },
+    {
+      "table": "import_attempts",
+      "original_rows": 61,
+      "original_multiset_sha256": "b0d5a523ff74a9064018a0a082145c5d673335a0b0d3c1f54845583a439f7bcc"
+    },
+    {
+      "table": "import_candidates",
+      "original_rows": 326,
+      "original_multiset_sha256": "77522bf0676a59e2aa7adcacb874884a72e9a6298bea01ddddb842ad03c57934"
+    },
+    {
+      "table": "import_inputs",
+      "original_rows": 61,
+      "original_multiset_sha256": "ff5a80de486c6c295e97e200407778e1433a37b94e1a4082e12df5ecdd94f2d9"
+    },
+    {
+      "table": "import_results",
+      "original_rows": 61,
+      "original_multiset_sha256": "1e15a21c1802f3cc5760be57cf75f06153d28029647d4f6b469f34389fcd1abc"
+    },
+    {
+      "table": "issue_decisions",
+      "original_rows": 10,
+      "original_multiset_sha256": "aba6018e1ae295b950549dba7f741b6baebb0f5e39c131ed2776fd38b673a7b3"
+    },
+    {
+      "table": "jobs",
+      "original_rows": 355,
+      "original_multiset_sha256": "4c0994e295fbd24e427baea88a9dc4b68598ecc4f7459144c6955a53aca7618b"
+    },
+    {
+      "table": "mapping_profiles",
+      "original_rows": 4,
+      "original_multiset_sha256": "88ed838f0b7c4c803fdb32a538f52b3c7e32ec7d83ec75b2f386d913ba5ef3e9"
+    },
+    {
+      "table": "memberships",
+      "original_rows": 52,
+      "original_multiset_sha256": "8d57aa09490c1b290175d456866b8319d074fa1308b89cd7e64fa23d5c5f3c01"
+    },
+    {
+      "table": "migration_log",
+      "original_rows": 8,
+      "original_multiset_sha256": "fe8b40b98b0ffe3ff7414ea298df659a29b50fee2e9426ffa491feabd0cfbdcf"
+    },
+    {
+      "table": "previews",
+      "original_rows": 123,
+      "original_multiset_sha256": "dc05eade69f157c55eda8d2a8ea2a1fa371ae3fe4830f15fbc16aa20f8649270"
+    },
+    {
+      "table": "project_creations",
+      "original_rows": 30,
+      "original_multiset_sha256": "fb0ae66a49b453fb14703b49de71913b307c31da7b82b8121a75318f91084db7"
+    },
+    {
+      "table": "projects",
+      "original_rows": 38,
+      "original_multiset_sha256": "b9c63ffbfc8e52a914d5782b570d099797a8410c0455e5288765c41fd29bf66e"
+    },
+    {
+      "table": "proposal_runs",
+      "original_rows": 29,
+      "original_multiset_sha256": "24380dcd3e1af31c677cf840a1e71ca317086b1f3c4aea085bbc03e265e79c0e"
+    },
+    {
+      "table": "requirement_candidates",
+      "original_rows": 135,
+      "original_multiset_sha256": "d588a69bd5a4f2d748b39f1b78388c305fc2dbd82bbc8512535d2858fbdb0b32"
+    },
+    {
+      "table": "requirement_decisions",
+      "original_rows": 64,
+      "original_multiset_sha256": "0be75a0b522a2baa7f9b2a49e532e96f52e9cf3fca90444c0ad294cc6c299733"
+    },
+    {
+      "table": "requirement_sets",
+      "original_rows": 62,
+      "original_multiset_sha256": "543e82344e47c69d2fae8b1ccfd70b5dd48ad2747a7f4d9d9be173ae9ad47cea"
+    },
+    {
+      "table": "rule_packs",
+      "original_rows": 48,
+      "original_multiset_sha256": "63247067738d937a7f5c2e9885afb6d2373462fcd1a8ad4f2f0db687ec534524"
+    },
+    {
+      "table": "scene_entities",
+      "original_rows": 920,
+      "original_multiset_sha256": "02e7d4bad059a25628a9db00fb349822a41a2e3d758361e7be1ebf5cfcc6192b"
+    },
+    {
+      "table": "scene_proposals",
+      "original_rows": 31,
+      "original_multiset_sha256": "aff81ed98ad1f95578275478dcec8bdccff8db05a21243d653ef09b4c5f3c4de"
+    },
+    {
+      "table": "scenes",
+      "original_rows": 161,
+      "original_multiset_sha256": "6c1736d589264f29e1fc7feeb06a8e23fcb065bc5fa7eac976568df16d696741"
+    },
+    {
+      "table": "source_downloads",
+      "original_rows": 51,
+      "original_multiset_sha256": "9c0d5418e0953364079d375d9bb79d7a8941e30f9bef5d0e188133152b154bb1"
+    },
+    {
+      "table": "source_manifests",
+      "original_rows": 82,
+      "original_multiset_sha256": "381a8a32c21d4c9721a234cdb8e71846ff004f6513ba7954b957744693ab19ef"
+    },
+    {
+      "table": "source_versions",
+      "original_rows": 119,
+      "original_multiset_sha256": "2ec43a2235119e54957046d8b93d305035b2e0bfe9ed101dcdec863ba9a7807a"
+    },
+    {
+      "table": "spatial_issues",
+      "original_rows": 5,
+      "original_multiset_sha256": "c46af38c663137fa294b5c9d3a69c2f9e7470e2809c06ab263bdcfade06c72af"
+    },
+    {
+      "table": "spatial_results",
+      "original_rows": 112,
+      "original_multiset_sha256": "24e539e949b2ed5fc9cdc31a6c374e973c25892d6c61210c0e7bce516476bbf0"
+    },
+    {
+      "table": "spatial_runs",
+      "original_rows": 112,
+      "original_multiset_sha256": "b68bc0ef7c5b0a154f3fdc3ee9cb94766dbb752d8745a84a54c3ec101e06cb04"
+    },
+    {
+      "table": "specialist_reports",
+      "original_rows": 2,
+      "original_multiset_sha256": "428e00b4d7d31ac063ed27d0ddc5cf8013358df2c753a3c07149e337317c4fcc"
+    },
+    {
+      "table": "undo_proposals",
+      "original_rows": 20,
+      "original_multiset_sha256": "05ee3df29287064dd0f8baa43cf0183d32397fb2b031dc837a7d6ac2df824099"
+    },
+    {
+      "table": "uploads",
+      "original_rows": 50,
+      "original_multiset_sha256": "45d6f81305c17bcbe197f2992eae66ab3d4e7f8afe41c91cabfa5f17abeac879"
+    }
+  ]
+}

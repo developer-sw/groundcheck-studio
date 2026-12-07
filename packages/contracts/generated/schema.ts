@@ -1439,6 +1439,301 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/dependency-graphs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List project dependency graph versions */
+        get: operations["list_dependency_graph_versions"];
+        put?: never;
+        /** Register an immutable dependency graph version */
+        post: operations["create_dependency_graph_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/dependency-graphs/{graph_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an exact dependency graph version */
+        get: operations["get_dependency_graph_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/provenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List project data provenance versions */
+        get: operations["list_data_provenance_versions"];
+        put?: never;
+        /** Register an immutable data provenance version */
+        post: operations["create_data_provenance_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/provenance/{provenance_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an exact data provenance version */
+        get: operations["get_data_provenance_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/landscape-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List project landscape record versions */
+        get: operations["list_landscape_record_versions"];
+        put?: never;
+        /** Register an immutable landscape record version */
+        post: operations["create_landscape_record_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/landscape-records/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an exact landscape record version */
+        get: operations["get_landscape_record_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/economic-inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List project economic input versions */
+        get: operations["list_economic_input_versions"];
+        put?: never;
+        /** Register an immutable economic input version */
+        post: operations["create_economic_input_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/economic-inputs/{input_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an exact economic input version */
+        get: operations["get_economic_input_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/impact-bases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List project impact basis versions */
+        get: operations["list_impact_basis_versions"];
+        put?: never;
+        /** Register an immutable impact basis version */
+        post: operations["create_impact_basis_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/impact-bases/{basis_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an exact impact basis version */
+        get: operations["get_impact_basis_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/dependency-graphs/{graph_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record edge review decisions in a new draft version */
+        post: operations["review_dependency_graph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/dependency-graphs/{graph_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish verified edges in a new graph version */
+        post: operations["publish_dependency_graph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/provenance/{provenance_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record provenance review in a new version */
+        post: operations["review_data_provenance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/branches/{branch_id}/impact-basis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read branch business basis independently of its spatial context */
+        get: operations["get_branch_impact_basis"];
+        /** Activate or clear a business basis at the reviewed branch version */
+        put: operations["activate_impact_basis"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/branches/{branch_id}/impact-basis/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable basis activation receipts */
+        get: operations["list_basis_activations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/data-packs/{pack_id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a registered synthetic pack into a new owned project */
+        post: operations["import_p1_data_pack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/data-packs/{pack_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the manifest and immutable file/record references of an imported pack */
+        get: operations["get_p1_data_pack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1509,7 +1804,7 @@ export interface components {
             evidence_id: string;
             source_version_id: string;
             /** @enum {string} */
-            locator_type: "text_span" | "page_bbox" | "page_quote" | "dxf_entity" | "ifc_entity" | "workshop_note";
+            locator_type: "text_span" | "page_bbox" | "page_quote" | "dxf_entity" | "ifc_entity" | "workshop_note" | "csv_row" | "csv_cell";
             page: number | null;
             quote: string | null;
             locator: string;
@@ -1524,7 +1819,7 @@ export interface components {
             mime_type: string;
             sha256: string;
             /** @enum {string} */
-            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result";
+            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result" | "csv";
             synthetic: boolean;
             storage_key: string;
             /** @enum {string} */
@@ -2152,7 +2447,7 @@ export interface components {
             size_bytes: number;
             sha256: string;
             /** @enum {string} */
-            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result";
+            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result" | "csv";
             synthetic: boolean;
             allow_external_ai?: boolean;
         };
@@ -2589,8 +2884,361 @@ export interface components {
             items: components["schemas"]["AnalysisRun"][];
             next_cursor: string | null;
         };
+        /** @description The evidence must belong to this exact immutable source version in the project. */
+        SourcePin: {
+            source_version_id: string;
+            source_sha256: string;
+            evidence_id: string;
+        };
+        /** @description Version is the scene, catalog, requirement set, rule pack, or source version respectively. Document and procurement IDs identify evidence anchors. Source names and labels are not identifiers. */
+        DependencyRef: {
+            /** @enum {string} */
+            kind: "scene_entity" | "catalog_item" | "requirement" | "rule" | "document_row" | "procurement_item";
+            id: string;
+            version_id: string;
+        };
+        DependencyEdgeInput: {
+            edge_id: string;
+            from_ref: components["schemas"]["DependencyRef"];
+            to_ref: components["schemas"]["DependencyRef"];
+            trigger_fields: string[];
+            /** @enum {string} */
+            relation_type: "requires_review" | "paired_spec" | "quantity_link" | "procurement_link" | "located_in";
+            scope: string;
+            requirement_ids: string[];
+            rule_ids: string[];
+            evidence: components["schemas"]["SourcePin"][];
+        };
+        DependencyEdge: {
+            edge_id: string;
+            from_ref: components["schemas"]["DependencyRef"];
+            to_ref: components["schemas"]["DependencyRef"];
+            trigger_fields: string[];
+            /** @enum {string} */
+            relation_type: "requires_review" | "paired_spec" | "quantity_link" | "procurement_link" | "located_in";
+            scope: string;
+            requirement_ids: string[];
+            rule_ids: string[];
+            evidence: components["schemas"]["SourcePin"][];
+            /** @enum {string} */
+            review_status: "candidate" | "verified" | "rejected";
+            reviewer: string | null;
+            reviewed_at: string | null;
+        };
+        CreateDependencyGraph: {
+            graph_version_id: string;
+            review_context_id: string;
+            source_manifest_version_id: string;
+            edges: components["schemas"]["DependencyEdgeInput"][];
+        };
+        DependencyEdgeDecision: {
+            edge_id: string;
+            /** @enum {string} */
+            review_status: "verified" | "rejected";
+        };
+        ReviewDependencyGraph: {
+            graph_version_id: string;
+            decisions: components["schemas"]["DependencyEdgeDecision"][];
+        };
+        PublishDependencyGraph: {
+            graph_version_id: string;
+        };
+        /** @description Review and publication create new immutable versions. Only verified edges may be published. A relation is a scoped review dependency, not an edit, a statutory rule or an impact calculation. For later traversal visit (typed reference, edge, trigger) once and report limits and unvisited scope. */
+        DependencyGraphVersion: {
+            project_id: string;
+            graph_version_id: string;
+            review_context_id: string;
+            source_manifest_version_id: string;
+            parent_graph_version_id: string | null;
+            edges: components["schemas"]["DependencyEdge"][];
+            /** @enum {string} */
+            status: "draft" | "published";
+            sha256: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateDataProvenance: {
+            provenance_id: string;
+            /** @enum {string} */
+            data_class: "public_reference" | "authorized_project" | "synthetic" | "test_assumption";
+            source: components["schemas"]["SourcePin"];
+            edition: string;
+            issued_on: string | null;
+            valid_from: string | null;
+            valid_until: string | null;
+            license: string;
+            scope: string;
+            /** @enum {string} */
+            external_transfer: "denied" | "project_approval_required";
+            origin_url: string | null;
+            uncertainty: string[];
+            missing_inputs: string[];
+        };
+        ReviewDataProvenance: {
+            provenance_id: string;
+            /** @enum {string} */
+            review_status: "verified" | "rejected";
+        };
+        /** @description Origin class is independent of synthetic flag and transmission permission. Source and project policies still apply; a public citation is not permission to redistribute or transfer. */
+        DataProvenance: {
+            project_id: string;
+            provenance_id: string;
+            /** @enum {string} */
+            data_class: "public_reference" | "authorized_project" | "synthetic" | "test_assumption";
+            source: components["schemas"]["SourcePin"];
+            edition: string;
+            issued_on: string | null;
+            valid_from: string | null;
+            valid_until: string | null;
+            license: string;
+            scope: string;
+            /** @enum {string} */
+            external_transfer: "denied" | "project_approval_required";
+            origin_url: string | null;
+            uncertainty: string[];
+            missing_inputs: string[];
+            parent_provenance_id: string | null;
+            /** @enum {string} */
+            review_status: "candidate" | "verified" | "rejected";
+            reviewer: string | null;
+            reviewed_at: string | null;
+            sha256: string;
+        };
+        TreeAttributes: {
+            /** @enum {string} */
+            kind: "tree";
+            species: string | null;
+            height_m: number | null;
+            root_collar_diameter_cm: number | null;
+            dbh_cm: number | null;
+            canopy_radius_m: number | null;
+            rootball_depth_m: number | null;
+            quantity_source_ref?: components["schemas"]["DependencyRef"];
+        };
+        SupportAttributes: {
+            /** @enum {string} */
+            kind: "support";
+            support_type: string | null;
+            height_m: number | null;
+            specification: string | null;
+            linked_tree_entity_id: string | null;
+            criterion_requirement_id: string | null;
+            quantity_source_ref?: components["schemas"]["DependencyRef"];
+        };
+        FacilityAttributes: {
+            /** @enum {string} */
+            kind: "facility";
+            facility_type: string | null;
+            specification: string | null;
+            installation_scope: string | null;
+        };
+        PavingAttributes: {
+            /** @enum {string} */
+            kind: "paving";
+            material_type: string | null;
+            quantity_unit: "m2" | null;
+            quantity_source_ref?: components["schemas"]["DependencyRef"];
+            price_provenance_id?: string;
+        };
+        UtilityAttributes: {
+            /** @enum {string} */
+            kind: "utility";
+            pipe_type: string | null;
+            diameter_mm: number | null;
+            depth_m: number | null;
+            protection_width_m: number | null;
+        };
+        PlantingSpaceAttributes: {
+            /** @enum {string} */
+            kind: "planting_space";
+            soil_depth_m: number | null;
+            slab_depth_limit_m: number | null;
+        };
+        LandscapeAttributes: components["schemas"]["TreeAttributes"] | components["schemas"]["SupportAttributes"] | components["schemas"]["FacilityAttributes"] | components["schemas"]["PavingAttributes"] | components["schemas"]["UtilityAttributes"] | components["schemas"]["PlantingSpaceAttributes"];
+        /** @description Coordinates and authoritative quantities are read from the pinned target or quantity evidence. */
+        CreateLandscapeRecord: {
+            record_id: string;
+            review_context_id: string;
+            target: components["schemas"]["DependencyRef"];
+            provenance_ids: string[];
+            attributes: components["schemas"]["LandscapeAttributes"];
+        };
+        LandscapeRecord: {
+            project_id: string;
+            record_id: string;
+            review_context_id: string;
+            target: components["schemas"]["DependencyRef"];
+            provenance_ids: string[];
+            attributes: components["schemas"]["LandscapeAttributes"];
+            sha256: string;
+        };
+        /** @description One accounting inclusion per key. A recovery identifies its original line and uses a positive amount. The category supplies its direction. Missing unit prices are null. The included_scope records what labor, taxes, transport or materials the rate covers. */
+        CostInputLine: {
+            line_id: string;
+            /** @enum {string} */
+            category: "normal_change" | "wrong_order" | "recovery" | "return_reorder" | "demolition_disposal" | "rework" | "labor" | "equipment" | "early_review" | "review_hours";
+            inclusion_key: string;
+            scope: string;
+            included_scope: string;
+            quantity: string | null;
+            /** @enum {string} */
+            unit: "EA" | "m" | "m2" | "m3" | "h" | "day" | "lot";
+            unit_price: string | null;
+            /** @enum {string} */
+            price_unit: "EA" | "m" | "m2" | "m3" | "h" | "day" | "lot";
+            currency: string;
+            as_of: string | null;
+            /** @enum {string} */
+            state: "known" | "assumed" | "unknown";
+            provenance_id: string;
+            recovers_line_id: string | null;
+        };
+        ProcurementInput: {
+            item_ref: components["schemas"]["DependencyRef"];
+            /** @enum {string} */
+            stage: "planned" | "ordered" | "delivered" | "installed" | "unknown";
+            provenance_id: string;
+        };
+        ScheduleTaskInput: {
+            task_id: string;
+            /** @description Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert to a binary float for accounting. */
+            duration_days: string;
+            predecessor_ids: string[];
+            provenance_id: string;
+        };
+        /** @description Known task inputs form a DAG. Missing duration, dependencies or support for an authoritative schedule must remain explicit. No estimated completion date is implicit. */
+        ScheduleInput: {
+            /** @enum {string} */
+            state: "known" | "unknown";
+            tasks: components["schemas"]["ScheduleTaskInput"][];
+            missing_inputs: string[];
+        };
+        CreateEconomicInput: {
+            input_version_id: string;
+            source_manifest_version_id: string;
+            cost_policy: string;
+            scope: string;
+            assumptions: string[];
+            cost_lines: components["schemas"]["CostInputLine"][];
+            procurement: components["schemas"]["ProcurementInput"][];
+            schedule: components["schemas"]["ScheduleInput"];
+        };
+        EconomicInputVersion: {
+            project_id: string;
+            input_version_id: string;
+            source_manifest_version_id: string;
+            cost_policy: string;
+            scope: string;
+            assumptions: string[];
+            cost_lines: components["schemas"]["CostInputLine"][];
+            procurement: components["schemas"]["ProcurementInput"][];
+            schedule: components["schemas"]["ScheduleInput"];
+            sha256: string;
+        };
+        CreateImpactBasis: {
+            impact_basis_version_id: string;
+            graph_version_id: string;
+            input_version_id: string;
+            source_manifest_version_id: string;
+            scope: string;
+            assumptions: string[];
+        };
+        ImpactBasisVersion: {
+            project_id: string;
+            impact_basis_version_id: string;
+            graph_version_id: string;
+            input_version_id: string;
+            source_manifest_version_id: string;
+            scope: string;
+            assumptions: string[];
+            graph_sha256: string;
+            input_sha256: string;
+            manifest_sha256: string;
+            sha256: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BranchImpactBasis: {
+            project_id: string;
+            branch_id: string;
+            branch_version: number;
+            active_impact_basis_version_id: string | null;
+        };
+        ActivateImpactBasis: {
+            impact_basis_version_id: string | null;
+        };
+        ImpactBasisReceipt: {
+            project_id: string;
+            branch_id: string;
+            branch_version: number;
+            active_impact_basis_version_id: string | null;
+            receipt_id: string;
+            previous_basis_version_id: string | null;
+            actor: string;
+            /** Format: date-time */
+            activated_at: string;
+        };
+        P1DataPackFile: {
+            name: string;
+            source_version_id: string;
+            sha256: string;
+            /** @enum {string} */
+            kind: "pdf" | "dxf" | "csv" | "text";
+        };
+        ImportP1DataPack: {
+            name: string;
+        };
+        P1DataPack: {
+            project_id: string;
+            pack_id: string;
+            manifest_sha256: string;
+            source_manifest_version_id: string;
+            review_context_id: string;
+            graph_version_id: string | null;
+            input_version_id: string | null;
+            impact_basis_version_id: string | null;
+            files: components["schemas"]["P1DataPackFile"][];
+            provenance_ids: string[];
+            record_ids: string[];
+        };
+        PageDependencyGraphVersion: {
+            items: components["schemas"]["DependencyGraphVersion"][];
+            next_cursor: string | null;
+        };
+        PageDataProvenance: {
+            items: components["schemas"]["DataProvenance"][];
+            next_cursor: string | null;
+        };
+        PageLandscapeRecord: {
+            items: components["schemas"]["LandscapeRecord"][];
+            next_cursor: string | null;
+        };
+        PageEconomicInputVersion: {
+            items: components["schemas"]["EconomicInputVersion"][];
+            next_cursor: string | null;
+        };
+        PageImpactBasisVersion: {
+            items: components["schemas"]["ImpactBasisVersion"][];
+            next_cursor: string | null;
+        };
+        PageImpactBasisReceipt: {
+            items: components["schemas"]["ImpactBasisReceipt"][];
+            next_cursor: string | null;
+        };
     };
-    responses: never;
+    responses: {
+        /** @description Structured project, authorization, version or validation error */
+        P1Error: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -13573,6 +14221,724 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    list_dependency_graph_versions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List project dependency graph versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDependencyGraphVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    create_dependency_graph_version: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDependencyGraph"];
+            };
+        };
+        responses: {
+            /** @description Register an immutable dependency graph version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraphVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_dependency_graph_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                graph_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an exact dependency graph version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraphVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    list_data_provenance_versions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List project data provenance versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDataProvenance"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    create_data_provenance_version: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDataProvenance"];
+            };
+        };
+        responses: {
+            /** @description Register an immutable data provenance version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataProvenance"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_data_provenance_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                provenance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an exact data provenance version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataProvenance"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    list_landscape_record_versions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List project landscape record versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLandscapeRecord"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    create_landscape_record_version: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLandscapeRecord"];
+            };
+        };
+        responses: {
+            /** @description Register an immutable landscape record version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandscapeRecord"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_landscape_record_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an exact landscape record version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandscapeRecord"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    list_economic_input_versions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List project economic input versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEconomicInputVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    create_economic_input_version: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEconomicInput"];
+            };
+        };
+        responses: {
+            /** @description Register an immutable economic input version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomicInputVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_economic_input_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                input_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an exact economic input version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomicInputVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    list_impact_basis_versions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List project impact basis versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageImpactBasisVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    create_impact_basis_version: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateImpactBasis"];
+            };
+        };
+        responses: {
+            /** @description Register an immutable impact basis version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactBasisVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_impact_basis_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                basis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an exact impact basis version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactBasisVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    review_dependency_graph: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                graph_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDependencyGraph"];
+            };
+        };
+        responses: {
+            /** @description Record edge review decisions in a new draft version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraphVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    publish_dependency_graph: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                graph_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishDependencyGraph"];
+            };
+        };
+        responses: {
+            /** @description Publish verified edges in a new graph version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraphVersion"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    review_data_provenance: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                provenance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDataProvenance"];
+            };
+        };
+        responses: {
+            /** @description Record provenance review in a new version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataProvenance"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_branch_impact_basis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read branch business basis independently of its spatial context */
+            200: {
+                headers: {
+                    /** @description Current branch version tag */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchImpactBasis"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    activate_impact_basis: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateImpactBasis"];
+            };
+        };
+        responses: {
+            /** @description Activate or clear a business basis at the reviewed branch version */
+            200: {
+                headers: {
+                    /** @description Current branch version tag */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactBasisReceipt"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+        };
+    };
+    list_basis_activations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List immutable basis activation receipts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageImpactBasisReceipt"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    import_p1_data_pack: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportP1DataPack"];
+            };
+        };
+        responses: {
+            /** @description Import a registered synthetic pack into a new owned project */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["P1DataPack"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    get_p1_data_pack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the manifest and immutable file/record references of an imported pack */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["P1DataPack"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
         };
     };
 }

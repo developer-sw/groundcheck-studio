@@ -342,7 +342,9 @@
             "page_quote",
             "dxf_entity",
             "ifc_entity",
-            "workshop_note"
+            "workshop_note",
+            "csv_row",
+            "csv_cell"
           ]
         },
         "page": {
@@ -444,7 +446,8 @@
             "catalog",
             "text",
             "workshop_note",
-            "specialist_result"
+            "specialist_result",
+            "csv"
           ]
         },
         "synthetic": {
@@ -4409,7 +4412,8 @@
             "catalog",
             "text",
             "workshop_note",
-            "specialist_result"
+            "specialist_result",
+            "csv"
           ]
         },
         "synthetic": {
@@ -6766,6 +6770,2344 @@
               "minLength": 1,
               "maxLength": 120,
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "SourcePin": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "source_version_id",
+        "source_sha256",
+        "evidence_id"
+      ],
+      "additionalProperties": false,
+      "description": "The evidence must belong to this exact immutable source version in the project."
+    },
+    "DependencyRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "scene_entity",
+            "catalog_item",
+            "requirement",
+            "rule",
+            "document_row",
+            "procurement_item"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "version_id"
+      ],
+      "additionalProperties": false,
+      "description": "Version is the scene, catalog, requirement set, rule pack, or source version respectively. Document and procurement IDs identify evidence anchors. Source names and labels are not identifiers."
+    },
+    "DependencyEdgeInput": {
+      "type": "object",
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "from_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "to_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "trigger_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "relation_type": {
+          "type": "string",
+          "enum": [
+            "requires_review",
+            "paired_spec",
+            "quantity_link",
+            "procurement_link",
+            "located_in"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "rule_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourcePin"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "edge_id",
+        "from_ref",
+        "to_ref",
+        "trigger_fields",
+        "relation_type",
+        "scope",
+        "requirement_ids",
+        "rule_ids",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "DependencyEdge": {
+      "type": "object",
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "from_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "to_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "trigger_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "relation_type": {
+          "type": "string",
+          "enum": [
+            "requires_review",
+            "paired_spec",
+            "quantity_link",
+            "procurement_link",
+            "located_in"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "rule_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourcePin"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "verified",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reviewed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "edge_id",
+        "from_ref",
+        "to_ref",
+        "trigger_fields",
+        "relation_type",
+        "scope",
+        "requirement_ids",
+        "rule_ids",
+        "evidence",
+        "review_status",
+        "reviewer",
+        "reviewed_at"
+      ],
+      "additionalProperties": false
+    },
+    "CreateDependencyGraph": {
+      "type": "object",
+      "properties": {
+        "graph_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DependencyEdgeInput"
+          },
+          "minItems": 1,
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "graph_version_id",
+        "review_context_id",
+        "source_manifest_version_id",
+        "edges"
+      ],
+      "additionalProperties": false
+    },
+    "DependencyEdgeDecision": {
+      "type": "object",
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "rejected"
+          ]
+        }
+      },
+      "required": [
+        "edge_id",
+        "review_status"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDependencyGraph": {
+      "type": "object",
+      "properties": {
+        "graph_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DependencyEdgeDecision"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "graph_version_id",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "PublishDependencyGraph": {
+      "type": "object",
+      "properties": {
+        "graph_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "graph_version_id"
+      ],
+      "additionalProperties": false
+    },
+    "DependencyGraphVersion": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "graph_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "parent_graph_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DependencyEdge"
+          },
+          "minItems": 1,
+          "maxItems": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "project_id",
+        "graph_version_id",
+        "review_context_id",
+        "source_manifest_version_id",
+        "parent_graph_version_id",
+        "edges",
+        "status",
+        "sha256",
+        "created_by",
+        "created_at"
+      ],
+      "additionalProperties": false,
+      "description": "Review and publication create new immutable versions. Only verified edges may be published. A relation is a scoped review dependency, not an edit, a statutory rule or an impact calculation. For later traversal visit (typed reference, edge, trigger) once and report limits and unvisited scope."
+    },
+    "CreateDataProvenance": {
+      "type": "object",
+      "properties": {
+        "provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "data_class": {
+          "type": "string",
+          "enum": [
+            "public_reference",
+            "authorized_project",
+            "synthetic",
+            "test_assumption"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/SourcePin"
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "issued_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid_from": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "external_transfer": {
+          "type": "string",
+          "enum": [
+            "denied",
+            "project_approval_required"
+          ]
+        },
+        "origin_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncertainty": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "missing_inputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "provenance_id",
+        "data_class",
+        "source",
+        "edition",
+        "issued_on",
+        "valid_from",
+        "valid_until",
+        "license",
+        "scope",
+        "external_transfer",
+        "origin_url",
+        "uncertainty",
+        "missing_inputs"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDataProvenance": {
+      "type": "object",
+      "properties": {
+        "provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "rejected"
+          ]
+        }
+      },
+      "required": [
+        "provenance_id",
+        "review_status"
+      ],
+      "additionalProperties": false
+    },
+    "DataProvenance": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "data_class": {
+          "type": "string",
+          "enum": [
+            "public_reference",
+            "authorized_project",
+            "synthetic",
+            "test_assumption"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/SourcePin"
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "issued_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid_from": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "external_transfer": {
+          "type": "string",
+          "enum": [
+            "denied",
+            "project_approval_required"
+          ]
+        },
+        "origin_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncertainty": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "missing_inputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "parent_provenance_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "verified",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reviewed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "project_id",
+        "provenance_id",
+        "data_class",
+        "source",
+        "edition",
+        "issued_on",
+        "valid_from",
+        "valid_until",
+        "license",
+        "scope",
+        "external_transfer",
+        "origin_url",
+        "uncertainty",
+        "missing_inputs",
+        "parent_provenance_id",
+        "review_status",
+        "reviewer",
+        "reviewed_at",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "description": "Origin class is independent of synthetic flag and transmission permission. Source and project policies still apply; a public citation is not permission to redistribute or transfer."
+    },
+    "TreeAttributes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tree"
+          ]
+        },
+        "species": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "root_collar_diameter_cm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dbh_cm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "canopy_radius_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rootball_depth_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantity_source_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        }
+      },
+      "required": [
+        "kind",
+        "species",
+        "height_m",
+        "root_collar_diameter_cm",
+        "dbh_cm",
+        "canopy_radius_m",
+        "rootball_depth_m"
+      ],
+      "additionalProperties": false
+    },
+    "SupportAttributes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "support"
+          ]
+        },
+        "support_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "specification": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "linked_tree_entity_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "criterion_requirement_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantity_source_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        }
+      },
+      "required": [
+        "kind",
+        "support_type",
+        "height_m",
+        "specification",
+        "linked_tree_entity_id",
+        "criterion_requirement_id"
+      ],
+      "additionalProperties": false
+    },
+    "FacilityAttributes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "facility"
+          ]
+        },
+        "facility_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "specification": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "installation_scope": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "facility_type",
+        "specification",
+        "installation_scope"
+      ],
+      "additionalProperties": false
+    },
+    "PavingAttributes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "paving"
+          ]
+        },
+        "material_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantity_unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "m2"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantity_source_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "price_provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "kind",
+        "material_type",
+        "quantity_unit"
+      ],
+      "additionalProperties": false
+    },
+    "UtilityAttributes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "utility"
+          ]
+        },
+        "pipe_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diameter_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depth_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protection_width_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "pipe_type",
+        "diameter_mm",
+        "depth_m",
+        "protection_width_m"
+      ],
+      "additionalProperties": false
+    },
+    "PlantingSpaceAttributes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "planting_space"
+          ]
+        },
+        "soil_depth_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slab_depth_limit_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "soil_depth_m",
+        "slab_depth_limit_m"
+      ],
+      "additionalProperties": false
+    },
+    "LandscapeAttributes": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TreeAttributes"
+        },
+        {
+          "$ref": "#/$defs/SupportAttributes"
+        },
+        {
+          "$ref": "#/$defs/FacilityAttributes"
+        },
+        {
+          "$ref": "#/$defs/PavingAttributes"
+        },
+        {
+          "$ref": "#/$defs/UtilityAttributes"
+        },
+        {
+          "$ref": "#/$defs/PlantingSpaceAttributes"
+        }
+      ]
+    },
+    "CreateLandscapeRecord": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "target": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "provenance_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "attributes": {
+          "$ref": "#/$defs/LandscapeAttributes"
+        }
+      },
+      "required": [
+        "record_id",
+        "review_context_id",
+        "target",
+        "provenance_ids",
+        "attributes"
+      ],
+      "additionalProperties": false,
+      "description": "Coordinates and authoritative quantities are read from the pinned target or quantity evidence."
+    },
+    "LandscapeRecord": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "record_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "target": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "provenance_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "attributes": {
+          "$ref": "#/$defs/LandscapeAttributes"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "project_id",
+        "record_id",
+        "review_context_id",
+        "target",
+        "provenance_ids",
+        "attributes",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "CostInputLine": {
+      "type": "object",
+      "properties": {
+        "line_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "normal_change",
+            "wrong_order",
+            "recovery",
+            "return_reorder",
+            "demolition_disposal",
+            "rework",
+            "labor",
+            "equipment",
+            "early_review",
+            "review_hours"
+          ]
+        },
+        "inclusion_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "included_scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,6})?$",
+              "description": "Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert to a binary float for accounting."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "EA",
+            "m",
+            "m2",
+            "m3",
+            "h",
+            "day",
+            "lot"
+          ]
+        },
+        "unit_price": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,6})?$",
+              "description": "Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert to a binary float for accounting."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "price_unit": {
+          "type": "string",
+          "enum": [
+            "EA",
+            "m",
+            "m2",
+            "m3",
+            "h",
+            "day",
+            "lot"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "known",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "recovers_line_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "line_id",
+        "category",
+        "inclusion_key",
+        "scope",
+        "included_scope",
+        "quantity",
+        "unit",
+        "unit_price",
+        "price_unit",
+        "currency",
+        "as_of",
+        "state",
+        "provenance_id",
+        "recovers_line_id"
+      ],
+      "additionalProperties": false,
+      "description": "One accounting inclusion per key. A recovery identifies its original line and uses a positive amount. The category supplies its direction. Missing unit prices are null. The included_scope records what labor, taxes, transport or materials the rate covers."
+    },
+    "ProcurementInput": {
+      "type": "object",
+      "properties": {
+        "item_ref": {
+          "$ref": "#/$defs/DependencyRef"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "ordered",
+            "delivered",
+            "installed",
+            "unknown"
+          ]
+        },
+        "provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "item_ref",
+        "stage",
+        "provenance_id"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleTaskInput": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "duration_days": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,17})(\\.[0-9]{1,6})?$",
+          "description": "Nonnegative exact decimal, up to 18 integral and 6 fractional digits. Do not convert to a binary float for accounting."
+        },
+        "predecessor_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "provenance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "task_id",
+        "duration_days",
+        "predecessor_ids",
+        "provenance_id"
+      ],
+      "additionalProperties": false
+    },
+    "ScheduleInput": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "known",
+            "unknown"
+          ]
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduleTaskInput"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "missing_inputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "state",
+        "tasks",
+        "missing_inputs"
+      ],
+      "additionalProperties": false,
+      "description": "Known task inputs form a DAG. Missing duration, dependencies or support for an authoritative schedule must remain explicit. No estimated completion date is implicit."
+    },
+    "CreateEconomicInput": {
+      "type": "object",
+      "properties": {
+        "input_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "cost_policy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "cost_lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostInputLine"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "procurement": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProcurementInput"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "schedule": {
+          "$ref": "#/$defs/ScheduleInput"
+        }
+      },
+      "required": [
+        "input_version_id",
+        "source_manifest_version_id",
+        "cost_policy",
+        "scope",
+        "assumptions",
+        "cost_lines",
+        "procurement",
+        "schedule"
+      ],
+      "additionalProperties": false
+    },
+    "EconomicInputVersion": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "input_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "cost_policy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "cost_lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostInputLine"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "procurement": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProcurementInput"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "schedule": {
+          "$ref": "#/$defs/ScheduleInput"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "project_id",
+        "input_version_id",
+        "source_manifest_version_id",
+        "cost_policy",
+        "scope",
+        "assumptions",
+        "cost_lines",
+        "procurement",
+        "schedule",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "CreateImpactBasis": {
+      "type": "object",
+      "properties": {
+        "impact_basis_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "graph_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "input_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "impact_basis_version_id",
+        "graph_version_id",
+        "input_version_id",
+        "source_manifest_version_id",
+        "scope",
+        "assumptions"
+      ],
+      "additionalProperties": false
+    },
+    "ImpactBasisVersion": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "impact_basis_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "graph_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "input_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "graph_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "input_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "project_id",
+        "impact_basis_version_id",
+        "graph_version_id",
+        "input_version_id",
+        "source_manifest_version_id",
+        "scope",
+        "assumptions",
+        "graph_sha256",
+        "input_sha256",
+        "manifest_sha256",
+        "sha256",
+        "created_by",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "BranchImpactBasis": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "active_impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "branch_id",
+        "branch_version",
+        "active_impact_basis_version_id"
+      ],
+      "additionalProperties": false
+    },
+    "ActivateImpactBasis": {
+      "type": "object",
+      "properties": {
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "impact_basis_version_id"
+      ],
+      "additionalProperties": false
+    },
+    "ImpactBasisReceipt": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "active_impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "previous_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "activated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch_id",
+        "branch_version",
+        "active_impact_basis_version_id",
+        "receipt_id",
+        "previous_basis_version_id",
+        "actor",
+        "activated_at"
+      ],
+      "additionalProperties": false
+    },
+    "P1DataPackFile": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "dxf",
+            "csv",
+            "text"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "source_version_id",
+        "sha256",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ImportP1DataPack": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "P1DataPack": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "pack_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "graph_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/P1DataPackFile"
+          },
+          "minItems": 1,
+          "maxItems": 500
+        },
+        "provenance_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "record_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "project_id",
+        "pack_id",
+        "manifest_sha256",
+        "source_manifest_version_id",
+        "review_context_id",
+        "graph_version_id",
+        "input_version_id",
+        "impact_basis_version_id",
+        "files",
+        "provenance_ids",
+        "record_ids"
+      ],
+      "additionalProperties": false
+    },
+    "PageDependencyGraphVersion": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DependencyGraphVersion"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PageDataProvenance": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataProvenance"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PageLandscapeRecord": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LandscapeRecord"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PageEconomicInputVersion": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EconomicInputVersion"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PageImpactBasisVersion": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImpactBasisVersion"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PageImpactBasisReceipt": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImpactBasisReceipt"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
             },
             {
               "type": "null"

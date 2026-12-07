@@ -239,3 +239,23 @@ AI 응답이 일부 필드에서 실패하면 성공 필드만 몰래 적용하�
 5. P2의 provider·usage·예산 예약은 현재 RunFingerprint에 임의 속성을 넣지 않는다. 실제 열거값은 live, replay, local_rules, manual, synthetic_fixture다. 통합 명세의 local_rule은 기존 local_rules에 대응한다. 새 사용량·비용은 버전 있는 부속 기록 또는 별도 DTO로 추가한다. 모델 응답이 도착해도 취소·권한 철회·임대 만료 뒤에는 업무 결과를 발행하지 않는다. 이미 발생한 공급자 사용량은 별도로 정산한다.
 
 대조한 코드와 실제 DDL은 [장면 명령](../services/backend/app/commands.py), [프로젝트 명령·영수증](../services/backend/app/access.py), [카탈로그 활성화](../services/backend/app/catalogs.py), [공간 실행](../services/backend/app/spatial_jobs.py), [마이그레이션 001~008](../services/backend/migrations)에 있다.
+
+## P1에서 등록한 실행 계약
+
+OpenAPI 1.7.0과 마이그레이션 009는 위 이행 계획 중 관계·업무 기준·출처·경제 입력을 구현한다. 기존 `Branch`와 `ReviewContext`의 응답 형태 및 저장된 ChangeSet·Preview·Apply 영수증은 유지한다. [도메인 스키마](../contracts/domain.schema.json) · [HTTP 경로와 응답 목록](../contracts/api_inventory.md) · [009 DDL](../services/backend/migrations/009_impact_foundation.sql)
+
+| 입력 또는 동작 | 저장·검수 단위 | 후속 사용 시 확인할 값 |
+|---|---|---|
+| 관계 초안 → 검수 → 발행 | 각 동작이 새 `DependencyGraphVersion`을 발행하고 부모 ID를 보존한다. `DependencyRef`의 종류에 따라 장면·카탈로그·요구·규칙·원문 행 버전에서 실제 ID를 조회한다. | 발행된 그래프의 verified edge만 사용한다. 양쪽 대상과 `trigger_fields`, 범위, 요구·규칙 ID, `SourcePin`의 원본 버전·SHA-256·근거 ID를 사용한다. |
+| 출처와 부재 | `DataProvenance`는 출처 등급·판본·권리·해시·적용 범위와 검수자 결정을 불변 버전으로 저장한다. `LandscapeRecord`는 여섯 부재 유형의 속성과 검수된 출처를 연결한다. | 형상과 수량은 고정한 장면/문서에서 읽는다. 수목 수고(m)·근원직경(cm)·흉고직경(cm)은 별개이며 결측값은 null이다. 원본·프로젝트별 전송 허용은 별도 확인한다. |
+| 경제 입력 | `EconomicInputVersion`이 원본 매니페스트·산정 정책·검수된 단가 근거·비용 행·발주 상태·공정 DAG·범위와 가정을 고정한다. | 수량·단가·작업일은 음이 아닌 십진 문자열(정수 최대 18자리, 소수 최대 6자리)이다. 결측 단가는 null과 unknown으로 남긴다. 동일 입력의 통화, 수량/단가 단위, 포함 키, 회수 대상 및 공정 선후행을 검증한다. |
+| 업무 기준 생성·활성화 | `ImpactBasisVersion`에 발행 그래프·경제 입력·업무 매니페스트 ID와 각각의 해시를 고정한다. 별도 branch 조회에서 `active_impact_basis_version_id`는 null일 수 있다. | PUT은 If-Match와 Idempotency-Key를 받는다. `ImpactBasisReceipt`와 활성 이력은 포인터 갱신과 같은 트랜잭션에 기록된다. 이전 버전 ID를 선택해 재활성화할 수 있다. |
+| 데이터팩 반입 | 등록된 팩을 선택하면 별도 프로젝트에 원본 파일·근거·업무 데이터를 등록한다. 매니페스트 응답으로 저장한 원본 ID와 해시를 연다. | CSV 행은 R2, 셀은 R2C3 형태의 locator로 고정한다. 승인도·발주표·준공도는 각자의 원본 버전에서 읽는다. |
+
+프로젝트 하위의 `/dependency-graphs`, `/provenance`, `/landscape-records`, `/economic-inputs`, `/impact-bases`는 POST 생성, GET 목록·버전 조회를 제공한다. 그래프의 `/{graph_id}/reviews`와 `/{graph_id}/publish`, 출처의 `/{provenance_id}/reviews`는 POST로 검수 이력을 추가한다. 업무 기준의 읽기·활성화·영수증 조회는 `/branches/{branch_id}/impact-basis` 및 `/history`에서 수행한다. 팩 반입은 전역 `POST /data-packs/{pack_id}/imports`, 반입 기록은 프로젝트 하위 `GET /data-packs/{pack_id}`이다. 공통 API 접두사는 `/api/v1`이다.
+
+AT-31의 마이그레이션 시험은 독립 PostgreSQL 스키마에 001~008을 적용하고 기존 장면에 ChangeSet·Preview·Apply를 수행해 영수증까지 저장한다. 009 적용 전후 기존 모든 앱 테이블 행의 해시, 기존 Branch 표현, 이전 영수증을 비교한다. 같은 입력의 TypeScript/Python 계약 시험에서는 기존 Branch의 추가 속성 거부, 새 조회에서의 null 업무 기준, JavaScript 안전 정수 범위를 넘는 정확한 십진 문자열과 잘못된 소수 자릿수를 확인한다. [AT-31 DB 시험](../services/backend/tests/test_impact_migration.py) · [SDK·Python parity](../scripts/check-contract-parity.ts)
+
+P3는 기준·후보 ReviewContext, preview 해시, 동일 업무 기준의 그래프·입력·수량 실행을 함께 고정해야 한다. 양쪽 그래프 관계를 탐색할 때 방문한 **타입·객체·버전, 관계 ID, 변경 속성**을 기록하고 순환·범위 상한에서 종료한다. 공간 분석의 현재성은 기존 context로 판단하며, 경제 검토에는 추가로 업무 기준 해시가 필요하다. 경제 입력에 저장한 금액과 공정 정답은 향후 계산 시험의 입력이다.
+
+P2의 공급자 사용량·예산 예약·환불 기록은 경제 입력의 조경 단가·발주 비용과 용도가 다르다. 공급자별 실제 요청/응답 모델 및 usage는 작업 ID·actor·프로젝트·입력 해시에 연결하는 별도 버전 계약으로 도입한다. 기존 `RunFingerprint`의 필드와 실행 모드, 원문 전송 직전과 결과 저장 전의 권한 검사 경계를 사용한다.
