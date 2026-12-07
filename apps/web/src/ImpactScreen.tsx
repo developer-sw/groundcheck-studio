@@ -6,9 +6,10 @@ import { impactWorkspace } from './impactApi'
 import { GraphPanel } from './ImpactGraphs'
 import { ImpactBases } from './ImpactBases'
 import { ImpactSources } from './ImpactSources'
+import { ChangeImpactHistory } from './ChangeImpactResult'
 import './impact.css'
 
-const tabs = { graph: '관계 검수', basis: '업무 기준', sources: '부재·출처' }
+const tabs = { graph: '관계 검수', basis: '업무 기준', sources: '부재·출처', runs: '변경 영향 이력' }
 type Tab = keyof typeof tabs
 function selectedTab(): Tab {
   const key = new URLSearchParams(location.search).get('tab')
@@ -117,6 +118,8 @@ export function ImpactScreen({ project }: { project: string }) {
               <GraphPanel {...props} />
             ) : tab === 'basis' ? (
               <ImpactBases {...props} />
+            ) : tab === 'runs' ? (
+              <ChangeImpactHistory project={project} branchVersion={props.studio.branch.branch_version} />
             ) : (
               <ImpactSources {...props} />
             )}

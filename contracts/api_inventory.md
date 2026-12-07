@@ -123,3 +123,6 @@
 | GET | /projects/{project_id}/data-packs/{pack_id} | Read the manifest and immutable file/record references of an imported pack | — | P1DataPack | 200 |
 | GET | /projects/{project_id}/ai-provider | Read AI provider and shared Claude budget | — | AiProviderConfig | 200 |
 | GET | /projects/{project_id}/jobs/{job_id}/ai-usage | Read versioned AI execution usage | — | AiExecutionUsage | 200 |
+| GET | /projects/{project_id}/change-impact-runs | List immutable change impact results | — | PageChangeImpactRun | 200 |
+| POST | /projects/{project_id}/change-impact-runs | Queue a reviewed change impact comparison | CreateChangeImpactRun | Job | 202 |
+| GET | /projects/{project_id}/change-impact-runs/{run_id} | Read an exact change impact result | — | ChangeImpactRun | 200 |

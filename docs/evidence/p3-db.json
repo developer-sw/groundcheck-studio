@@ -1,0 +1,187 @@
+{
+  "project_id": "39809209-3af4-5b4a-9014-91f551df9c52",
+  "preview_id": "d71e35a8-d3eb-452d-a8a0-ffa444ed435f",
+  "candidate_context_id": "3ace6477-8cc9-4b01-ba29-39643d5619b6",
+  "base_context_id": "7820d9c3-a5c8-4161-9b08-669242a0e8bc",
+  "impact_basis_version_id": "basis-r2",
+  "graph_version_id": "graph-r2",
+  "input_version_id": "costs-r2",
+  "verified_original_count": 12,
+  "mode": "synthetic_local_rules",
+  "postgis": "3.5.2",
+  "scene": {
+    "changed_entity_ids": [
+      "T-A"
+    ],
+    "unchanged_entity_count": 9,
+    "tree_before_after_m": [
+      "0.2",
+      "0.08"
+    ],
+    "dbh_m": null,
+    "postgis_positions": {
+      "T-A": "POINT(3 3)",
+      "S-A": "POINT(3.5 3)"
+    },
+    "applied_change_events": 1
+  },
+  "finding": {
+    "procurement_item_id": "PO-A",
+    "approved_m": "1.2",
+    "original_order_m": "1.8",
+    "difference_m": "0.6",
+    "original_quantity": "1",
+    "evidence": [
+      {
+        "file": "requirements-approved.pdf",
+        "locator": "page=1; bbox=44.7700,273.3980,216.9860,283.6060",
+        "source_version_id": "80d25032-e0b1-5b27-a7b1-e0ddc1a83b63"
+      },
+      {
+        "file": "purchase-order.csv",
+        "locator": "R2C4",
+        "source_version_id": "d303db7c-7ddd-5660-a46f-906648bf221f"
+      },
+      {
+        "file": "purchase-order.csv",
+        "locator": "R2",
+        "source_version_id": "d303db7c-7ddd-5660-a46f-906648bf221f"
+      },
+      {
+        "file": "support-spec.pdf",
+        "locator": "page=1; bbox=44.7700,235.3980,303.1710,245.5730",
+        "source_version_id": "9c7ae0fa-9ff9-51b4-ae14-13fd95f56de7"
+      }
+    ],
+    "path_types": [
+      [
+        "requires_review",
+        "procurement_link"
+      ]
+    ]
+  },
+  "runs": [
+    {
+      "run_id": "d0df08de-3df0-43a1-9a56-aa6a06ec8f04",
+      "input_sha256": "822eb141f9111a0b6b66be65ff8f1578fc6f97aa720badb5815983752180a988",
+      "pinned_spatial": [
+        {
+          "role": "base_quantity",
+          "spatial_id": "6d924f74-e773-4583-9d48-967eb7ff6a21"
+        },
+        {
+          "role": "candidate_quantity",
+          "spatial_id": "f9c170e8-404b-4042-83c4-28c2ff7fffdb"
+        }
+      ],
+      "cost_from_csv": {
+        "plan_change": "-20000",
+        "early": "100000",
+        "late": "1400000",
+        "potential": "1300000",
+        "currency": "KRW",
+        "source_rows": {
+          "plan-after": {
+            "row": "R3",
+            "category": "normal_change",
+            "signed_source_amount": "100000"
+          },
+          "plan-before": {
+            "row": "R2",
+            "category": "normal_change",
+            "signed_source_amount": "120000"
+          },
+          "wrong": {
+            "row": "R4",
+            "category": "wrong_order",
+            "signed_source_amount": "1000000"
+          },
+          "refund": {
+            "row": "R5",
+            "category": "recovery",
+            "signed_source_amount": "-200000"
+          },
+          "rebuild": {
+            "row": "R6",
+            "category": "rework",
+            "signed_source_amount": "600000"
+          },
+          "early": {
+            "row": "R7",
+            "category": "early_review",
+            "signed_source_amount": "100000"
+          }
+        }
+      },
+      "schedule_from_csv": {
+        "task_delay_days": {
+          "A": "1"
+        },
+        "base_days": "5",
+        "candidate_days": "5",
+        "finish_delta_days": "0"
+      }
+    },
+    {
+      "run_id": "4f8031a9-9cf4-411d-b556-214be8c0dbb0",
+      "input_sha256": "8a0d1c943c789492bac9abf39a221117e4cdd6c2b938bb3749ba037cb6316eaf",
+      "pinned_spatial": [
+        {
+          "role": "base_quantity",
+          "spatial_id": "6d924f74-e773-4583-9d48-967eb7ff6a21"
+        },
+        {
+          "role": "candidate_quantity",
+          "spatial_id": "f9c170e8-404b-4042-83c4-28c2ff7fffdb"
+        }
+      ],
+      "cost_from_csv": {
+        "plan_change": "-20000",
+        "early": "100000",
+        "late": "1400000",
+        "potential": "1300000",
+        "currency": "KRW",
+        "source_rows": {
+          "plan-after": {
+            "row": "R3",
+            "category": "normal_change",
+            "signed_source_amount": "100000"
+          },
+          "plan-before": {
+            "row": "R2",
+            "category": "normal_change",
+            "signed_source_amount": "120000"
+          },
+          "wrong": {
+            "row": "R4",
+            "category": "wrong_order",
+            "signed_source_amount": "1000000"
+          },
+          "refund": {
+            "row": "R5",
+            "category": "recovery",
+            "signed_source_amount": "-200000"
+          },
+          "rebuild": {
+            "row": "R6",
+            "category": "rework",
+            "signed_source_amount": "600000"
+          },
+          "early": {
+            "row": "R7",
+            "category": "early_review",
+            "signed_source_amount": "100000"
+          }
+        }
+      },
+      "schedule_from_csv": {
+        "task_delay_days": {
+          "A": "3"
+        },
+        "base_days": "5",
+        "candidate_days": "6",
+        "finish_delta_days": "1"
+      }
+    }
+  ]
+}

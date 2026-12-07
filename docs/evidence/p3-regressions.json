@@ -1,0 +1,210 @@
+{
+  "browser": "158.0.8127.108",
+  "platform": "Windows",
+  "external_calls": 0,
+  "route": {
+    "project": "874e336d-714d-4f55-9572-4621ca981e55",
+    "extraction": "replay",
+    "edit": "local_rules",
+    "stages": [
+      {
+        "stage": "draft",
+        "check_id": "bc4078ed-390a-47c6-bcc3-3e9a1cfbac3c",
+        "quantity_id": "03ff1b9b-2d55-4f5b-9184-4afc7fecb766",
+        "width_m": 1.5,
+        "required_m": 1.5,
+        "decision": "pass",
+        "area_m2": 195,
+        "area_delta_m2": null,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "width_evidence_ids": [
+          "ev_demo_scene"
+        ],
+        "tree_count": 8,
+        "tree_ids_moved": []
+      },
+      {
+        "stage": "revised",
+        "check_id": "022f7913-e9bc-4ed0-b661-27d16f93331a",
+        "quantity_id": "2f9c9a12-60ff-4482-a012-c651530acdca",
+        "width_m": 1.5,
+        "required_m": 1.8,
+        "decision": "fail",
+        "area_m2": 195,
+        "area_delta_m2": null,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "width_evidence_ids": [
+          "ev_demo_scene"
+        ],
+        "tree_count": 8,
+        "tree_ids_moved": []
+      },
+      {
+        "stage": "candidate",
+        "check_id": "b65962f7-fe61-4c02-b973-0ac40b8bac5a",
+        "quantity_id": "4cbc8c22-328a-442e-bea2-53d0d2a77797",
+        "width_m": 1.8,
+        "required_m": 1.8,
+        "decision": "pass",
+        "area_m2": 234,
+        "area_delta_m2": 39,
+        "formula": "중심선 130 m × 일정 설계 폭 1.8 m",
+        "width_evidence_ids": [
+          "40341afc-7d3c-5b39-ab42-6aeb7d8f1d83",
+          "ev_demo_scene"
+        ],
+        "tree_count": 8,
+        "tree_ids_moved": []
+      },
+      {
+        "stage": "saved",
+        "check_id": "ea18e68f-9a96-4ed9-b06e-540c509d6011",
+        "quantity_id": "55c8e082-3388-4208-9d5d-7c56b60264fa",
+        "width_m": 1.8,
+        "required_m": 1.8,
+        "decision": "pass",
+        "area_m2": 234,
+        "area_delta_m2": 39,
+        "formula": "중심선 130 m × 일정 설계 폭 1.8 m",
+        "width_evidence_ids": [
+          "40341afc-7d3c-5b39-ab42-6aeb7d8f1d83",
+          "ev_demo_scene"
+        ],
+        "tree_count": 8,
+        "tree_ids_moved": []
+      },
+      {
+        "stage": "undo",
+        "check_id": "fda91191-da4d-4c1b-96d2-c84bde5d30d6",
+        "quantity_id": "077b9809-a6f3-4dcd-81dc-64a2ac0bb1ad",
+        "width_m": 1.5,
+        "required_m": 1.8,
+        "decision": "fail",
+        "area_m2": 195,
+        "area_delta_m2": 0,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "width_evidence_ids": [
+          "ev_demo_scene"
+        ],
+        "tree_count": 8,
+        "tree_ids_moved": []
+      },
+      {
+        "stage": "moved",
+        "check_id": "35962e55-4f0f-42ca-9804-a0f29bf20d4c",
+        "quantity_id": "f7b598a7-825f-43b2-b924-920bb6c31b4d",
+        "width_m": 1.5,
+        "required_m": 1.8,
+        "decision": "fail",
+        "area_m2": 195,
+        "area_delta_m2": 0,
+        "formula": "중심선 130 m × 일정 설계 폭 1.5 m",
+        "width_evidence_ids": [
+          "ev_demo_scene"
+        ],
+        "tree_count": 8,
+        "tree_ids_moved": [
+          "tree_001",
+          "tree_002"
+        ]
+      }
+    ],
+    "unknown_pipe_depth": "unknown"
+  },
+  "environment": {
+    "project": "study_fe5a3675-a2c4-4150-9e30-ea46be7ff261",
+    "fixture": "fixtures/physical/study-v1.json",
+    "stages": [
+      {
+        "stage": "initial",
+        "runs": [
+          "24effb19-9a1a-4224-957c-e6e4cafd886a",
+          "e3a96bc1-c05f-47d0-9d51-06be99b7601e",
+          "6d92655e-4c06-4171-9d51-36c405a58358",
+          "4c4988b6-6b35-4d1f-820d-f02a744803c9"
+        ],
+        "measures": {
+          "depth": {
+            "value": 0.9,
+            "unit": "m",
+            "outcome": "pass"
+          },
+          "narrowest": {
+            "value": 1.4,
+            "unit": "m",
+            "outcome": "fail"
+          },
+          "fixed": {
+            "value": 5.000000000000001,
+            "unit": "m",
+            "outcome": "computed"
+          },
+          "slope": {
+            "value": 1.9999999999999927,
+            "unit": "%",
+            "outcome": "computed"
+          },
+          "capacity": {
+            "value": null,
+            "unit": "L/s",
+            "outcome": "unknown"
+          }
+        }
+      },
+      {
+        "stage": "geometry-change",
+        "runs": [
+          "2da1ad21-d3be-4c10-b3fe-24346373a66b",
+          "edc3fa52-dd6a-4fe4-9105-b2247a8fea60",
+          "3141c169-cb28-43d5-9e11-5ee5a62c5e71",
+          "0f32ef6b-ebfe-4f94-92cb-955eae7a5706"
+        ],
+        "measures": {
+          "depth": {
+            "value": 0.9,
+            "unit": "m",
+            "outcome": "pass"
+          },
+          "narrowest": {
+            "value": 1.8,
+            "unit": "m",
+            "outcome": "pass"
+          },
+          "fixed": {
+            "value": 7.000000000000001,
+            "unit": "m",
+            "outcome": "computed"
+          },
+          "slope": {
+            "value": 2.499999999999991,
+            "unit": "%",
+            "outcome": "computed"
+          },
+          "capacity": {
+            "value": null,
+            "unit": "L/s",
+            "outcome": "unknown"
+          }
+        }
+      }
+    ],
+    "incomplete_runs": [
+      {
+        "key": "soil_depth",
+        "run": "ee03c4b4-41c8-41f8-bf3f-7915cbf7fad7"
+      },
+      {
+        "key": "walkability",
+        "run": "54485f8e-e1b9-432f-aa88-883fb6d08e32"
+      },
+      {
+        "key": "shadow_screening",
+        "run": "90298f3f-a118-491a-89bc-82ac2c6a67d4"
+      },
+      {
+        "key": "drainage_screening",
+        "run": "ce609eb7-623a-45fa-915b-79fee8ca97a2"
+      }
+    ]
+  }
+}

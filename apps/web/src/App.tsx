@@ -564,6 +564,12 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   busy={busy || branchWatch.isError}
                   refresh={query.refetch}
                   onCandidate={setCandidate}
+                  focusEntity={(id) => {
+                    select(id)
+                    setHighlight(null)
+                    setView('split')
+                    views.current?.scrollIntoView({ block: 'center' })
+                  }}
                 />
               )}
               {analysisOpen && activeContext && (

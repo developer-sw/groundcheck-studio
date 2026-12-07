@@ -1768,6 +1768,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/change-impact-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable change impact results */
+        get: operations["listChangeImpactRuns"];
+        put?: never;
+        /** Queue a reviewed change impact comparison */
+        post: operations["createChangeImpactRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/change-impact-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an exact change impact result */
+        get: operations["getChangeImpactRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3111,7 +3146,7 @@ export interface components {
         CostInputLine: {
             line_id: string;
             /** @enum {string} */
-            category: "normal_change" | "wrong_order" | "recovery" | "return_reorder" | "demolition_disposal" | "rework" | "labor" | "equipment" | "early_review" | "review_hours";
+            category: "normal_change" | "wrong_order" | "recovery" | "return_reorder" | "demolition_disposal" | "rework" | "labor" | "equipment" | "early_review" | "review_hours" | "other_extra";
             inclusion_key: string;
             scope: string;
             included_scope: string;
@@ -3222,6 +3257,8 @@ export interface components {
             kind: "pdf" | "dxf" | "csv" | "text";
         };
         ImportP1DataPack: {
+            /** @enum {unknown} */
+            initial_scene?: "draft" | "revised";
             name: string;
         };
         P1DataPack: {
@@ -3303,6 +3340,240 @@ export interface components {
             started_at: string | null;
             finished_at: string | null;
             error_code: string | null;
+        };
+        ImpactFieldChange: {
+            entity_id: string;
+            label: string;
+            field: string;
+            before: string | null;
+            after: string | null;
+            unit: string | null;
+            before_evidence_ids: string[];
+            after_evidence_ids: string[];
+        };
+        ImpactPathStep: {
+            edge_id: string;
+            /** @enum {string} */
+            relation_type: "requires_review" | "paired_spec" | "quantity_link" | "procurement_link" | "located_in";
+            from_ref: components["schemas"]["DependencyRef"];
+            to_ref: components["schemas"]["DependencyRef"];
+        };
+        ImpactPath: {
+            source_entity_id: string;
+            source_field: string;
+            steps: components["schemas"]["ImpactPathStep"][];
+        };
+        ImpactFinding: {
+            /** @enum {string} */
+            status: "review" | "mismatch" | "missing" | "unverified" | "match";
+            target: components["schemas"]["DependencyRef"];
+            target_label: string;
+            scope: string;
+            entity_ids: string[];
+            cause_entity_ids: string[];
+            paths: components["schemas"]["ImpactPath"][];
+            criterion_field: string | null;
+            criterion_operator: string | null;
+            expected: string | null;
+            observed: string | null;
+            difference: string | null;
+            unit: string | null;
+            quantity: string | null;
+            quantity_unit: string | null;
+            evidence: components["schemas"]["SourcePin"][];
+            reason: string;
+            next_action: string;
+        };
+        ImpactGraphReport: {
+            changes: components["schemas"]["ImpactFieldChange"][];
+            findings: components["schemas"]["ImpactFinding"][];
+            coverage: {
+                complete: boolean;
+                examined_edges: number;
+                limit: number;
+                unreviewed: string[];
+            };
+        };
+        ImpactScenario: {
+            procurement_ref: components["schemas"]["DependencyRef"] | null;
+            early_goal: string;
+            late_goal: string;
+            early_scope: string;
+            late_scope: string;
+            before_line_ids: string[];
+            after_line_ids: string[];
+            extra_line_ids: string[];
+            cost_components?: {
+                [key: string]: string[];
+            };
+            amount_bases?: {
+                [key: string]: "incurred" | "approved_quote" | "measured_review";
+            };
+            task_delay_days: {
+                [key: string]: string;
+            };
+            rounding_places: number;
+        };
+        ImpactSubtotal: {
+            known_subtotal: string | null;
+            total: string | null;
+            missing: string[];
+        };
+        ImpactCostResult: {
+            line_id: string;
+            /** @enum {string} */
+            role: "normal_before" | "normal_after" | "early" | "late" | "review";
+            category: string;
+            quantity: string | null;
+            unit: string;
+            unit_price: string | null;
+            currency: string;
+            as_of: string | null;
+            included_scope: string;
+            amount: string | null;
+            amount_basis: string;
+            provenance_id: string;
+            source: components["schemas"]["SourcePin"] | null;
+            missing: string[];
+            components: string[];
+            recovers_line_id: string | null;
+            recovery_state: ("potential" | "received") | null;
+        };
+        ImpactQuantityDelta: {
+            category: string;
+            unit: string;
+            before: string | null;
+            after: string | null;
+            delta: string | null;
+            entity_ids: string[];
+            evidence_ids: string[];
+            formula: string;
+            catalog_item_id: string | null;
+            unit_price: string | null;
+            currency: string | null;
+            as_of: string | null;
+            price_source: string | null;
+            price_scope: string | null;
+        };
+        ImpactEconomics: {
+            scope: string;
+            currency: string | null;
+            comparison_reasons: string[];
+            rounding_rule: string;
+            normal_before: components["schemas"]["ImpactSubtotal"];
+            normal_after: components["schemas"]["ImpactSubtotal"];
+            normal_change: string | null;
+            normal_known_delta: string | null;
+            early: components["schemas"]["ImpactSubtotal"];
+            late: components["schemas"]["ImpactSubtotal"];
+            potential_avoidance: string | null;
+            review_hours: string | null;
+            review_cost: components["schemas"]["ImpactSubtotal"];
+            potential_with_independent_review: string | null;
+            lines: components["schemas"]["ImpactCostResult"][];
+            quantity_changes: components["schemas"]["ImpactQuantityDelta"][];
+            assumptions: string[];
+            omissions: string[];
+            procurement_stage: ("planned" | "ordered" | "delivered" | "installed" | "unknown") | null;
+            procurement_ref: components["schemas"]["DependencyRef"] | null;
+        };
+        ImpactTask: {
+            task_id: string;
+            predecessor_ids: string[];
+            duration_days: string;
+            start_day: string;
+            finish_day: string;
+            slack_days: string;
+            critical: boolean;
+            provenance_id: string;
+        };
+        ImpactTimeline: {
+            finish_days: string | null;
+            tasks: components["schemas"]["ImpactTask"][];
+            critical_task_ids: string[];
+            critical_edges: {
+                from_task: string;
+                to_task: string;
+            }[];
+        };
+        ImpactSchedule: {
+            baseline: components["schemas"]["ImpactTimeline"];
+            candidate: components["schemas"]["ImpactTimeline"];
+            finish_delta_days: string | null;
+            added_task_days: string | null;
+            missing_inputs: string[];
+            assumptions: string[];
+        };
+        CreateChangeImpactRun: {
+            base_review_context_id: string;
+            candidate_review_context_id: string;
+            change_set_id: string;
+            preview_id: string;
+            impact_basis_version_id: string;
+            base_quantity_run_id: string;
+            candidate_quantity_run_id: string;
+            candidate_sha256: string;
+            payload_sha256: string;
+            check_run_ids?: string[];
+            analysis_run_ids?: string[];
+            economic_scenario?: components["schemas"]["ImpactScenario"] | null;
+        };
+        ChangeImpactPins: {
+            base_review_context_id: string;
+            candidate_review_context_id: string;
+            change_set_id: string;
+            preview_id: string;
+            impact_basis_version_id: string;
+            base_quantity_run_id: string;
+            candidate_quantity_run_id: string;
+            candidate_sha256: string;
+            payload_sha256: string;
+            check_run_ids: string[];
+            analysis_run_ids: string[];
+            branch_id: string;
+            branch_version: number;
+            base_scene_revision_id: string;
+            candidate_scene_revision_id: string;
+            source_manifest_version_id: string;
+            graph_version_id: string;
+            graph_context_id: string;
+            input_version_id: string;
+            basis_sha256: string;
+            manifest_sha256: string;
+            graph_sha256: string;
+            economic_input_sha256: string;
+            base_scene_sha256: string;
+            landscape_records: {
+                [key: string]: string;
+            };
+            spatial_result_hashes: {
+                [key: string]: string;
+            };
+        };
+        ImpactOutcome: {
+            graph: components["schemas"]["ImpactGraphReport"];
+            economics: components["schemas"]["ImpactEconomics"];
+            schedule: components["schemas"]["ImpactSchedule"];
+        };
+        ChangeImpactRun: {
+            run_id: string;
+            project_id: string;
+            branch_id: string;
+            requested_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {unknown} */
+            freshness: "current" | "candidate" | "stale";
+            pins: components["schemas"]["ChangeImpactPins"];
+            fingerprint: components["schemas"]["RunFingerprint"];
+            economic_scenario: components["schemas"]["ImpactScenario"] | null;
+            graph: components["schemas"]["ImpactGraphReport"];
+            economics: components["schemas"]["ImpactEconomics"];
+            schedule: components["schemas"]["ImpactSchedule"];
+        };
+        PageChangeImpactRun: {
+            items: components["schemas"]["ChangeImpactRun"][];
+            next_cursor: string | null;
         };
     };
     responses: {
@@ -15241,6 +15512,101 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listChangeImpactRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List immutable change impact results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageChangeImpactRun"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+        };
+    };
+    createChangeImpactRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChangeImpactRun"];
+            };
+        };
+        responses: {
+            /** @description Queue a reviewed change impact comparison */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+        };
+    };
+    getChangeImpactRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an exact change impact result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeImpactRun"];
+                };
+            };
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
         };
     };
 }

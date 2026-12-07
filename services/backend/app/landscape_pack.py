@@ -3,6 +3,8 @@
 import csv
 import hashlib
 import json
+import re
+from decimal import Decimal
 from io import StringIO
 
 from psycopg.types.json import Jsonb
@@ -149,7 +151,7 @@ PLACEMENTS = [
 ]
 
 
-def baseline(project, name, sources):
+def baseline(project, name, sources, initial_scene="revised"):
     bundle = workspace.starter_bundle(
         {
             "project_id": project,
@@ -211,6 +213,15 @@ def baseline(project, name, sources):
                 prop_evidence = sources.pin(
                     "planting-quantities.csv", f"R{len(entities) + 2}C{col}"
                 )["evidence_id"]
+                if initial_scene == "draft" and eid == "T-A" and key == "root_collar_diameter_m":
+                    # This starting scene represents the draft drawing; its accepted R2
+                    # requirement and the immutable R2 quantity sheet stay independent.
+                    anchor = sources.anchors["requirements-draft.pdf", "p1-native_text-4"]
+                    match = re.fullmatch(r"T-A 느티나무의 근원직경은 (\d+(?:\.\d+)?)cm로 계획한다\.", anchor["quote"])
+                    if not match:
+                        raise Problem(422, "PACK_LOCATOR_CHANGED", "Check the original draft diameter.")
+                    value = float(Decimal(match[1]) / 100)
+                    prop_evidence = anchor["evidence_id"]
                 entity["properties"].append(
                     {
                         "key": key,
@@ -284,11 +295,21 @@ def install(db, pack, actor, key, body):
     raw = (FOLDER / "manifest.json").read_bytes()
     manifest = json.loads(raw)
     sources = PackSources(project, manifest)
-    bundle = baseline(project, name, sources)
+    initial_scene = body.get("initial_scene", "revised")
+    bundle = baseline(project, name, sources, initial_scene)
     seed_bundle(db, bundle, members=((actor, "owner"),))
     context = bundle["review_context"]
     sources.record_imports(db, project, context["review_context_id"])
     business = inputs(db, project, actor, manifest, sources, context)
+    if initial_scene == "draft":
+        from . import foundation_basis
+
+        branch_id = bundle["branch"]["branch_id"]
+        version = foundation_basis.active(db, project, branch_id)["branch_version"]
+        foundation_basis.activate(
+            db, project, actor, branch_id, f'"{version}"',
+            {"impact_basis_version_id": business["impact_basis_version_id"]},
+        )
     response = checked(
         "P1DataPack",
         {

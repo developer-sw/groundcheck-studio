@@ -19,6 +19,7 @@ import {
 } from './proposalApi'
 import './proposals.css'
 import { LocalFindings } from './LocalFindings'
+import { ChangeImpactPanel } from './ChangeImpactPanel'
 
 const outcomeLabels = {
   explanation: '설명',
@@ -96,6 +97,7 @@ type Props = {
   selected: string | null
   busy: boolean
   onCandidate: (candidate: CandidateView | null) => void
+  focusEntity: (id: string) => void
   refresh: () => Promise<unknown>
 }
 export function ProposalPanel({
@@ -103,6 +105,7 @@ export function ProposalPanel({
   selected,
   busy,
   onCandidate,
+  focusEntity,
   refresh,
 }: Props) {
   const project = studio.project.project_id
@@ -353,6 +356,7 @@ export function ProposalPanel({
           }
           canEdit={canEdit}
           onCandidate={onCandidate}
+          focusEntity={focusEntity}
           onRevised={revised}
           refresh={refresh}
         >
@@ -397,6 +401,7 @@ type ResultProps = {
   busy: boolean
   canEdit: boolean
   onCandidate: Props['onCandidate']
+  focusEntity: Props['focusEntity']
   onRevised: (next: Proposal) => void
   refresh: Props['refresh']
   children: React.ReactNode
@@ -409,6 +414,7 @@ function ProposalResult({
   busy,
   canEdit,
   onCandidate,
+  focusEntity,
   onRevised,
   refresh,
   children,
@@ -733,7 +739,12 @@ function ProposalResult({
         </p>
       )}
       {reviewed && !inactive && !dirty && !requestChanged && (
-        <LocalFindings preview={reviewed.preview} />
+        <>
+          <LocalFindings preview={reviewed.preview} />
+          <ChangeImpactPanel key={reviewed.preview.preview_id + studio.etag}
+            studio={studio} preview={reviewed.preview}
+            focus={(id) => { setCandidateView(true); focusEntity(id) }} />
+        </>
       )}
       {requestChanged && changeId && !inactive && (
         <p className="proposal-note">

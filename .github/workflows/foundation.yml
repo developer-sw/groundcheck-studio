@@ -41,6 +41,7 @@ jobs:
       - run: npm run test:environment
       - run: npm run test:specialist
       - run: npm run test:impact
+      - run: npm run test:change-impact
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

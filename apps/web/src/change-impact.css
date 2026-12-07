@@ -1,0 +1,125 @@
+.change-impact-panel,
+.change-impact-result {
+  color: #253c30;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.change-impact-panel {
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+  margin: 14px 0;
+}
+.change-impact-panel summary,
+.change-impact-result summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.change-impact-form fieldset {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  min-width: 0;
+}
+.change-impact-form label,
+.impact-task-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.impact-task-inputs input,
+.change-impact-form input[type='number'] {
+  width: 6em;
+}
+.change-impact-result {
+  padding: 14px 0;
+}
+.change-impact-result h4 {
+  font-size: 1.05rem;
+  margin: 18px 0 8px;
+}
+.change-impact-result h5 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+}
+.change-impact-result section {
+  border: 0;
+  padding: 0;
+}
+.change-impact-result header {
+  padding: 8px 0;
+  font-size: 0.9rem;
+}
+.change-impact-result .impact-tabs button {
+  border: 1px solid #abbcae;
+  padding: 7px 11px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.impact-columns,
+.impact-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px;
+}
+.impact-columns > div,
+.impact-values > div {
+  background: #edf3ef;
+  border-radius: 5px;
+  padding: 10px;
+}
+.impact-columns strong {
+  display: block;
+  font-weight: 650;
+}
+.impact-values dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
+.impact-finding,
+.impact-line {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.impact-finding[data-impact-status='mismatch'] > summary {
+  color: #8c472d;
+}
+.impact-links {
+  display: flex;
+  gap: 8px 13px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.impact-line > a {
+  display: inline-block;
+  margin-right: 8px;
+}
+.impact-links a,
+.change-impact-result a {
+  color: #215537;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.impact-pins div {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) 2fr;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 5px 0;
+}
+.impact-pins dd {
+  margin: 0;
+}
+.impact-path,
+.impact-pins,
+.impact-line small {
+  font-size: 0.82rem;
+}
+.change-impact-result .impact-table caption,
+.change-impact-form .impact-table caption {
+  text-align: left;
+  font-weight: 650;
+  padding: 8px;
+}

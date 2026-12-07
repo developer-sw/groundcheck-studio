@@ -5,11 +5,11 @@ import { allPages } from './sourceApi'
 export const packId = 'landscape-support-v1'
 export const impactURL = (project: string) =>
   '?' + new URLSearchParams({ project, view: 'impact' })
-export const importPack = (name: string, key: string) =>
+export const importPack = (name: string, key: string, draft = false) =>
   api
     .POST('/data-packs/{pack_id}/imports', {
       params: { path: { pack_id: packId }, header: { 'Idempotency-Key': key } },
-      body: { name },
+      body: draft ? { name, initial_scene: 'draft' } : { name },
     })
     .then(read)
 

@@ -21,6 +21,10 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] == "change_impact":
+        from .impact_jobs import job_view as impact_view
+
+        return impact_view(db, p, jid)
     if row["kind"] in ("spatial_check", "quantity", "physical_analysis"):
         from .spatial_jobs import job_view as spatial_view
 
@@ -115,7 +119,7 @@ def transition(db, p, jid, body, action):
         checked("CancelRequest", body)
     row = db.execute(
         """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
-           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction') FOR UPDATE""",
+           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
@@ -132,6 +136,13 @@ def transition(db, p, jid, body, action):
         authorize_run(db, p, run["actor"], run["context_id"], run["baseline_id"])
         if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
             raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new analysis with the installed engine.")
+    if row["kind"] == "change_impact" and action == "retry":
+        from . import impact_jobs, impact_pins
+
+        run = read_one(db, "change_impact_runs", "id", p, jid)
+        impact_pins.authorize(db, p, run["actor"], run["pins"])
+        if run["fingerprint"]["engine_version"] != impact_jobs.VERSION:
+            raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new comparison.")
     state = "cancelled" if action == "cancel" else "queued"
     db.execute(
         "UPDATE jobs SET status=%s,lease_token=NULL,lease_until=NULL,error_code=NULL WHERE project_id=%s AND job_id=%s",

@@ -23,7 +23,7 @@ def claim(db):
     job = db.execute(
         """
         WITH candidate AS (
-            SELECT project_id,job_id FROM jobs WHERE kind IN ('verify_snapshot','source_import','requirement_extraction','scene_proposal','spatial_check','quantity','physical_analysis') AND
+            SELECT project_id,job_id FROM jobs WHERE kind IN ('verify_snapshot','source_import','requirement_extraction','scene_proposal','spatial_check','quantity','physical_analysis','change_impact') AND
                 (status='queued' OR (status='running' AND lease_until <= clock_timestamp()))
             ORDER BY attempt,job_id FOR UPDATE SKIP LOCKED LIMIT 1
         )
@@ -61,6 +61,11 @@ def run_one():
         return True
     if job["kind"] == "requirement_extraction":
         from .requirements_extractions import run_job
+
+        run_job(job)
+        return True
+    if job["kind"] == "change_impact":
+        from .impact_jobs import run_job
 
         run_job(job)
         return True

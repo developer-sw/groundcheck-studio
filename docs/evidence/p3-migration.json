@@ -1,0 +1,64 @@
+{
+  "baseline_commit": "d29c5834ce98021a27fdcd3895314b6bb936fe4a",
+  "migration": "011_change_impact.sql",
+  "method": "Read-only REPEATABLE READ snapshots. Per public application table compare the multiset of md5(to_jsonb(row)::text) over all columns, excluding PostGIS spatial_ref_sys. Added demonstration rows are allowed.",
+  "before_tables": 54,
+  "after_tables": 57,
+  "before_rows": 9243,
+  "after_rows": 12049,
+  "missing_legacy_rows": 0,
+  "prior_row_manifest_sha256": "fa0c54913b7b8f17c6336bd8bf36ff8b44a332dd9a1088accd3226e069efeb75",
+  "new_tables": [
+    "change_impact_results",
+    "change_impact_runs",
+    "change_impact_spatial_refs"
+  ],
+  "counts": {
+    "branches": {
+      "before": 43,
+      "after": 48
+    },
+    "scenes": {
+      "before": 179,
+      "after": 191
+    },
+    "source_versions": {
+      "before": 171,
+      "after": 212
+    },
+    "impact_basis_versions": {
+      "before": 6,
+      "after": 9
+    },
+    "ai_usage_runs": {
+      "before": 0,
+      "after": 0
+    },
+    "command_receipts": {
+      "before": 1009,
+      "after": 1095
+    },
+    "migration_log": {
+      "before": 10,
+      "after": 11
+    },
+    "change_impact_results": {
+      "before": 0,
+      "after": 4
+    },
+    "change_impact_runs": {
+      "before": 0,
+      "after": 4
+    },
+    "change_impact_spatial_refs": {
+      "before": 0,
+      "after": 8
+    }
+  },
+  "s3_distinct_originals": {
+    "before": 103,
+    "before_sha256_matched": 103,
+    "after": 141,
+    "after_sha256_matched": 141
+  }
+}
