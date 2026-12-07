@@ -256,6 +256,12 @@ OpenAPI 1.7.0과 마이그레이션 009는 위 이행 계획 중 관계·업무 
 
 AT-31의 마이그레이션 시험은 독립 PostgreSQL 스키마에 001~008을 적용하고 기존 장면에 ChangeSet·Preview·Apply를 수행해 영수증까지 저장한다. 009 적용 전후 기존 모든 앱 테이블 행의 해시, 기존 Branch 표현, 이전 영수증을 비교한다. 같은 입력의 TypeScript/Python 계약 시험에서는 기존 Branch의 추가 속성 거부, 새 조회에서의 null 업무 기준, JavaScript 안전 정수 범위를 넘는 정확한 십진 문자열과 잘못된 소수 자릿수를 확인한다. [AT-31 DB 시험](../services/backend/tests/test_impact_migration.py) · [SDK·Python parity](../scripts/check-contract-parity.ts)
 
-P3는 기준·후보 ReviewContext, preview 해시, 동일 업무 기준의 그래프·입력·수량 실행을 함께 고정해야 한다. 양쪽 그래프 관계를 탐색할 때 방문한 **타입·객체·버전, 관계 ID, 변경 속성**을 기록하고 순환·범위 상한에서 종료한다. 공간 분석의 현재성은 기존 context로 판단하며, 경제 검토에는 추가로 업무 기준 해시가 필요하다. 경제 입력에 저장한 금액과 공정 정답은 향후 계산 시험의 입력이다.
+### P3 변경 영향 실행
+
+`POST /projects/{project_id}/change-impact-runs`에 검토한 브랜치의 If-Match, 멱등 키, ChangeSet과 Preview의 ID·해시, 기준·후보 ReviewContext, 활성 ImpactBasisVersion, 두 E07 수량 실행을 보낸다. 기준 수량은 비교 기준이 없는 실행이고 후보 수량은 그 기준 장면과 비교한 실행이다. 선택한 E07 검사·E08 분석도 같은 프로젝트·브랜치·맥락이어야 한다. 서버는 후보 해시, 그래프 기준 장면의 계보, 검토 기준 버전, 발주 행과 비용·공정 입력의 소속을 대조하고 202 Job을 반환한다.
+
+작업이 성공하면 `GET /projects/{project_id}/change-impact-runs/{run_id}`로 원문 위치·검토 경로·경제 산식·공정 결과를 조회한다. 목록은 같은 경로의 컬렉션에서 branch_id·cursor·limit로 조회한다. 결과의 `freshness`는 후보 검토 중(candidate), 바로 그 후보가 승인된 현재 장면(current), 기준 변경 뒤 과거 결과(stale)로 구분한다. 입력과 결과는 처음 저장된 값으로 유지한다. 경제 입력은 십진 문자열과 항목별 범위·출처·포함 키를 사용한다. 확인 소계와 전체 산정 가능 여부를 따로 조회한다. [공식 계약](../contracts/openapi.yaml) · [Python 실행 경계](../services/backend/app/impact_runs_api.py)
+
+마이그레이션 011은 불변 실행·공간 실행 참조·결과 테이블 세 개를 추가한다. P4는 프로젝트·run ID, 업무 기준, finding과 근거의 버전을 다음 조치에 참조할 수 있다. 장면 적용과 이력은 기존 ChangeSet·Preview·Apply와 CommandReceipt가 담당한다. [저장 구조](../services/backend/migrations/011_change_impact.sql)
 
 P2의 공급자 사용량·예산 예약·환불 기록은 경제 입력의 조경 단가·발주 비용과 용도가 다르다. 공급자별 실제 요청/응답 모델 및 usage는 작업 ID·actor·프로젝트·입력 해시에 연결하는 별도 버전 계약으로 도입한다. 기존 `RunFingerprint`의 필드와 실행 모드, 원문 전송 직전과 결과 저장 전의 권한 검사 경계를 사용한다.

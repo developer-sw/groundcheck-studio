@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.8.0
+  version: 1.9.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -9269,6 +9269,147 @@ paths:
         in: path
         required: true
         schema: *p2Id
+  /projects/{project_id}/change-impact-runs:
+    get:
+      operationId: listChangeImpactRuns
+      summary: List immutable change impact results
+      tags:
+      - change-impact
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - in: query
+        name: branch_id
+        schema:
+          type: string
+          default: branch_main
+      responses:
+        '200':
+          description: List immutable change impact results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageChangeImpactRun'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+    post:
+      operationId: createChangeImpactRun
+      summary: Queue a reviewed change impact comparison
+      tags:
+      - change-impact
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      - name: If-Match
+        required: true
+        in: header
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChangeImpactRun'
+      responses:
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '202':
+          description: Queue a reviewed change impact comparison
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+  /projects/{project_id}/change-impact-runs/{run_id}:
+    get:
+      operationId: getChangeImpactRun
+      summary: Read an exact change impact result
+      tags:
+      - change-impact
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      responses:
+        '200':
+          description: Read an exact change impact result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeImpactRun'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
 components:
   responses:
     P1Error:
@@ -14928,6 +15069,7 @@ components:
                 - equipment
                 - early_review
                 - review_hours
+                - other_extra
             inclusion_key: {type: string, minLength: 1, maxLength: 180}
             scope: {type: string, minLength: 1, maxLength: 2000}
             included_scope: {type: string, minLength: 1, maxLength: 2000}
@@ -15224,6 +15366,7 @@ components:
     ImportP1DataPack:
         type: object
         properties:
+            initial_scene: {enum: [draft, revised]}
             name: {type: string, minLength: 1, maxLength: 150}
         required: [name]
         additionalProperties: false
@@ -15526,4 +15669,1089 @@ components:
       - started_at
       - finished_at
       - error_code
+      additionalProperties: false
+
+    ImpactFieldChange:
+      type: object
+      properties:
+        entity_id:
+          type: string
+        label:
+          type: string
+        field:
+          type: string
+        before:
+          type:
+          - string
+          - 'null'
+        after:
+          type:
+          - string
+          - 'null'
+        unit:
+          type:
+          - string
+          - 'null'
+        before_evidence_ids:
+          type: array
+          items:
+            type: string
+        after_evidence_ids:
+          type: array
+          items:
+            type: string
+      required:
+      - entity_id
+      - label
+      - field
+      - before
+      - after
+      - unit
+      - before_evidence_ids
+      - after_evidence_ids
+      additionalProperties: false
+    ImpactPathStep:
+      type: object
+      properties:
+        edge_id:
+          type: string
+        relation_type:
+          type: string
+          enum:
+          - requires_review
+          - paired_spec
+          - quantity_link
+          - procurement_link
+          - located_in
+        from_ref:
+          $ref: '#/components/schemas/DependencyRef'
+        to_ref:
+          $ref: '#/components/schemas/DependencyRef'
+      required:
+      - edge_id
+      - relation_type
+      - from_ref
+      - to_ref
+      additionalProperties: false
+    ImpactPath:
+      type: object
+      properties:
+        source_entity_id:
+          type: string
+        source_field:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactPathStep'
+      required:
+      - source_entity_id
+      - source_field
+      - steps
+      additionalProperties: false
+    ImpactFinding:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - review
+          - mismatch
+          - missing
+          - unverified
+          - match
+        target:
+          $ref: '#/components/schemas/DependencyRef'
+        target_label:
+          type: string
+        scope:
+          type: string
+        entity_ids:
+          type: array
+          items:
+            type: string
+        cause_entity_ids:
+          type: array
+          items:
+            type: string
+        paths:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactPath'
+        criterion_field:
+          type:
+          - string
+          - 'null'
+        criterion_operator:
+          type:
+          - string
+          - 'null'
+        expected:
+          type:
+          - string
+          - 'null'
+        observed:
+          type:
+          - string
+          - 'null'
+        difference:
+          type:
+          - string
+          - 'null'
+        unit:
+          type:
+          - string
+          - 'null'
+        quantity:
+          type:
+          - string
+          - 'null'
+        quantity_unit:
+          type:
+          - string
+          - 'null'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourcePin'
+        reason:
+          type: string
+        next_action:
+          type: string
+      required:
+      - status
+      - target
+      - target_label
+      - scope
+      - entity_ids
+      - cause_entity_ids
+      - paths
+      - criterion_field
+      - criterion_operator
+      - expected
+      - observed
+      - difference
+      - unit
+      - quantity
+      - quantity_unit
+      - evidence
+      - reason
+      - next_action
+      additionalProperties: false
+    ImpactGraphReport:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactFieldChange'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactFinding'
+        coverage:
+          type: object
+          properties:
+            complete:
+              type: boolean
+            examined_edges:
+              type: integer
+              minimum: 0
+            limit:
+              type: integer
+              minimum: 0
+            unreviewed:
+              type: array
+              items:
+                type: string
+          required:
+          - complete
+          - examined_edges
+          - limit
+          - unreviewed
+          additionalProperties: false
+      required:
+      - changes
+      - findings
+      - coverage
+      additionalProperties: false
+    ImpactScenario:
+      type: object
+      properties:
+        procurement_ref:
+          anyOf:
+          - $ref: '#/components/schemas/DependencyRef'
+          - type: 'null'
+        early_goal:
+          type: string
+          maxLength: 3000
+          minLength: 1
+        late_goal:
+          type: string
+          maxLength: 3000
+          minLength: 1
+        early_scope:
+          type: string
+          maxLength: 3000
+          minLength: 1
+        late_scope:
+          type: string
+          maxLength: 3000
+          minLength: 1
+        before_line_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 500
+          uniqueItems: true
+        after_line_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 500
+          uniqueItems: true
+        extra_line_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 500
+          uniqueItems: true
+        cost_components:
+          type: object
+          propertyNames:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              maxLength: 3000
+              minLength: 1
+            maxItems: 100
+            uniqueItems: true
+          maxProperties: 500
+        amount_bases:
+          type: object
+          propertyNames:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          additionalProperties:
+            type: string
+            enum:
+            - incurred
+            - approved_quote
+            - measured_review
+          maxProperties: 500
+        task_delay_days:
+          type: object
+          propertyNames:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          additionalProperties:
+            type: string
+            pattern: ^(0|[1-9][0-9]{0,17})(\.[0-9]{1,6})?$
+          maxProperties: 500
+        rounding_places:
+          type: integer
+          minimum: 0
+          maximum: 6
+      required:
+      - procurement_ref
+      - early_goal
+      - late_goal
+      - early_scope
+      - late_scope
+      - before_line_ids
+      - after_line_ids
+      - extra_line_ids
+      - task_delay_days
+      - rounding_places
+      additionalProperties: false
+    ImpactSubtotal:
+      type: object
+      properties:
+        known_subtotal:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        total:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        missing:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+      required:
+      - known_subtotal
+      - total
+      - missing
+      additionalProperties: false
+    ImpactCostResult:
+      type: object
+      properties:
+        line_id:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          minLength: 1
+          maxLength: 120
+        role:
+          type: string
+          enum:
+          - normal_before
+          - normal_after
+          - early
+          - late
+          - review
+        category:
+          type: string
+          maxLength: 3000
+        quantity:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        unit:
+          type: string
+          maxLength: 3000
+        unit_price:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        currency:
+          type: string
+          maxLength: 3000
+        as_of:
+          anyOf:
+          - type: string
+            maxLength: 3000
+          - type: 'null'
+        included_scope:
+          type: string
+          maxLength: 3000
+        amount:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        amount_basis:
+          type: string
+          maxLength: 3000
+        provenance_id:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          minLength: 1
+          maxLength: 120
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourcePin'
+          - type: 'null'
+        missing:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+        components:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+            minLength: 1
+          maxItems: 2000
+        recovers_line_id:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        recovery_state:
+          anyOf:
+          - type: string
+            enum:
+            - potential
+            - received
+          - type: 'null'
+      required:
+      - line_id
+      - role
+      - category
+      - quantity
+      - unit
+      - unit_price
+      - currency
+      - as_of
+      - included_scope
+      - amount
+      - amount_basis
+      - provenance_id
+      - source
+      - missing
+      - components
+      - recovers_line_id
+      - recovery_state
+      additionalProperties: false
+    ImpactQuantityDelta:
+      type: object
+      properties:
+        category:
+          type: string
+          maxLength: 3000
+        unit:
+          type: string
+          maxLength: 3000
+        before:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        after:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        delta:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        entity_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 2000
+        evidence_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 2000
+        formula:
+          type: string
+          maxLength: 3000
+        catalog_item_id:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        unit_price:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        currency:
+          anyOf:
+          - type: string
+            maxLength: 3000
+          - type: 'null'
+        as_of:
+          anyOf:
+          - type: string
+            maxLength: 3000
+          - type: 'null'
+        price_source:
+          anyOf:
+          - type: string
+            maxLength: 3000
+          - type: 'null'
+        price_scope:
+          anyOf:
+          - type: string
+            maxLength: 3000
+          - type: 'null'
+      required:
+      - category
+      - unit
+      - before
+      - after
+      - delta
+      - entity_ids
+      - evidence_ids
+      - formula
+      - catalog_item_id
+      - unit_price
+      - currency
+      - as_of
+      - price_source
+      - price_scope
+      additionalProperties: false
+    ImpactEconomics:
+      type: object
+      properties:
+        scope:
+          type: string
+          maxLength: 3000
+        currency:
+          anyOf:
+          - type: string
+            maxLength: 3000
+          - type: 'null'
+        comparison_reasons:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+        rounding_rule:
+          type: string
+          maxLength: 3000
+        normal_before:
+          $ref: '#/components/schemas/ImpactSubtotal'
+        normal_after:
+          $ref: '#/components/schemas/ImpactSubtotal'
+        normal_change:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        normal_known_delta:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        early:
+          $ref: '#/components/schemas/ImpactSubtotal'
+        late:
+          $ref: '#/components/schemas/ImpactSubtotal'
+        potential_avoidance:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        review_hours:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        review_cost:
+          $ref: '#/components/schemas/ImpactSubtotal'
+        potential_with_independent_review:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactCostResult'
+          maxItems: 2000
+        quantity_changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactQuantityDelta'
+          maxItems: 2000
+        assumptions:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+        omissions:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+        procurement_stage:
+          anyOf:
+          - type: string
+            enum:
+            - planned
+            - ordered
+            - delivered
+            - installed
+            - unknown
+          - type: 'null'
+        procurement_ref:
+          anyOf:
+          - $ref: '#/components/schemas/DependencyRef'
+          - type: 'null'
+      required:
+      - scope
+      - currency
+      - comparison_reasons
+      - rounding_rule
+      - normal_before
+      - normal_after
+      - normal_change
+      - normal_known_delta
+      - early
+      - late
+      - potential_avoidance
+      - review_hours
+      - review_cost
+      - potential_with_independent_review
+      - lines
+      - quantity_changes
+      - assumptions
+      - omissions
+      - procurement_stage
+      - procurement_ref
+      additionalProperties: false
+    ImpactTask:
+      type: object
+      properties:
+        task_id:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          minLength: 1
+          maxLength: 120
+        predecessor_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 500
+          uniqueItems: true
+        duration_days:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+        start_day:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+        finish_day:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+        slack_days:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+        critical:
+          type: boolean
+        provenance_id:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          minLength: 1
+          maxLength: 120
+      required:
+      - task_id
+      - predecessor_ids
+      - duration_days
+      - start_day
+      - finish_day
+      - slack_days
+      - critical
+      - provenance_id
+      additionalProperties: false
+    ImpactTimeline:
+      type: object
+      properties:
+        finish_days:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactTask'
+          maxItems: 500
+        critical_task_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            minLength: 1
+            maxLength: 120
+          maxItems: 500
+          uniqueItems: true
+        critical_edges:
+          type: array
+          items:
+            type: object
+            properties:
+              from_task:
+                type: string
+              to_task:
+                type: string
+            required:
+            - from_task
+            - to_task
+            additionalProperties: false
+      required:
+      - finish_days
+      - tasks
+      - critical_task_ids
+      - critical_edges
+      additionalProperties: false
+    ImpactSchedule:
+      type: object
+      properties:
+        baseline:
+          $ref: '#/components/schemas/ImpactTimeline'
+        candidate:
+          $ref: '#/components/schemas/ImpactTimeline'
+        finish_delta_days:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        added_task_days:
+          anyOf:
+          - type: string
+            pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
+          - type: 'null'
+        missing_inputs:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+        assumptions:
+          type: array
+          items:
+            type: string
+            maxLength: 3000
+          maxItems: 2000
+      required:
+      - baseline
+      - candidate
+      - finish_delta_days
+      - added_task_days
+      - missing_inputs
+      - assumptions
+      additionalProperties: false
+    CreateChangeImpactRun:
+      type: object
+      properties:
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        change_set_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        preview_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        impact_basis_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        base_quantity_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_quantity_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        payload_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        check_run_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 64
+        analysis_run_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 64
+        economic_scenario:
+          anyOf:
+          - $ref: '#/components/schemas/ImpactScenario'
+          - type: 'null'
+      required:
+      - base_review_context_id
+      - candidate_review_context_id
+      - change_set_id
+      - preview_id
+      - impact_basis_version_id
+      - base_quantity_run_id
+      - candidate_quantity_run_id
+      - candidate_sha256
+      - payload_sha256
+      additionalProperties: false
+    ChangeImpactPins:
+      type: object
+      properties:
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        change_set_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        preview_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        impact_basis_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        base_quantity_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_quantity_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        payload_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        check_run_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 64
+        analysis_run_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+          maxItems: 64
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_version:
+          type: integer
+          minimum: 1
+        base_scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        candidate_scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        source_manifest_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        graph_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        graph_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        input_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        basis_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        manifest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        graph_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        economic_input_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        base_scene_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        landscape_records:
+          type: object
+          additionalProperties:
+            type: string
+            pattern: ^[0-9a-f]{64}$
+        spatial_result_hashes:
+          type: object
+          additionalProperties:
+            type: string
+            pattern: ^[0-9a-f]{64}$
+      required:
+      - base_review_context_id
+      - candidate_review_context_id
+      - change_set_id
+      - preview_id
+      - impact_basis_version_id
+      - base_quantity_run_id
+      - candidate_quantity_run_id
+      - candidate_sha256
+      - payload_sha256
+      - check_run_ids
+      - analysis_run_ids
+      - branch_id
+      - branch_version
+      - base_scene_revision_id
+      - candidate_scene_revision_id
+      - source_manifest_version_id
+      - graph_version_id
+      - graph_context_id
+      - input_version_id
+      - basis_sha256
+      - manifest_sha256
+      - graph_sha256
+      - economic_input_sha256
+      - base_scene_sha256
+      - landscape_records
+      - spatial_result_hashes
+      additionalProperties: false
+    ImpactOutcome:
+      type: object
+      properties:
+        graph:
+          $ref: '#/components/schemas/ImpactGraphReport'
+        economics:
+          $ref: '#/components/schemas/ImpactEconomics'
+        schedule:
+          $ref: '#/components/schemas/ImpactSchedule'
+      required:
+      - graph
+      - economics
+      - schedule
+      additionalProperties: false
+    ChangeImpactRun:
+      type: object
+      properties:
+        run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        requested_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        freshness:
+          enum:
+          - current
+          - candidate
+          - stale
+        pins:
+          $ref: '#/components/schemas/ChangeImpactPins'
+        fingerprint:
+          $ref: '#/components/schemas/RunFingerprint'
+        economic_scenario:
+          anyOf:
+          - $ref: '#/components/schemas/ImpactScenario'
+          - type: 'null'
+        graph:
+          $ref: '#/components/schemas/ImpactGraphReport'
+        economics:
+          $ref: '#/components/schemas/ImpactEconomics'
+        schedule:
+          $ref: '#/components/schemas/ImpactSchedule'
+      required:
+      - run_id
+      - project_id
+      - branch_id
+      - requested_by
+      - created_at
+      - freshness
+      - pins
+      - fingerprint
+      - economic_scenario
+      - graph
+      - economics
+      - schedule
+      additionalProperties: false
+    PageChangeImpactRun:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangeImpactRun'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
       additionalProperties: false

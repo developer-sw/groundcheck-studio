@@ -1,0 +1,69 @@
+{
+  "browser": "158.0.8127.108",
+  "platform": "win32",
+  "project": "39809209-3af4-5b4a-9014-91f551df9c52",
+  "run_ids": [
+    "d0df08de-3df0-43a1-9a56-aa6a06ec8f04",
+    "4f8031a9-9cf4-411d-b556-214be8c0dbb0"
+  ],
+  "mode": "local_rules",
+  "live_calls": 0,
+  "receipt": "4e0ce333-8e9c-4cd1-b4f2-90838dc51ea9",
+  "base_revision": "73551b80-70bc-41b5-beef-893391bbd2da",
+  "candidate_revision": "2937021a-a4fa-47d0-848c-352210bfb81e",
+  "preview": "d71e35a8-d3eb-452d-a8a0-ffa444ed435f",
+  "basis": "basis-r2",
+  "base_quantity": "6d924f74-e773-4583-9d48-967eb7ff6a21",
+  "candidate_quantity": "f9c170e8-404b-4042-83c4-28c2ff7fffdb",
+  "tree": {
+    "id": "T-A",
+    "root_collar_m": [
+      0.2,
+      0.08
+    ],
+    "dbh_m": null
+  },
+  "related": [
+    "T-A",
+    "S-A"
+  ],
+  "order": {
+    "id": "PO-A",
+    "approved_m": "1.2",
+    "ordered_m": "1.8",
+    "difference_m": "0.6",
+    "unchanged_sha256": "b3b52e43f6b2ceae10f7b752b1076d0c7c0a0573e9485da0f47dbc52f021bd18",
+    "sources": [
+      {
+        "evidence_id": "e1b05224-8110-5c90-a1bc-4080e1088b3f",
+        "source_version_id": "d303db7c-7ddd-5660-a46f-906648bf221f",
+        "locator": "R2C4",
+        "quote": "1.8"
+      },
+      {
+        "evidence_id": "ffa12012-66c7-5d12-90f4-e1a2b916d34c",
+        "source_version_id": "80d25032-e0b1-5b27-a7b1-e0ddc1a83b63",
+        "locator": "page=1; bbox=44.7700,273.3980,216.9860,283.6060",
+        "quote": "S-A 지주대의 승인 높이는 1.2m이다."
+      }
+    ]
+  },
+  "krw": {
+    "before": "120000",
+    "after": "100000",
+    "normal_change": "-20000",
+    "early": "100000",
+    "late": "1400000",
+    "synthetic_potential": "1300000"
+  },
+  "days": [
+    "5",
+    "5",
+    "6"
+  ],
+  "freshness": [
+    "candidate",
+    "current",
+    "stale"
+  ]
+}

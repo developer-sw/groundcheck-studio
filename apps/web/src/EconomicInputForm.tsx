@@ -15,6 +15,7 @@ export const costCategories: Record<Line['category'], string> = {
   equipment: '장비',
   early_review: '조기 검토·수정',
   review_hours: '검토 인시',
+  other_extra: '기타 추가비',
 }
 export function EconomicInputForm({
   studio,

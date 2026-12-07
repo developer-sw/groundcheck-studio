@@ -14,6 +14,31 @@ docker compose ps -a
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
+## P3 수목·지주 변경 영향 비교
+
+위 Compose 서비스를 실행하고 Studio의 프로젝트 목록에서 조경 데이터팩을 고른다. 시작 장면으로 **초안 장면에서 개정 규격과 발주 비교**를 선택해 새 프로젝트를 만든다. 기존 프로젝트와 과거 실행은 각각 자신의 원본 판본을 유지한다.
+
+1. 배치 Studio에서 T-A를 선택한다. 자연어 편집에서 승인한 근원직경 8cm에 맞추는 로컬 제안을 요청해 20cm → 8cm 후보를 만든다.
+2. 후보의 변경 영향 검토에서 활성 업무 기준과 발주 PO-A를 선택한다. 변경 전후 계획비 및 조기·늦은 발견 비용에 포함할 입력 행을 확인한다. A 작업의 추가 기간으로 1일과 3일을 각각 실행한다.
+3. 불일치 행에서 T-A·S-A를 선택해 양쪽 장면에서 위치를 찾고, 승인 원문의 페이지 영역 및 발주 CSV의 해당 셀을 연다. 정상 변경비, 미산정 항목, 비용별 출처, 공정의 기준·후보 종료일을 확인한다.
+4. 기존 승인 버튼으로 변경을 저장하고 새로고침한다. 관계·업무 기준 화면의 과거 실행에서 당시의 입력과 원문을 다시 연다. 업무 기준이 바뀌면 과거 실행의 현재성 표시가 바뀐다.
+
+Windows Chrome에서 자동 재현할 때는 프로젝트 루트에서 다음을 실행한다. 각 시연은 독립된 합성 프로젝트를 생성하며 로컬 규칙과 기존 계산 엔진을 사용한다.
+
+```powershell
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:change-impact
+npm.cmd run test:spatial
+npm.cmd run test:environment
+```
+
+DB 독립 대조는 위 브라우저 시험이 출력한 프로젝트와 두 실행 ID를 사용한다. 보관한 실행 결과의 금액·공정을 직접 읽어 원본 CSV의 산술, 공정의 경로별 기간, PostGIS 객체 위치, S3 원본 SHA-256과 대조한다.
+
+```powershell
+$impactDemo = Get-Content -Raw .local/acceptance/p3-browser.json | ConvertFrom-Json
+Get-Content -Raw scripts/verify-change-impact.py | docker compose exec -T api python - $impactDemo.project $impactDemo.run_ids[0] $impactDemo.run_ids[1]
+```
+
 ## P2 Claude 공급자와 예산
 
 ### 과금 없는 Windows 재현

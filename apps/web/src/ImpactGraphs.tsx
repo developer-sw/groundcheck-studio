@@ -19,7 +19,7 @@ export type PanelProps = {
   write: boolean
   review: boolean
 }
-const relations = {
+export const relations = {
   requires_review: '연관 재검토',
   paired_spec: '대응 규격',
   quantity_link: '수량 근거',

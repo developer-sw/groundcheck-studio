@@ -59,7 +59,15 @@ const branchBasis: Domain["BranchImpactBasis"] = {
   project_id: bundle.branch.project_id, branch_id: bundle.branch.branch_id,
   branch_version: bundle.branch.branch_version, active_impact_basis_version_id: null,
 };
+const impact: Domain["CreateChangeImpactRun"] = {
+  change_set_id: "changes", preview_id: "preview", payload_sha256: "a".repeat(64),
+  candidate_sha256: "b".repeat(64), base_review_context_id: "base", candidate_review_context_id: "candidate",
+  impact_basis_version_id: "basis", base_quantity_run_id: "base-q", candidate_quantity_run_id: "candidate-q",
+};
 const cases: { name: keyof Domain; value: unknown; valid: boolean }[] = [
+  { name: "CreateChangeImpactRun", value: impact, valid: true },
+  { name: "CreateChangeImpactRun", value: { ...impact, candidate_sha256: "short" }, valid: false },
+  { name: "CreateChangeImpactRun", value: { ...impact, economic_scenario: { early_scope: "all" } }, valid: false },
   { name: "AiProviderConfig", value: { provider: "anthropic", model: null, issue: "AI_NOT_CONFIGURED",
     team_limit_usd: null, estimated_spent_usd: "0.00065", held_usd: "0.308", available_usd: null }, valid: true },
   { name: "AiProviderConfig", value: { provider: "anthropic", model: null, issue: null,
@@ -82,4 +90,4 @@ const pythonDecisions = execFileSync(
   { input: JSON.stringify(cases), encoding: "utf8" },
 );
 assert.deepEqual(JSON.parse(pythonDecisions), decisions);
-console.log(`TS/Python agree on ${cases.length} branch, cost and AI budget cases.`);
+console.log(`TS/Python agree on ${cases.length} branch, cost, impact and AI budget cases.`);
