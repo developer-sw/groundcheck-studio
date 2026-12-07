@@ -19,7 +19,7 @@ __all__ = [
     "interpret",
     "validate_revision",
 ]
-ENGINE_VERSION = "proposal-grounding/2"
+ENGINE_VERSION = "proposal-grounding/3"
 
 KINDS = {
     "path": r"보행로|산책로|보도|동선|경로",
@@ -41,12 +41,14 @@ PROPERTIES = {
     "soil_depth_m": r"토심|토양\s*깊이|soil_depth_m",
     "thickness_m": r"두께|thickness_m",
     "diameter_m": r"직경|지름|diameter_m",
+    "root_collar_diameter_m": r"근원\s*직경|root_collar_diameter_m",
+    "dbh_m": r"흉고\s*직경|dbh_m",
     "depth_m": r"깊이|depth_m",
 }
 DISPLAY = dict(
     zip(
         PROPERTIES,
-        ("폭", "길이", "높이", "수관 반경", "근분 깊이", "토심", "두께", "직경", "깊이"),
+        ("폭", "길이", "높이", "수관 반경", "근분 깊이", "토심", "두께", "직경", "근원직경", "흉고직경", "깊이"),
         strict=True,
     )
 )
@@ -105,7 +107,7 @@ def metric(text):
     specific = {k for k, pattern in PROPERTIES.items() if re.search(pattern, text, re.IGNORECASE)}
     if specific & {"soil_depth_m", "rootball_depth_m"}:
         specific.discard("depth_m")
-    if "canopy_radius_m" in specific:
+    if specific & {"canopy_radius_m", "root_collar_diameter_m", "dbh_m"}:
         specific.discard("diameter_m")
     return specific
 
@@ -601,6 +603,8 @@ def interpret_grounded(snapshot, reading):
     keys = metric(main or text)
     if EXPLAIN.search(main or text) or NEGATED.search(main or text):
         return explain(snapshot, entities, keys)
+    if re.search(r"위치.{0,10}(?:조정|변경|옮|이동)", main):
+        return ask("이동할 객체와 목표 위치(m)를 확인해 주세요. 위치 이동은 배치 스튜디오의 이동 도구에서 미리 볼 수 있습니다.", ids)
     if UNSUPPORTED.search(main):
         return unsupported_action(snapshot, entities, main)
     if not main:

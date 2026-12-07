@@ -30,7 +30,7 @@ SHAPES = {
     "reference_proxy": {"point", "polyline", "polygon"},
 }
 LENGTH_KEYS = {
-    "tree": {"height_m", "canopy_radius_m", "rootball_depth_m"},
+    "tree": {"height_m", "canopy_radius_m", "rootball_depth_m", "root_collar_diameter_m", "dbh_m"},
     "facility": {"width_m", "length_m", "height_m"},
     "path": {"width_m", "length_m", "thickness_m"},
     "utility": {"diameter_m", "depth_m"},

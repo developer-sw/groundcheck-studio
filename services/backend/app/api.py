@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
 from . import commands, undo
+from .ai_usage_api import router as ai_usage_router
 from .access import Actor, Document, Key, authorize, mutate
 from .landscape_pack_api import router as landscape_pack_router
 from .foundation_api import router as foundation_router
@@ -177,6 +178,7 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
 
 
 app.include_router(api)
+app.include_router(ai_usage_router)
 app.include_router(foundation_router)
 app.include_router(projects_router)
 app.include_router(landscape_pack_router)

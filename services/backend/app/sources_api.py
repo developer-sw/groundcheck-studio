@@ -182,6 +182,9 @@ def lifecycle_roles(project, actor, jid):
     with connect() as db:
         authorize(db, project, actor)
         kind = read_one(db, "jobs", "job_id", project, jid)["kind"]
+    if kind == "requirement_extraction":
+        from .requirements_extractions import ROLES as extraction_roles
+        return extraction_roles
     return ROLES if kind == PHYSICAL else None
 
 

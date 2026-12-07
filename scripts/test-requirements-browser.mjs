@@ -157,6 +157,10 @@ async function extract(ids, mode = 'replay') {
     .waitFor({ timeout: 75000 })
   const result = await get('/requirement-extractions/' + job)
   assert.equal(result.fingerprint.execution_mode, mode)
+  const usage = await get('/jobs/' + job + '/ai-usage')
+  assert.equal(usage.mode, mode)
+  assert.equal(usage.state, 'no_record')
+  await page.getByTestId('ai-usage').getByText(/실행 모드·사용량/).waitFor()
   assert.deepEqual([...result.source_version_ids].sort(), [...ids].sort())
   const candidates = await Promise.all(
     result.requirement_candidate_ids.map((cid) =>
@@ -170,6 +174,7 @@ async function extract(ids, mode = 'replay') {
     .waitFor()
   report.runs.push({
     job,
+    accounting: usage.state,
     ...result.fingerprint,
     inputs: ids,
     candidates: candidates.length,

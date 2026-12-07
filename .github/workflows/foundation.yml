@@ -34,6 +34,7 @@ jobs:
       - run: npm run test:requirements
       - run: npm run test:review-conflicts
       - run: npm run test:proposals -- --from-requirements
+      - run: node scripts/test-ai-accounting-browser.mjs
       - run: npm run test:proposal-semantics
       - run: npm run test:spatial
       - run: node scripts/test-soil-evidence.mjs

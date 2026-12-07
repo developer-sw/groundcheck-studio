@@ -1,6 +1,5 @@
 """Snapshot reviewed sources, then run fenced requirement extraction jobs."""
 
-import os
 import re
 from contextlib import contextmanager
 from threading import Event, Thread
@@ -10,6 +9,7 @@ from psycopg import Error as DatabaseError
 from psycopg.types.json import Jsonb
 
 from .access import authorize
+from . import ai_accounting
 from .adapters import CURRENT_VERSIONS
 from .store import Problem, checked, connect, digest, read_one
 
@@ -62,7 +62,10 @@ def snapshot_entries(db, project, sources):
             )
         rows = db.execute(
             """
-            SELECT e.document FROM evidence e WHERE e.project_id=%s AND e.source_version_id=%s
+            SELECT e.document, c.document->'feature'->'attributes'->'headers' AS headers
+            FROM evidence e LEFT JOIN import_candidates c ON c.project_id=e.project_id
+                AND c.id=e.document->>'candidate_id'
+            WHERE e.project_id=%s AND e.source_version_id=%s
                 AND nullif(trim(e.document->>'quote'),'') IS NOT NULL
                 AND (e.document->>'import_result_id') IS NOT DISTINCT FROM %s
             ORDER BY (e.document->>'page')::integer NULLS LAST, e.document->>'locator',e.id
@@ -84,6 +87,7 @@ def snapshot_entries(db, project, sources):
                     )
                 }
                 | {"source_sha256": source["sha256"]}
+                | ({"headers": row["headers"]} if anchor["locator_type"]=="csv_row" and row["headers"] else {})
             )
     return entries
 
@@ -104,8 +108,8 @@ def enqueue(db, project, actor, body):
         )
     entries = snapshot_entries(db, project, sources)
     request = {**body, "mode": mode}
-    model = ((os.getenv("OPENAI_MODEL") or "").strip() or None) if mode == "live" else None
-    engines = {"live": "openai_responses", "replay": "fixture_replay", "manual": "manual"}
+    engine, model = ai_accounting.configured_provider() if mode == "live" else ("openai", None)
+    engines = {"live": ai_accounting.ENGINE[engine], "replay": "fixture_replay", "manual": "manual"}
     fingerprint = checked(
         "RunFingerprint",
         {
@@ -219,6 +223,11 @@ def publish(db, job, run, candidates, warnings, actual_model):
     req = run["request"]
     permitted_sources(db, project, run["actor"], req["source_version_ids"], req["mode"])
     fingerprint = checked("RunFingerprint", {**run["fingerprint"], "model_id": actual_model})
+    if req["mode"] == "live":
+        from .requirements_provider import ground_targets
+        from .store import scene
+        ctx = read_one(db, "contexts", "review_context_id", project, job["review_context_id"])
+        ground_targets(candidates, scene(db, project, ctx["scene_revision_id"])["entities"])
     result = checked(
         "RequirementExtractionResult",
         {
@@ -273,9 +282,13 @@ def run_job(job):
                 permitted_sources(db, project, run["actor"], req["source_version_ids"], mode)
             # Release project and membership locks before contacting the provider. The heartbeat
             # continues independently; publish rechecks permissions and the lease atomically.
-            rows, model = provider.extract(
-                mode, run["fingerprint"]["model_id"], entries, req["instructions"]
-            )
+            def before_send(db):
+                permitted_sources(db, project, run["actor"], req["source_version_ids"], mode)
+
+            with ai_accounting.job_dispatch(job, run["fingerprint"], before_send):
+                rows, model = provider.extract(
+                    mode, run["fingerprint"]["model_id"], entries, req["instructions"]
+                )
             candidates, warnings = provider.make_candidates(jid, entries, rows)
             with connect() as db:
                 publish(db, job, run, candidates, warnings, model)

@@ -1,0 +1,19 @@
+{
+  "baseline": "186a26cd4d87585e3d75b7341798e9ee44346c02",
+  "migration": "010_ai_usage.sql",
+  "comparison": "Read-only REPEATABLE READ snapshots of public application tables, excluding spatial_ref_sys. Compare multiset of md5(to_jsonb(row)::text) by table, including branch pointers.",
+  "legacy_tables": 52,
+  "legacy_rows": 8818,
+  "missing_legacy_rows_after_browser": 0,
+  "original_branches": 42,
+  "original_impact_bases": 6,
+  "original_basis_activations": 4,
+  "new_tables": [
+    "ai_budget_guard",
+    "ai_usage_runs"
+  ],
+  "original_source_versions": 167,
+  "post_browser_source_versions": 171,
+  "distinct_storage_key_sha256_pairs_verified_before": 101,
+  "distinct_storage_key_sha256_pairs_verified_after_browser": 103
+}

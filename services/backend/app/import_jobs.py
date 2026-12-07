@@ -115,11 +115,13 @@ def transition(db, p, jid, body, action):
         checked("CancelRequest", body)
     row = db.execute(
         """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
-           AND kind IN ('source_import','physical_analysis') FOR UPDATE""",
+           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
         raise Problem(404, "RESOURCE_NOT_FOUND", "No cancellable or retryable job with this ID.")
+    if row["kind"] in ("scene_proposal", "requirement_extraction") and action == "retry":
+        raise Problem(409, "AI_NEW_RUN_REQUIRED", "Review transmission and accounting, then start a new run.")
     allowed = {"cancel": {"queued", "running"}, "retry": {"cancelled", "failed"}}
     if row["status"] not in allowed[action]:
         raise Problem(409, "JOB_STATE_CONFLICT", "Refresh the current job state.")
@@ -135,7 +137,7 @@ def transition(db, p, jid, body, action):
         "UPDATE jobs SET status=%s,lease_token=NULL,lease_until=NULL,error_code=NULL WHERE project_id=%s AND job_id=%s",
         (state, p, jid),
     )
-    if row["kind"] == "physical_analysis":
+    if row["kind"] != "source_import":
         return job_view(db, p, jid)
     if action == "cancel":
         db.execute(
