@@ -2,7 +2,7 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from threading import Event
 from uuid import uuid4
@@ -29,13 +29,14 @@ MODEL = "synthetic-http-model"
 
 @pytest.fixture
 def configured(monkeypatch):
+    today = datetime.now(timezone.utc).date()
     settings = dict(
         AI_PROVIDER="anthropic",
         ANTHROPIC_MODEL=MODEL,
         ANTHROPIC_API_KEY=str(uuid4()),
         ANTHROPIC_SPEND_APPROVED="true",
-        ANTHROPIC_PRICE_DATE=str(date.today()),
-        ANTHROPIC_APPROVAL_UNTIL=str(date.today() + timedelta(days=1)),
+        ANTHROPIC_PRICE_DATE=str(today),
+        ANTHROPIC_APPROVAL_UNTIL=str(today + timedelta(days=1)),
         ANTHROPIC_VERIFIED_CREDIT_USD="4",
         ANTHROPIC_TEAM_LIMIT_USD="2",
         ANTHROPIC_KEEP_USD="1",
@@ -44,6 +45,7 @@ def configured(monkeypatch):
     )
     for k, v in settings.items():
         monkeypatch.setenv(k, v)
+    return settings
 
 
 def reply(result, **patch):
@@ -66,6 +68,35 @@ def reply(result, **patch):
         ),
         headers={"request-id": "synthetic-request"},
     )
+
+
+@pytest.mark.parametrize(
+    ("until", "expected"),
+    [
+        ("2026-12-08T00:00:01+09:00", None),
+        ("2026-12-08T00:00:00+09:00", "AI_APPROVAL_EXPIRED"),
+        ("2026-12-07T14:59:59Z", "AI_APPROVAL_EXPIRED"),
+        ("2026-12-08T00:00:01", "AI_BUDGET_NOT_CONFIGURED"),
+        ("2026-12-07", None),
+        ("2026-12-06", "AI_APPROVAL_EXPIRED"),
+    ],
+)
+def test_provider_approval_across_korean_midnight(
+    configured, monkeypatch, until, expected
+):
+    class FixedTime(datetime):
+        @classmethod
+        def now(cls, tz):
+            return datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(ledger, "datetime", FixedTime)
+    monkeypatch.setenv("ANTHROPIC_PRICE_DATE", "2026-12-07")
+    monkeypatch.setenv("ANTHROPIC_APPROVAL_UNTIL", until)
+    if expected:
+        with pytest.raises(ledger.ProviderError, match=expected):
+            ledger.policy(MODEL)
+    else:
+        assert ledger.policy(MODEL)[0] == Decimal("1")
 
 
 def transport(monkeypatch, action, *, allowed=True):
@@ -138,7 +169,7 @@ def test_http_proposal_preview_then_apply(client, configured, monkeypatch):
     assert width(scene_now(client)) == 2
     audit = usage(client, P, jid)
     assert (
-        audit["pricing"]["as_of"] == str(date.today())
+        audit["pricing"]["as_of"] == configured["ANTHROPIC_PRICE_DATE"]
         and audit["actual_model"] == MODEL
     )
     assert (
@@ -288,6 +319,8 @@ def test_tree_diameter_http_proposal_keeps_other_tree_and_support(
         ("refusal", "AI_REFUSED", "estimated"),
         ("truncated", "AI_INCOMPLETE", "estimated"),
         ("usage", "AI_ACCOUNTING_PENDING", "unresolved"),
+        ("malformed_counter", "AI_ACCOUNTING_PENDING", "unresolved"),
+        ("unpriced_tier", "AI_ACCOUNTING_PENDING", "unresolved"),
     ],
 )
 def test_claude_failure_is_explicit(
@@ -310,6 +343,15 @@ def test_claude_failure_is_explicit(
             return reply({"rows": []})
         if variant == "usage":
             return reply(intent(), usage={})
+        if variant in ("malformed_counter", "unpriced_tier"):
+            extra = (
+                {"cache_read_input_tokens": "invalid"}
+                if variant == "malformed_counter"
+                else {"speed": "fast"}
+            )
+            return reply(
+                intent(), usage={"input_tokens": 150, "output_tokens": 40, **extra}
+            )
         return reply(
             intent(), stop_reason="refusal" if variant == "refusal" else "max_tokens"
         )

@@ -46,6 +46,36 @@ def tokens(value):
     return type(value) is int and 0 <= value < 2**53
 
 
+def zero_counters(value):
+    if isinstance(value, dict):
+        return all(zero_counters(item) for item in value.values())
+    return value is None or (tokens(value) and value == 0)
+
+
+def standard_usage(raw):
+    if not isinstance(raw, dict) or not all(
+        tokens(raw.get(k)) for k in ("input_tokens", "output_tokens")
+    ):
+        return False
+    if raw.get("service_tier") not in (None, "standard") or raw.get("speed") not in (
+        None,
+        "standard",
+    ):
+        return False
+    if raw.get("inference_geo") not in (None, "global"):
+        return False
+    metadata = {
+        "input_tokens",
+        "output_tokens",
+        "service_tier",
+        "speed",
+        "inference_geo",
+    }
+    return all(
+        zero_counters(value) for key, value in raw.items() if key not in metadata
+    )
+
+
 def structured(model, instructions, data, schema, max_output):
     key = os.getenv("ANTHROPIC_API_KEY", "").strip()
     if not key or not model:
@@ -135,18 +165,7 @@ def structured(model, instructions, data, schema, max_output):
     actual = safe_id(body.get("model"))
     raw = body.get("usage")
     usage = ledger.usage_numbers(raw)
-    complete = (
-        actual == model
-        and isinstance(raw, dict)
-        and tokens(raw.get("input_tokens"))
-        and tokens(raw.get("output_tokens"))
-        and all(
-            not value
-            for k, value in usage.items()
-            if k not in ("input_tokens", "output_tokens")
-        )
-        and raw.get("service_tier") in (None, "standard")
-    )
+    complete = actual == model and standard_usage(raw)
     cost = None
     if complete:
         cost = (

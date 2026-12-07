@@ -45,7 +45,7 @@ node scripts/test-ai-accounting-browser.mjs
 | `ANTHROPIC_VERIFIED_CREDIT_USD` | 이 원장에 최초 배정한 확인된 사용 가능 USD. 같은 계정의 외부 사용분을 반영해 팀 한도를 낮추고, 매 실행 때 잔액을 새로 충전한 것으로 입력하지 않는다. |
 | `ANTHROPIC_TEAM_LIMIT_USD`, `ANTHROPIC_KEEP_USD` | 팀 공통 지출 한도와 향후 단계 유보액 |
 | `ANTHROPIC_PRICE_DATE`, `ANTHROPIC_INPUT_USD_PER_MTOK`, `ANTHROPIC_OUTPUT_USD_PER_MTOK` | 확인한 가격 기준일(YYYY-MM-DD), 백만 토큰당 입력·출력 USD |
-| `ANTHROPIC_APPROVAL_UNTIL`, `ANTHROPIC_SPEND_APPROVED` | 실제 사용 기한 이내의 마지막 승인일(UTC)과 비용 승인 여부. 명시적 승인 이후에만 `true` |
+| `ANTHROPIC_APPROVAL_UNTIL`, `ANTHROPIC_SPEND_APPROVED` | 직접 API 사용 기한 이내의 만료 시각과 비용 승인 여부. 시간대가 있는 예시 `2026-12-08T18:00:00+09:00`은 한국 시간 18시 정각부터 전송을 차단한다. 기존 `YYYY-MM-DD` 설정은 그 UTC 날짜가 끝날 때까지 유효하다. 명시적 승인 이후에만 `true` |
 
 3. 키는 아래 PowerShell 프롬프트에 숨김 입력한다. 값을 명령줄·채팅·파일에 붙여 넣거나 전체 Compose 환경을 로그로 출력하지 않는다. 이전 시험에서 설정한 세션 변수는 먼저 제거한다. Docker 관리자는 worker의 환경을 읽을 수 있으므로 신뢰하는 로컬 Docker 엔진에서 수행한다.
 

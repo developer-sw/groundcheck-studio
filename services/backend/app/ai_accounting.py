@@ -52,17 +52,24 @@ def money(name):
 
 
 def policy(model):
-    today = datetime.now(timezone.utc).date()
+    now = datetime.now(timezone.utc)
     if os.getenv("ANTHROPIC_SPEND_APPROVED") != "true":
         raise ProviderError("AI_SPEND_NOT_APPROVED")
     if not model or model != os.getenv("ANTHROPIC_MODEL"):
         raise ProviderError("AI_MODEL_NOT_ALLOWED")
     try:
-        expires = date.fromisoformat(os.environ["ANTHROPIC_APPROVAL_UNTIL"])
+        until = os.environ["ANTHROPIC_APPROVAL_UNTIL"]
+        if len(until) == 10:
+            expired = now.date() > date.fromisoformat(until)
+        else:
+            deadline = datetime.fromisoformat(until)
+            if deadline.tzinfo is None:
+                raise ValueError("Approval timestamp requires a UTC offset.")
+            expired = now >= deadline
         as_of = date.fromisoformat(os.environ["ANTHROPIC_PRICE_DATE"])
     except (KeyError, ValueError):
         raise ProviderError("AI_BUDGET_NOT_CONFIGURED") from None
-    if today > expires or as_of > today:
+    if expired or as_of > now.date():
         raise ProviderError("AI_APPROVAL_EXPIRED")
     limit = min(
         Decimal(35),

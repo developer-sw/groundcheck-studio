@@ -2,6 +2,8 @@
 
 ## P2 Claude 공급자
 
+PR #10 최종 검토에서 한국 자정의 UTC 환산, 승인 만료 직전·정각·직후와 기존 UTC 날짜 설정을 대조했다. 수정 전에는 시간대를 지정한 유효 승인도 설정 오류였고, 형식이 잘못된 캐시 사용량이나 별도 속도 요율도 표준 요금 추정으로 처리됐다. 수정 후에는 오프셋이 있는 만료 시각을 적용하고, 산정할 수 없는 사용량·요율은 미정산으로 보존해 같은 입력의 재전송을 차단한다. 모의 공급자와 실제 격리 DB에서 검증했다. 지급 계정 실호출은 0회다.
+
 PR #9의 최종 head `72af45ea650df755e652e23ec8db7469d6fd3efc`에서 Foundation CI와 P1 관련 로컬 PostGIS 시험 12건이 통과했다. 009 호환성, 그래프·업무 기준 판본, 관계 검수·발행, 원본 CSV 행, 경제 입력 범위, 권한·중복 및 장면 편집 후 기준 유지 경로를 확인했다. 추가 보완 없이 Draft를 해제하고 `186a26cd4d87585e3d75b7341798e9ee44346c02`로 병합했다. 워크플로는 pull_request 및 수동 실행을 지원하며 main push를 트리거로 사용하지 않는다. [P1 PR](https://github.com/developer-sw/groundcheck-studio/pull/9) · [최종 head CI](https://github.com/developer-sw/groundcheck-studio/actions/runs/47857016420)
 
 | 항목 | 실행 방식 | 관측 결과 |
