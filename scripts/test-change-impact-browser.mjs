@@ -294,6 +294,7 @@ try {
     [finish(0), finish(3), finish(3) - finish(0)],
   )
   await button(report, '비용 비교').click()
+  await report.getByRole('heading', {name: '합성 시나리오의 잠재 회피비용', exact: true}).waitFor()
   await report
     .getByTestId('impact-avoidance')
     .getByText('1,300,000 KRW', { exact: true })

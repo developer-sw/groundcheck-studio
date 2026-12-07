@@ -11,7 +11,7 @@ from .store import Problem, checked, connect, digest, insert_row, read_one
 
 KIND = "change_impact"
 ENGINE = "groundcheck.change_impact"
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 def enqueue(db, p, actor, body, etag):

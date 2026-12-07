@@ -40,6 +40,7 @@ class Sources:
             context_id=graph["review_context_id"],
             manifest_id=graph["source_manifest_version_id"],
         )
+        self.design = References(db, project, context_id=context["review_context_id"])
         self.requirements = {
             r["requirement_id"]: r
             for r in self.refs.doc("requirement_sets", context["requirement_set_version_id"])[
@@ -63,9 +64,10 @@ class Sources:
                 if rid:
                     self.material_criteria.setdefault(target["id"], set()).add(rid)
 
-    def pin(self, eid):
-        anchor = self.refs.doc("evidence", eid)
-        source = self.refs.source(anchor["source_version_id"])
+    def pin(self, eid, *, design=False):
+        refs = self.design if design else self.refs
+        anchor = refs.doc("evidence", eid)
+        source = refs.source(anchor["source_version_id"])
         return {
             "source_version_id": source["source_version_id"],
             "source_sha256": source["sha256"],
@@ -160,7 +162,11 @@ class Sources:
                     observation["reason"] = "승인 기준의 단위·값·근거를 확인해야 합니다."
                     return observation
                 criteria.append(
-                    (op, amount * SCALES[value["unit"]], [self.pin(id_) for id_ in citations])
+                    (
+                        op,
+                        amount * SCALES[value["unit"]],
+                        [self.pin(id_, design=True) for id_ in citations],
+                    )
                 )
         if not criteria:
             observation["reason"] = "이 부재에 적용하도록 검수한 필수 규격·원문이 없습니다."

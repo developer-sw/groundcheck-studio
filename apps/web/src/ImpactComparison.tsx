@@ -57,6 +57,10 @@ function Costs({
 }
 export function ImpactMoney({ run }: { run: ImpactRun }) {
   const e = run.economics
+  const extra = e.lines.filter((line) => line.role === 'early' || line.role === 'late')
+  const avoidanceBasis = extra.some((line) => line.amount_basis === 'synthetic')
+    ? '합성 시나리오'
+    : '시나리오 가정'
   return (
     <section className="impact-money" data-testid="impact-money">
       <h4>정상 설계변경</h4>
@@ -89,7 +93,7 @@ export function ImpactMoney({ run }: { run: ImpactRun }) {
         <Costs label="조기 발견" value={e.early} currency={e.currency} />
         <Costs label="늦은 발견" value={e.late} currency={e.currency} />
         <div>
-          <h5>잠재 회피비용</h5>
+          <h5>{avoidanceBasis}의 잠재 회피비용</h5>
           <strong data-testid="impact-avoidance">
             {money(e.potential_avoidance, e.currency)}
           </strong>

@@ -5,6 +5,8 @@ from copy import deepcopy
 from uuid import uuid4
 
 from services.backend.app import foundation_basis, foundation_graph
+from services.backend.app import source_spatial
+from services.backend.app.impact_comparison import Sources
 from services.backend.app.foundation_refs import document
 from services.backend.app.impact_graph import analyze, field_changes
 from services.backend.app.store import checked, connect, read_one
@@ -145,6 +147,41 @@ def test_real_spec_to_quantity_and_order(client):
             assert e == other
         else:
             assert next(v for v in other["properties"] if v["key"] == "dbh_m")["value"] is None
+
+
+def test_procurement_compares_design_evidence_from_separate_scene_manifest(client):
+    pack = make_study(client)
+    p = pack["project_id"]
+    with connect() as db:
+        graph = document(db, p, "dependency_graph_versions", pack["graph_version_id"])
+        basis = document(db, p, "impact_basis_versions", pack["impact_basis_version_id"])
+        inputs = document(db, p, "economic_input_versions", basis["input_version_id"])
+        ctx = read_one(db, "contexts", "review_context_id", p, graph["review_context_id"])
+        order = next(r for r in graph["edges"] if r["edge_id"] == "support-order")
+        manifest = document(db, p, "source_manifests", ctx["source_manifest_version_id"])
+        order_sources = [r["item_ref"]["version_id"] for r in inputs["procurement"]]
+        business = source_spatial.manifest(
+            db,
+            p,
+            {
+                **manifest,
+                "source_manifest_version_id": "order-originals",
+                "source_version_ids": sorted(set(order_sources)),
+                "calibration_version_ids": [],
+                "mapping_profile_versions": [],
+            },
+        )
+        sources = Sources(
+            db,
+            p,
+            {**graph, "source_manifest_version_id": business["source_manifest_version_id"]},
+            ctx,
+            inputs,
+            pack["record_ids"],
+        )
+        comparison = sources.order("S-A", order["to_ref"], "height_m", ["criterion-support"])
+        assert comparison["status"] == "mismatch" and comparison["difference"] == "0.6"
+        assert any(pin["source_version_id"] not in order_sources for pin in comparison["evidence"])
 
 
 def test_unverified_relation_and_deleted_target_remain_review_items(client):
