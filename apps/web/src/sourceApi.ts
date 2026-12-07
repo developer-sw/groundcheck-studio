@@ -8,7 +8,11 @@ export type Candidate = Domain['ImportCandidate']
 export type Job = Domain['Job']
 type Locator = { project_id: string }
 const uuid = () => crypto.randomUUID()
-const extensions: Record<string, ['pdf' | 'dxf' | 'image' | 'ifc', string]> = {
+const extensions: Record<
+  string,
+  ['pdf' | 'dxf' | 'image' | 'ifc' | 'specialist_result', string]
+> = {
+  json: ['specialist_result', 'application/json'],
   pdf: ['pdf', 'application/pdf'],
   dxf: ['dxf', 'image/vnd.dxf'],
   ifc: ['ifc', 'application/x-step'],
@@ -34,7 +38,10 @@ export async function upload(
 ) {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
   const format = extensions[ext]
-  if (!format) throw Error('PDF, PNG, JPEG, DXF 또는 IFC 파일을 선택하세요.')
+  if (!format)
+    throw Error(
+      'PDF, PNG, JPEG, DXF, IFC 또는 전문 결과 JSON 파일을 선택하세요.',
+    )
   const [kind, mime_type] = format
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   const sha256 = Array.from(new Uint8Array(digest), (n) =>
@@ -194,7 +201,11 @@ export async function postMapping(
   entries: Record<string, string>,
 ) {
   const id = uuid()
-  if (source.kind === 'text' || source.kind === 'workshop_note')
+  if (
+    source.kind === 'text' ||
+    source.kind === 'workshop_note' ||
+    source.kind === 'specialist_result'
+  )
     throw Error('매핑할 수 없는 자료 형식입니다.')
   return read(
     await api.POST('/projects/{project_id}/mapping-profiles', {

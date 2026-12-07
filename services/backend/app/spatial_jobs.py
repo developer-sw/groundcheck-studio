@@ -4,19 +4,26 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import catalogs
+from . import catalogs, physical_profiles
 from .access import authorize
 from .requirements_extractions import LeaseLost, keep_lease
 from .rule_inputs import linked_objects, quantity_policy
 from .store import Problem, checked, connect, digest, insert_row, read_one, scene
 
 ROLES = ("owner", "editor", "reviewer")
-CHECK, QUANTITY = "spatial_check", "quantity"
-SCHEMA = {CHECK: "CheckRun", QUANTITY: "QuantityResult"}
+CHECK, QUANTITY, PHYSICAL = "spatial_check", "quantity", "physical_analysis"
+SCHEMA = {CHECK: "CheckRun", QUANTITY: "QuantityResult", PHYSICAL: "AnalysisRun"}
 ENGINE = {
     CHECK: "groundcheck.spatial_rules",
     QUANTITY: "groundcheck.spatial_quantities",
+    PHYSICAL: "groundcheck.physical",
 }
+
+
+def engine_version(db, analyzer):
+    version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
+    revision = "1.1" if analyzer in (None, "shadow_screening") else "1.0"
+    return revision + "+postgis." + version
 
 
 def preview_origin(db, p, bid, cid):
@@ -58,7 +65,7 @@ def freshness(db, p, branch, cid):
     return "stale"
 
 
-def inputs(db, p, cid, baseline):
+def inputs(db, p, cid, baseline, analyzer=None):
     context = read_one(db, "contexts", "review_context_id", p, cid)
     current = scene(db, p, context["scene_revision_id"])
     docs = {"context": context, "scene": current}
@@ -92,6 +99,8 @@ def inputs(db, p, cid, baseline):
         docs["baseline_rule_pack"] = read_one(
             db, "rule_packs", "id", p, base["rule_pack_version_id"]
         )["document"]
+    if analyzer:
+        physical_profiles.enrich(db, p, docs, analyzer)
     return docs
 
 
@@ -121,7 +130,8 @@ def authorize_run(db, p, actor, cid, baseline):
 
 
 def enqueue(db, p, actor, body, kind):
-    checked("CreateCheck", body)
+    checked("CreateAnalysis" if kind == PHYSICAL else "CreateCheck", body)
+    analyzer = body.get("analyzer_key")
     bid = body.get("branch_id", "branch_main")
     read_one(db, "branches", "branch_id", p, bid)
     cid, base = body["review_context_id"], body.get("baseline_review_context_id")
@@ -129,16 +139,15 @@ def enqueue(db, p, actor, body, kind):
     if base:
         require_context(db, p, bid, base)
     authorize_run(db, p, actor, cid, base)
-    version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
     fingerprint = checked(
         "RunFingerprint",
         {
-            "engine": ENGINE[kind],
-            "engine_version": "1.1+postgis." + version,
+            "engine": ENGINE[kind] + "." + analyzer if analyzer else ENGINE[kind],
+            "engine_version": engine_version(db, analyzer),
             "schema_version": "1.0",
             "model_id": None,
             "prompt_version": None,
-            "input_sha256": digest(inputs(db, p, cid, base)),
+            "input_sha256": digest(inputs(db, p, cid, base, analyzer)),
             "execution_mode": "local_rules",
         },
     )
@@ -165,6 +174,7 @@ def enqueue(db, p, actor, body, kind):
             "branch_id": bid,
             "context_id": cid,
             "baseline_id": base,
+            "analyzer_key": analyzer,
             "fingerprint": Jsonb(fingerprint),
         },
     )
@@ -186,7 +196,11 @@ def job_view(db, p, jid):
             "attempt": max(1, job["attempt"]),
             "progress_stage": job["status"],
             "result_id": jid if done else None,
-            "result_type": ("check_run" if run["kind"] == CHECK else "quantity_result")
+            "result_type": {
+                CHECK: "check_run",
+                QUANTITY: "quantity_result",
+                PHYSICAL: "analysis_run",
+            }[run["kind"]]
             if done
             else None,
             "error_code": job["error_code"],
@@ -232,6 +246,9 @@ def compute(db, p, run, docs):
             "error_code": None,
             "findings": findings,
         }
+    elif run["kind"] == PHYSICAL:
+        common.pop("baseline_review_context_id")
+        content = physical_profiles.calculate(db, p, run, docs)
     else:
         policy = quantity_policy(docs["rule_pack"])
         rows, metrics = spatial_quantities.compute(
@@ -288,12 +305,16 @@ def run_job(job):
         with keep_lease(job):
             with connect() as db:
                 run = read_one(db, "spatial_runs", "id", p, jid)
+                if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
+                    raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new calculation with the installed engine.")
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]
                 )
             # Do geometry calculations without holding the project/membership lock.
             with connect() as db:
-                docs = inputs(db, p, run["context_id"], run["baseline_id"])
+                docs = inputs(
+                    db, p, run["context_id"], run["baseline_id"], run["analyzer_key"]
+                )
                 if digest(docs) != run["fingerprint"]["input_sha256"]:
                     raise Problem(
                         409, "SNAPSHOT_MISMATCH", "Pinned input content changed."

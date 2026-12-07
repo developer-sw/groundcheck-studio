@@ -14,6 +14,7 @@ from .store import Problem, checked, read_one
 
 MAX_BYTES = 32 * 1024 * 1024
 TYPES = {
+    "specialist_result": {"application/json"},
     "pdf": {"application/pdf"},
     "image": {"image/png", "image/jpeg"},
     "ifc": {"application/x-step", "application/ifc", "application/octet-stream"},
@@ -67,6 +68,8 @@ def put_blob(project, category, data):
 
 def detect(data):
     h = data[:65536]
+    if h.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{"):
+        return "specialist_result", "application/json"
     if h.startswith(b"%PDF-"):
         return "pdf", "application/pdf"
     if h.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -99,6 +102,11 @@ def reserve(db, p, actor, body):
         raise Problem(
             422, "UNSUPPORTED_FORMAT", "Choose a supported file format and MIME type."
         )
+    if body["kind"] == "specialist_result":
+        from . import specialist_results
+
+        if body["size_bytes"] > specialist_results.MAX_BYTES:
+            raise Problem(413, "FILE_TOO_LARGE", "A specialist JSON report must be at most 2 MiB.")
     if body["size_bytes"] > MAX_BYTES:
         raise Problem(413, "FILE_TOO_LARGE", "Maximum upload size is 32 MiB.")
     if len(body["name"]) > 240 or any(
@@ -185,6 +193,10 @@ def receive(db, p, uid, actor, data):
         )
     if policy(db, p) == "synthetic_only" and not req["synthetic"]:
         raise Problem(403, "SOURCE_POLICY_DENIED", "Synthetic sources required.")
+    if kind == "specialist_result":
+        from . import specialist_results
+
+        specialist_results.parse(data)
     put_blob(p, "originals", bytes(data))
     db.execute(
         "UPDATE uploads SET received=true WHERE project_id=%s AND id=%s", (p, uid)
@@ -220,7 +232,7 @@ def finalize(db, p, actor, body):
             "storage_key": key,
             "project_id": p,
             "revision_label": req["sha256"][:12],
-            "status": "uploaded",
+            "status": "processed" if req["kind"] == "specialist_result" else "uploaded",
             "data_policy": row["data_policy"],
         },
     )
@@ -243,4 +255,8 @@ def finalize(db, p, actor, body):
         "UPDATE uploads SET source_id=%s WHERE project_id=%s AND id=%s",
         (sid, p, row["id"]),
     )
+    if saved["kind"] == "specialist_result":
+        from . import specialist_results
+
+        specialist_results.register(db, p, saved, data)
     return saved

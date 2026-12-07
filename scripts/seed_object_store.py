@@ -10,6 +10,11 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 
 root = Path(__file__).resolve().parents[1]
 sources = json.loads((root / "fixtures/demo_bundle.json").read_text("utf-8"))["sources"]
+# The study's raw notes and measurements are also opened in the source viewer.
+sources.append({
+    "storage_key": "fixtures/physical/study-v1.json",
+    "sha256": "c4636dc15ba004065609924b9b7bcaf7df0b507f6f327c08bc2c794c7c6662af",
+})
 bucket = os.environ["S3_BUCKET"]
 s3 = boto3.client("s3", endpoint_url=os.environ["S3_ENDPOINT"], region_name="us-east-1")
 

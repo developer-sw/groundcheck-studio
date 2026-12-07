@@ -94,7 +94,7 @@
 | DELETE | /projects/{project_id}/share-links/{share_id} | Revoke snapshot link | — | ShareLink | 200 |
 | GET | /projects/{project_id}/jobs/{job_id} | Read durable job status | — | Job | 200 |
 | GET | /projects/{project_id}/jobs | List project import jobs and their input versions | — | PageImportJob | 200 |
-| POST | /projects/{project_id}/jobs/{job_id}/retry | Retry failed or cancelled import as a new attempt | — | Job | 200 |
+| POST | /projects/{project_id}/jobs/{job_id}/retry | Retry failed or cancelled import or environmental analysis as a new attempt | — | Job | 200 |
 | POST | /projects/{project_id}/jobs/{job_id}/cancel | Request cancellation; no scene mutation | CancelRequest | Job | 200 |
 | GET | /projects/{project_id}/events | Cursor replay of project events | — | Event | 200 |
 | GET | /projects/{project_id}/events/stream | SSE stream with project-ordered Last-Event-ID replay | — | Event | 200 |

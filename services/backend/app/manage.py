@@ -28,11 +28,17 @@ def migrate(db):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=["migrate", "seed"])
-    operation = parser.parse_args().operation
+    parser.add_argument("operation", choices=["migrate", "seed", "seed-physical"])
+    parser.add_argument("--project-id", default="project_physical_demo")
+    args = parser.parse_args()
     with connect() as db:
-        if operation == "migrate":
+        if args.operation == "migrate":
             migrate(db)
+        elif args.operation == "seed-physical":
+            from .physical_fixture import seed_study
+
+            created = seed_study(db, args.project_id)
+            print("Created physical study." if created else "Physical study project already exists.")
         else:
             created = seed_bundle(
                 db, json.loads((ROOT / "fixtures/demo_bundle.json").read_text(encoding="utf8"))

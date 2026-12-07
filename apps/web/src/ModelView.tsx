@@ -24,6 +24,7 @@ import {
   highlightedBounds,
   type Highlight,
 } from './FindingHighlight'
+import { ModelEnvironment } from './EnvironmentOverlay'
 import {
   fromThree,
   kinds,
@@ -458,6 +459,10 @@ export function Model({
         data-testid="model"
         data-scene-revision-id={revisionId}
         data-finding-id={focus?.finding_id}
+        data-feature-id={focus?.feature_id}
+        data-overlay-count={
+          focus?.feature_id ? focus.overlays?.length : undefined
+        }
         data-selected={selected ?? ''}
         data-imported-mesh-count={meshes.byEntity.size}
       >
@@ -509,7 +514,11 @@ export function Model({
                 </group>
               )
             })}
-            {focus?.geometry && <ModelHighlight geometry={focus.geometry} />}
+            {focus?.feature_id ? (
+              <ModelEnvironment focus={focus} />
+            ) : (
+              focus?.geometry && <ModelHighlight geometry={focus.geometry} />
+            )}
             <CameraRig
               bounds={bounds}
               reset={reset}

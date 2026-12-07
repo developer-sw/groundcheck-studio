@@ -1,0 +1,123 @@
+{
+  "project": "physical-specialist-fbe3f76c-7ff5-4a29-a42a-ceac87b58ada",
+  "initial": {
+    "project_id": "physical-specialist-fbe3f76c-7ff5-4a29-a42a-ceac87b58ada",
+    "review_context_id": "1c9971dd-0b5e-43e8-83df-e85f41f5168b",
+    "scene_revision_id": "ee7cb878-b0a6-42a1-bd84-bc51a4f4ca46",
+    "requirement_set_version_id": "afdfb697-eab6-44d5-8cca-e532ae8f68e7",
+    "rule_pack_version_id": "a7d9ae08-bce5-4b72-b199-3bb826f16030",
+    "catalog_version_id": "935a6db2-eead-4e41-8a6c-7102366f97e9",
+    "source_manifest_version_id": "970884c1-e6c8-42c1-810b-7d5d72d24d85",
+    "analysis_profile_version_id": "96d04922-ea42-4536-8560-318fcf544759"
+  },
+  "withReport": {
+    "project_id": "physical-specialist-fbe3f76c-7ff5-4a29-a42a-ceac87b58ada",
+    "review_context_id": "0e4829a4-e4f5-45c5-b532-1fa8003b1ff2",
+    "scene_revision_id": "ee7cb878-b0a6-42a1-bd84-bc51a4f4ca46",
+    "requirement_set_version_id": "afdfb697-eab6-44d5-8cca-e532ae8f68e7",
+    "rule_pack_version_id": "a7d9ae08-bce5-4b72-b199-3bb826f16030",
+    "catalog_version_id": "935a6db2-eead-4e41-8a6c-7102366f97e9",
+    "source_manifest_version_id": "783a2adf-9939-4107-87a1-6af4721740e0",
+    "analysis_profile_version_id": "3566eb03-8e41-4478-b777-8febb1f8218f"
+  },
+  "restored": {
+    "project_id": "physical-specialist-fbe3f76c-7ff5-4a29-a42a-ceac87b58ada",
+    "review_context_id": "a1e9cbc8-d792-441c-80ef-f2ec4e621db4",
+    "scene_revision_id": "ee7cb878-b0a6-42a1-bd84-bc51a4f4ca46",
+    "requirement_set_version_id": "afdfb697-eab6-44d5-8cca-e532ae8f68e7",
+    "rule_pack_version_id": "a7d9ae08-bce5-4b72-b199-3bb826f16030",
+    "catalog_version_id": "935a6db2-eead-4e41-8a6c-7102366f97e9",
+    "source_manifest_version_id": "783a2adf-9939-4107-87a1-6af4721740e0",
+    "analysis_profile_version_id": "96d04922-ea42-4536-8560-318fcf544759"
+  },
+  "sourceId": "56143f92-d33e-51dc-beaa-974e57ca160c",
+  "sha256": "435fd2adc0f8a8458a662338e7acc82042d3d5abdf5fca2f4d7bf9115fdf5356",
+  "baseline": "ef6f2e0b-e48b-4725-b672-ae2e1b09bb2b",
+  "result": "0a2641cb-c783-4c31-bb45-c0d7e2a076cb",
+  "restoredRun": "8040f2f2-52a5-49ea-9b08-7f19222b0331",
+  "changedScene": "5640b7ac-ed5b-4a65-83e3-cf9f4428edff",
+  "mismatchedRun": "c2df4632-679b-492f-8cb0-289ebe1ff5ca",
+  "mismatchedMetric": {
+    "key": "direct_sun_hours",
+    "unit": "hour",
+    "state": "unknown",
+    "value": null,
+    "definition": "합성 비교점의 일조 시간 · 전문 보고서 반입 재현용 합성값",
+    "missing_inputs": [
+      "현재 장면과 좌표계를 대상으로 산출한 외부 전문 보고서"
+    ]
+  },
+  "external": {
+    "label": "합성 비교점의 일조 시간",
+    "metric": {
+      "key": "direct_sun_hours",
+      "unit": "hour",
+      "state": "computed",
+      "value": 3.2,
+      "definition": "합성 비교점의 일조 시간 · 전문 보고서 반입 재현용 합성값",
+      "missing_inputs": []
+    },
+    "outcome": "computed",
+    "geometry": {
+      "type": "polygon",
+      "rings": [
+        [
+          [
+            -4,
+            -5
+          ],
+          [
+            20,
+            -5
+          ],
+          [
+            20,
+            19
+          ],
+          [
+            -4,
+            19
+          ],
+          [
+            -4,
+            -5
+          ]
+        ]
+      ]
+    },
+    "overlays": [],
+    "entity_ids": [
+      "pole",
+      "receiver"
+    ],
+    "feature_id": "external.51d17325-1226-58a3-a743-6b1e3b7ad331",
+    "assumptions": [],
+    "observed_at": "2026-06-21T15:00:00+09:00",
+    "evidence_ids": [
+      "51d17325-1226-58a3-a743-6b1e3b7ad331"
+    ],
+    "threshold_value": null,
+    "external_provenance": {
+      "method": "전문 보고서 반입 재현용 합성값",
+      "locator": "/features/0",
+      "provider": "합성 일조 검토실",
+      "reported_at": "2026-06-22T08:30:00+09:00",
+      "source_sha256": "435fd2adc0f8a8458a662338e7acc82042d3d5abdf5fca2f4d7bf9115fdf5356",
+      "scope_entity_id": "receiver",
+      "frame_version_id": "41eeb783-77c4-42a8-ac53-296a88866d06",
+      "scene_revision_id": "ee7cb878-b0a6-42a1-bd84-bc51a4f4ca46",
+      "source_version_id": "56143f92-d33e-51dc-beaa-974e57ca160c"
+    }
+  },
+  "originalRecord": {
+    "entity_id": "pole",
+    "scope_entity_id": "receiver",
+    "metric_key": "direct_sun_hours",
+    "label": "합성 비교점의 일조 시간",
+    "value": 3.2,
+    "unit": "hour",
+    "observed_at": "2026-06-21T15:00:00+09:00"
+  },
+  "originalQuote": "{\n      \"entity_id\": \"pole\",\n      \"scope_entity_id\": \"receiver\",\n      \"metric_key\": \"direct_sun_hours\",\n      \"label\": \"합성 비교점의 일조 시간\",\n      \"value\": 3.2,\n      \"unit\": \"hour\",\n      \"observed_at\": \"2026-06-21T15:00:00+09:00\"\n    }",
+  "historicalFreshness": "stale"
+}

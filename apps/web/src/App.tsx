@@ -23,6 +23,9 @@ import { RequirementsScreen, requirementsURL } from './RequirementsScreen'
 import { ProposalPanel } from './ProposalPanel'
 import type { CandidateView, Preview } from './proposalApi'
 import { AnalysisPanel } from './AnalysisPanel'
+import { EnvironmentPanel } from './EnvironmentPanel'
+import { environmentHighlight, OverlayLegend } from './EnvironmentOverlay'
+import type { Feature } from './environmentApi'
 import { focusEntity, type Highlight } from './FindingHighlight'
 import { LocalFindings } from './LocalFindings'
 
@@ -88,6 +91,10 @@ function StudioScreen({ projectId }: { projectId: string }) {
     contextId: string
     finding: Highlight
   } | null>(null)
+  const [environmentOpen, setEnvironmentOpen] = useState(() => {
+    const q = new URLSearchParams(location.search)
+    return q.has('analysisRun') || q.has('environmentJob')
+  })
   const views = useRef<HTMLDivElement>(null)
   const [candidate, setCandidate] = useState<CandidateView | null>(null)
   const [manualPreview, setManualPreview] = useState<Preview | null>(null)
@@ -100,6 +107,20 @@ function StudioScreen({ projectId }: { projectId: string }) {
     highlight && highlight.contextId === activeContext
       ? highlight.finding
       : undefined
+  function showFeature(feature: Feature, id?: string) {
+    if (!activeContext || !shown) return
+    const finding = environmentHighlight(feature)
+    setHighlight({ contextId: activeContext, finding })
+    select(
+      id ??
+        feature.entity_ids.find((id) =>
+          shown.entities.some((e) => e.entity_id === id),
+        ) ??
+        null,
+    )
+    setView('split')
+    views.current?.scrollIntoView({ block: 'center' })
+  }
   // Other editors can advance the branch while a proposal is under review.
   const branchWatch = useQuery({
     queryKey: ['proposal-branch-head', projectId, data?.etag],
@@ -109,20 +130,27 @@ function StudioScreen({ projectId }: { projectId: string }) {
           params: { path: { project_id: projectId, branch_id: 'branch_main' } },
         })
         .then(read),
-    enabled: (proposing || analysisOpen) && !!data,
+    enabled: (proposing || analysisOpen || environmentOpen) && !!data,
     retry: false,
     refetchInterval: 2000,
   })
   const refetch = query.refetch
   useEffect(() => {
     if (
-      (proposing || analysisOpen) &&
+      (proposing || analysisOpen || environmentOpen) &&
       data &&
       branchWatch.data &&
       branchWatch.data.branch_version > data.branch.branch_version
     )
       void refetch()
-  }, [proposing, analysisOpen, data, branchWatch.data, refetch])
+  }, [
+    proposing,
+    analysisOpen,
+    environmentOpen,
+    data,
+    branchWatch.data,
+    refetch,
+  ])
   const started = useRef(false),
     inflight = useRef(false)
   useEffect(() => {
@@ -269,6 +297,14 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 onClick={() => setAnalysisOpen(!analysisOpen)}
               >
                 검사·수량
+              </button>
+              <button
+                className="action"
+                aria-expanded={environmentOpen}
+                aria-controls="environment-panel"
+                onClick={() => setEnvironmentOpen(!environmentOpen)}
+              >
+                환경 분석
               </button>
               <button
                 className="action"
@@ -437,7 +473,11 @@ function StudioScreen({ projectId }: { projectId: string }) {
               )}
               {focus && (
                 <div className="place-bar">
-                  <span>검사 위치 · {focus.finding_id}</span>
+                  {focus.feature_id ? (
+                    <OverlayLegend focus={focus} />
+                  ) : (
+                    <span>검사 위치 · {focus.finding_id}</span>
+                  )}
                   <button className="action" onClick={() => setHighlight(null)}>
                     위치 표시 해제
                   </button>
@@ -545,6 +585,19 @@ function StudioScreen({ projectId }: { projectId: string }) {
                     setView('split')
                     views.current?.scrollIntoView({ block: 'center' })
                   }}
+                />
+              )}
+              {environmentOpen && activeContext && (
+                <EnvironmentPanel
+                  studio={data}
+                  target={{
+                    contextId: activeContext,
+                    sceneId: shown.scene_revision_id,
+                  }}
+                  entities={shown.entities}
+                  onFocus={showFeature}
+                  onSelect={showFeature}
+                  refresh={refetch}
                 />
               )}
               <Inspector

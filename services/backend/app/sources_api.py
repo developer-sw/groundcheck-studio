@@ -176,6 +176,15 @@ def job(project_id: str, job_id: str, actor: Actor):
         return import_jobs.job_view(db, project_id, job_id)
 
 
+def lifecycle_roles(project, actor, jid):
+    from .spatial_jobs import PHYSICAL, ROLES
+
+    with connect() as db:
+        authorize(db, project, actor)
+        kind = read_one(db, "jobs", "job_id", project, jid)["kind"]
+    return ROLES if kind == PHYSICAL else None
+
+
 @router.post("/jobs/{job_id}/cancel")
 def cancel(project_id: str, job_id: str, doc: Document, actor: Actor, key: Key):
     return mutate(
@@ -185,6 +194,7 @@ def cancel(project_id: str, job_id: str, doc: Document, actor: Actor, key: Key):
         "cancel_job",
         {"id": job_id, "body": doc.root},
         lambda db: import_jobs.transition(db, project_id, job_id, doc.root, "cancel"),
+        roles=lifecycle_roles(project_id, actor, job_id),
     )
 
 
@@ -197,6 +207,7 @@ def retry(project_id: str, job_id: str, actor: Actor, key: Key):
         "retry_import",
         {"id": job_id},
         lambda db: import_jobs.transition(db, project_id, job_id, {}, "retry"),
+        roles=lifecycle_roles(project_id, actor, job_id),
     )
 
 

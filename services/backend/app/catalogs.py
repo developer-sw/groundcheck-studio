@@ -76,7 +76,10 @@ def compatible_versions(db, project, body):
                 "Version content must match its project and identifier.",
             )
         versions[name] = version
+    from .physical_profiles import validate_active
+
     manifest = versions["SourceManifest"]
+    validate_active(versions["AnalysisProfile"], current, manifest)
     if current["frame_version_id"] != manifest["frame_version_id"]:
         raise Problem(422, "FRAME_MISMATCH", "Scene and source manifest must use the same frame.")
     sources = set(manifest["source_version_ids"])

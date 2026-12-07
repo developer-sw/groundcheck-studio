@@ -95,7 +95,7 @@ function EvidenceLink({
     </a>
   )
 }
-function EvidenceLinks({
+export function EvidenceLinks({
   project,
   ids,
   label = '원문 근거',

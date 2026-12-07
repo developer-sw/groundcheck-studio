@@ -1,0 +1,20 @@
+{
+  "schema_version": "groundcheck.specialist.v1",
+  "analyzer_key": "shadow_screening",
+  "scene_revision_id": "scene_demo_v1",
+  "frame_version_id": "frame_demo_v1",
+  "provider": "GroundCheck 합성 전문자료 예시",
+  "method": "외부 일조 보고서 반입 시험용 합성값",
+  "reported_at": "2026-12-04T15:30:00+09:00",
+  "features": [
+    {
+      "entity_id": "playground_001",
+      "scope_entity_id": "site_001",
+      "metric_key": "direct_sun_hours",
+      "label": "합성 12월 4일 일조시간",
+      "value": 3.2,
+      "unit": "hour",
+      "observed_at": "2026-12-04T15:00:00+09:00"
+    }
+  ]
+}

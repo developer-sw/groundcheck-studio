@@ -695,12 +695,12 @@ class Evaluation:
             "eq",
         )
 
-    def soil(self, r):
+    def soil(self, r, *, survey_kinds=("zone",)):
         trees = subjects(r, self.objects, {"zone"})
         zones = [
             e
             for e in self.objects
-            if e["kind"] == "zone"
+            if e["kind"] in survey_kinds
             and e["geometry"]["type"] == "polygon"
             and prop(e, "soil_depth_m")
         ]
