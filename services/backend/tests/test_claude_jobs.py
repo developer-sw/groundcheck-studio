@@ -186,6 +186,8 @@ def test_korean_new_source_http_extraction(client, configured, monkeypatch):
         rows.append(dict(rows[0], quote="존재하지 않는 문장"))
         rows.append(dict(rows[0], key="dbh_m"))
         rows.append(dict(rows[0], key="height_m"))
+        rows.append(dict(rows[2], key="height_m", strength="hard"))
+        rows.append(dict(rows[1], key="ordered_height_m"))
         return reply({"rows": rows})
 
     calls = transport(monkeypatch, rows)
@@ -200,13 +202,74 @@ def test_korean_new_source_http_extraction(client, configured, monkeypatch):
         for i in record["requirement_candidate_ids"]
     ]
     v = [c["requirement"]["values"][0]["value"] for c in candidates]
-    assert v == [0.08, 1.2, 1.8, None, None, None]
+    assert v == [0.08, 1.2, 1.8, None, None, None, None, None]
+    assert candidates[-2]["requirement"]["strength"] == "advisory"
     assert candidates[0][
         "clarification_questions"
     ]  # This new empty project has no T-A.
     assert any(x.startswith("UNVERIFIED_CITATION") for x in record["warnings"])
     assert client.get(project + "/branches/branch_main").json() == before
     assert usage(client, project, first["job_id"])["state"] == "estimated"
+
+
+def test_tree_diameter_http_proposal_keeps_other_tree_and_support(
+    client, configured, monkeypatch
+):
+    from services.backend.tests.test_scene_editing import command, commit, draft
+
+    allow_live()
+    key = "root_collar_diameter_m"
+    prop = {"key": key, "unit": "m", "value": 0.2, "state": "known", "evidence_ids": []}
+    setup = commit(
+        client, draft(client, [command("set_property", "tree_001", property=prop)])
+    )
+    assert worker.run_one()
+    verification = client.get(P + "/jobs/" + setup["job_ids"][0]).json()
+    assert verification["status"] == "succeeded"
+    before = scene_now(client)
+    reading = {
+        "action": "set_dimension",
+        "entity_ids": ["tree_001"],
+        "property_key": key,
+        "value_quote": "8cm",
+    }
+    transport(monkeypatch, lambda _: reply(reading))
+    jid = enqueue(
+        client,
+        "선택한 수목의 근원직경을 8cm로 변경해 줘",
+        ids=["tree_001"],
+        mode="live",
+    )
+    assert worker.run_one()
+    proposal = client.get(P + "/proposals/" + jid).json()
+    (edit,) = proposal["edits"]
+    assert (edit["entity_id"], edit["property_key"], edit["before"], edit["after"]) == (
+        "tree_001",
+        key,
+        0.2,
+        0.08,
+    )
+    path, body, _ = preview_request(client, proposal["candidate_change_set_ids"][0])
+    assert scene_now(client) == before
+    assert (
+        post(
+            client, path, body, **{"If-Match": client.get(BRANCH).headers["etag"]}
+        ).status_code
+        == 200
+    )
+    after = scene_now(client)
+    for original, saved in zip(before, after, strict=True):
+        if original["entity_id"] != "tree_001":
+            assert saved == original
+            continue
+        assert next(p for p in saved["properties"] if p["key"] == key)["value"] == 0.08
+        assert (
+            saved["geometry"] == original["geometry"]
+            and saved["vertical"] == original["vertical"]
+        )
+        assert [p for p in saved["properties"] if p["key"] != key] == [
+            p for p in original["properties"] if p["key"] != key
+        ]
 
 
 @pytest.mark.parametrize(
