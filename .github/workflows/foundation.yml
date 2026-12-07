@@ -42,6 +42,22 @@ jobs:
       - run: npm run test:specialist
       - run: npm run test:impact
       - run: npm run test:change-impact
+      - run: npm run test:field-as-built
+      - name: Verify the browser projects against PostGIS and original S3 bytes
+        shell: python
+        run: |
+          import json
+          import subprocess
+          from pathlib import Path
+          output = Path(".local/acceptance")
+          cases = json.loads((output / "p4-browser.json").read_text())
+          field, drawing = cases["field"], cases["asbuilt"]
+          with (output / "p4-db.json").open("wb") as evidence:
+              subprocess.run(
+                  ["docker", "compose", "exec", "-T", "api", "python", "-",
+                   field["project_id"], field["field_id"], drawing["project_id"], *drawing["run_ids"]],
+                  input=Path("scripts/verify-as-built-field.py").read_bytes(), stdout=evidence, check=True,
+              )
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100 init api web worker

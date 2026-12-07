@@ -1,0 +1,114 @@
+{
+  "baseline_commit": "13d1b67ed05bc042d9f8f1c00b8f31aaa68b7197",
+  "migration": "012_field_as_built.sql",
+  "method": "REPEATABLE READ READ ONLY. All original public application tables except spatial_ref_sys; multiset of md5(to_jsonb(row)::text) over all columns. New rows from isolated demonstration projects are allowed.",
+  "before_tables": 57,
+  "after_tables": 70,
+  "before_rows": 12049,
+  "after_rows": 17656,
+  "missing_legacy_rows": 0,
+  "prior_row_manifest_sha256": "6889833a8f3eae040139b14e05ac777e64794908b58911dbe343d01b048262c8",
+  "new_tables": [
+    "as_built_approved_changes",
+    "as_built_finding_notes",
+    "as_built_mappings",
+    "as_built_results",
+    "as_built_runs",
+    "as_built_sources",
+    "field_change_actions",
+    "field_change_applications",
+    "field_change_decisions",
+    "field_change_links",
+    "field_change_records",
+    "field_change_revisions",
+    "planning_approvals"
+  ],
+  "counts": {
+    "scenes": {
+      "before": 191,
+      "after": 208
+    },
+    "source_versions": {
+      "before": 212,
+      "after": 307
+    },
+    "branches": {
+      "before": 48,
+      "after": 57
+    },
+    "change_impact_results": {
+      "before": 4,
+      "after": 6
+    },
+    "ai_usage_runs": {
+      "before": 0,
+      "after": 0
+    },
+    "command_receipts": {
+      "before": 1095,
+      "after": 1258
+    },
+    "migration_log": {
+      "before": 11,
+      "after": 12
+    },
+    "as_built_approved_changes": {
+      "before": 0,
+      "after": 2
+    },
+    "as_built_finding_notes": {
+      "before": 0,
+      "after": 1
+    },
+    "as_built_mappings": {
+      "before": 0,
+      "after": 4
+    },
+    "as_built_results": {
+      "before": 0,
+      "after": 6
+    },
+    "as_built_runs": {
+      "before": 0,
+      "after": 6
+    },
+    "as_built_sources": {
+      "before": 0,
+      "after": 7
+    },
+    "field_change_actions": {
+      "before": 0,
+      "after": 3
+    },
+    "field_change_applications": {
+      "before": 0,
+      "after": 2
+    },
+    "field_change_decisions": {
+      "before": 0,
+      "after": 6
+    },
+    "field_change_links": {
+      "before": 0,
+      "after": 2
+    },
+    "field_change_records": {
+      "before": 0,
+      "after": 4
+    },
+    "field_change_revisions": {
+      "before": 0,
+      "after": 6
+    },
+    "planning_approvals": {
+      "before": 0,
+      "after": 4
+    }
+  },
+  "s3_distinct_originals": {
+    "before": 141,
+    "before_sha256_matched": 141,
+    "after": 230,
+    "after_sha256_matched": 230
+  }
+}

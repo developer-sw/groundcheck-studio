@@ -1,0 +1,78 @@
+{
+  "synthetic": true,
+  "unit": "m",
+  "scope": "project",
+  "frame": "same local XY after review of survey marks",
+  "source_sha256": {
+    "approved.dxf": "f5b519fd345958a79c7170429adc495673e11b0d3adb2f362b60d90f8823bf85",
+    "asbuilt-r1.dxf": "bb69edb50cb5a2015c8fbd96e98bd4d709a5cb363468af3ddd1876705c081980",
+    "asbuilt-r2.dxf": "08d1c6795d8a9f8c933125be4d277f28069c788148dba7089cac02e9f533c129",
+    "quantities-r1.csv": "c56588a964731072f544403c864aaa7d7dbc52c7aaa15b679967380fd1bac025",
+    "quantities-r2.csv": "05951fdbfc48162ba024c931efa66fd546da6844f95a3b5af49c74007a53fddd",
+    "asbuilt-partial.dxf": "be270e90777392f91e6f6ecb98e2934c4ee44f7ddc759604e5be1c4bcecb2f8e"
+  },
+  "route": {
+    "entity_id": "route_main",
+    "locator": "30",
+    "approved": 1.8,
+    "submittal_r1": 1.5,
+    "r1_minus_approved_m": -0.3,
+    "submittal_r2": 1.8
+  },
+  "trees": {
+    "locator": "R2C3",
+    "scope": "project",
+    "unit": "EA",
+    "approved_in_scene": 8,
+    "submittal_r1": 7,
+    "r1_minus_approved_ea": -1,
+    "submittal_r2": 8
+  },
+  "facility": {
+    "entity_id": "facility_p4",
+    "locator": "31",
+    "original_extent_m": [
+      10,
+      10,
+      12,
+      11
+    ],
+    "approved_extent_m": [
+      12,
+      10,
+      14,
+      11
+    ],
+    "r1_extent_m": [
+      10,
+      10,
+      12,
+      11
+    ],
+    "r1_distance_m": 2,
+    "r2_distance_m": 0
+  },
+  "tree_position": {
+    "entity_id": "tree_001",
+    "locator": "32",
+    "xy_m": [
+      30,
+      30
+    ]
+  },
+  "utility": {
+    "entity_id": "utility_001",
+    "locator": "33",
+    "depth": null
+  },
+  "survey": {
+    "34": [
+      0,
+      0
+    ],
+    "35": [
+      10,
+      0
+    ]
+  }
+}

@@ -1803,6 +1803,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/field-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read field requests on this branch */
+        get: operations["listFieldChanges"];
+        put?: never;
+        /** Register an immutable field request */
+        post: operations["createFieldChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/field-changes/{field_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the request, revisions, decisions and actions */
+        get: operations["getFieldChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/field-changes/{field_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append a field request revision */
+        post: operations["reviseFieldChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/field-changes/{field_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a decision on the reviewed request and preview */
+        post: operations["decideFieldChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/field-changes/{field_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report or verify field work and supporting evidence */
+        post: operations["reportFieldAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/field-changes/{field_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the approved preview and connect its actual receipt */
+        post: operations["applyFieldChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/as-built-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read reviewed as-built submissions on this branch */
+        get: operations["listAsBuiltMappings"];
+        put?: never;
+        /** Publish the document set, mapping and its review coverage */
+        post: operations["createAsBuiltMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/as-built-mappings/{mapping_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a specific immutable submission version */
+        get: operations["getAsBuiltMapping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/as-built-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read completed as-built comparisons */
+        get: operations["listAsBuiltReviews"];
+        put?: never;
+        /** Compare an approved design and a pinned as-built submission */
+        post: operations["createAsBuiltReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/as-built-reviews/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read exact findings and separate reviewer history */
+        get: operations["getAsBuiltReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/as-built-reviews/{run_id}/findings/{finding_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append reviewer handling to an immutable finding */
+        post: operations["reviewAsBuiltFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3573,6 +3763,353 @@ export interface components {
         };
         PageChangeImpactRun: {
             items: components["schemas"]["ChangeImpactRun"][];
+            next_cursor: string | null;
+        };
+        FieldMeasurement: {
+            label: string;
+            value: number;
+            unit: string;
+            evidence_id?: string | null;
+        };
+        FieldLocation: {
+            frame_version_id: string;
+            xy_m: components["schemas"]["Vec2"];
+            label?: string;
+        };
+        FieldFindingReview: {
+            finding_index: number;
+            note: string;
+        };
+        CreateFieldChange: {
+            branch_id: string;
+            base_review_context_id: string;
+            impact_basis_version_id: string | null;
+            target_entity_ids: string[];
+            request_text: string;
+            reason: string;
+            /** @enum {string} */
+            request_kind: "written" | "verbal" | "temporary" | "work_ahead";
+            /** @enum {string} */
+            procurement_stage: "unknown" | "planned" | "ordered" | "delivered" | "installed";
+            evidence_ids: string[];
+            photo_version_ids: string[];
+            measurements: components["schemas"]["FieldMeasurement"][];
+            location?: components["schemas"]["FieldLocation"] | null;
+            impact_run_id?: string | null;
+        };
+        ReviseFieldChange: {
+            revision_id: string;
+            base_review_context_id: string;
+            impact_basis_version_id: string | null;
+            target_entity_ids: string[];
+            request_text: string;
+            reason: string;
+            /** @enum {string} */
+            request_kind: "written" | "verbal" | "temporary" | "work_ahead";
+            /** @enum {string} */
+            procurement_stage: "unknown" | "planned" | "ordered" | "delivered" | "installed";
+            evidence_ids: string[];
+            photo_version_ids: string[];
+            measurements: components["schemas"]["FieldMeasurement"][];
+            location?: components["schemas"]["FieldLocation"] | null;
+            impact_run_id?: string | null;
+        };
+        FieldChangeRevision: {
+            revision_id: string;
+            previous_revision_id: string | null;
+            actor: string;
+            /** Format: date-time */
+            created_at: string;
+            version: number;
+            base_review_context_id: string;
+            impact_basis_version_id: string | null;
+            target_entity_ids: string[];
+            request_text: string;
+            reason: string;
+            /** @enum {string} */
+            request_kind: "written" | "verbal" | "temporary" | "work_ahead";
+            /** @enum {string} */
+            procurement_stage: "unknown" | "planned" | "ordered" | "delivered" | "installed";
+            evidence_ids: string[];
+            photo_version_ids: string[];
+            measurements: components["schemas"]["FieldMeasurement"][];
+            location: components["schemas"]["FieldLocation"] | null;
+            impact_run_id: string | null;
+            branch_version: number;
+            base_scene_revision_id: string;
+        };
+        DecideFieldChange: {
+            revision_id: string;
+            /** @enum {string} */
+            status: "submitted" | "in_review" | "approved" | "rejected" | "withdrawn";
+            reason: string;
+            impact_run_id?: string | null;
+            preview_id?: string | null;
+            candidate_sha256?: string | null;
+            payload_sha256?: string | null;
+            review_notes?: components["schemas"]["FieldFindingReview"][];
+        };
+        FieldChangeDecision: {
+            decision_id: string;
+            actor: string;
+            /** Format: date-time */
+            created_at: string;
+            version: number;
+            revision_id: string;
+            /** @enum {string} */
+            status: "submitted" | "in_review" | "approved" | "rejected" | "withdrawn";
+            reason: string;
+            impact_run_id: string | null;
+            preview_id: string | null;
+            candidate_sha256: string | null;
+            payload_sha256: string | null;
+            review_notes: components["schemas"]["FieldFindingReview"][];
+            change_set_id: string | null;
+            base_review_context_id: string;
+            candidate_review_context_id: string | null;
+            impact_basis_version_id: string | null;
+            impact_result_sha256: string | null;
+        };
+        ReportFieldAction: {
+            revision_id: string;
+            /** @enum {string} */
+            status: "not_started" | "reported_in_progress" | "reported_done" | "verified";
+            /** @enum {string} */
+            kind: "ordinary" | "verbal" | "temporary" | "work_ahead";
+            note: string;
+            evidence_ids: string[];
+            photo_version_ids: string[];
+            measurements: components["schemas"]["FieldMeasurement"][];
+        };
+        FieldActionReport: {
+            action_id: string;
+            actor: string;
+            /** Format: date-time */
+            created_at: string;
+            version: number;
+            revision_id: string;
+            /** @enum {string} */
+            status: "not_started" | "reported_in_progress" | "reported_done" | "verified";
+            /** @enum {string} */
+            kind: "ordinary" | "verbal" | "temporary" | "work_ahead";
+            note: string;
+            evidence_ids: string[];
+            photo_version_ids: string[];
+            measurements: components["schemas"]["FieldMeasurement"][];
+        };
+        ApplyFieldChange: {
+            revision_id: string;
+            decision_id: string;
+        };
+        FieldChangeApplication: {
+            revision_id: string;
+            decision_id: string;
+            actor: string;
+            /** Format: date-time */
+            created_at: string;
+            version: number;
+            receipt: components["schemas"]["CommandReceipt"];
+        };
+        FieldChangeRecord: {
+            project_id: string;
+            field_id: string;
+            branch_id: string;
+            version: number;
+            revision_id: string;
+            /** @enum {string} */
+            review_status: "draft" | "submitted" | "in_review" | "approved" | "rejected" | "withdrawn";
+            /** @enum {string} */
+            action_status: "not_reported" | "not_started" | "reported_in_progress" | "reported_done" | "verified";
+            revisions: components["schemas"]["FieldChangeRevision"][];
+            decisions: components["schemas"]["FieldChangeDecision"][];
+            actions: components["schemas"]["FieldActionReport"][];
+            application: components["schemas"]["FieldChangeApplication"] | null;
+            /** @enum {string} */
+            design_status: "never_applied" | "current" | "changed_since_apply" | "reverted";
+        };
+        FieldChangePage: {
+            items: components["schemas"]["FieldChangeRecord"][];
+            next_cursor: string | null;
+        };
+        AsBuiltSourceInput: {
+            source_version_id: string;
+            import_result_id: string | null;
+            /** @enum {string} */
+            role: "drawing" | "quantity" | "specification";
+            /** @enum {string} */
+            coverage: "complete" | "partial" | "unknown";
+            scope: string;
+        };
+        AsBuiltPinnedSource: {
+            source_version_id: string;
+            import_result_id: string | null;
+            /** @enum {string} */
+            role: "drawing" | "quantity" | "specification";
+            /** @enum {string} */
+            coverage: "complete" | "partial" | "unknown";
+            scope: string;
+            source_sha256: string;
+            /** @enum {string} */
+            parse_status: "ready" | "needs_review" | "partial" | "failed" | "unparsed";
+            adapter_version: number | null;
+            calibration_version_id: string | null;
+            mapping_profile_id: string | null;
+        };
+        AsBuiltMappingEntry: {
+            field: string;
+            source_version_id: string;
+            entity_ids: string[];
+            evidence_ids: string[];
+            /** @enum {string} */
+            match: "exact_id" | "reviewed" | "candidate";
+            column?: string;
+            tolerance: string;
+            tolerance_basis: string;
+            note: string;
+            /** @enum {string} */
+            suggested_by?: "human" | "local_rules" | "replay" | "openai" | "anthropic";
+            question?: string;
+            landscape_record_id?: string;
+        };
+        AsBuiltMappingInput: {
+            branch_id: string;
+            series_id: string;
+            supersedes_mapping_id: string | null;
+            review_context_id: string;
+            scope: string;
+            review_note: string;
+            sources: components["schemas"]["AsBuiltSourceInput"][];
+            entries: components["schemas"]["AsBuiltMappingEntry"][];
+        };
+        AsBuiltMappingVersion: {
+            branch_id: string;
+            series_id: string;
+            supersedes_mapping_id: string | null;
+            review_context_id: string;
+            scope: string;
+            review_note: string;
+            sources: components["schemas"]["AsBuiltPinnedSource"][];
+            entries: components["schemas"]["AsBuiltMappingEntry"][];
+            mapping_id: string;
+            project_id: string;
+            sequence: number;
+            reviewed_by: string;
+            /** Format: date-time */
+            created_at: string;
+            sha256: string;
+        };
+        AsBuiltFinding: {
+            finding_id: string;
+            /** @enum {string} */
+            kind: "dimension" | "specification" | "quantity" | "position" | "missing_item" | "duplicate_item" | "mapping" | "superseded_design" | "change_omitted" | "information";
+            field: string;
+            scope: string;
+            entity_ids: string[];
+            /** @enum {string} */
+            status: "pass" | "mismatch" | "unknown" | "needs_review";
+            expected: string | null;
+            observed: string | null;
+            delta: string | null;
+            unit: string | null;
+            tolerance: string;
+            tolerance_basis: string;
+            design_evidence: components["schemas"]["SourcePin"][];
+            asbuilt_evidence: components["schemas"]["SourcePin"][];
+            mapping_index: number | null;
+            reason: string;
+            next_action: string;
+        };
+        CreateAsBuiltReview: {
+            branch_id: string;
+            approval_id: string;
+            review_context_id: string;
+            mapping_id: string;
+            impact_basis_version_id: string | null;
+            field_decision_ids: string[];
+        };
+        AsBuiltPins: {
+            branch_id: string;
+            approval_id: string;
+            review_context_id: string;
+            mapping_id: string;
+            impact_basis_version_id: string | null;
+            field_decision_ids: string[];
+            branch_version: number;
+            scene_revision_id: string;
+            prior_scene_revision_id: string | null;
+            context: components["schemas"]["ReviewContext"];
+            approval: components["schemas"]["Approval"];
+            applied_changes: {
+                field_id: string;
+                revision_id: string;
+                decision_id: string;
+                receipt_id: string;
+                change_set_id: string;
+                base_review_context_id: string;
+                candidate_review_context_id: string;
+                review_context_id: string;
+                scene_revision_id: string;
+                impact_run_id: string | null;
+                target_entity_ids: string[];
+                evidence_ids: string[];
+                /** @enum {unknown} */
+                design_status: "current" | "changed_since_apply";
+            }[];
+            graph_version_id: string | null;
+            graph_sha256: string | null;
+            impact_basis_sha256: string | null;
+            mapping_sha256: string;
+            series_id: string;
+            source_manifest_version_id: string;
+            source_hashes: {
+                [key: string]: string;
+            };
+        };
+        ReviewAsBuiltFinding: {
+            /** @enum {unknown} */
+            state: "open" | "in_review" | "resolved";
+            reason: string;
+            assignee: string | null;
+        };
+        AsBuiltFindingNote: {
+            /** @enum {unknown} */
+            state: "open" | "in_review" | "resolved";
+            reason: string;
+            assignee: string | null;
+            note_id: string;
+            finding_id: string;
+            revision: number;
+            actor: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AsBuiltReviewRun: {
+            run_id: string;
+            project_id: string;
+            branch_id: string;
+            /** @enum {unknown} */
+            freshness: "current" | "stale";
+            pins: components["schemas"]["AsBuiltPins"];
+            fingerprint: components["schemas"]["RunFingerprint"];
+            /** Format: date-time */
+            created_at: string;
+            requested_by: string;
+            notes: components["schemas"]["AsBuiltFindingNote"][];
+            review_version: number;
+            findings: components["schemas"]["AsBuiltFinding"][];
+            coverage: {
+                pass: number;
+                mismatch: number;
+                unknown: number;
+                needs_review: number;
+            };
+        };
+        AsBuiltMappingPage: {
+            items: components["schemas"]["AsBuiltMappingVersion"][];
+            next_cursor: string | null;
+        };
+        AsBuiltReviewPage: {
+            items: components["schemas"]["AsBuiltReviewRun"][];
             next_cursor: string | null;
         };
     };
@@ -15607,6 +16144,525 @@ export interface operations {
             404: components["responses"]["P1Error"];
             409: components["responses"]["P1Error"];
             422: components["responses"]["P1Error"];
+        };
+    };
+    listFieldChanges: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read field requests on this branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangePage"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    createFieldChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFieldChange"];
+            };
+        };
+        responses: {
+            /** @description Register an immutable field request */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangeRecord"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    getFieldChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the request, revisions, decisions and actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangeRecord"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    reviseFieldChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseFieldChange"];
+            };
+        };
+        responses: {
+            /** @description Append a field request revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangeRecord"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    decideFieldChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideFieldChange"];
+            };
+        };
+        responses: {
+            /** @description Record a decision on the reviewed request and preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangeRecord"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    reportFieldAction: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportFieldAction"];
+            };
+        };
+        responses: {
+            /** @description Report or verify field work and supporting evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangeRecord"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    applyFieldChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyFieldChange"];
+            };
+        };
+        responses: {
+            /** @description Apply the approved preview and connect its actual receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldChangeRecord"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    listAsBuiltMappings: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read reviewed as-built submissions on this branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsBuiltMappingPage"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    createAsBuiltMapping: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AsBuiltMappingInput"];
+            };
+        };
+        responses: {
+            /** @description Publish the document set, mapping and its review coverage */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsBuiltMappingVersion"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    getAsBuiltMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a specific immutable submission version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsBuiltMappingVersion"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    listAsBuiltReviews: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                branch_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read completed as-built comparisons */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsBuiltReviewPage"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    createAsBuiltReview: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAsBuiltReview"];
+            };
+        };
+        responses: {
+            /** @description Compare an approved design and a pinned as-built submission */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    getAsBuiltReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read exact findings and separate reviewer history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsBuiltReviewRun"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    reviewAsBuiltFinding: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Quoted branch version, field record version, or review_version for finding notes. */
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+                run_id: string;
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAsBuiltFinding"];
+            };
+        };
+        responses: {
+            /** @description Append reviewer handling to an immutable finding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsBuiltReviewRun"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
         };
     };
 }

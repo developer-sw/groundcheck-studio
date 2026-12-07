@@ -26,7 +26,8 @@
     "test:environment": "node scripts/test-environment-browser.mjs",
     "test:specialist": "node scripts/test-specialist-browser.mjs",
     "test:impact": "node scripts/test-impact-browser.mjs",
-    "test:change-impact": "node scripts/test-change-impact-browser.mjs"
+    "test:change-impact": "node scripts/test-change-impact-browser.mjs",
+    "test:field-as-built": "node scripts/test-field-browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

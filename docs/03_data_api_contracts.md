@@ -256,6 +256,14 @@ OpenAPI 1.7.0과 마이그레이션 009는 위 이행 계획 중 관계·업무 
 
 AT-31의 마이그레이션 시험은 독립 PostgreSQL 스키마에 001~008을 적용하고 기존 장면에 ChangeSet·Preview·Apply를 수행해 영수증까지 저장한다. 009 적용 전후 기존 모든 앱 테이블 행의 해시, 기존 Branch 표현, 이전 영수증을 비교한다. 같은 입력의 TypeScript/Python 계약 시험에서는 기존 Branch의 추가 속성 거부, 새 조회에서의 null 업무 기준, JavaScript 안전 정수 범위를 넘는 정확한 십진 문자열과 잘못된 소수 자릿수를 확인한다. [AT-31 DB 시험](../services/backend/tests/test_impact_migration.py) · [SDK·Python parity](../scripts/check-contract-parity.ts)
 
+### P4 현장 변경과 준공 비교
+
+현장 요청의 버전과 장면 브랜치의 버전은 각각 증가한다. 요청 생성은 브랜치 ETag를 확인하고 수정·결정·조치·적용은 요청의 ETag와 revision ID를 확인한다. 제출 → 검토 중 → 승인 또는 거절은 절차상의 결정이다. 현장 작업 완료 신고는 별도 사건이며 증빙을 확인한 권한자의 검증 이력이 남는다. P3의 기준·후보 context와 두 해시, 분석 실행, 미해결 항목의 처리 의견을 승인 시 고정한다. 적용 시에는 검토권한과 브랜치 기준을 다시 확인하며 기존 Apply가 저장한 영수증·이벤트와 현장 반영 기록이 함께 커밋된다.
+
+최종 설계는 기존 `/approvals` 계약으로 해당 브랜치의 E07 검사 및 유보 항목과 함께 선택한다. `/as-built-mappings`는 제출 묶음의 series_id와 이전 mapping ID, 원본 판본·파싱 결과·검수 범위·대응 근거·좌표 보정·허용 오차를 불변 판본으로 등록한다. 교체본은 같은 묶음의 최신 mapping을 지정한다. 파일 업로드만으로 승인 설계·제출 묶음의 용도를 추정하지 않는다.
+
+`/as-built-reviews`는 승인 기록, 최종 장면과 context, 업무 기준·그래프, 적용된 현장 변경의 revision·결정·영수증, 제출 판본·원본 해시를 고정한다. worker는 계산 전과 결과 저장 시 권한·자료 정책을 확인하고 유효한 임대로 한 번만 발행한다. 판정(pass/mismatch/unknown/needs_review)은 불변이다. 항목 담당·처리 의견은 별도 이력이며 의견을 추가할 때 review_version을 If-Match로 보낸다. 다음 준공 제출 또는 설계·승인·업무 기준 변경 후에도 이전 결과를 당시 버전으로 열 수 있다. [공식 연산](../contracts/api_inventory.md) · [추가 마이그레이션](../services/backend/migrations/012_field_as_built.sql)
+
 ### P3 변경 영향 실행
 
 `POST /projects/{project_id}/change-impact-runs`에 검토한 브랜치의 If-Match, 멱등 키, ChangeSet과 Preview의 ID·해시, 기준·후보 ReviewContext, 활성 ImpactBasisVersion, 두 E07 수량 실행을 보낸다. 기준 수량은 비교 기준이 없는 실행이고 후보 수량은 그 기준 장면과 비교한 실행이다. 선택한 E07 검사·E08 분석도 같은 프로젝트·브랜치·맥락이어야 한다. 서버는 후보 해시, 그래프 기준 장면의 계보, 검토 기준 버전, 발주 행과 비용·공정 입력의 소속을 대조하고 202 Job을 반환한다.

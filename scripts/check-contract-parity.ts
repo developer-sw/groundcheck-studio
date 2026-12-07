@@ -64,7 +64,17 @@ const impact: Domain["CreateChangeImpactRun"] = {
   candidate_sha256: "b".repeat(64), base_review_context_id: "base", candidate_review_context_id: "candidate",
   impact_basis_version_id: "basis", base_quantity_run_id: "base-q", candidate_quantity_run_id: "candidate-q",
 };
+const asBuilt: Domain["CreateAsBuiltReview"] = {
+  branch_id: "branch_main", approval_id: "approval", review_context_id: "review",
+  mapping_id: "submission", impact_basis_version_id: null, field_decision_ids: [],
+};
 const cases: { name: keyof Domain; value: unknown; valid: boolean }[] = [
+  { name: "CreateAsBuiltReview", value: asBuilt, valid: true },
+  { name: "CreateAsBuiltReview", value: { ...asBuilt, approval_id: "" }, valid: false },
+  { name: "DecideFieldChange", value: { revision_id: "r1", status: "submitted", reason: "검토 요청" }, valid: true },
+  { name: "DecideFieldChange", value: { revision_id: "r1", status: "reported_done", reason: "작업 신고" }, valid: false },
+  { name: "ReviewAsBuiltFinding", value: { state: "resolved", reason: "수정본 확인", assignee: null }, valid: true },
+  { name: "ReviewAsBuiltFinding", value: { state: "resolved", reason: "수정본 확인", assignee: null, status: "pass" }, valid: false },
   { name: "CreateChangeImpactRun", value: impact, valid: true },
   { name: "CreateChangeImpactRun", value: { ...impact, candidate_sha256: "short" }, valid: false },
   { name: "CreateChangeImpactRun", value: { ...impact, economic_scenario: { early_scope: "all" } }, valid: false },
@@ -90,4 +100,4 @@ const pythonDecisions = execFileSync(
   { input: JSON.stringify(cases), encoding: "utf8" },
 );
 assert.deepEqual(JSON.parse(pythonDecisions), decisions);
-console.log(`TS/Python agree on ${cases.length} branch, cost, impact and AI budget cases.`);
+console.log(`TS/Python agree on ${cases.length} contract cases.`);

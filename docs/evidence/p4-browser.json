@@ -1,0 +1,151 @@
+{
+  "browser": "158.0.8127.108",
+  "platform": "win32",
+  "live_calls": 0,
+  "field": {
+    "project_id": "11434ed0-6463-5df6-96ff-e23dbfcb0d0e",
+    "field_id": "d4f945cb-6e55-4e07-b4b5-3b2567076e8c",
+    "revision_id": "e78353b1-168d-4646-a1ce-6d7950d34ef8",
+    "decision_id": "87c8f400-b611-4855-9ece-e00d5a87b8ac",
+    "receipt_id": "bbded22d-7f37-48cf-ae01-ff834529da72",
+    "impact_run_id": "d484859b-dfe2-4696-a34e-2b23370cea1f",
+    "request_revisions": [
+      "eea2378a-df31-4476-9f8c-f451e875a050",
+      "e78353b1-168d-4646-a1ce-6d7950d34ef8"
+    ],
+    "status_before_approval": "draft",
+    "action_before_approval": "reported_done",
+    "final_review": "approved",
+    "final_field": "reported_done",
+    "approved_height_m": "1.2",
+    "ordered_height_m": "1.8",
+    "mismatch_m": "0.6",
+    "root_collar_m": 0.08,
+    "asbuilt_run": "4500371d-927f-415e-9a99-398b698045aa",
+    "support_height_comparison": {
+      "expected": "1.2",
+      "observed": "1.8",
+      "delta": "0.6",
+      "unit": "m"
+    }
+  },
+  "asbuilt": {
+    "project_id": "6d364e57-0b23-4ea3-becf-0382e3931131",
+    "approval_id": "27e0a38f-cda5-42f9-ad5a-c53bbfc01c66",
+    "selection_receipt": "57fb1e25-54da-40f0-b1fe-84f6b26b6fac",
+    "mapping_ids": [
+      "2b0c67b3-efcd-4535-b441-ac84d1b68369",
+      "164626fb-404b-4ac5-b80e-4ff5a84cfeb6"
+    ],
+    "run_ids": [
+      "b26bc51a-f7fe-441b-91fe-55fef4e35f96",
+      "03382c33-2102-4c2b-9171-99e073782db8"
+    ],
+    "partial_run_id": "e743435d-bd69-43b8-8187-7ab045fdedb2",
+    "source_files": [
+      {
+        "id": "5d70ee5d-002a-54ff-829d-d3074525454b",
+        "name": "approved.dxf",
+        "sha256": "f5b519fd345958a79c7170429adc495673e11b0d3adb2f362b60d90f8823bf85",
+        "import_result": "944ed418-2f12-483a-a6b3-6b5ccf750867"
+      },
+      {
+        "id": "76f3db3c-8807-5bc5-a0dd-85d27d287448",
+        "name": "asbuilt-r1.dxf",
+        "sha256": "bb69edb50cb5a2015c8fbd96e98bd4d709a5cb363468af3ddd1876705c081980",
+        "import_result": "3046d6ae-8f03-4b23-858b-6be8bf7d98a3"
+      },
+      {
+        "id": "d00483df-567a-5bbc-8da4-1790e024b3c4",
+        "name": "asbuilt-r2.dxf",
+        "sha256": "08d1c6795d8a9f8c933125be4d277f28069c788148dba7089cac02e9f533c129",
+        "import_result": "c9bfaf1c-ea0d-48a1-9b80-181162b46888"
+      },
+      {
+        "id": "9f0816b3-9d7d-58a2-a714-dab435666ef4",
+        "name": "asbuilt-partial.dxf",
+        "sha256": "be270e90777392f91e6f6ecb98e2934c4ee44f7ddc759604e5be1c4bcecb2f8e",
+        "import_result": "2e84566a-09de-46b0-ba61-ff0f5d4da06a"
+      },
+      {
+        "id": "49463b5a-81bf-5393-80dd-c5a232512a99",
+        "name": "quantities-r1.csv",
+        "sha256": "c56588a964731072f544403c864aaa7d7dbc52c7aaa15b679967380fd1bac025",
+        "import_result": "fcd6e40d-c431-407c-bbc4-4f7dc2139938"
+      },
+      {
+        "id": "d46cbbe0-03e8-5961-b40f-e515fa222279",
+        "name": "quantities-r2.csv",
+        "sha256": "05951fdbfc48162ba024c931efa66fd546da6844f95a3b5af49c74007a53fddd",
+        "import_result": "82b038d2-8d3f-4fce-b155-c765e57f8ac5"
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "23f8e44d-3cd2-5d0a-b17b-df7bbad6124a",
+        "visible": "선택한 원문 근거\n\n30\n\nroute_main width_m = 1.8 m"
+      },
+      {
+        "evidence_id": "b77a6342-296b-5941-b0d9-e25ce2418b33",
+        "visible": "선택한 원문 근거\n\n30\n\nroute_main width_m = 1.5 m"
+      }
+    ],
+    "first": [
+      {
+        "field": "width_m",
+        "status": "mismatch",
+        "expected": "1.8",
+        "observed": "1.5",
+        "delta": "-0.3",
+        "unit": "m"
+      },
+      {
+        "field": "position",
+        "status": "mismatch",
+        "expected": "polygon · (12, 10) – (14, 11)",
+        "observed": "polygon · (10.0, 10.0) – (12.0, 11.0)",
+        "delta": "2",
+        "unit": "m"
+      },
+      {
+        "field": "position",
+        "status": "pass",
+        "expected": "point · (30, 30) – (30, 30)",
+        "observed": "point · (30.0, 30.0) – (30.0, 30.0)",
+        "delta": "0",
+        "unit": "m"
+      },
+      {
+        "field": "depth_m",
+        "status": "unknown",
+        "expected": null,
+        "observed": null,
+        "delta": null,
+        "unit": null
+      },
+      {
+        "field": "species",
+        "status": "needs_review",
+        "expected": null,
+        "observed": null,
+        "delta": null,
+        "unit": null
+      },
+      {
+        "field": "quantity",
+        "status": "mismatch",
+        "expected": "8",
+        "observed": "7",
+        "delta": "-1",
+        "unit": "EA"
+      }
+    ],
+    "corrected": {
+      "pass": 4,
+      "unknown": 1,
+      "mismatch": 0,
+      "needs_review": 1
+    },
+    "historic_status": "stale"
+  }
+}
