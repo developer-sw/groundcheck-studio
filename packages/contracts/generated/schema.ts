@@ -1329,7 +1329,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Queue a failed or cancelled import again */
+        /** Queue a failed or cancelled import or environmental analysis again */
         post: operations["retry_import"];
         delete?: never;
         options?: never;

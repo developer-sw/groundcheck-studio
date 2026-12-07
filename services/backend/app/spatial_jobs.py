@@ -20,6 +20,12 @@ ENGINE = {
 }
 
 
+def engine_version(db, analyzer):
+    version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
+    revision = "1.1" if analyzer in (None, "shadow_screening") else "1.0"
+    return revision + "+postgis." + version
+
+
 def preview_origin(db, p, bid, cid):
     return db.execute(
         """SELECT c.base_review_context_id,NOT EXISTS(
@@ -133,12 +139,11 @@ def enqueue(db, p, actor, body, kind):
     if base:
         require_context(db, p, bid, base)
     authorize_run(db, p, actor, cid, base)
-    version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
     fingerprint = checked(
         "RunFingerprint",
         {
             "engine": ENGINE[kind] + "." + analyzer if analyzer else ENGINE[kind],
-            "engine_version": ("1.0" if analyzer else "1.1") + "+postgis." + version,
+            "engine_version": engine_version(db, analyzer),
             "schema_version": "1.0",
             "model_id": None,
             "prompt_version": None,
@@ -300,6 +305,8 @@ def run_job(job):
         with keep_lease(job):
             with connect() as db:
                 run = read_one(db, "spatial_runs", "id", p, jid)
+                if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
+                    raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new calculation with the installed engine.")
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]
                 )

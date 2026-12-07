@@ -3,7 +3,9 @@
 from math import pi
 
 import pytest
+from psycopg.types.json import Jsonb
 
+from services.backend.app.physical_common import geojson
 from services.backend.app.physical_drain import drainage
 from services.backend.app.physical_fixture import seed_study
 from services.backend.app.physical_sun import solar, sun_position
@@ -78,6 +80,43 @@ def test_missing_solar_inputs_do_not_create_sunlit_claim(study):
     assert unknown["value"] is None and unknown["missing_inputs"]
     del profile["horizontal_receiver"]
     assert metric(solar(db, project, docs), "shadow_length_m")["outcome"] == "unknown"
+
+
+def test_lit_and_shaded_overlays_partition_the_receiver(study):
+    db, project, docs = study
+    features = solar(db, project, docs)
+    lit = metric(features, "sunlit_fraction")
+    shade = metric(features, "shadow_area_m2")
+
+    def collection(f):
+        layers = [f["geometry"], *f["overlays"]]
+        return Jsonb({"type": "GeometryCollection", "geometries": [geojson(g) for g in layers]})
+
+    profile = docs["analysis_profile"]["solar"]
+    site = next(e for e in docs["scene"]["entities"] if e["entity_id"] == profile["receiver_entity_id"])
+    areas = db.execute(
+        """WITH g AS (SELECT ST_UnaryUnion(ST_GeomFromGeoJSON(%s)) AS lit,
+             ST_UnaryUnion(ST_GeomFromGeoJSON(%s)) AS shade, ST_GeomFromGeoJSON(%s) AS site)
+           SELECT ST_Area(ST_Intersection(lit,shade)) AS overlap,
+             ST_Area(ST_SymDifference(ST_Union(lit,shade),site)) AS difference,
+             ST_Area(lit)/ST_Area(site) AS fraction FROM g""",
+        (collection(lit), collection(shade), Jsonb(geojson(site["geometry"]))),
+    ).fetchone()
+    assert areas["overlap"] == pytest.approx(0, abs=1e-8)
+    assert areas["difference"] == pytest.approx(0, abs=1e-8)
+    assert areas["fraction"] == pytest.approx(lit["metric"]["value"])
+
+
+def test_zero_area_has_no_filled_overlay(study):
+    db, project, docs = study
+    docs["analysis_profile"]["solar"]["caster_ids"] = ["pole"]
+    docs["scene"]["entities"] = [e for e in docs["scene"]["entities"] if e["kind"] != "tree"]
+    features = solar(db, project, docs)
+    for key in ("canopy_area_m2", "shadow_area_m2"):
+        empty = metric(features, key)
+        assert empty["metric"]["value"] == 0
+        assert empty["geometry"] is None and empty["overlays"] == []
+    assert metric(features, "sunlit_fraction")["metric"]["value"] == 1
 
 
 def test_surface_flow_hand_check_and_hydraulic_scope(study):

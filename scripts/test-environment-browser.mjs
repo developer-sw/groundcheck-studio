@@ -208,6 +208,13 @@ async function observe(stage) {
   tolerance(fixed.metric.value, stage === 'initial' ? 5 : 7)
   const canopy = find(sun.record, 'canopy_area_m2')
   assert.ok(Math.abs(canopy.metric.value - Math.PI * 1.5 ** 2) < 0.005)
+  const shaded = find(sun.record, 'shadow_area_m2')
+  const lit = find(sun.record, 'sunlit_fraction')
+  await locate(sun.result, shaded)
+  await locate(sun.result, lit)
+  tolerance(lit.metric.value, 1 - shaded.metric.value / (24 * 24))
+  assert.notDeepEqual(shaded.geometry, lit.geometry)
+  if (stage === 'initial') await screenshot('sunlit-area')
   const timed = sun.record.features.filter(
     (f) =>
       f.metric.key === 'shadow_length_m' &&

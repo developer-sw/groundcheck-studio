@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Studio } from './api'
 import { job as getJob } from './requirementsApi'
+import { cancelJob, retryJob } from './sourceApi'
 import {
   analyzerNames,
   getProfile,
@@ -119,6 +120,14 @@ export function EnvironmentPanel({
     (r) =>
       r.analyzer_key === analyzer && r.review_context_id === target.contextId,
   )
+  const control = useMutation({
+    mutationFn: ({ id, retry }: { id: string; retry: boolean }) =>
+      (retry ? retryJob : cancelJob)(project, id),
+    onSuccess: (updated) =>
+      client.setQueryData(['environment-job', project, updated.job_id], updated),
+    onSettled: (_data, _error, { id }) =>
+      client.invalidateQueries({ queryKey: ['environment-job', project, id] }),
+  })
   const selectedId =
     selection ??
     matching?.find((r) => r.analysis_run_id === job.data?.result_id)
@@ -246,8 +255,25 @@ export function EnvironmentPanel({
             <p role="status" data-job-id={job.data.job_id}>
               분석 작업 · {statuses[job.data.status]}
               {job.data.error_code ? ' · ' + job.data.error_code : ''}
+              {job.data.error_code === 'ENGINE_VERSION_CHANGED' &&
+                ' · 현재 엔진으로 새 분석을 실행하세요.'}
+              {canRun && job.data.type === 'physical_analysis' &&
+                ['queued', 'running', 'failed', 'cancelled'].includes(job.data.status) &&
+                job.data.error_code !== 'ENGINE_VERSION_CHANGED' && (
+                  <button
+                    type="button"
+                    disabled={control.isPending}
+                    onClick={() => control.mutate({
+                      id: job.data.job_id,
+                      retry: ['failed', 'cancelled'].includes(job.data.status),
+                    })}
+                  >
+                    {['failed', 'cancelled'].includes(job.data.status) ? '같은 분석 재시도' : '분석 취소'}
+                  </button>
+                )}
             </p>
           )}
+          {control.error && <p role="alert">{control.error.message}</p>}
           <label>
             분석 이력
             <select

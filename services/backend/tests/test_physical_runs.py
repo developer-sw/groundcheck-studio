@@ -458,3 +458,43 @@ def test_slow_physical_run_does_not_replace_new_candidate_or_head_after_edit(
         (prior, "stale"),
     ]
     assert client.get(new_project(client) + "/analyses/" + next_id).status_code == 404
+
+
+def test_cancel_and_retry_fence_previous_physical_attempt(client):
+    initial, _ = branch_info(client, P)
+    jid = queue(client, "walkability")
+    path = P + "/jobs/" + jid
+    with connect() as db:
+        old = worker.claim(db)
+    assert old["job_id"] == jid
+    body = {"reason": "입력 확인"}
+    assert post(client, path + "/cancel", body, Authorization="Bearer local-viewer").status_code == 403
+    cancelled = post(client, path + "/cancel", body)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["status"] == "cancelled"
+    assert client.get(P + "/analyses/" + jid).status_code == 409
+    retried = post(client, path + "/retry")
+    assert retried.status_code == 200 and retried.json()["status"] == "queued"
+    with connect() as db:
+        new = worker.claim(db)
+    assert new["attempt"] == 2 and new["lease_token"] != old["lease_token"]
+    spatial_jobs.run_job(old)
+    assert client.get(P + "/analyses/" + jid).status_code == 409
+    spatial_jobs.run_job(new)
+    assert result(client, jid)["context"] == initial
+    assert branch_info(client, P)[0] == initial
+
+
+def test_queued_shadow_from_previous_engine_requires_new_run(client):
+    jid = queue(client, "shadow_screening")
+    with connect() as db:
+        db.execute(
+            """UPDATE spatial_runs SET fingerprint=jsonb_set(fingerprint,'{engine_version}',
+               to_jsonb('1.0+postgis.' || postgis_lib_version())) WHERE id=%s""", (jid,)
+        )
+    assert worker.run_one()
+    path = P + "/jobs/" + jid
+    assert client.get(path).json()["error_code"] == "ENGINE_VERSION_CHANGED"
+    assert post(client, path + "/retry").status_code == 409
+    assert client.get(P + "/analyses/" + jid).status_code == 409
+    assert result(client, queue(client, "shadow_screening"))["fingerprint"]["engine_version"].startswith("1.1+")

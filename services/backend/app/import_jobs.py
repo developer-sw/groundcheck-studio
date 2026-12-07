@@ -112,19 +112,29 @@ def transition(db, p, jid, body, action):
     if action == "cancel":
         checked("CancelRequest", body)
     row = db.execute(
-        "SELECT * FROM jobs WHERE project_id=%s AND job_id=%s AND kind='source_import' FOR UPDATE",
+        """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
+           AND kind IN ('source_import','physical_analysis') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
-        raise Problem(404, "RESOURCE_NOT_FOUND", "Import job not found.")
+        raise Problem(404, "RESOURCE_NOT_FOUND", "No cancellable or retryable job with this ID.")
     allowed = {"cancel": {"queued", "running"}, "retry": {"cancelled", "failed"}}
     if row["status"] not in allowed[action]:
         raise Problem(409, "JOB_STATE_CONFLICT", "Refresh the current job state.")
+    if row["kind"] == "physical_analysis" and action == "retry":
+        from .spatial_jobs import authorize_run, engine_version
+
+        run = read_one(db, "spatial_runs", "id", p, jid)
+        authorize_run(db, p, run["actor"], run["context_id"], run["baseline_id"])
+        if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
+            raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new analysis with the installed engine.")
     state = "cancelled" if action == "cancel" else "queued"
     db.execute(
         "UPDATE jobs SET status=%s,lease_token=NULL,lease_until=NULL,error_code=NULL WHERE project_id=%s AND job_id=%s",
         (state, p, jid),
     )
+    if row["kind"] == "physical_analysis":
+        return job_view(db, p, jid)
     if action == "cancel":
         db.execute(
             "UPDATE import_attempts SET state='cancelled',finished_at=clock_timestamp(),reason=%s WHERE project_id=%s AND job_id=%s AND state='running'",

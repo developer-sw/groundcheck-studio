@@ -7782,7 +7782,7 @@ paths:
   /projects/{project_id}/jobs/{job_id}/retry:
     post:
       operationId: retry_import
-      summary: Queue a failed or cancelled import again
+      summary: Queue a failed or cancelled import or environmental analysis again
       tags:
       - source
       parameters:

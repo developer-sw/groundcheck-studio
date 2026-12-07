@@ -84,16 +84,19 @@ def shadow_polygon(db, g, dx, dy):
     ).fetchone()["g"]
 
 
-def clipped_area(db, shapes, receiver):
+def clipped_area(db, shapes, receiver, *, include_lit=False):
     row = db.execute(
         """WITH site AS (SELECT ST_GeomFromGeoJSON(%s) AS g),
         objects AS (SELECT ST_UnaryUnion(ST_Collect(ST_GeomFromGeoJSON(j))) AS g
                     FROM jsonb_array_elements(%s) j),
-        cover AS (SELECT ST_Intersection(site.g,objects.g) AS g, ST_Area(site.g) AS total FROM site,objects)
-        SELECT ST_Area(g) AS area,total,ST_AsGeoJSON(ST_CollectionExtract(g,3),12)::jsonb geo FROM cover""",
-        (Jsonb(geojson(receiver["geometry"])), Jsonb(shapes)),
+        cover AS (SELECT site.g AS site, ST_CollectionExtract(
+             ST_Intersection(site.g,COALESCE(objects.g,ST_SetSRID('POLYGON EMPTY'::geometry,ST_SRID(site.g)))),3
+             ) AS g FROM site,objects)
+        SELECT ST_Area(g) AS area,ST_Area(site) AS total,ST_AsGeoJSON(g,12)::jsonb geo,
+               CASE WHEN %s THEN ST_AsGeoJSON(ST_Difference(site,g),12)::jsonb END lit FROM cover""",
+        (Jsonb(geojson(receiver["geometry"])), Jsonb(shapes), include_lit),
     ).fetchone()
-    return row["area"] or 0, row["total"], parts(row["geo"])
+    return row["area"], row["total"], parts(row["geo"]), parts(row["lit"])
 
 
 def solar(db, project, docs):
@@ -122,13 +125,13 @@ def solar(db, project, docs):
     if not site:
         missing.append("피복률의 분모가 되는 대상 구역 폴리곤")
     ids = [e["entity_id"] for e in trees] + ([site["entity_id"]] if site else [])
-    area, total, plotted = clipped_area(db, shapes, site) if site else (None, None, [])
+    area, total, plotted, _ = clipped_area(db, shapes, site) if site else (None, None, [], [])
     notes = ["원형 설계 수관의 평면 합집합. 수관이 겹치는 면적은 한 번 포함한다."]
     if assumed:
         notes.append("가정 상태의 수관 반경을 포함한다.")
     common = {
         "entity_ids": ids,
-        "geometry": plotted[0] if plotted else (site["geometry"] if site else None),
+        "geometry": plotted[0] if plotted else None,
         "overlays": plotted[1:],
         "missing": missing,
         "evidence_ids": coverage_sources,
@@ -319,14 +322,15 @@ def solar(db, project, docs):
                     assumptions=notes,
                 )
             )
-        shaded, total, geometries = clipped_area(db, all_shadows, receiver)
-        for key, label, val, unit, formula in (
+        shaded, total, shade, lit = clipped_area(db, all_shadows, receiver, include_lit=not unmodelled)
+        for key, label, val, unit, formula, geometries in (
             (
                 "shadow_area_m2",
                 "수광면에 드리운 그림자",
                 shaded,
                 "m2",
                 "수광면 ∩ 전체 투영 그림자 합집합",
+                shade,
             ),
             (
                 "sunlit_fraction",
@@ -334,6 +338,7 @@ def solar(db, project, docs):
                 1 - shaded / total if total else None,
                 "ratio",
                 "(수광면 면적 − 그림자 면적) / 수광면 면적",
+                lit,
             ),
         ):
             result.append(
@@ -350,7 +355,7 @@ def solar(db, project, docs):
                     else "assumed"
                     if assumed_height_or_radius
                     else "computed",
-                    geometry=geometries[0] if geometries else receiver["geometry"],
+                    geometry=geometries[0] if geometries else None,
                     overlays=geometries[1:],
                     entity_ids=[receiver["entity_id"], *[e["entity_id"] for e in casters]],
                     evidence_ids=area_refs,
