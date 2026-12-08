@@ -42,6 +42,85 @@ export async function verifyGeneration({
   await action(page, '대안 생성·비교').click()
   const panel = page.getByTestId('generation-panel')
   const result = panel.getByTestId('generation-result')
+  async function displayed(revision, differences) {
+    const review =
+      differences > 0
+        ? '[data-alternative-diffs="' + differences + '"]'
+        : ':not([data-alternative-diffs])'
+    for (const view of ['plan', 'model']) {
+      await page
+        .locator(
+          '[data-testid="' +
+            view +
+            '"][data-scene-revision-id="' +
+            revision +
+            '"]' +
+            review +
+            ' canvas',
+        )
+        .first()
+        .waitFor()
+    }
+  }
+  async function saveFrom(button, branch, undoReceipt) {
+    const root = '/api/v1/projects/' + project
+    const branchPath = root + '/branches/' + branch + '/'
+    const steps = []
+    const observe = (r) => {
+      const path = new URL(r.url()).pathname
+      if (r.request().method() === 'POST' && path.startsWith(root + '/')) {
+        const step = path.split('/').at(-1)
+        if (['undo-proposals', 'preview', 'apply'].includes(step))
+          steps.push({
+            step,
+            status: r.status(),
+            receiptId:
+              step === 'undo-proposals'
+                ? r.request().postDataJSON().receipt_id
+                : undefined,
+          })
+      }
+    }
+    page.on('response', observe)
+    try {
+      await button.click({ trial: true })
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            new URL(r.url()).pathname.startsWith(branchPath) &&
+            r.url().endsWith('/apply'),
+        ),
+        button.click(),
+      ])
+      assert.equal(response.status(), 200)
+      if (undoReceipt) {
+        assert.deepEqual(
+          steps.map(({ step }) => step),
+          ['undo-proposals', 'preview', 'apply'],
+        )
+        assert.equal(steps[0].receiptId, undoReceipt)
+      }
+      return await response.json()
+    } catch (error) {
+      // The fixture is synthetic. Report only transport and review state on failure.
+      const seen =
+        steps.map((s) => s.step + '=' + s.status).join(', ') || 'none'
+      const alternate = new URL(page.url()).searchParams.has('alternative')
+      const state = await page.getByTestId('save-state').textContent()
+      throw new Error(
+        'Scene save failed: steps=' +
+          seen +
+          ', candidateLink=' +
+          alternate +
+          ', saveState=' +
+          state,
+        { cause: error },
+      )
+    } finally {
+      page.off('response', observe)
+    }
+  }
   const site = before.scene.entities.find((e) => e.kind === 'site_boundary')
   await panel
     .getByLabel('구역에서 범위 가져오기', { exact: true })
@@ -215,25 +294,25 @@ export async function verifyGeneration({
     .screenshot({ path: dir + '/p5-synthetic-candidate.png' })
   if (candidate.a.constraint_status === 'unknown')
     await panel.getByLabel('미확인 조건 및 필요한 자료를 검토했습니다.').check()
-  const apply = () =>
-    page.waitForResponse(
-      (r) => r.request().method() === 'POST' && r.url().endsWith('/apply'),
-    )
-  const approved = apply()
-  await action(panel, '이 후보 승인 및 저장').click()
-  assert.equal((await approved).status(), 200)
+  const approval = await saveFrom(
+    action(panel, '이 후보 승인 및 저장'),
+    'branch_main',
+  )
+  assert.equal(approval.scene_revision_id, candidate.scene.scene_revision_id)
+  await panel
+    .getByRole('status')
+    .filter({ hasText: '승인한 후보를 저장했습니다.' })
+    .waitFor()
+  assert.ok(!new URL(page.url()).searchParams.has('alternative'))
   await page.reload()
   assert.deepEqual((await snapshot()).scene.entities, candidate.scene.entities)
-  await page
-    .locator(
-      '[data-testid=plan][data-scene-revision-id="' +
-        candidate.scene.scene_revision_id +
-        '"]',
-    )
-    .waitFor()
-  const undo = apply()
-  await action(page, '최근 변경 되돌리기').click()
-  assert.equal((await undo).status(), 200)
+  await displayed(approval.scene_revision_id, 0)
+  const undo = await saveFrom(
+    action(page, '최근 변경 되돌리기'),
+    'branch_main',
+    approval.receipt_id,
+  )
+  await displayed(undo.scene_revision_id, 0)
   await page.reload()
   const restored = await snapshot()
   assert.deepEqual(restored.scene.entities, before.scene.entities)
@@ -296,13 +375,39 @@ export async function verifyGeneration({
   await panel
     .locator('[data-alternative="' + trialChoice.alternative_id + '"]')
     .click()
+  await displayed(
+    trialChoice.preview.candidate_scene_revision_id,
+    trialChoice.preview.changed_entity_ids.length,
+  )
   if (trialChoice.constraint_status === 'unknown')
     await panel.getByLabel('미확인 조건 및 필요한 자료를 검토했습니다.').check()
-  const trialApply = apply()
-  await action(panel, '이 후보 승인 및 저장').click()
-  const trialReceipt = await trialApply
-  assert.equal(trialReceipt.status(), 200)
-  assert.ok(trialReceipt.url().includes('/branches/' + trial.branch_id + '/'))
+  // Simulate navigating away after the real server commits but before the client
+  // consumes the response. Reload must still allow recovery from the frozen link.
+  await page.evaluate((branch) => {
+    const send = window.fetch
+    window.fetch = async function (...args) {
+      const reply = await send.apply(this, args)
+      if (
+        reply.url.endsWith('/apply') &&
+        reply.url.includes('/branches/' + branch + '/')
+      ) {
+        window.fetch = send
+        await new Promise((release) =>
+          window.addEventListener('pagehide', release, { once: true }),
+        )
+      }
+      return reply
+    }
+  }, trial.branch_id)
+  const trialReceipt = await saveFrom(
+    action(panel, '이 후보 승인 및 저장'),
+    trial.branch_id,
+  )
+  assert.equal(trialReceipt.change_set_id, trialChoice.change_set_id)
+  assert.equal(
+    new URL(page.url()).searchParams.get('alternative'),
+    trialChoice.alternative_id,
+  )
   await page.reload()
   const branchHead = () => get('/branches/' + trial.branch_id)
   const savedTrial = await branchHead()
@@ -314,18 +419,22 @@ export async function verifyGeneration({
     pavement(await get('/scenes/' + savedTrial.head_revision_id)).area,
     234,
   )
-  await page
-    .locator(
-      '[data-testid=plan][data-scene-revision-id="' +
-        savedTrial.head_revision_id +
-        '"]',
-    )
-    .waitFor()
-  const trialUndo = apply()
-  await action(page, '최근 변경 되돌리기').click()
-  const undone = await trialUndo
-  assert.equal(undone.status(), 200)
-  assert.ok(undone.url().includes('/branches/' + trial.branch_id + '/'))
+  await displayed(
+    savedTrial.head_revision_id,
+    trialChoice.preview.changed_entity_ids.length,
+  )
+  assert.equal(await action(page, '최근 변경 되돌리기').isVisible(), false)
+  await action(panel, '현재 저장 장면 보기').click()
+  await displayed(savedTrial.head_revision_id, 0)
+  assert.ok(!new URL(page.url()).searchParams.has('alternative'))
+  const latest = await get('/branches/' + trial.branch_id + '/receipts/latest')
+  assert.equal(latest.receipt.receipt_id, trialReceipt.receipt_id)
+  const undone = await saveFrom(
+    action(page, '최근 변경 되돌리기'),
+    trial.branch_id,
+    trialReceipt.receipt_id,
+  )
+  await displayed(undone.scene_revision_id, 0)
   await page.reload()
   const afterUndo = await branchHead()
   assert.deepEqual(
@@ -368,10 +477,18 @@ export async function verifyGeneration({
     child.preview.candidate_scene_revision_id,
   )
   await page
-    .locator('[data-testid=active-branch][data-branch="' + candidateTrial.branch_id + '"]')
+    .locator(
+      '[data-testid=active-branch][data-branch="' +
+        candidateTrial.branch_id +
+        '"]',
+    )
     .waitFor()
   await page
-    .locator('[data-testid=plan][data-scene-revision-id="' + candidateTrial.head_revision_id + '"]')
+    .locator(
+      '[data-testid=plan][data-scene-revision-id="' +
+        candidateTrial.head_revision_id +
+        '"]',
+    )
     .waitFor()
   assert.deepEqual(await snapshot(), restored)
   writeFileSync(
@@ -398,6 +515,7 @@ export async function verifyGeneration({
         trialBranch: trial.branch_id,
         trialRun: trialRun.generation_run_id,
         candidateTrial: candidateTrial.branch_id,
+        interruptedApprovalRecovered: true,
         mainVersionPreserved: restored.branch.branch_version,
         externalCalls: 0,
       },
