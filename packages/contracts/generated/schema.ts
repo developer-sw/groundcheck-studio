@@ -2551,6 +2551,7 @@ export interface components {
             head_revision_id: string;
             active_review_context_id: string;
             branch_version: number;
+            is_evaluated?: boolean;
         };
         Finding: {
             finding_id: string;
@@ -3112,6 +3113,8 @@ export interface components {
         CreateBranch: {
             name: string;
             from_review_context_id: string;
+            from_branch_id?: string;
+            from_branch_version?: number;
         };
         CreateProposal: {
             review_context_id: string;

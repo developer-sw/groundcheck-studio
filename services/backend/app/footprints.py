@@ -93,7 +93,7 @@ def resize(entity):
     validate(entity)
 
 
-def drives_geometry(db, project, branch, entity):
+def drives_geometry(db, project, base_revision, entity):
     mode = entity.get("footprint_mode")
     if mode is not None:
         return mode == "catalog_rectangle"
@@ -104,21 +104,28 @@ def drives_geometry(db, project, branch, entity):
     ):
         return False
     # Older Studio placements lacked the discriminator. Look up the *committed*
-    # placing command and its pinned catalog; a rectangle in source data alone
+    # placing command on this scene's ancestry and its pinned catalog. A study
+    # branch can inherit the placement without repeating the original event.
+    # A rectangle in source data alone
     # says nothing about where it came from. This runs only on affected objects.
     row = db.execute(
         """
+        WITH RECURSIVE ancestry(id) AS (
+            VALUES (%s::text) UNION SELECT s.parent_revision_id FROM scenes s JOIN ancestry a ON s.scene_revision_id=a.id
+            WHERE s.project_id=%s AND s.parent_revision_id IS NOT NULL)
         SELECT cmd->'entity' AS placed, item FROM events e JOIN change_sets cs USING(project_id,change_set_id)
+          JOIN contexts applied ON applied.project_id=e.project_id AND applied.review_context_id=e.review_context_id
+          JOIN ancestry a ON a.id=applied.scene_revision_id
           JOIN contexts ctx ON ctx.project_id=cs.project_id AND ctx.review_context_id=cs.base_review_context_id
           JOIN catalogs cv ON cv.project_id=ctx.project_id AND cv.id=ctx.catalog_version_id
           CROSS JOIN LATERAL jsonb_array_elements(cs.document->'commands') cmd
           CROSS JOIN LATERAL jsonb_array_elements(cv.document->'items') item
-         WHERE e.project_id=%s AND cs.branch_id=%s AND cs.document->>'origin'='manual'
+         WHERE e.project_id=%s AND cs.document->>'origin'='manual'
            AND cs.document->>'reason'='카탈로그 항목 배치' AND cmd->>'type'='add_entity'
            AND cmd->'entity'->>'entity_id'=%s AND item->>'catalog_item_id'=cmd->'entity'->>'catalog_item_id'
          ORDER BY e.sequence LIMIT 1
     """,
-        (project, branch, entity["entity_id"]),
+        (base_revision, project, project, entity["entity_id"]),
     ).fetchone()
     if not row:
         return False
@@ -147,7 +154,7 @@ def check_reviewed_dimensions(db, project, change, candidate):
     }
     for entity in candidate["entities"]:
         if entity["entity_id"] in resized and drives_geometry(
-            db, project, change["branch_id"], entity
+            db, project, change["base_scene_revision_id"], entity
         ):
             try:
                 validate(entity)

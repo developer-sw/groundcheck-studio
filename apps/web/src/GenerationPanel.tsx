@@ -10,6 +10,7 @@ import { archivedScene, type Studio } from './api'
 import { approvePreview, type CandidateView } from './proposalApi'
 import { cancelJob, retryJob } from './sourceApi'
 import { GenerationForm } from './GenerationForm'
+import { GenerationBasis } from './GenerationBasis'
 import {
   AlternativeCommands,
   AlternativeResults,
@@ -83,9 +84,10 @@ export function GenerationPanel({
 }) {
   const project = studio.project.project_id,
     branch = studio.branch.branch_id
-  const editable =
+  const canFork =
     !studio.project.archived &&
     ['owner', 'editor'].includes(studio.membership.role)
+  const editable = canFork && !studio.branch.is_evaluated
   const cache = useQueryClient()
   const [runId, setRunId] = useState(() => param('generation')),
     [choice, setChoice] = useState(() => param('alternative')),
@@ -94,6 +96,7 @@ export function GenerationPanel({
     movement_m: 1,
   })
   const [ack, setAck] = useState(false)
+  const [switchingBasis, setSwitchingBasis] = useState(false)
   const [notice, setNotice] = useState('')
   const requestKey = useRef({ input: '', key: '' }),
     approvalKey = useRef({ input: '', key: '' })
@@ -118,7 +121,8 @@ export function GenerationPanel({
   const alt = alternatives.find((a) => a.alternative_id === choice)
   const old =
     !!run &&
-    (run.freshness === 'stale' ||
+    (run.branch_id !== branch ||
+      run.freshness === 'stale' ||
       studio.context.review_context_id !== run.review_context_id ||
       studio.branch.branch_version !== run.pins.branch_version)
   const superseded =
@@ -226,6 +230,7 @@ export function GenerationPanel({
     cmp: string | null = null,
   ) {
     setRunId(id)
+    setSwitchingBasis(false)
     setChoice(altId)
     setComparisonId(cmp)
     address(id, altId, cmp)
@@ -300,13 +305,22 @@ export function GenerationPanel({
       <h3>공간 대안 생성·비교</h3>
       <details open={!runId}>
         <summary>생성 조건</summary>
-        <GenerationForm
-          key={studio.context.review_context_id}
+        <GenerationBasis
+          key={branch + studio.context.review_context_id + (runId ?? '')}
           studio={studio}
-          selected={selected}
-          disabled={locked || !editable}
-          submit={generate}
-        />
+          run={run}
+          editable={canFork}
+          busy={locked}
+          onSwitching={setSwitchingBasis}
+        >
+          <GenerationForm
+            key={studio.context.review_context_id}
+            studio={studio}
+            selected={selected}
+            disabled={locked || !editable}
+            submit={generate}
+          />
+        </GenerationBasis>
       </details>
       <label>
         저장된 생성 실행
@@ -345,7 +359,7 @@ export function GenerationPanel({
         <p role="status">버전이 고정된 생성 결과를 불러오는 중입니다.</p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {run && (
+      {run && !switchingBasis && (
         <div
           data-testid="generation-result"
           data-run={run.generation_run_id}
@@ -581,6 +595,7 @@ export function GenerationPanel({
                         '?' +
                         new URLSearchParams({
                           project,
+                          branch,
                           generation: run.generation_run_id,
                           comparison: comparison.comparison_id,
                         })

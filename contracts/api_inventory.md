@@ -59,7 +59,7 @@
 | GET | /projects/{project_id}/source-manifests/{source_manifest_version_id} | Read pinned source manifest | — | SourceManifest | 200 |
 | GET | /projects/{project_id}/geometry-assets/{asset_id} | Read canonical geometry asset metadata | — | GeometryAssetRef | 200 |
 | GET | /projects/{project_id}/geometry-assets/{asset_id}/download | Read authorized canonical geometry bytes | — | DownloadLink | 200 |
-| GET | /projects/{project_id}/branches | List branches and context pointers | — | Branch | 200 |
+| GET | /projects/{project_id}/branches | List available branch heads and evaluated alternatives | — | PageBranch | 200 |
 | POST | /projects/{project_id}/branches | Branch from a pinned context | CreateBranch | Branch | 201 |
 | GET | /projects/{project_id}/branches/{branch_id} | Get active context and branch ETag | — | Branch | 200 |
 | PUT | /projects/{project_id}/branches/{branch_id}/context | Activate metadata tuple atomically; scene must equal current head | ActivateContext | Branch | 200 |

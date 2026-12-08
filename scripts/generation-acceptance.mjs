@@ -257,6 +257,123 @@ export async function verifyGeneration({
     (await snapshot()).scene.scene_revision_id,
     restored.scene.scene_revision_id,
   )
+  // Fork this run's old base with its approved width. Applying and undoing on
+  // the fork must leave the main branch's exact version and context untouched.
+  await page.goto(
+    '/?' + new URLSearchParams({ project, generation: run.generation_run_id }),
+  )
+  await result.waitFor()
+  await panel.locator('summary').filter({ hasText: '생성 조건' }).click()
+  await panel
+    .getByLabel('기준 장면', { exact: true })
+    .selectOption('fork:' + run.review_context_id)
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/branches'),
+  )
+  await action(panel, '이 시점에서 시험 분기 만들기').click()
+  const createdBranch = await created
+  assert.equal(createdBranch.status(), 201)
+  await page.waitForURL((url) => url.searchParams.has('branch'))
+  const currentBranch = () =>
+    get('/branches/' + new URL(page.url()).searchParams.get('branch'))
+  const trial = await currentBranch()
+  assert.notEqual(trial.branch_id, 'branch_main')
+  assert.equal(trial.active_review_context_id, run.review_context_id)
+  await page
+    .locator(
+      '[data-testid=active-branch][data-branch="' + trial.branch_id + '"]',
+    )
+    .waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('generation'), null)
+  await action(panel, '구역 내 변경 허용').click()
+  await panel.getByLabel('최대 후보', { exact: true }).fill('1')
+  const trialRun = await start()
+  assert.equal(trialRun.branch_id, trial.branch_id)
+  const trialChoice = trialRun.alternatives.find(
+    (a) => a.constraint_status !== 'violated',
+  )
+  assert.ok(trialChoice)
+  await panel
+    .locator('[data-alternative="' + trialChoice.alternative_id + '"]')
+    .click()
+  if (trialChoice.constraint_status === 'unknown')
+    await panel.getByLabel('미확인 조건 및 필요한 자료를 검토했습니다.').check()
+  const trialApply = apply()
+  await action(panel, '이 후보 승인 및 저장').click()
+  const trialReceipt = await trialApply
+  assert.equal(trialReceipt.status(), 200)
+  assert.ok(trialReceipt.url().includes('/branches/' + trial.branch_id + '/'))
+  await page.reload()
+  const branchHead = () => get('/branches/' + trial.branch_id)
+  const savedTrial = await branchHead()
+  assert.equal(
+    savedTrial.head_revision_id,
+    trialChoice.preview.candidate_scene_revision_id,
+  )
+  assert.equal(
+    pavement(await get('/scenes/' + savedTrial.head_revision_id)).area,
+    234,
+  )
+  await page
+    .locator(
+      '[data-testid=plan][data-scene-revision-id="' +
+        savedTrial.head_revision_id +
+        '"]',
+    )
+    .waitFor()
+  const trialUndo = apply()
+  await action(page, '최근 변경 되돌리기').click()
+  const undone = await trialUndo
+  assert.equal(undone.status(), 200)
+  assert.ok(undone.url().includes('/branches/' + trial.branch_id + '/'))
+  await page.reload()
+  const afterUndo = await branchHead()
+  assert.deepEqual(
+    (await get('/scenes/' + afterUndo.head_revision_id)).entities,
+    before.scene.entities,
+  )
+  await page.getByRole('link', { name: '기본안 돌아가기' }).click()
+  await page
+    .locator('[data-testid=active-branch][data-branch="branch_main"]')
+    .waitFor()
+  assert.deepEqual(await snapshot(), restored)
+  // An evaluated, unadopted child has its own frozen branch and business basis.
+  // Forking that context must not resolve it against the active main branch.
+  await page.goto(
+    '/?' + new URLSearchParams({ project, generation: run.generation_run_id }),
+  )
+  await result.waitFor()
+  await panel.locator('summary').filter({ hasText: '생성 조건' }).click()
+  await panel
+    .getByLabel('기준 장면', { exact: true })
+    .selectOption('fork:' + child.preview.candidate_review_context_id)
+  const forkedCandidate = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/branches'),
+  )
+  await action(panel, '이 시점에서 시험 분기 만들기').click()
+  const frozenSource = await forkedCandidate
+  assert.equal(frozenSource.status(), 201)
+  assert.equal(
+    frozenSource.request().postDataJSON().from_branch_id,
+    child.alternative_id,
+  )
+  await page.waitForURL((url) => url.searchParams.has('branch'))
+  const candidateTrial = await currentBranch()
+  assert.equal(
+    candidateTrial.active_review_context_id,
+    child.preview.candidate_review_context_id,
+  )
+  assert.equal(
+    candidateTrial.head_revision_id,
+    child.preview.candidate_scene_revision_id,
+  )
+  await page
+    .locator('[data-testid=active-branch][data-branch="' + candidateTrial.branch_id + '"]')
+    .waitFor()
+  await page
+    .locator('[data-testid=plan][data-scene-revision-id="' + candidateTrial.head_revision_id + '"]')
+    .waitFor()
+  assert.deepEqual(await snapshot(), restored)
   writeFileSync(
     dir + '/p5-browser.json',
     JSON.stringify(
@@ -278,6 +395,10 @@ export async function verifyGeneration({
         comparison: comparison.comparison_id,
         amendedCandidate: child.alternative_id,
         noSolution: impossible.generation_run_id,
+        trialBranch: trial.branch_id,
+        trialRun: trialRun.generation_run_id,
+        candidateTrial: candidateTrial.branch_id,
+        mainVersionPreserved: restored.branch.branch_version,
         externalCalls: 0,
       },
       null,

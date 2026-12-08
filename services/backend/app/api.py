@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
-from . import commands, generation_inputs, undo
+from . import commands, generation_inputs, study_branches, undo
 from .ai_usage_api import router as ai_usage_router
 from .cad_api import router as cad_router
 from .generation_api import router as generation_router
@@ -83,8 +83,9 @@ def get_project(project_id: str, actor: Actor):
 def get_branch(project_id: str, branch_id: str, response: Response, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
-        generation_inputs.authorize_resource(db, project_id, "branch", branch_id)
-        branch = read_one(db, "branches", "branch_id", project_id, branch_id)
+        branch = study_branches.visible_branch(db, project_id, branch_id)
+        if not branch["is_evaluated"]:
+            branch.pop("is_evaluated")
         response.headers["ETag"] = '"{}"'.format(branch["branch_version"])
         response.headers["Cache-Control"] = "no-store"
         return branch_document(branch)

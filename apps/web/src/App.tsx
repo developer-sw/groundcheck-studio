@@ -74,12 +74,27 @@ export default function App() {
       params.has('evidence'))
   )
     return <SourcesScreen projectId={id} />
-  return id ? <StudioScreen key={id} projectId={id} /> : <Projects />
+  const branchId = params.get('branch') || 'branch_main'
+  return id ? (
+    <StudioScreen
+      key={id + '/' + branchId}
+      projectId={id}
+      branchId={branchId}
+    />
+  ) : (
+    <Projects />
+  )
 }
-function StudioScreen({ projectId }: { projectId: string }) {
+function StudioScreen({
+  projectId,
+  branchId,
+}: {
+  projectId: string
+  branchId: string
+}) {
   const query = useQuery({
-    queryKey: ['studio', projectId, 'branch_main'],
-    queryFn: () => loadStudio(projectId),
+    queryKey: ['studio', projectId, branchId],
+    queryFn: () => loadStudio(projectId, branchId),
     refetchOnWindowFocus: false,
     retry: false,
     networkMode: 'always',
@@ -116,9 +131,10 @@ function StudioScreen({ projectId }: { projectId: string }) {
   })
   const views = useRef<HTMLDivElement>(null)
   const [candidate, setCandidate] = useState<CandidateView | null>(null)
-  const [generating, setGenerating] = useState(() =>
-    new URL(location.href).searchParams.has('generation'),
-  )
+  const [generating, setGenerating] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return params.has('generation') || params.get('view') === 'alternatives'
+  })
   const [alternative, setAlternative] = useState<AlternativeView | null>(null)
   const [manualPreview, setManualPreview] = useState<Preview | null>(null)
   const [cadEdit, setCadEdit] = useState<CadEditPreview | null>(null)
@@ -167,11 +183,11 @@ function StudioScreen({ projectId }: { projectId: string }) {
   }
   // Other editors can advance the branch while a proposal is under review.
   const branchWatch = useQuery({
-    queryKey: ['proposal-branch-head', projectId, data?.etag],
+    queryKey: ['proposal-branch-head', projectId, branchId, data?.etag],
     queryFn: () =>
       api
         .GET('/projects/{project_id}/branches/{branch_id}', {
-          params: { path: { project_id: projectId, branch_id: 'branch_main' } },
+          params: { path: { project_id: projectId, branch_id: branchId } },
         })
         .then(read),
     enabled:
@@ -296,6 +312,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
   })
   const editable =
     !!data &&
+    !data.branch.is_evaluated &&
     !data.project.archived &&
     ['owner', 'editor'].includes(data.membership.role)
   const busy = save.isPending || query.isError || query.isFetching
@@ -305,6 +322,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
     const url = new URL(location.href)
     for (const key of ['generation', 'alternative', 'comparison'])
       url.searchParams.delete(key)
+    if (url.searchParams.get('view') === 'alternatives')
+      url.searchParams.delete('view')
     history.replaceState(history.state, '', url)
   }
   function commit(edit: Edit, snapshot = data) {
@@ -384,19 +403,42 @@ function StudioScreen({ projectId }: { projectId: string }) {
           </div>
           {data && (
             <div className="branch">
-              <span>{data.branch.name}</span>
-              <a className="action" href={sourcesURL(projectId)}>
-                자료 반입
-              </a>
-              <a className="action" href={requirementsURL(projectId)}>
-                요구사항 검수
-              </a>
-              <a className="action" href={impactURL(projectId)}>
-                관계·업무 기준
-              </a>
-              <a className="action" href={fieldURL(projectId)}>
-                현장·준공 검토
-              </a>
+              <span data-testid="active-branch" data-branch={branchId}>
+                {data.branch.is_evaluated
+                  ? '고정된 평가 후보 · 읽기 전용 · ' + data.branch.name
+                  : branchId === 'branch_main'
+                  ? data.branch.name
+                  : '시험 분기 · ' + data.branch.name}
+              </span>
+              {branchId === 'branch_main' ? (
+                <>
+                  <a className="action" href={sourcesURL(projectId)}>
+                    자료 반입
+                  </a>
+                  <a className="action" href={requirementsURL(projectId)}>
+                    요구사항 검수
+                  </a>
+                  <a className="action" href={impactURL(projectId)}>
+                    관계·업무 기준
+                  </a>
+                  <a className="action" href={fieldURL(projectId)}>
+                    현장·준공 검토
+                  </a>
+                </>
+              ) : (
+                <a
+                  className="action"
+                  href={
+                    '?' +
+                    new URLSearchParams({
+                      project: projectId,
+                      view: 'alternatives',
+                    })
+                  }
+                >
+                  기본안 돌아가기
+                </a>
+              )}
               <button
                 className="action"
                 aria-expanded={analysisOpen}
@@ -430,7 +472,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
               </button>
               <button
                 className="action"
-                disabled={!!cadEdit}
+                disabled={!!cadEdit || !!data?.branch.is_evaluated}
                 aria-expanded={proposing}
                 aria-controls="proposal-panel"
                 onClick={() => {
@@ -749,7 +791,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                     }
                   />
                 )}
-              {proposing && (
+              {proposing && !data.branch.is_evaluated && (
                 <ProposalPanel
                   studio={data}
                   selected={selected}

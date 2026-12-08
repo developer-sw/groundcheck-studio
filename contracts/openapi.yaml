@@ -4791,7 +4791,8 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 100
+          maximum: 200
+          default: 10
       responses:
         '200':
           description: Success
@@ -12903,6 +12904,8 @@ components:
         branch_version:
           type: integer
           minimum: 1
+        is_evaluated:
+          type: boolean
       required:
       - branch_id
       - project_id
@@ -15448,6 +15451,14 @@ components:
           minLength: 1
           maxLength: 120
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        from_branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        from_branch_version:
+          type: integer
+          minimum: 1
       required:
       - name
       - from_review_context_id

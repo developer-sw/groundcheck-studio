@@ -133,7 +133,7 @@ def editable_branch(db, project, branch_id):
 
 def branch_document(row):
     fields = DOMAIN["$defs"]["Branch"]["properties"]
-    return checked("Branch", {field: row[field] for field in fields})
+    return checked("Branch", {field: row[field] for field in fields if field in row})
 
 
 def scene(db, project, revision):

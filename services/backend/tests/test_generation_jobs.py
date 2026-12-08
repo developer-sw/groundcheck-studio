@@ -464,6 +464,14 @@ def test_source_policy_blocks_history_results_direct_links_and_replay(client):
     queued = start(client, body, etag)
     retry = DEMO + "/jobs/" + queued + "/retry"
     retry_key = str(uuid4())
+    branch_body = {
+        "name": "검토 자료 복사",
+        "from_review_context_id": body["review_context_id"],
+    }
+    branch_key = str(uuid4())
+    study = ok(
+        write(client, "POST", DEMO + "/branches", branch_body, key=branch_key), 201
+    )
     ok(write(client, "POST", DEMO + "/jobs/" + queued + "/cancel", {"reason": "시험"}))
     ok(write(client, "POST", retry, {}, key=retry_key))
     with connect() as db:
@@ -471,6 +479,14 @@ def test_source_policy_blocks_history_results_direct_links_and_replay(client):
             """UPDATE projects SET document=document||'{"data_policy":"synthetic_only"}' WHERE project_id='project_demo'"""
         )
     assert not ok(client.get(GEN))["items"]
+    assert not ok(client.get(DEMO + "/branches"))["items"]
+    assert (
+        write(
+            client, "POST", DEMO + "/branches", branch_body, key=branch_key
+        ).status_code
+        == 403
+    )
+    assert write(client, "POST", DEMO + "/branches", branch_body).status_code == 403
     item = saved["alternatives"][0]
     for url in [
         GEN + "/" + jid,
@@ -478,6 +494,7 @@ def test_source_policy_blocks_history_results_direct_links_and_replay(client):
         path + "/" + compared["comparison_id"],
         DEMO + "/change-sets/" + item["change_set_id"],
         DEMO + "/branches/" + item["alternative_id"],
+        DEMO + "/branches/" + study["branch_id"],
         DEMO + "/contexts/" + item["preview"]["candidate_review_context_id"],
         DEMO + "/scenes/" + item["preview"]["candidate_scene_revision_id"],
     ]:

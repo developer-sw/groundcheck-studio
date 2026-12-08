@@ -1554,6 +1554,9 @@
         "branch_version": {
           "type": "integer",
           "minimum": 1
+        },
+        "is_evaluated": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -5053,6 +5056,16 @@
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "from_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "from_branch_version": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [

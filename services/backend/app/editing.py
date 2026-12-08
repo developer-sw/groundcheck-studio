@@ -321,7 +321,7 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 and target not in rectangle_targets
             ):
                 rectangle_targets[target] = footprints.drives_geometry(
-                    db, project, change["branch_id"], entity
+                    db, project, base, entity
                 )
             if op == "set_lock":
                 if not command["reason"].strip():

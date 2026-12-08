@@ -148,16 +148,7 @@ export function GenerationForm({
   return (
     <div className="gen-form">
       <fieldset disabled={disabled}>
-        <legend>기준 장면과 작업 구역</legend>
-        <label>
-          기준 장면
-          <select aria-label="기준 장면">
-            <option>
-              {studio.branch.name} · v{studio.branch.branch_version} ·{' '}
-              {studio.scene.scene_revision_id}
-            </option>
-          </select>
-        </label>
+        <legend>작업 구역</legend>
         <div className="gen-inline">
           <label>
             구역에서 범위 가져오기
