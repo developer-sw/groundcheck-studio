@@ -201,6 +201,31 @@ def _index_xrefs(definitions, items):
     return refs
 
 
+def _display_bytes(result):
+    return json.dumps(
+        result,
+        sort_keys=True,
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+    ).encode()
+
+
+def _matches_early_display(result, saved_sha):
+    # Early version 3 display files omitted attached attribute text on model-space
+    # placements. Compare the exact earlier serialization, including every geometry,
+    # nested definition and placement, before reusing those immutable bytes.
+    *blocks, model = result["definitions"]
+    if not any("attached_attributes" in ref for ref in model["placements"]):
+        return False
+    placements = [
+        {k: v for k, v in ref.items() if k != "attached_attributes"}
+        for ref in model["placements"]
+    ]
+    legacy = {**result, "definitions": [*blocks, {**model, "placements": placements}]}
+    return hashlib.sha256(_display_bytes(legacy)).hexdigest() == saved_sha
+
+
 def save_definitions(db, project, sid, definitions, items):
     """Called by the fenced import transaction. Subsequent mappings share identical bytes."""
     result = {
@@ -212,13 +237,7 @@ def save_definitions(db, project, sid, definitions, items):
         ]
         + [_drawing_root(items)],
     }
-    data = json.dumps(
-        result,
-        sort_keys=True,
-        ensure_ascii=False,
-        allow_nan=False,
-        separators=(",", ":"),
-    ).encode()
+    data = _display_bytes(result)
     if len(data) > MAX_DISPLAY_BYTES:
         raise Problem(
             422, "DXF_RESOURCE_LIMIT", "The drawing exceeds the display asset budget."
@@ -229,8 +248,14 @@ def save_definitions(db, project, sid, definitions, items):
         "SELECT sha256 FROM cad_definition_sets WHERE project_id=%s AND source_id=%s AND reader_version=%s",
         params,
     ).fetchone()
-    if prior and prior["sha256"] == sha:
-        return
+    if prior:
+        if prior["sha256"] == sha or _matches_early_display(result, prior["sha256"]):
+            return
+        raise Problem(
+            409,
+            "CAD_DEFINITION_CONFLICT",
+            "This source already has a different immutable definition set.",
+        )
     graph = _index_xrefs(definitions, items)
     key, _ = put_blob(project, "cad-display", data)
     db.execute(

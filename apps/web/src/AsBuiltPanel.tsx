@@ -53,8 +53,11 @@ function Finding({
       data-status={f.status}
     >
       <summary>
-        {statusText[f.status]} · {f.field} ·{' '}
-        {f.entity_ids.join(', ') || f.scope}
+        <span className={'review-state result-' + f.status}>
+          {statusText[f.status]}
+        </span>{' '}
+        · {f.field} · {f.entity_ids.join(', ') || f.scope} · 담당자{' '}
+        {notes.length ? noteText[notes[notes.length - 1].state] : '미처리'}
       </summary>
       <div className="field-status">
         <p>
@@ -469,6 +472,16 @@ export function AsBuiltPanel({
           data-run-id={run.run_id}
           data-freshness={run.freshness}
         >
+          <div className="workflow-kpi" aria-label="준공 판정 요약">
+            {Object.entries(statusText).map(([key, label]) => (
+              <div key={key}>
+                <small>{label}</small>
+                <strong>
+                  {run.coverage[key as keyof typeof statusText]}건
+                </strong>
+              </div>
+            ))}
+          </div>
           <p>
             {run.freshness === 'current' ? '현재 기준' : '과거 기준'} ·{' '}
             {run.fingerprint.engine} {run.fingerprint.engine_version}

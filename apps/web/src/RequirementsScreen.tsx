@@ -341,9 +341,6 @@ export function RequirementsScreen({ project }: { project: string }) {
           {snapshot && !forbidden && (
             <div className="branch">
               {roles[snapshot.membership.role]}{' '}
-              <a className="action" href={sourcesURL(project)}>
-                자료 반입
-              </a>
               {snapshot.membership.role === 'owner' && (
                 <button
                   className="action"

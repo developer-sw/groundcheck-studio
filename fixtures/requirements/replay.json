@@ -1,6 +1,78 @@
 {
-  "version": "korean-brief-1",
+  "version": "korean-brief-2",
   "documents": {
+    "031071f6c927106fab337c79e80898a726b0ffb5c878cbb245f7966ef2fa8282": {
+      "filename": "requirements-approved.pdf",
+      "locator_type": "page_bbox",
+      "page": 1,
+      "rows": [
+        {
+          "locator": "page=1; bbox=44.8580,39.3980,234.5640,49.5730",
+          "quote": "GroundCheck Studio / 조경 변경 검토",
+          "non_requirement": true
+        },
+        {
+          "locator": "page=1; bbox=44.6900,83.0140,254.7950,104.4270",
+          "quote": "수목 규격 변경 요구서",
+          "non_requirement": true
+        },
+        {
+          "locator": "page=1; bbox=44.4200,177.0520,159.8360,190.0440",
+          "quote": "프로젝트 승인안 R2",
+          "non_requirement": true
+        },
+        {
+          "locator": "page=1; bbox=44.2200,235.2880,253.6710,245.5730",
+          "quote": "T-A 느티나무의 근원직경을 8cm로 변경한다.",
+          "target": "T-A 느티나무",
+          "topic": "근원직경",
+          "key": "root_collar_diameter_m",
+          "value": 8,
+          "unit": "cm",
+          "strength": "hard",
+          "questions": []
+        },
+        {
+          "locator": "page=1; bbox=44.7700,273.3980,216.9860,283.6060",
+          "quote": "S-A 지주대의 승인 높이는 1.2m이다.",
+          "target": "S-A 지주대",
+          "topic": "승인 높이",
+          "key": "height_m",
+          "value": 1.2,
+          "unit": "m",
+          "strength": "hard",
+          "questions": []
+        },
+        {
+          "locator": "page=1; bbox=44.3300,311.3980,289.4210,321.6390",
+          "quote": "흉고직경은 미확인이다. 근원직경과 별도로 기록한다.",
+          "target": null,
+          "topic": "흉고직경",
+          "key": "dbh_m",
+          "value": null,
+          "unit": null,
+          "strength": "advisory",
+          "questions": [
+            "어느 수목에서 측정한 값인지 원문 작성자에게 확인하세요."
+          ]
+        },
+        {
+          "locator": "page=1; bbox=45.0450,349.3980,342.3749,359.6060",
+          "quote": "이 조건은 합성 프로젝트 A 식재구역의 T-A와 S-A에만 적용한다.",
+          "non_requirement": true
+        },
+        {
+          "locator": "page=1; bbox=44.4700,766.1800,252.1500,775.5800",
+          "quote": "자체 제작 합성 자료 · 현장 원본 및 법정 규격 아님",
+          "non_requirement": true
+        },
+        {
+          "locator": "page=1; bbox=529.9500,766.8200,547.6300,775.1600",
+          "quote": "1 / 1",
+          "non_requirement": true
+        }
+      ]
+    },
     "7adfb4786471a9d5a39743bdd9fb8b09924631533ec1e0879824a5be24914efb": {
       "filename": "brief-draft.dxf",
       "rows": [

@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { verifyField } from './field-change-acceptance.mjs'
 import { prepareAsBuilt } from './asbuilt-fixture.mjs'
 
-const out = '.local/acceptance'
+const out = process.env.P7_TEST_OUTPUT || '.local/acceptance'
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 const context = await browser.newContext({
-  baseURL: 'http://127.0.0.1:5173',
+  baseURL: process.env.STUDIO_TEST_URL || 'http://127.0.0.1:5173',
   viewport: { width: 1520, height: 1000 },
 })
 context.setDefaultTimeout(30000)
@@ -145,7 +146,72 @@ async function openLink(locator, kind, image) {
   }
 }
 async function main() {
-  const field = await verifyField(page, context, out)
+  let route, baselineApproval
+  const field = await verifyField(page, context, out, async (project) => {
+    route = await prepareAsBuilt(context, project)
+    const api = route.request
+    const branch = await api('GET', '/branches/branch_main')
+    const active = await api('GET', '/branches/branch_main/impact-basis')
+    const oldBasis = await api(
+      'GET',
+      '/impact-bases/' + active.active_impact_basis_version_id,
+    )
+    const oldGraph = await api(
+      'GET',
+      '/dependency-graphs/' + oldBasis.graph_version_id,
+    )
+    // Reconfirm the same synthetic relationships for the new design scene.
+    // The pack's immutable economic sources are still the business manifest.
+    const edges = oldGraph.edges.map(
+      ({ reviewer, reviewed_at, review_status, ...input }) => {
+        for (const ref of [input.from_ref, input.to_ref]) {
+          if (ref.kind === 'scene_entity')
+            ref.version_id = branch.head_revision_id
+        }
+        return input
+      },
+    )
+    const draft = await api('POST', '/dependency-graphs', {
+      review_context_id: branch.active_review_context_id,
+      graph_version_id: randomUUID(),
+      source_manifest_version_id: oldBasis.source_manifest_version_id,
+      edges,
+    })
+    const checked = await api(
+      'POST',
+      '/dependency-graphs/' + draft.graph_version_id + '/reviews',
+      {
+        graph_version_id: randomUUID(),
+        decisions: edges.map((e) => ({
+          edge_id: e.edge_id,
+          review_status: 'verified',
+        })),
+      },
+    )
+    const published = await api(
+      'POST',
+      '/dependency-graphs/' + checked.graph_version_id + '/publish',
+      { graph_version_id: randomUUID() },
+    )
+    const basis = await api('POST', '/impact-bases', {
+      graph_version_id: published.graph_version_id,
+      impact_basis_version_id: randomUUID(),
+      input_version_id: oldBasis.input_version_id,
+      source_manifest_version_id: oldBasis.source_manifest_version_id,
+      scope: oldBasis.scope,
+      assumptions: oldBasis.assumptions,
+    })
+    await api(
+      'PUT',
+      '/branches/branch_main/impact-basis',
+      { impact_basis_version_id: basis.impact_basis_version_id },
+      { 'If-Match': '"' + branch.branch_version + '"' },
+    )
+    baselineApproval = await approve(project)
+  })
+  assert.equal(field.project_id, route.project)
+  const facilityReceipt = await route.locateFacility()
+  const files = await route.importSubmissions()
   // Verify the accepted field decision and actual Apply receipt can be used in a dossier for the same project.
   const approvedTree = await approve(field.project_id)
   const pack = await (
@@ -226,17 +292,16 @@ async function main() {
     delta: support.delta,
     unit: support.unit,
   }
-  const route = await prepareAsBuilt(context)
-  console.log('As-built fixture', route.project)
-  const approval = await approve(route.project),
-    files = route.files
+  const approval = approvedTree
+  await page.reload()
+  await screen.getByLabel('최종 승인 설계').selectOption(approval.approval_id)
   async function submit(revision, partial, parent) {
     const drawing =
         files[
           partial ? 'asbuilt-partial.dxf' : 'asbuilt-r' + revision + '.dxf'
         ],
-      quantities = files['quantities-r' + revision + '.csv']
-    await openMapping('project', parent)
+      quantities = files['north-quantities-r' + revision + '.csv']
+    await openMapping('north-sector', parent)
     await addFile(drawing, 'drawing')
     await addFile(quantities, 'quantity', partial ? 'partial' : 'complete')
     await mapEntry(drawing, 'width_m', ['route_main'], '30')
@@ -263,7 +328,14 @@ async function main() {
         ? '일부 수량표 제출 범위 확인'
         : '준공 판본과 대상별 허용오차 검수',
     )
-    return { mapping, run: await runReview() }
+    await screen
+      .getByLabel('조경 변경 승인·적용 영수증')
+      .selectOption(field.decision_id)
+    const run = await runReview()
+    assert.ok(
+      run.pins.applied_changes.some((c) => c.receipt_id === field.receipt_id),
+    )
+    return { mapping, run }
   }
   const first = await submit(1, false)
   console.log('First as-built review', first.run.run_id)
@@ -358,7 +430,51 @@ async function main() {
   await screen
     .locator('[data-testid="asbuilt-result"][data-freshness="stale"]')
     .waitFor()
+  await page.goto(
+    '/?' +
+      new URLSearchParams({
+        project: route.project,
+        view: 'exports',
+        context: fixed.run.pins.review_context_id,
+      }),
+  )
+  await page.getByLabel('보고서 유형').selectOption('as_built')
+  await page.getByText('포함할 기록·레이어·항목 선택', { exact: true }).click()
+  await page.getByLabel(fixed.run.run_id, { exact: true }).check()
+  const submitted = http('POST', /\/exports$/)
+  await button(page, '고정 판본 출력 요청').click()
+  const exportJob = await json(submitted)
+  const download = page
+    .getByRole('button', { name: 'PDF 다운로드', exact: true })
+    .first()
+  await download.waitFor({ timeout: 120000 })
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    download.click(),
+  ])
+  const stream = await file.createReadStream(),
+    chunks = []
+  for await (const chunk of stream) chunks.push(chunk)
+  const pdf = Buffer.concat(chunks)
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+  const exportStatus = await route.request('GET', '/jobs/' + exportJob.job_id)
+  const artifact = await route.request(
+    'GET',
+    '/artifacts/' + exportStatus.result_id,
+  )
+  const sha = createHash('sha256').update(pdf).digest('hex')
+  assert.equal(sha, artifact.sha256)
+  assert.equal(artifact.review_context_id, fixed.run.pins.review_context_id)
+  assert.ok(JSON.stringify(artifact.input_manifest).includes(fixed.run.run_id))
+  writeFileSync(out + '/p7-at48-c-asbuilt.pdf', pdf)
   const data = {
+    initial_planning_approval: baselineApproval.approval_id,
+    artifact: {
+      job_id: exportJob.job_id,
+      sha256: sha,
+      bytes: pdf.length,
+      review_context_id: artifact.review_context_id,
+    },
     browser: browser.version(),
     platform: process.platform,
     live_calls: 0,
@@ -370,7 +486,8 @@ async function main() {
       mapping_ids: [first.mapping.mapping_id, fixed.mapping.mapping_id],
       run_ids: [first.run.run_id, fixed.run.run_id],
       partial_run_id: partial.run.run_id,
-      source_files: [route.design, ...Object.values(files)].map(
+      facility_apply_receipt: facilityReceipt.receipt_id,
+      source_files: [route.design, route.register, ...Object.values(files)].map(
         ({ id, name, sha, run }) => ({
           id,
           name,

@@ -12,3 +12,6 @@ fixtures/p1-landscape/*.dxf -text whitespace=cr-at-eol
 fixtures/p1-landscape/*.csv -text whitespace=cr-at-eol
 fixtures/p4-asbuilt/*.dxf -text whitespace=cr-at-eol
 fixtures/p4-asbuilt/*.csv -text whitespace=cr-at-eol
+# Benchmark protocols pin the participant's exact source bytes across platforms.
+fixtures/benchmark-v1/*/*.csv -text whitespace=cr-at-eol
+fixtures/benchmark-v1/*/*.dxf -text whitespace=cr-at-eol

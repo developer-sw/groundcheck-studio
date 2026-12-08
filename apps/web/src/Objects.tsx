@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { kinds, vertices, useUI, type Entity } from './model'
+import {
+  kinds,
+  vertices,
+  useUI,
+  objectGroup,
+  objectGroups,
+  objectName,
+  type ObjectGroup,
+  type Entity,
+} from './model'
 import { tiltedCadPlacement } from './cadDisplayPaths'
 import { parameterLabels } from './editing'
 
@@ -23,14 +32,18 @@ export function Inspector({
     >
       <div className="inspector-heading">
         <h2>객체 속성</h2>
-        {e && <code>{e.entity_id}</code>}
+        {e && (
+          <span>
+            {e.locked ? '잠긴 객체' : readOnly ? '읽기 전용' : '편집 가능'}
+          </span>
+        )}
       </div>
       {e && first ? (
         <>
           <div className="fields">
             <div className="name-field">
               <small>선택 객체</small>
-              <strong>{e.label}</strong>
+              <strong>{objectName(e)}</strong>
               <span>
                 {kinds[e.kind][0]} ·{' '}
                 {e.locked ? '잠김' : readOnly ? '읽기 전용' : '편집 가능'}
@@ -60,19 +73,26 @@ export function Inspector({
               </span>
             </div>
           </div>
-          {e.cad_instance && (
-            <p className="cad-identity">
-              <b>CAD 인스턴스</b> {e.cad_instance.block_name} · 원문 handle{' '}
-              <code>{e.cad_instance.insert_handle}</code> ·{' '}
-              {e.cad_class ?? kinds[e.kind][0]}
-              {tiltedCadPlacement(e.cad_instance.transform) && (
-                <>
-                  <br />
-                  기울어진 블록 · 평면에는 삽입점만 표시
-                </>
-              )}
+          <details className="object-source-detail">
+            <summary>객체 식별자와 도면 정보</summary>
+            <p>
+              객체 ID <code>{e.entity_id}</code>
             </p>
-          )}
+            {e.label !== objectName(e) && <p>CAD 표기 {e.label}</p>}
+            {e.cad_instance && (
+              <p className="cad-identity">
+                <b>CAD 인스턴스</b> {e.cad_instance.block_name} · 원문 handle{' '}
+                <code>{e.cad_instance.insert_handle}</code> ·{' '}
+                {e.cad_class ?? kinds[e.kind][0]}
+                {tiltedCadPlacement(e.cad_instance.transform) && (
+                  <>
+                    <br />
+                    기울어진 블록 · 평면에는 삽입점만 표시
+                  </>
+                )}
+              </p>
+            )}
+          </details>
           {(e.properties.length > 0 || e.catalog_item_id) && (
             <dl className="props">
               {e.catalog_item_id && (
@@ -115,22 +135,39 @@ export function Inspector({
   )
 }
 
-export function Entities({ entities }: { entities: Entity[] }) {
+export function Entities({
+  entities,
+  group = 'all',
+  onGroup,
+}: {
+  entities: Entity[]
+  group?: ObjectGroup | 'all'
+  onGroup?: (v: ObjectGroup | 'all') => void
+}) {
   const { selected, select } = useUI()
   const [filter, setFilter] = useState('')
   const term = filter.trim().toLowerCase()
+  const totals = useMemo(() => {
+    const counts = new Map<ObjectGroup, number>()
+    for (const item of entities)
+      counts.set(objectGroup(item), (counts.get(objectGroup(item)) ?? 0) + 1)
+    return counts
+  }, [entities])
   const list = useMemo(
     () =>
-      entities.filter((e) =>
-        [
-          e.label,
-          e.entity_id,
-          kinds[e.kind][0],
-          e.cad_instance?.block_name ?? '',
-          e.cad_instance?.insert_handle ?? '',
-        ].some((s) => s.toLowerCase().includes(term)),
+      entities.filter(
+        (e) =>
+          (group === 'all' || objectGroup(e) === group) &&
+          [
+            e.label,
+            objectName(e),
+            e.entity_id,
+            kinds[e.kind][0],
+            e.cad_instance?.block_name ?? '',
+            e.cad_instance?.insert_handle ?? '',
+          ].some((s) => s.toLowerCase().includes(term)),
       ),
-    [entities, term],
+    [entities, term, group],
   )
   const container = useRef<HTMLDivElement>(null)
   const [scroll, setScroll] = useState(0)
@@ -162,13 +199,40 @@ export function Entities({ entities }: { entities: Entity[] }) {
     <section>
       <div className="object-heading">
         <h2>장면 객체</h2>
-        <span>{entities.length}</span>
+        <span>
+          {group === 'all'
+            ? entities.length
+            : list.length + ' / ' + entities.length}
+        </span>
       </div>
+      {onGroup && (
+        <label className="layer-filter">
+          표시 유형
+          <select
+            value={group}
+            aria-label="2D·3D 표시할 객체 유형"
+            onChange={(ev) => {
+              onGroup(ev.target.value as ObjectGroup | 'all')
+              setScroll(0)
+              container.current?.scrollTo(0, 0)
+            }}
+          >
+            <option value="all">전체 유형 · {entities.length}</option>
+            {objectGroups
+              .filter(([key]) => totals.has(key))
+              .map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label} · {totals.get(key)}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <div className="search">
         <i aria-hidden="true" />
         <input
           aria-label="객체 검색"
-          placeholder="이름 또는 ID 검색"
+          placeholder="이름·도면 번호 검색"
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value)
@@ -205,8 +269,15 @@ export function Entities({ entities }: { entities: Entity[] }) {
               style={{ backgroundColor: kinds[e.kind][1] }}
             />
             <span className="object-label">
-              {e.label}
-              <small>{e.entity_id}</small>
+              {objectName(e)}
+              <small>
+                {kinds[e.kind][0]}
+                {e.cad_instance
+                  ? ' · 도면 번호 ' + e.cad_instance.insert_handle
+                  : e.locked
+                    ? ' · 잠김'
+                    : ''}
+              </small>
             </span>
             {e.locked && <span className="lock" aria-label="잠김" />}
           </button>

@@ -243,19 +243,21 @@ async function resize(key, value) {
 try {
   const demoBefore = await read('project_demo/branches/branch_main');
   await page.goto('/');
+  await page.getByLabel('이름 검색').fill('Demo Apartment A');
   await page.locator('[data-project-id=project_demo]').waitFor();
-  await page.getByLabel('프로젝트 이름').fill(name);
+  await page.getByLabel('프로젝트 이름', { exact: true }).fill(name);
   await button('프로젝트 만들기').click();
   await page.waitForURL(url => url.searchParams.has('project'));
   project = new URL(page.url()).searchParams.get('project');
   assert.notEqual(project, 'project_demo');
+  await page.getByRole('link', { name: '스튜디오 열기', exact: true }).click();
   revision = 1;
   await version(revision);
   assert.equal((await current()).state.entities.length, 0);
   assert.equal((await read(project + '/membership')).role, 'owner');
 
   await button('프로젝트 설정').click();
-  await page.getByLabel('프로젝트 이름').fill(name + ' 수정');
+  await page.getByLabel('프로젝트 이름', { exact: true }).fill(name + ' 수정');
   await button('메타데이터 저장').click();
   await page.getByText('프로젝트 정보를 저장했습니다.').waitFor();
   await page.getByLabel('사용자 ID').fill('local-viewer');
@@ -361,11 +363,15 @@ try {
   await page.waitForFunction(id => document.querySelector('[data-testid=model]')?.dataset.selected===id,entityId);
   await page.screenshot({path:evidence+'/editing-studio.png'});
   await page.goto('/');
+  await page.getByLabel('이름 검색').fill('Demo Apartment A');
   await page.locator('[data-project-id=project_demo]').click();
+  await page.getByRole('link', { name: '스튜디오 열기', exact: true }).click();
   await version(demoBefore.branch_version);
   assert.equal(await page.locator('button[data-entity-id="'+entityId+'"]').count(), 0);
   await page.goto('/');
+  await page.getByLabel('이름 검색').fill(name);
   await page.locator('[data-project-id="'+project+'"]').click();
+  await page.getByRole('link', { name: '스튜디오 열기', exact: true }).click();
   await version(revision);
   assert.deepEqual((await current()).entity, edited.entity);
   assert.deepEqual(await read('project_demo/branches/branch_main'), demoBefore);

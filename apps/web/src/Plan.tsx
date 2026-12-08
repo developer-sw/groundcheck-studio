@@ -25,6 +25,9 @@ import { PlanEnvironment } from './EnvironmentOverlay'
 import {
   displayEntity,
   siteBounds,
+  geometryBounds,
+  objectName,
+  type CameraCommand,
   kinds,
   numberProperty,
   viewportBounds,
@@ -211,6 +214,11 @@ export function Plan({
   pick,
   differences,
   comparisonBounds,
+  cameraCommand,
+  backgroundVisible,
+  onBackground,
+  showCaption = true,
+  backgroundEntities = entities,
 }: {
   revisionId: string
   projectId: string
@@ -223,6 +231,11 @@ export function Plan({
   ghost: Entity | null
   pick: (xy: XY) => void
   differences?: AlternativeDiff[]
+  cameraCommand?: CameraCommand
+  backgroundVisible?: boolean
+  onBackground?: (v: boolean) => void
+  backgroundEntities?: Entity[]
+  showCaption?: boolean
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { ref, width, height } = usePanelSize()
@@ -233,13 +246,27 @@ export function Plan({
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
   const [allExtent, setAllExtent] = useState(false)
-  const [background, setBackground] = useState(true)
+  const [localBackground, setLocalBackground] = useState(true)
+  const background = backgroundVisible ?? localBackground
+  const toggleBackground = () =>
+    (onBackground ?? setLocalBackground)(!background)
+  useLayoutEffect(() => {
+    if (!cameraCommand) return
+    setAllExtent(cameraCommand.mode === 'scene')
+    setFocusId(
+      cameraCommand.mode === 'selection'
+        ? (cameraCommand.entityId ?? null)
+        : null,
+    )
+    setPan([0, 0])
+    setZoom(1)
+  }, [cameraCommand])
   const [backgroundStatus, setBackgroundStatus] = useState('')
   const symbols = useCadSymbols(projectId, entities)
   const fitBounds = useMemo(() => viewportBounds(entities), [entities])
   const guide = entities.find((e) => e.entity_id === selected)
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
-  const allBounds = useMemo(() => siteBounds(entities), [entities])
+  const allBounds = useMemo(() => geometryBounds(entities), [entities])
   const bounds =
     highlightedBounds(focus, entities) ??
     (focused
@@ -354,10 +381,7 @@ export function Plan({
             </button>
           )}
           {hasBackground && (
-            <button
-              aria-pressed={background}
-              onClick={() => setBackground((v) => !v)}
-            >
+            <button aria-pressed={background} onClick={toggleBackground}>
               배경
             </button>
           )}
@@ -432,7 +456,7 @@ export function Plan({
               >
                 <PlanCadBackground
                   projectId={projectId}
-                  entities={entities}
+                  entities={backgroundEntities}
                   bundleIds={bundleIds}
                   origin={origin}
                   scale={scale}
@@ -522,7 +546,7 @@ export function Plan({
             </Group>
           </Layer>
         </Stage>
-        {!placing && anchor && guide && (
+        {showCaption && !placing && anchor && guide && (
           <span
             className="map-caption"
             style={{
@@ -530,7 +554,7 @@ export function Plan({
               top: oy - anchor[1] * scale,
             }}
           >
-            {guide.label}
+            {objectName(guide)}
           </span>
         )}
         <div className="scale-bar">

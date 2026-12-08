@@ -210,6 +210,15 @@ export function ComparisonTable({
         </thead>
         <tbody>
           <tr>
+            <th>배치 변경</th>
+            {alternatives.map(a=><td key={a.alternative_id}>
+              {new Set(a.commands.map(commandEntity)).size}개 객체
+              <details><summary>변경 내용</summary>
+                {a.commands.map((c,i)=><p key={i}>{commandEntity(c)} · {commandName(c)}</p>)}
+              </details>
+            </td>)}
+          </tr>
+          <tr>
             <th>필수 조건</th>
             {alternatives.map((a) => (
               <td key={a.alternative_id}>

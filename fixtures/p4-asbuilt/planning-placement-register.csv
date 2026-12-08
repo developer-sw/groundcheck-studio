@@ -1,0 +1,12 @@
+entity_id,kind,geometry_m,scope,source_type
+route_main,path,"{""type"":""polyline"",""coordinates"":[[5,20],[100,20],[100,55]]}",north-sector,synthetic fixture
+utility_001,utility,"{""type"":""polyline"",""coordinates"":[[20,30],[95,30]]}",north-sector,synthetic fixture
+tree_001,tree,"{""type"":""point"",""coordinates"":[30,30]}",north-sector,synthetic fixture
+tree_002,tree,"{""type"":""point"",""coordinates"":[45,30]}",north-sector,synthetic fixture
+tree_003,tree,"{""type"":""point"",""coordinates"":[55,40]}",north-sector,synthetic fixture
+tree_004,tree,"{""type"":""point"",""coordinates"":[65,40]}",north-sector,synthetic fixture
+tree_005,tree,"{""type"":""point"",""coordinates"":[75,40]}",north-sector,synthetic fixture
+tree_006,tree,"{""type"":""point"",""coordinates"":[85,40]}",north-sector,synthetic fixture
+tree_007,tree,"{""type"":""point"",""coordinates"":[95,40]}",north-sector,synthetic fixture
+tree_008,tree,"{""type"":""point"",""coordinates"":[105,40]}",north-sector,synthetic fixture
+facility_p4,facility,"{""type"":""polygon"",""rings"":[[[10,10],[12,10],[12,11],[10,11],[10,10]]]}",north-sector,synthetic fixture

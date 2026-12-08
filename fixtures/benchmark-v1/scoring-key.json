@@ -1,0 +1,178 @@
+{
+  "east": {
+    "width": {
+      "finding": "confirmed",
+      "value": "1.8",
+      "sources": [
+        "brief.pdf#p1:R2",
+        "plan.dxf#PATH"
+      ]
+    },
+    "old_width": {
+      "finding": "confirmed",
+      "value": "1.5",
+      "sources": [
+        "brief.pdf#p1:R1"
+      ]
+    },
+    "diameter": {
+      "finding": "confirmed",
+      "value": "10",
+      "sources": [
+        "brief.pdf#p1:R3"
+      ]
+    },
+    "support1": {
+      "finding": "mismatch",
+      "value": "0.6",
+      "sources": [
+        "brief.pdf#p1:R4",
+        "ledger.csv#row2"
+      ]
+    },
+    "support2": {
+      "finding": "confirmed",
+      "value": "0",
+      "sources": [
+        "brief.pdf#p1:R5",
+        "ledger.csv#row3"
+      ]
+    },
+    "as_width": {
+      "finding": "mismatch",
+      "value": "0.3",
+      "sources": [
+        "plan.dxf#PATH",
+        "asbuilt.dxf#PATH"
+      ]
+    },
+    "trees": {
+      "finding": "mismatch",
+      "value": "1",
+      "sources": [
+        "plan.dxf#TREE",
+        "asbuilt.dxf#TREE"
+      ]
+    },
+    "bench": {
+      "finding": "mismatch",
+      "value": "2",
+      "sources": [
+        "plan.dxf#BENCH",
+        "asbuilt.dxf#BENCH"
+      ]
+    },
+    "depth": {
+      "finding": "unknown",
+      "value": null,
+      "sources": [
+        "brief.pdf#p1:R6"
+      ]
+    },
+    "area": {
+      "finding": "confirmed",
+      "value": "12",
+      "sources": [
+        "brief.pdf#p1:R1",
+        "plan.dxf#PATH"
+      ]
+    },
+    "cost": {
+      "finding": "confirmed",
+      "value": "144000",
+      "sources": [
+        "brief.pdf#p1:R1",
+        "plan.dxf#PATH",
+        "ledger.csv#row4"
+      ]
+    }
+  },
+  "west": {
+    "width": {
+      "finding": "confirmed",
+      "value": "2",
+      "sources": [
+        "brief.pdf#p1:R2",
+        "plan.dxf#PATH"
+      ]
+    },
+    "old_width": {
+      "finding": "confirmed",
+      "value": "1.6",
+      "sources": [
+        "brief.pdf#p1:R1"
+      ]
+    },
+    "diameter": {
+      "finding": "confirmed",
+      "value": "9",
+      "sources": [
+        "brief.pdf#p1:R3"
+      ]
+    },
+    "support1": {
+      "finding": "mismatch",
+      "value": "0.5",
+      "sources": [
+        "brief.pdf#p1:R4",
+        "ledger.csv#row2"
+      ]
+    },
+    "support2": {
+      "finding": "confirmed",
+      "value": "0",
+      "sources": [
+        "brief.pdf#p1:R5",
+        "ledger.csv#row3"
+      ]
+    },
+    "as_width": {
+      "finding": "mismatch",
+      "value": "0.4",
+      "sources": [
+        "plan.dxf#PATH",
+        "asbuilt.dxf#PATH"
+      ]
+    },
+    "trees": {
+      "finding": "mismatch",
+      "value": "1",
+      "sources": [
+        "plan.dxf#TREE",
+        "asbuilt.dxf#TREE"
+      ]
+    },
+    "bench": {
+      "finding": "mismatch",
+      "value": "3",
+      "sources": [
+        "plan.dxf#BENCH",
+        "asbuilt.dxf#BENCH"
+      ]
+    },
+    "depth": {
+      "finding": "unknown",
+      "value": null,
+      "sources": [
+        "brief.pdf#p1:R6"
+      ]
+    },
+    "area": {
+      "finding": "confirmed",
+      "value": "20",
+      "sources": [
+        "brief.pdf#p1:R1",
+        "plan.dxf#PATH"
+      ]
+    },
+    "cost": {
+      "finding": "confirmed",
+      "value": "280000",
+      "sources": [
+        "brief.pdf#p1:R1",
+        "plan.dxf#PATH",
+        "ledger.csv#row4"
+      ]
+    }
+  }
+}

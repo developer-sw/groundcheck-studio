@@ -1,0 +1,1249 @@
+{
+  "edition": "at47-v1",
+  "scope": "Synthetic development automation, Windows",
+  "human_participants": 0,
+  "paid_ai_calls": 0,
+  "trials": [
+    {
+      "run_id": "92d46c7b-e010-44f7-a007-49815926e95f",
+      "started_at": "2026-12-08T12:25:37.914561+00:00",
+      "plan": {
+        "skill": "Fixture-aware developer scripted observations",
+        "tools": "Microsoft Excel 16.0 COM; pdfplumber 0.11.11; ezdxf 1.4.5",
+        "cohort": "automation",
+        "method": "standard",
+        "period": 1,
+        "pair_id": "6df70f53-e351-4e43-ab34-33bea6267883",
+        "sequence": "east_standard",
+        "participant": "automation-east_standard"
+      },
+      "observations": [
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "A",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "width",
+              "value": "1.80",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R2",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "old_width",
+              "value": "1.50",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:25:38.142558+00:00",
+          "phase_ms": {
+            "setup": 213,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:25:37.928271+00:00",
+          "recorded_at": "2026-12-08T12:25:38.165553+00:00",
+          "observation_id": "538a18c4-61e9-475e-a82c-d693faccda51",
+          "transport_calls": 4
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "B",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "diameter",
+              "value": "10.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R3"
+              ]
+            },
+            {
+              "key": "support1",
+              "value": "0.60",
+              "finding": "mismatch",
+              "sources": [
+                "brief.pdf#p1:R4",
+                "ledger.csv#row2"
+              ]
+            },
+            {
+              "key": "support2",
+              "value": "0.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R5",
+                "ledger.csv#row3"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:08.272254+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 30097,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:25:38.174092+00:00",
+          "recorded_at": "2026-12-08T12:26:08.304490+00:00",
+          "observation_id": "db394af7-4eda-4fb9-b031-29a7b2be15de",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "C",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "as_width",
+              "value": "0.30",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#PATH",
+                "asbuilt.dxf#PATH"
+              ]
+            },
+            {
+              "key": "trees",
+              "value": "1.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#TREE",
+                "asbuilt.dxf#TREE"
+              ]
+            },
+            {
+              "key": "bench",
+              "value": "2.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#BENCH",
+                "asbuilt.dxf#BENCH"
+              ]
+            },
+            {
+              "key": "depth",
+              "value": null,
+              "finding": "unknown",
+              "sources": [
+                "brief.pdf#p1:R6"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:08.309849+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:08.309553+00:00",
+          "recorded_at": "2026-12-08T12:26:08.324592+00:00",
+          "observation_id": "ddfbac87-4445-492a-a993-3a4ecfe23401",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "D",
+          "usage": [],
+          "report": "동측 정원 합성 설계 개정. 40.0 m × (1.8 − 1.5) m = 12.00 ㎡. 12.00 ㎡ × 12000 원/㎡ = 144000.00원. 재료비만 포함. 근거 brief.pdf#p1:R1, plan.dxf#PATH, ledger.csv#row4",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "area",
+              "value": "12.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "cost",
+              "value": "144000.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH",
+                "ledger.csv#row4"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:13.100114+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 1,
+            "review": 0,
+            "analysis": 4768,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:08.329761+00:00",
+          "recorded_at": "2026-12-08T12:26:13.151756+00:00",
+          "observation_id": "1607acd6-eea8-4e69-b89c-1f4ba3c1219f",
+          "transport_calls": 0
+        }
+      ],
+      "result": {
+        "score": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4,
+          "recall": 1.0,
+          "actions": null,
+          "retries": 0,
+          "failures": 0,
+          "phase_ms": {
+            "setup": 213,
+            "report": 1,
+            "review": 0,
+            "analysis": 34865,
+            "provider_wait": 0
+          },
+          "precision": 1.0,
+          "scored_items": 11,
+          "area_error_m2": "0.00",
+          "evidence_rate": 1.0,
+          "interruptions": 0,
+          "answered_items": 11,
+          "cost_error_krw": "0.00",
+          "exact_evidence": 11,
+          "absolute_errors": {
+            "area": "0.00",
+            "cost": "0.00",
+            "bench": "0.00",
+            "trees": "0.00",
+            "width": "0.00",
+            "as_width": "0.00",
+            "diameter": "0.00",
+            "support1": "0.00",
+            "support2": "0.00",
+            "old_width": "0.00"
+          },
+          "unknown_correct": 1,
+          "correct_findings": 11,
+          "unknown_expected": 1
+        },
+        "reason": "자동 도구 A~D 실행. 사람 업무시간 비교는 미수행.",
+        "status": "completed",
+        "elapsed_ms": 35266,
+        "finished_at": "2026-12-08T12:26:13.180591+00:00",
+        "observations_sha256": "b9cf6f771e4584d9fb9d9ed63768dcf04bcd6f7ef361fe301144cae28f359baa"
+      },
+      "protocol": {
+        "files": [
+          {
+            "name": "brief.pdf",
+            "sha256": "7db4c8741243c2f17136a39ddef1a298f5e232751af99abb0b8b59ef62568e63",
+            "locators": [
+              "p1:R1",
+              "p1:R2",
+              "p1:R3",
+              "p1:R4",
+              "p1:R5",
+              "p1:R6"
+            ]
+          },
+          {
+            "name": "plan.dxf",
+            "sha256": "c2adf4b462878e7b858497c7baded3031c9ae0ab2e8db5bafeeb5faf81b2dd40",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "asbuilt.dxf",
+            "sha256": "ff56efb329ddeb4e875244b4809733852ea8dfc1b702cc5648f7db74da849099",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "ledger.csv",
+            "sha256": "28f51c7d9202d7ae8b9d1ff5693f44519f69f8fb60df6134215bd2fb58c3bfe9",
+            "locators": [
+              "row2",
+              "row3",
+              "row4"
+            ]
+          }
+        ],
+        "label": "동측 정원",
+        "dataset": "east",
+        "edition": "at47-v1",
+        "answer_sha256": "1b3d66d24916e33a5623e1c6a4fea341ebf5c318042a83337ed38cd14cba4d56",
+        "dataset_sha256": "d4b000c8d666806f22d447da98d9df7e6651103dc126bf18652f85eecdbca415",
+        "protocol_sha256": "dd3682718b0e2e3669ce93435884f46456a9afdd23e52e011f2c04990a1b0f11"
+      }
+    },
+    {
+      "run_id": "f0110efc-2bd1-4a95-873e-c56bcf4016a2",
+      "started_at": "2026-12-08T12:26:13.385047+00:00",
+      "plan": {
+        "skill": "Fixture-aware developer scripted observations",
+        "tools": "GroundCheck Studio P7 HTTP · E04 PDF/DXF/CSV adapter and evidence · benchmark-v1",
+        "cohort": "automation",
+        "method": "studio",
+        "period": 2,
+        "pair_id": "6df70f53-e351-4e43-ab34-33bea6267883",
+        "sequence": "east_standard",
+        "participant": "automation-east_standard"
+      },
+      "observations": [
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "A",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "width",
+              "value": "2.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R2",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "old_width",
+              "value": "1.60",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:31.249559+00:00",
+          "phase_ms": {
+            "setup": 17846,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:13.402596+00:00",
+          "recorded_at": "2026-12-08T12:26:31.265950+00:00",
+          "observation_id": "9ed3f130-1133-4694-b425-ae068d0d1024",
+          "transport_calls": 72
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "B",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "diameter",
+              "value": "9.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R3"
+              ]
+            },
+            {
+              "key": "support1",
+              "value": "0.50",
+              "finding": "mismatch",
+              "sources": [
+                "brief.pdf#p1:R4",
+                "ledger.csv#row2"
+              ]
+            },
+            {
+              "key": "support2",
+              "value": "0.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R5",
+                "ledger.csv#row3"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:31.445139+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:31.444885+00:00",
+          "recorded_at": "2026-12-08T12:26:31.463691+00:00",
+          "observation_id": "bf158ee3-cf92-4bed-94ec-6fcfcdd0ade5",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "C",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "as_width",
+              "value": "0.40",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#PATH",
+                "asbuilt.dxf#PATH"
+              ]
+            },
+            {
+              "key": "trees",
+              "value": "1.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#TREE",
+                "asbuilt.dxf#TREE"
+              ]
+            },
+            {
+              "key": "bench",
+              "value": "3.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#BENCH",
+                "asbuilt.dxf#BENCH"
+              ]
+            },
+            {
+              "key": "depth",
+              "value": null,
+              "finding": "unknown",
+              "sources": [
+                "brief.pdf#p1:R6"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:31.475722+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:31.475375+00:00",
+          "recorded_at": "2026-12-08T12:26:31.622449+00:00",
+          "observation_id": "5aefb0c7-ab07-4fe6-ac9c-ecacd05a2034",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "D",
+          "usage": [],
+          "report": "서측 정원 합성 설계 개정. 50.0 m × (2.0 − 1.6) m = 20.00 ㎡. 20.00 ㎡ × 14000.0 원/㎡ = 280000.00원. 재료비만 포함. 근거 brief.pdf#p1:R1, plan.dxf#PATH, ledger.csv#row4",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "area",
+              "value": "20.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "cost",
+              "value": "280000.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH",
+                "ledger.csv#row4"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:26:31.642786+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 2,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:31.639940+00:00",
+          "recorded_at": "2026-12-08T12:26:31.660829+00:00",
+          "observation_id": "a9a83159-7425-4963-89a0-5d14ca0326f1",
+          "transport_calls": 0
+        }
+      ],
+      "result": {
+        "score": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4,
+          "recall": 1.0,
+          "actions": null,
+          "retries": 0,
+          "failures": 0,
+          "phase_ms": {
+            "setup": 17846,
+            "report": 2,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "precision": 1.0,
+          "scored_items": 11,
+          "area_error_m2": "0.00",
+          "evidence_rate": 1.0,
+          "interruptions": 0,
+          "answered_items": 11,
+          "cost_error_krw": "0.00",
+          "exact_evidence": 11,
+          "absolute_errors": {
+            "area": "0.00",
+            "cost": "0.00",
+            "bench": "0.00",
+            "trees": "0.00",
+            "width": "0.00",
+            "as_width": "0.00",
+            "diameter": "0.00",
+            "support1": "0.00",
+            "support2": "0.00",
+            "old_width": "0.00"
+          },
+          "unknown_correct": 1,
+          "correct_findings": 11,
+          "unknown_expected": 1
+        },
+        "reason": "자동 도구 A~D 실행. 사람 업무시간 비교는 미수행.",
+        "status": "completed",
+        "elapsed_ms": 18326,
+        "finished_at": "2026-12-08T12:26:31.711474+00:00",
+        "observations_sha256": "044c2419edda1cb6dc573a97c9612ad9c7158dc69755443f21366363c4866dbf"
+      },
+      "protocol": {
+        "files": [
+          {
+            "name": "brief.pdf",
+            "sha256": "abc868c7277ba808b5016868ed49394250a6ec4cea496fb06a3068d1ccbf5170",
+            "locators": [
+              "p1:R1",
+              "p1:R2",
+              "p1:R3",
+              "p1:R4",
+              "p1:R5",
+              "p1:R6"
+            ]
+          },
+          {
+            "name": "plan.dxf",
+            "sha256": "58e33a9be3ec3fba07f55c0f4a89adb60a9ba9012c0b78568d78cdf781e32c29",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "asbuilt.dxf",
+            "sha256": "6d053595b87f5fb4c84bdd16f6a61d77a7d777f002ab5bb28284a28983657e28",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "ledger.csv",
+            "sha256": "1394a09548ef66e6c4045135247cdb39c903794ca2bc12b6325380019cc97fe7",
+            "locators": [
+              "row2",
+              "row3",
+              "row4"
+            ]
+          }
+        ],
+        "label": "서측 정원",
+        "dataset": "west",
+        "edition": "at47-v1",
+        "answer_sha256": "79db1706e5828508657a80f254490cdef4cee5f957c27dfcefef2c8e9fae879d",
+        "dataset_sha256": "38f55e8c38a787ae2b312f7db5af7502dd596cc282110d0bf12aefe678fba6e8",
+        "protocol_sha256": "137e38e3ed8feafce10efcc03fc511ab531e93746a60ac2bfb7cee93c2580480"
+      }
+    },
+    {
+      "run_id": "9852e0cf-37bb-4e08-b22d-818cea5376f9",
+      "started_at": "2026-12-08T12:26:32.192780+00:00",
+      "plan": {
+        "skill": "Fixture-aware developer scripted observations",
+        "tools": "GroundCheck Studio P7 HTTP · E04 PDF/DXF/CSV adapter and evidence · benchmark-v1",
+        "cohort": "automation",
+        "method": "studio",
+        "period": 1,
+        "pair_id": "9c7becc5-37a5-4f41-a78f-d21e7f361f29",
+        "sequence": "east_studio",
+        "participant": "automation-east_studio"
+      },
+      "observations": [
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "A",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "width",
+              "value": "1.80",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R2",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "old_width",
+              "value": "1.50",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:02.252132+00:00",
+          "phase_ms": {
+            "setup": 30020,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:26:32.231819+00:00",
+          "recorded_at": "2026-12-08T12:27:02.263221+00:00",
+          "observation_id": "57adc3ad-c967-405c-8e52-c74c04550005",
+          "transport_calls": 150
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "B",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "diameter",
+              "value": "10.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R3"
+              ]
+            },
+            {
+              "key": "support1",
+              "value": "0.60",
+              "finding": "mismatch",
+              "sources": [
+                "brief.pdf#p1:R4",
+                "ledger.csv#row2"
+              ]
+            },
+            {
+              "key": "support2",
+              "value": "0.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R5",
+                "ledger.csv#row3"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:02.267682+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:02.267496+00:00",
+          "recorded_at": "2026-12-08T12:27:02.277915+00:00",
+          "observation_id": "b5cb25b1-19e2-4503-a511-cb0b300d8258",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "C",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "as_width",
+              "value": "0.30",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#PATH",
+                "asbuilt.dxf#PATH"
+              ]
+            },
+            {
+              "key": "trees",
+              "value": "1.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#TREE",
+                "asbuilt.dxf#TREE"
+              ]
+            },
+            {
+              "key": "bench",
+              "value": "2.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#BENCH",
+                "asbuilt.dxf#BENCH"
+              ]
+            },
+            {
+              "key": "depth",
+              "value": null,
+              "finding": "unknown",
+              "sources": [
+                "brief.pdf#p1:R6"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:02.282777+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:02.282506+00:00",
+          "recorded_at": "2026-12-08T12:27:02.292604+00:00",
+          "observation_id": "cd6f0359-e1c6-496f-b355-3c93e768e2ac",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "D",
+          "usage": [],
+          "report": "동측 정원 합성 설계 개정. 40.0 m × (1.8 − 1.5) m = 12.00 ㎡. 12.00 ㎡ × 12000.0 원/㎡ = 144000.00원. 재료비만 포함. 근거 brief.pdf#p1:R1, plan.dxf#PATH, ledger.csv#row4",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "area",
+              "value": "12.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "cost",
+              "value": "144000.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH",
+                "ledger.csv#row4"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:02.298036+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 1,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:02.296690+00:00",
+          "recorded_at": "2026-12-08T12:27:02.308151+00:00",
+          "observation_id": "a0807126-10ef-4578-931a-8eba074c3007",
+          "transport_calls": 0
+        }
+      ],
+      "result": {
+        "score": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4,
+          "recall": 1.0,
+          "actions": null,
+          "retries": 0,
+          "failures": 0,
+          "phase_ms": {
+            "setup": 30020,
+            "report": 1,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "precision": 1.0,
+          "scored_items": 11,
+          "area_error_m2": "0.00",
+          "evidence_rate": 1.0,
+          "interruptions": 0,
+          "answered_items": 11,
+          "cost_error_krw": "0.00",
+          "exact_evidence": 11,
+          "absolute_errors": {
+            "area": "0.00",
+            "cost": "0.00",
+            "bench": "0.00",
+            "trees": "0.00",
+            "width": "0.00",
+            "as_width": "0.00",
+            "diameter": "0.00",
+            "support1": "0.00",
+            "support2": "0.00",
+            "old_width": "0.00"
+          },
+          "unknown_correct": 1,
+          "correct_findings": 11,
+          "unknown_expected": 1
+        },
+        "reason": "자동 도구 A~D 실행. 사람 업무시간 비교는 미수행.",
+        "status": "completed",
+        "elapsed_ms": 30138,
+        "finished_at": "2026-12-08T12:27:02.330291+00:00",
+        "observations_sha256": "d439455e7b1b4dcbe8255c9d6e4d8b152f7419b96ef8388cc767eea47a0c0db8"
+      },
+      "protocol": {
+        "files": [
+          {
+            "name": "brief.pdf",
+            "sha256": "7db4c8741243c2f17136a39ddef1a298f5e232751af99abb0b8b59ef62568e63",
+            "locators": [
+              "p1:R1",
+              "p1:R2",
+              "p1:R3",
+              "p1:R4",
+              "p1:R5",
+              "p1:R6"
+            ]
+          },
+          {
+            "name": "plan.dxf",
+            "sha256": "c2adf4b462878e7b858497c7baded3031c9ae0ab2e8db5bafeeb5faf81b2dd40",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "asbuilt.dxf",
+            "sha256": "ff56efb329ddeb4e875244b4809733852ea8dfc1b702cc5648f7db74da849099",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "ledger.csv",
+            "sha256": "28f51c7d9202d7ae8b9d1ff5693f44519f69f8fb60df6134215bd2fb58c3bfe9",
+            "locators": [
+              "row2",
+              "row3",
+              "row4"
+            ]
+          }
+        ],
+        "label": "동측 정원",
+        "dataset": "east",
+        "edition": "at47-v1",
+        "answer_sha256": "1b3d66d24916e33a5623e1c6a4fea341ebf5c318042a83337ed38cd14cba4d56",
+        "dataset_sha256": "d4b000c8d666806f22d447da98d9df7e6651103dc126bf18652f85eecdbca415",
+        "protocol_sha256": "dd3682718b0e2e3669ce93435884f46456a9afdd23e52e011f2c04990a1b0f11"
+      }
+    },
+    {
+      "run_id": "97cc1870-772c-4c16-8016-df872b5526f3",
+      "started_at": "2026-12-08T12:27:02.404516+00:00",
+      "plan": {
+        "skill": "Fixture-aware developer scripted observations",
+        "tools": "Microsoft Excel 16.0 COM; pdfplumber 0.11.11; ezdxf 1.4.5",
+        "cohort": "automation",
+        "method": "standard",
+        "period": 2,
+        "pair_id": "9c7becc5-37a5-4f41-a78f-d21e7f361f29",
+        "sequence": "east_studio",
+        "participant": "automation-east_studio"
+      },
+      "observations": [
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "A",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "width",
+              "value": "2.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R2",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "old_width",
+              "value": "1.60",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:02.547410+00:00",
+          "phase_ms": {
+            "setup": 134,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:02.413138+00:00",
+          "recorded_at": "2026-12-08T12:27:02.560478+00:00",
+          "observation_id": "f00ddc08-52fa-448d-88d9-c23ab48bfa05",
+          "transport_calls": 4
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "B",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "diameter",
+              "value": "9.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R3"
+              ]
+            },
+            {
+              "key": "support1",
+              "value": "0.50",
+              "finding": "mismatch",
+              "sources": [
+                "brief.pdf#p1:R4",
+                "ledger.csv#row2"
+              ]
+            },
+            {
+              "key": "support2",
+              "value": "0.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R5",
+                "ledger.csv#row3"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:05.539296+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 2972,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:02.566477+00:00",
+          "recorded_at": "2026-12-08T12:27:05.552834+00:00",
+          "observation_id": "bce2ecbb-5e67-4ddc-a5d4-19ee21439196",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "C",
+          "usage": [],
+          "report": "",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "as_width",
+              "value": "0.40",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#PATH",
+                "asbuilt.dxf#PATH"
+              ]
+            },
+            {
+              "key": "trees",
+              "value": "1.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#TREE",
+                "asbuilt.dxf#TREE"
+              ]
+            },
+            {
+              "key": "bench",
+              "value": "3.00",
+              "finding": "mismatch",
+              "sources": [
+                "plan.dxf#BENCH",
+                "asbuilt.dxf#BENCH"
+              ]
+            },
+            {
+              "key": "depth",
+              "value": null,
+              "finding": "unknown",
+              "sources": [
+                "brief.pdf#p1:R6"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:05.558770+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 0,
+            "review": 0,
+            "analysis": 0,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:05.558525+00:00",
+          "recorded_at": "2026-12-08T12:27:05.572019+00:00",
+          "observation_id": "8af51d6e-f1d6-4d51-9e67-9de06d348521",
+          "transport_calls": 0
+        },
+        {
+          "note": "Windows 개발 자동화. 사람 조작 횟수 미측정.",
+          "task": "D",
+          "usage": [],
+          "report": "서측 정원 합성 설계 개정. 50.0 m × (2.0 − 1.6) m = 20.00 ㎡. 20.00 ㎡ × 14000 원/㎡ = 280000.00원. 재료비만 포함. 근거 brief.pdf#p1:R1, plan.dxf#PATH, ledger.csv#row4",
+          "status": "completed",
+          "actions": null,
+          "ai_mode": "none",
+          "answers": [
+            {
+              "key": "area",
+              "value": "20.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH"
+              ]
+            },
+            {
+              "key": "cost",
+              "value": "280000.00",
+              "finding": "confirmed",
+              "sources": [
+                "brief.pdf#p1:R1",
+                "plan.dxf#PATH",
+                "ledger.csv#row4"
+              ]
+            }
+          ],
+          "ended_at": "2026-12-08T12:27:10.941495+00:00",
+          "phase_ms": {
+            "setup": 0,
+            "report": 5,
+            "review": 0,
+            "analysis": 5358,
+            "provider_wait": 0
+          },
+          "ai_job_ids": [],
+          "started_at": "2026-12-08T12:27:05.577287+00:00",
+          "recorded_at": "2026-12-08T12:27:10.954147+00:00",
+          "observation_id": "362ba6e9-2b31-44dc-b2b0-1b68a7991719",
+          "transport_calls": 0
+        }
+      ],
+      "result": {
+        "score": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4,
+          "recall": 1.0,
+          "actions": null,
+          "retries": 0,
+          "failures": 0,
+          "phase_ms": {
+            "setup": 134,
+            "report": 5,
+            "review": 0,
+            "analysis": 8330,
+            "provider_wait": 0
+          },
+          "precision": 1.0,
+          "scored_items": 11,
+          "area_error_m2": "0.00",
+          "evidence_rate": 1.0,
+          "interruptions": 0,
+          "answered_items": 11,
+          "cost_error_krw": "0.00",
+          "exact_evidence": 11,
+          "absolute_errors": {
+            "area": "0.00",
+            "cost": "0.00",
+            "bench": "0.00",
+            "trees": "0.00",
+            "width": "0.00",
+            "as_width": "0.00",
+            "diameter": "0.00",
+            "support1": "0.00",
+            "support2": "0.00",
+            "old_width": "0.00"
+          },
+          "unknown_correct": 1,
+          "correct_findings": 11,
+          "unknown_expected": 1
+        },
+        "reason": "자동 도구 A~D 실행. 사람 업무시간 비교는 미수행.",
+        "status": "completed",
+        "elapsed_ms": 8569,
+        "finished_at": "2026-12-08T12:27:10.973635+00:00",
+        "observations_sha256": "b6caf4bff86e5d7e4c4e0c9c5a7f69371acb614405ac0216a90ac8fba4d667ab"
+      },
+      "protocol": {
+        "files": [
+          {
+            "name": "brief.pdf",
+            "sha256": "abc868c7277ba808b5016868ed49394250a6ec4cea496fb06a3068d1ccbf5170",
+            "locators": [
+              "p1:R1",
+              "p1:R2",
+              "p1:R3",
+              "p1:R4",
+              "p1:R5",
+              "p1:R6"
+            ]
+          },
+          {
+            "name": "plan.dxf",
+            "sha256": "58e33a9be3ec3fba07f55c0f4a89adb60a9ba9012c0b78568d78cdf781e32c29",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "asbuilt.dxf",
+            "sha256": "6d053595b87f5fb4c84bdd16f6a61d77a7d777f002ab5bb28284a28983657e28",
+            "locators": [
+              "PATH",
+              "TREE",
+              "BENCH"
+            ]
+          },
+          {
+            "name": "ledger.csv",
+            "sha256": "1394a09548ef66e6c4045135247cdb39c903794ca2bc12b6325380019cc97fe7",
+            "locators": [
+              "row2",
+              "row3",
+              "row4"
+            ]
+          }
+        ],
+        "label": "서측 정원",
+        "dataset": "west",
+        "edition": "at47-v1",
+        "answer_sha256": "79db1706e5828508657a80f254490cdef4cee5f957c27dfcefef2c8e9fae879d",
+        "dataset_sha256": "38f55e8c38a787ae2b312f7db5af7502dd596cc282110d0bf12aefe678fba6e8",
+        "protocol_sha256": "137e38e3ed8feafce10efcc03fc511ab531e93746a60ac2bfb7cee93c2580480"
+      }
+    }
+  ],
+  "transport_retries": [
+    {
+      "timestamp": "2026-12-08T12:26:54.311809+00:00",
+      "method": "GET",
+      "code": 502,
+      "attempt": 1
+    },
+    {
+      "timestamp": "2026-12-08T12:26:55.318657+00:00",
+      "method": "GET",
+      "code": 502,
+      "attempt": 2
+    },
+    {
+      "timestamp": "2026-12-08T12:26:56.359206+00:00",
+      "method": "GET",
+      "code": 502,
+      "attempt": 3
+    }
+  ],
+  "observed_limitations": [
+    "Earlier warm-up discontinued after a 502 response",
+    "Recorded workspace API restarts affected waiting time",
+    "Human action counts and human task timing not measured"
+  ]
+}

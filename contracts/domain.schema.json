@@ -16362,6 +16362,1300 @@
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "CreateBenchmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pair_id",
+        "period",
+        "participant",
+        "cohort",
+        "skill",
+        "tools",
+        "sequence"
+      ],
+      "properties": {
+        "pair_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "period": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "participant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "cohort": {
+          "type": "string",
+          "enum": [
+            "automation",
+            "developer",
+            "practitioner"
+          ]
+        },
+        "skill": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "tools": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "sequence": {
+          "type": "string",
+          "enum": [
+            "east_standard",
+            "east_studio",
+            "west_standard",
+            "west_studio"
+          ]
+        }
+      }
+    },
+    "BenchmarkPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pair_id",
+        "period",
+        "participant",
+        "cohort",
+        "skill",
+        "tools",
+        "sequence",
+        "method"
+      ],
+      "properties": {
+        "pair_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "period": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "participant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "cohort": {
+          "type": "string",
+          "enum": [
+            "automation",
+            "developer",
+            "practitioner"
+          ]
+        },
+        "skill": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "tools": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "sequence": {
+          "type": "string",
+          "enum": [
+            "east_standard",
+            "east_studio",
+            "west_standard",
+            "west_studio"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "studio",
+            "standard"
+          ]
+        }
+      }
+    },
+    "BenchmarkProtocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edition",
+        "dataset",
+        "label",
+        "tasks",
+        "files",
+        "dataset_sha256",
+        "answer_sha256",
+        "protocol_sha256"
+      ],
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "dataset": {
+          "type": "string",
+          "enum": [
+            "east",
+            "west"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "task",
+              "title",
+              "instruction",
+              "items"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "instruction": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "label",
+                    "unit"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 180
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 180
+                    },
+                    "unit": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 180
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "sha256",
+              "locators"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "locators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                }
+              }
+            }
+          }
+        },
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "answer_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "protocol_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "CreateBenchmarkObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task",
+        "status",
+        "started_at",
+        "ended_at",
+        "phase_ms",
+        "actions",
+        "transport_calls",
+        "ai_mode",
+        "ai_job_ids",
+        "answers",
+        "note",
+        "report"
+      ],
+      "properties": {
+        "task": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "phase_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "setup",
+            "analysis",
+            "review",
+            "report",
+            "provider_wait"
+          ],
+          "properties": {
+            "setup": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "analysis": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "review": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "report": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "provider_wait": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "actions": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transport_calls": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ai_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "local_rules",
+            "replay",
+            "live",
+            "unmeasured"
+          ]
+        },
+        "ai_job_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "maxItems": 40,
+          "uniqueItems": true
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "finding",
+              "value",
+              "sources"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "finding": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "mismatch",
+                  "unknown"
+                ]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,14}(\\.[0-9]{1,8})?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "maxItems": 12,
+                "uniqueItems": true
+              }
+            }
+          },
+          "maxItems": 20
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "report": {
+          "type": "string",
+          "maxLength": 8000
+        }
+      }
+    },
+    "BenchmarkObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task",
+        "status",
+        "started_at",
+        "ended_at",
+        "phase_ms",
+        "actions",
+        "transport_calls",
+        "ai_mode",
+        "ai_job_ids",
+        "answers",
+        "note",
+        "report",
+        "usage",
+        "observation_id",
+        "recorded_at"
+      ],
+      "properties": {
+        "task": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "phase_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "setup",
+            "analysis",
+            "review",
+            "report",
+            "provider_wait"
+          ],
+          "properties": {
+            "setup": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "analysis": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "review": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "report": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "provider_wait": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "actions": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transport_calls": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ai_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "local_rules",
+            "replay",
+            "live",
+            "unmeasured"
+          ]
+        },
+        "ai_job_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "maxItems": 40,
+          "uniqueItems": true
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "finding",
+              "value",
+              "sources"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "finding": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "mismatch",
+                  "unknown"
+                ]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,14}(\\.[0-9]{1,8})?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "maxItems": 12,
+                "uniqueItems": true
+              }
+            }
+          },
+          "maxItems": 20
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "report": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "usage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "job_id",
+              "provider",
+              "model",
+              "accounting_state",
+              "cost_usd",
+              "input_tokens",
+              "output_tokens"
+            ],
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 180
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "accounting_state": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "cost_usd": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,14}(\\.[0-9]{1,8})?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "input_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "output_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "observation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FinishBenchmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "discontinued"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "BenchmarkScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tp",
+        "fp",
+        "fn",
+        "precision",
+        "recall",
+        "scored_items",
+        "answered_items",
+        "correct_findings",
+        "exact_evidence",
+        "evidence_rate",
+        "unknown_correct",
+        "unknown_expected",
+        "absolute_errors",
+        "area_error_m2",
+        "cost_error_krw",
+        "failures",
+        "interruptions",
+        "retries",
+        "phase_ms",
+        "actions"
+      ],
+      "properties": {
+        "tp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "fp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "fn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "precision": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recall": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scored_items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "answered_items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "correct_findings": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "exact_evidence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "evidence_rate": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unknown_correct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "unknown_expected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "absolute_errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^-?[0-9]{1,14}(\\.[0-9]{1,8})?$"
+          }
+        },
+        "area_error_m2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,14}(\\.[0-9]{1,8})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cost_error_krw": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?[0-9]{1,14}(\\.[0-9]{1,8})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "interruptions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "phase_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "setup",
+            "analysis",
+            "review",
+            "report",
+            "provider_wait"
+          ],
+          "properties": {
+            "setup": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "analysis": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "review": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "report": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "provider_wait": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "actions": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "BenchmarkRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "run_id",
+        "actor",
+        "started_at",
+        "plan",
+        "protocol",
+        "observations",
+        "result"
+      ],
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "plan": {
+          "$ref": "#/$defs/BenchmarkPlan"
+        },
+        "protocol": {
+          "$ref": "#/$defs/BenchmarkProtocol"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BenchmarkObservation"
+          }
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "reason",
+                "finished_at",
+                "elapsed_ms",
+                "score",
+                "observations_sha256"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "completed",
+                    "discontinued"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "finished_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "elapsed_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 315360000000
+                },
+                "score": {
+                  "$ref": "#/$defs/BenchmarkScore"
+                },
+                "observations_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "BenchmarkPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "next_cursor",
+        "groups"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "run_id",
+              "started_at",
+              "participant",
+              "method",
+              "cohort",
+              "label",
+              "pair_id",
+              "period",
+              "status"
+            ],
+            "properties": {
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "participant": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "studio",
+                  "standard"
+                ]
+              },
+              "cohort": {
+                "type": "string",
+                "enum": [
+                  "automation",
+                  "developer",
+                  "practitioner"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "pair_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "period": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "completed",
+                  "discontinued"
+                ]
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "protocol_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dataset_label": {
+                "type": "string"
+              },
+              "cohort": {
+                "type": "string",
+                "enum": [
+                  "automation",
+                  "developer",
+                  "practitioner"
+                ]
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "studio",
+                  "standard"
+                ]
+              },
+              "samples": {
+                "type": "integer"
+              },
+              "discontinued": {
+                "type": "integer"
+              },
+              "median_completed_ms": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "protocol_sha256",
+              "dataset_label",
+              "cohort",
+              "method",
+              "samples",
+              "discontinued",
+              "median_completed_ms"
+            ]
+          }
+        }
+      }
     }
   }
 }

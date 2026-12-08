@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   useInfiniteQuery,
   useMutation,
@@ -6,6 +6,8 @@ import {
 } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { ImpactPackForm } from './ImpactPackForm'
+import { workspaceURL } from './WorkspaceShell'
+import { CloneProject } from './CloneProject'
 import {
   projectPage,
   createProject,
@@ -31,6 +33,12 @@ type Policy = keyof typeof policies
 export const projectURL = (id: string) =>
   '?' + new URLSearchParams({ project: id }).toString()
 export function Brand({ children }: { children?: ReactNode }) {
+  if (
+    new URLSearchParams(location.search).has('project') &&
+    window.self === window.top
+  ) {
+    return children ? <header className="gc-localbar">{children}</header> : null
+  }
   return (
     <header className="brandbar">
       <a href={location.pathname} className="brand">
@@ -84,6 +92,7 @@ function ProjectInputs({
   )
 }
 export function Projects() {
+  const [search, setSearch] = useState('')
   const [name, setName] = useState(''),
     [policy, setPolicy] = useState<Policy>('synthetic_only')
   const list = useInfiniteQuery({
@@ -95,13 +104,27 @@ export function Projects() {
   })
   const add = useMutation({
     mutationFn: () => createProject({ name: name.trim(), data_policy: policy }),
-    onSuccess: (p) => location.assign(projectURL(p.project_id)),
+    onSuccess: (p) => location.assign(workspaceURL(p.project_id, 'home')),
     networkMode: 'always',
   })
+  const query = search.trim().toLocaleLowerCase('ko-KR')
+  const matches = list.data?.pages
+    .flatMap((page) => page.items)
+    .filter((p) => p.name.toLocaleLowerCase('ko-KR').includes(query))
+  useEffect(() => {
+    if (query && list.hasNextPage && !list.isFetching && !list.isError)
+      void list.fetchNextPage()
+  }, [
+    query,
+    list.hasNextPage,
+    list.isFetching,
+    list.isError,
+    list.fetchNextPage,
+  ])
   return (
     <>
       <Brand />
-      <main>
+      <main className="gc-project-list">
         <div className="project-heading">
           <div>
             <div className="project-path">워크스페이스</div>
@@ -111,6 +134,15 @@ export function Projects() {
         <div className="project-home">
           <section>
             <h2>접근 가능한 프로젝트</h2>
+            <label className="gc-library-search">
+              이름 검색{' '}
+              <input
+                type="search"
+                placeholder="프로젝트 이름으로 찾기"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
             {list.isPending && (
               <p role="status" className="empty">
                 프로젝트를 불러오고 있습니다.
@@ -124,32 +156,36 @@ export function Projects() {
             )}
             {!list.isError && (
               <div className="project-cards">
-                {list.data?.pages
-                  .flatMap((page) => page.items)
-                  .map((p) => (
-                    <a
-                      data-project-id={p.project_id}
-                      key={p.project_id}
-                      href={projectURL(p.project_id)}
-                    >
-                      <span className="project-mark" aria-hidden="true">
-                        ▱
-                      </span>
-                      <div>
-                        <strong>{p.name}</strong>
-                        <small>
-                          {policies[p.data_policy]}
-                          {p.archived ? ' · 보관됨' : ''}
-                        </small>
-                      </div>
-                      <span aria-hidden="true">↗</span>
-                    </a>
-                  ))}
+                {matches?.map((p) => (
+                  <a
+                    data-project-id={p.project_id}
+                    key={p.project_id}
+                    href={workspaceURL(p.project_id, 'home')}
+                  >
+                    <span className="project-mark" aria-hidden="true">
+                      ▱
+                    </span>
+                    <div>
+                      <strong>{p.name}</strong>
+                      <small>
+                        {policies[p.data_policy]}
+                        {p.archived ? ' · 보관됨' : ''}
+                      </small>
+                    </div>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                ))}
               </div>
             )}
             {list.data?.pages[0].items.length === 0 && (
               <p className="empty">아직 프로젝트가 없습니다.</p>
             )}
+            {query &&
+              !list.hasNextPage &&
+              !list.isFetching &&
+              matches?.length === 0 && (
+                <p className="empty">일치하는 프로젝트가 없습니다.</p>
+              )}
             {list.hasNextPage && (
               <button
                 className="action"
@@ -317,6 +353,7 @@ export function ProjectSettings({
           )}
         </div>
       </div>
+      {owner && <CloneProject data={data} />}
     </section>
   )
 }

@@ -48,6 +48,78 @@ def import_cad(client, p, name, data):
     return src, jid
 
 
+def test_pre_attribute_model_placement_remains_readable_on_remapping(
+    client, monkeypatch
+):
+    from services.backend.app import cad_store
+    from services.backend.app.adapters.dxf import parse
+    from services.backend.app.store import Problem, connect
+
+    project = new_project(client)
+    doc = ezdxf.new("R2013")
+    doc.blocks.new("symbol").add_circle((0, 0), 1)
+    insert = doc.modelspace().add_blockref("symbol", (2, 4))
+    insert.add_attrib("COUNT", "2")
+    output = StringIO()
+    doc.write(output)
+    raw = output.getvalue().encode()
+    current_placement = cad_store._placement
+    with monkeypatch.context() as old_reader:
+
+        def legacy(attrs):
+            result = current_placement(attrs)
+            result.pop("attached_attributes", None)
+            return result
+
+        old_reader.setattr(cad_store, "_placement", legacy)
+        src, _ = import_cad(client, project, "placed.dxf", raw)
+    sid = src["source_version_id"]
+    url = project + "/sources/" + sid + "/cad-definitions"
+    prior = client.get(url)
+    assert prior.status_code == 200
+    mapping = {
+        "mapping_profile_id": "rechecked",
+        "version": "2",
+        "source_kind": "dxf",
+        "source_version_id": sid,
+        "entries": [],
+    }
+    assert (
+        write(client, "POST", project + "/mapping-profiles", mapping).status_code == 201
+    )
+    run = write(
+        client,
+        "POST",
+        project + "/imports",
+        {
+            "source_version_id": sid,
+            "cad_mode": "instances",
+            "mapping_profile_id": "rechecked",
+            "calibration_version_id": None,
+        },
+    ).json()
+    assert worker.run_one()
+    assert (
+        client.get(project + "/jobs/" + run["job_id"]).json()["status"] == "succeeded"
+    )
+    refreshed = client.get(url)
+    assert refreshed.content == prior.content
+    feature = client.get(project + "/imports/" + run["job_id"] + "/candidates").json()[
+        "items"
+    ][0]["feature"]
+    assert feature["attributes"]["attached_attributes"][0]["value"] == "2"
+    parsed = parse(raw, version=3)
+    parsed["items"][0]["attributes"]["insert_point"][0] += 1
+    with (
+        connect() as db,
+        pytest.raises(Problem, match="immutable definition") as conflict,
+    ):
+        cad_store.save_definitions(
+            db, src["project_id"], sid, parsed["cad_definitions"], parsed["items"]
+        )
+    assert conflict.value.code == "CAD_DEFINITION_CONFLICT"
+
+
 def test_archive_dwg_and_verified_conversion(client):
     p = new_project(client)
     # Header-shaped dummy original exercises archival, never asserted to be interpretable CAD.

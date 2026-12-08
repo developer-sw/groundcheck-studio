@@ -1,0 +1,10 @@
+{
+  "dataset": "east",
+  "label": "동측 정원",
+  "files": {
+    "brief.pdf": "7db4c8741243c2f17136a39ddef1a298f5e232751af99abb0b8b59ef62568e63",
+    "plan.dxf": "c2adf4b462878e7b858497c7baded3031c9ae0ab2e8db5bafeeb5faf81b2dd40",
+    "asbuilt.dxf": "ff56efb329ddeb4e875244b4809733852ea8dfc1b702cc5648f7db74da849099",
+    "ledger.csv": "28f51c7d9202d7ae8b9d1ff5693f44519f69f8fb60df6134215bd2fb58c3bfe9"
+  }
+}

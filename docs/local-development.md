@@ -1,5 +1,32 @@
 # Windows에서 Studio 실행
 
+## P7 단일 통합 환경
+
+이번 Windows 검증 환경은 API·worker·PostGIS·S3 원본과 웹 UI를 [Studio 열기](http://127.0.0.1:19471)에서 제공한다. 프로젝트 홈의 왼쪽 메뉴에서 설계, 변경 영향, 대안, 현장·준공, 회의와 출력으로 이동한다. 작업 현황은 실시간 이벤트 연결이 끊기면 상태 조회로 전환한다. 로컬 검수용 서비스와 기존 운영 DB는 독립된 저장소를 사용한다.
+
+```powershell
+$studioStack = Join-Path $env:LOCALAPPDATA 'GroundCheckStudio\P7-local\compose.yaml'
+docker compose -f $studioStack up -d --no-build
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:19471'
+$env:CHROME_CHANNEL = 'chrome'
+node scripts/test-workspace-navigation.mjs
+node scripts/test-project-activity.mjs
+```
+
+이 PC의 검증 환경에는 프로젝트와 원본 사본이 들어 있다. 새 PC에서는 아래의 일반 Compose 절차로 합성 프로젝트를 만든다. 보호 자료·로컬 백업·실행 증거의 공개 업로드를 피한다. [동일 과업 절차](benchmark-protocol.md) · [고정 시연 인계](p7-demo-handoff.md)
+
+운영 013 백업을 별도 DB에 복원하고 S3 파일의 SHA-256을 대조한 뒤 014~018을 시험했다. 사용자 승인 후 운영 DB에도 동일 SQL과 해시를 적용했다. 대안 이력·협업 출력·실험·프로젝트 이벤트는 새 테이블에 기록된다. 구형 작업은 마이그레이션 시 관측한 상태만 기록한다.
+
+기존 운영 worker 이미지에는 추론 토큰 호환 수정이 없었다. 승인받은 독립 합성 검증은 동일 컨테이너에서 수정 모듈 해시를 확인한 일회성 작업 프로세스로 수행했고 기존 원장을 사용했다. 이후 운영 worker의 일반 실행 경로를 업데이트할 때에는 사용자가 키를 등록한 PowerShell에서 검토된 코드로 아래 명령을 실행한다.
+
+```powershell
+if (-not (Test-Path Env:ANTHROPIC_API_KEY)) { throw '키가 등록된 기존 PowerShell 세션을 사용하세요.' }
+docker compose up -d --no-deps --build worker
+docker compose ps worker
+```
+
+이전 미정산 실행은 공급자 실제 청구액과 대조 식별자가 확인된 뒤 정산한다. 이번 검증의 모델 응답과 원장은 독립 실행 두 건에 해당한다. [Claude 예산·대조 절차](#p2-claude-공급자와-예산)
+
 ## P6 공동 검토와 출력
 
 P6은 DB 마이그레이션 001~016과 최신 API·worker·web을 사용한다. 기존 업무 DB와 분리한 Compose 프로젝트 및 새 볼륨을 사용한다. 포트가 겹치는 경우 로컬 Compose override에서 web의 호스트 포트를 별도로 지정한다. 기존 운영 DB의 후속 마이그레이션은 별도 승인과 복원 시험이 필요하다.

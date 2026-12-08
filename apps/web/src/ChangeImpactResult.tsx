@@ -14,6 +14,7 @@ import { ImpactMoney, ImpactSchedule } from './ImpactComparison'
 import { sceneURL } from './SceneArchive'
 import { runFreshness } from './AnalysisResults'
 import './change-impact.css'
+import { ImpactSummary } from './ImpactSummary'
 
 const statuses = {
   review: '재검토 대상',
@@ -202,6 +203,7 @@ export function ChangeImpactResult({
         {new Date(run.created_at).toLocaleString('ko-KR')} · {run.fingerprint.engine}{' '}
         {run.fingerprint.engine_version}
       </header>
+      <ImpactSummary run={run}/>
       <nav className="impact-tabs" aria-label="분석 결과">
         {(Object.entries(tabs) as [Tab, string][]).map(([k, v]) => (
           <button

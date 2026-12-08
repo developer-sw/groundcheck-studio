@@ -46,6 +46,9 @@ jobs:
       - run: node scripts/test-cad-display.mjs
       - run: node scripts/test-requirements-browser.mjs --generation
       - run: node scripts/test-review-exports.mjs
+      - run: node scripts/test-workspace-navigation.mjs
+      - run: node scripts/test-benchmark-browser.mjs
+      - run: node scripts/test-project-activity.mjs
       - name: Verify the browser projects against PostGIS and original S3 bytes
         shell: python
         run: |

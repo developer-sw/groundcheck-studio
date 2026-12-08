@@ -37,6 +37,9 @@ import {
   kinds,
   numberProperty,
   siteBounds,
+  geometryBounds,
+  objectName,
+  type CameraCommand,
   viewportBounds,
   toThree,
   useUI,
@@ -448,6 +451,11 @@ export function Model({
   bundleIds,
   differences,
   comparisonBounds,
+  cameraCommand,
+  backgroundVisible,
+  onBackground,
+  showCaption = true,
+  backgroundEntities = entities,
 }: {
   revisionId: string
   focus?: Highlight
@@ -455,6 +463,11 @@ export function Model({
   projectId: string
   bundleIds?: string[]
   differences?: AlternativeDiff[]
+  cameraCommand?: CameraCommand
+  backgroundVisible?: boolean
+  onBackground?: (v: boolean) => void
+  backgroundEntities?: Entity[]
+  showCaption?: boolean
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { selected, select } = useUI()
@@ -464,7 +477,12 @@ export function Model({
     [entities, fit],
   )
   const [focusId, setFocusId] = useState<string | null>(null)
-  const [background, setBackground] = useState(true)
+  const [localBackground, setLocalBackground] = useState(true)
+  const [allExtent, setAllExtent] = useState(false)
+  const allBounds = useMemo(() => geometryBounds(entities), [entities])
+  const background = backgroundVisible ?? localBackground
+  const toggleBackground = () =>
+    (onBackground ?? setLocalBackground)(!background)
   const local = useMemo(
     () => entities.map((e) => displayEntity(e, origin)),
     [entities, origin],
@@ -472,7 +490,11 @@ export function Model({
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const worldBounds =
     highlightedBounds(focus, entities) ??
-    (focused ? viewportBounds([focused]) : (comparisonBounds ?? fit))
+    (focused
+      ? viewportBounds([focused])
+      : allExtent
+        ? allBounds
+        : (comparisonBounds ?? fit))
   const bounds = {
     ...worldBounds,
     cx: worldBounds.cx - origin[0],
@@ -497,6 +519,16 @@ export function Model({
     return { instances, lines, ordinary }
   }, [local, background])
   const [reset, setReset] = useState(0)
+  useLayoutEffect(() => {
+    if (!cameraCommand) return
+    setAllExtent(cameraCommand.mode === 'scene')
+    setFocusId(
+      cameraCommand.mode === 'selection'
+        ? (cameraCommand.entityId ?? null)
+        : null,
+    )
+    setReset((n) => n + 1)
+  }, [cameraCommand])
   const e = local.find((obj) => obj.entity_id === selected)
   const meshes = useImportedMeshes(projectId, entities)
   let bottom = 0,
@@ -529,10 +561,7 @@ export function Model({
         <div className="mini-tools">
           {(!!bundleIds?.length ||
             entities.some((e) => e.cad_class === 'background')) && (
-            <button
-              aria-pressed={background}
-              onClick={() => setBackground((v) => !v)}
-            >
+            <button aria-pressed={background} onClick={toggleBackground}>
               배경
             </button>
           )}
@@ -549,6 +578,7 @@ export function Model({
           <button
             className="text-tool"
             onClick={() => {
+              setAllExtent(false)
               setFocusId(null)
               setReset((n) => n + 1)
             }}
@@ -594,7 +624,7 @@ export function Model({
             {background && !!bundleIds?.length && (
               <ModelCadBackground
                 projectId={projectId}
-                entities={entities}
+                entities={backgroundEntities}
                 bundleIds={bundleIds}
                 origin={origin}
               />
@@ -672,8 +702,13 @@ export function Model({
           </Canvas>
         </ModelBoundary>
         {e && (
-          <span key={e.entity_id} ref={label} className="map-caption">
-            {e.label}
+          <span
+            key={e.entity_id}
+            ref={label}
+            className="map-caption"
+            hidden={!showCaption}
+          >
+            {objectName(e)}
           </span>
         )}
         <span className="axis-legend" aria-label="모델 좌표계">
