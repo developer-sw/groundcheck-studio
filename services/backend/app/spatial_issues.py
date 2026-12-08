@@ -38,6 +38,14 @@ def view(db, p, issue_id):
             **row["document"],
             "status": latest["status"],
             "resolution_reason": latest["reason"],
+            "review_version": len(entries),
+            "action_receipt_ids": [
+                r["receipt_id"]
+                for r in db.execute(
+                    "SELECT receipt_id FROM issue_comment_receipts WHERE project_id=%s AND issue_id=%s ORDER BY sequence",
+                    (p, issue_id),
+                )
+            ],
             "assignee_user_id": latest["assignee"],
             "history": [
                 {
@@ -92,6 +100,9 @@ def finding_run(db, p, bid, cid, ids, selected):
 
 
 def create(db, p, actor, body):
+    from . import review_snapshot
+    from .foundation_refs import now
+
     checked("CreateIssue", body)
     cid, bid = body["review_context_id"], body.get("branch_id", "branch_main")
     context = spatial_jobs.require_context(db, p, bid, cid)
@@ -117,6 +128,41 @@ def create(db, p, actor, body):
             422, "INVALID_INPUT", "An issue requires a title and description."
         )
     member(db, p, body["assignee_user_id"])
+    context = review_snapshot.context_access(db, p, cid)
+    req = read_one(
+        db, "requirement_sets", "id", p, context["requirement_set_version_id"]
+    )["document"]
+    if set(body.get("requirement_ids", [])) - {
+        r["requirement_id"] for r in req["requirements"]
+    }:
+        review_snapshot.mismatch()
+    manifest = read_one(
+        db, "source_manifests", "id", p, context["source_manifest_version_id"]
+    )["document"]
+    for anchor in body.get("evidence_ids", []):
+        if (
+            read_one(db, "evidence", "id", p, anchor)["source_version_id"]
+            not in manifest["source_version_ids"]
+        ):
+            review_snapshot.mismatch()
+    links = body.get("links", {})
+    selection = {
+        plural: [links[key]]
+        for key, plural in (
+            ("impact_run_id", "impact_run_ids"),
+            ("as_built_run_id", "as_built_run_ids"),
+            ("field_revision_id", "field_revision_ids"),
+            ("receipt_id", "receipt_ids"),
+        )
+        if key in links
+    }
+    if selection:
+        review_snapshot.capture(
+            db,
+            p,
+            actor,
+            dict(branch_id=bid, review_context_id=cid, selection=selection),
+        )
     iid = str(uuid4())
     doc = {
         "project_id": p,
@@ -130,6 +176,13 @@ def create(db, p, actor, body):
         "status": "open",
         "assignee_user_id": body["assignee_user_id"],
         "resolution_reason": None,
+        "created_by": actor,
+        "created_at": now(),
+        **{
+            k: body[k]
+            for k in ("position", "due_on", "requirement_ids", "evidence_ids", "links")
+            if k in body
+        },
     }
     if rid:
         doc["check_run_id"] = rid
@@ -151,6 +204,29 @@ def create(db, p, actor, body):
 def update(db, p, actor, iid, body):
     checked("UpdateIssue", body)
     current = view(db, p, iid)
+    from . import review_snapshot
+
+    review_snapshot.context_access(db, p, current["review_context_id"])
+    if (
+        body.get("expected_version", current["review_version"])
+        != current["review_version"]
+    ):
+        raise Problem(412, "ETAG_MISMATCH", "Another reviewer updated the issue.")
+    if rid := body.get("receipt_id"):
+        receipt = review_snapshot.receipt(db, p, rid, current["branch_id"])
+        affected = read_one(
+            db, "change_sets", "change_set_id", p, receipt["change_set_id"]
+        )["document"]
+        from .editing import target_id
+
+        if current["entity_ids"] and not set(current["entity_ids"]).intersection(
+            target_id(c) for c in affected["commands"]
+        ):
+            review_snapshot.mismatch()
+        db.execute(
+            "INSERT INTO issue_comment_receipts(project_id,issue_id,receipt_id,actor) VALUES (%s,%s,%s,%s)",
+            (p, iid, rid, actor),
+        )
     role = authorize(db, p, actor)
     if (
         current["status"] in FINAL or body["status"] in FINAL
@@ -184,11 +260,24 @@ def history(db, p, bid, cursor, limit):
             )
         before = row["sequence"]
     rows = db.execute(
-        """SELECT id FROM spatial_issues WHERE project_id=%s AND branch_id=%s
-                       AND (%s::bigint IS NULL OR sequence<%s) ORDER BY sequence DESC LIMIT %s""",
-        (p, bid, before, before, limit + 1),
-    ).fetchall()
+        """SELECT id,context_id FROM spatial_issues WHERE project_id=%s AND branch_id=%s
+                       AND (%s::bigint IS NULL OR sequence<%s) ORDER BY sequence DESC""",
+        (p, bid, before, before),
+    )
+    from .review_snapshot import context_access
+
+    visible = []
+    for r in rows:
+        try:
+            context_access(db, p, r["context_id"])
+        except Problem as exc:
+            if exc.status == 403:
+                continue
+            raise
+        visible.append(r)
+        if len(visible) > limit:
+            break
     return {
-        "items": [view(db, p, r["id"]) for r in rows[:limit]],
-        "next_cursor": rows[limit - 1]["id"] if len(rows) > limit else None,
+        "items": [view(db, p, r["id"]) for r in visible[:limit]],
+        "next_cursor": visible[limit - 1]["id"] if len(visible) > limit else None,
     }

@@ -7,6 +7,10 @@ from .store import Problem, checked, digest, editable_branch, insert_row, read_o
 
 
 def current_base(db, project, change):
+    if change["origin"] == "merge":
+        from .branch_merge import guard
+
+        guard(db, project, change)
     editable_branch(db, project, change["branch_id"])
     branch = read_one(db, "branches", "branch_id", project, change["branch_id"])
     if (branch["active_review_context_id"], branch["head_revision_id"]) != (
@@ -23,9 +27,9 @@ def create(db, project, change):
         raise Problem(
             422, "CROSS_PROJECT_REFERENCE", "ChangeSet project does not match the request."
         )
-    current_base(db, project, change)
     if change["origin"] != "manual":
         raise Problem(422, "UNSUPPORTED_COMMAND", "Only the server may create derived proposals.")
+    current_base(db, project, change)
     editing.edit(db, project, change)
     return store_change(db, project, change)
 

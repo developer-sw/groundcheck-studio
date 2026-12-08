@@ -86,6 +86,7 @@ export function FieldScreen({ project }: { project: string }) {
   return (
     <>
       <Brand>
+        <a href={'?' + new URLSearchParams({project, view:'meeting'})+'#exports'}>회의·출력</a>
         <a className="back-projects" href={projectURL(project)}>
           배치 스튜디오로
         </a>

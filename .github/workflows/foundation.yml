@@ -45,6 +45,7 @@ jobs:
       - run: npm run test:field-as-built
       - run: node scripts/test-cad-display.mjs
       - run: node scripts/test-requirements-browser.mjs --generation
+      - run: node scripts/test-review-exports.mjs
       - name: Verify the browser projects against PostGIS and original S3 bytes
         shell: python
         run: |

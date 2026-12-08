@@ -1,5 +1,23 @@
 # Windows에서 Studio 실행
 
+## P6 공동 검토와 출력
+
+P6은 DB 마이그레이션 001~016과 최신 API·worker·web을 사용한다. 기존 업무 DB와 분리한 Compose 프로젝트 및 새 볼륨을 사용한다. 포트가 겹치는 경우 로컬 Compose override에서 web의 호스트 포트를 별도로 지정한다. 기존 운영 DB의 후속 마이그레이션은 별도 승인과 복원 시험이 필요하다.
+
+검증 환경의 Studio에서 프로젝트를 열고 **회의·출력**으로 이동한다. 분기와 검토 판본을 고르고 대상 객체에 의견을 등록한다. 담당자·기한을 지정한 뒤 검토자는 해당 판본의 필수 판정과 유보 사유를 확인하고 결정을 기록한다. **출력 센터**에서 비교 기준과 기록을 선택하고 PDF·CSV·JSON·SVG·GLB·DXF 중 하나를 요청한다. 파일 무결성 항목에서 해시와 제외 범위를 확인한다. **저장한 JSON 다시 열기**는 선택 파일의 SHA-256으로 권한 있는 프로젝트의 고정 장면을 연다.
+
+격리 서비스가 실행 중인 Windows에서 다음 명령으로 회의·출력 수용 시험을 반복할 수 있다. 아래 주소는 P6 검증 환경의 루프백 포트다. 각 실행은 합성 프로젝트에 새 시험 분기를 만든다.
+
+```powershell
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:19461'
+$env:CHROME_CHANNEL = 'chrome'
+node scripts/test-review-exports.mjs
+```
+
+이미 받은 파일은 PowerShell의 `Get-FileHash -Algorithm SHA256 -LiteralPath <파일경로>`로 대조할 수 있다. DXF는 미터 단위 수정본으로 새 프로젝트의 자료 반입에서 인스턴스 모드를 선택한다. 원본·CAD 검증 증거와 실자료 출력물의 보관 위치는 Git 외부에 둔다.
+
+P6에는 AI 자격 증명이 필요하지 않다. 향후 별도 승인된 라이브 작업에서 운영 worker를 교체할 때는 키를 숨김 입력한 기존 PowerShell 세션에서 `if (-not (Test-Path Env:ANTHROPIC_API_KEY)) { throw '기존 키 등록 세션을 사용하세요.' }`로 존재 여부만 확인한다. 해당 프로젝트의 배포와 스키마가 승인된 뒤 같은 세션에서 `docker compose up -d --no-deps --build worker`를 실행한다.
+
 프로젝트 루트에서 Docker Desktop의 Linux 엔진과 Node 24를 사용한다. Compose가 Python 3.13 API·worker와 Node 웹 환경을 구성한다.
 
 ```powershell
