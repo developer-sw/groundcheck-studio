@@ -79,7 +79,10 @@ async function checkExchange(response, url, request) {
   const body = await response.json();
   validate(contract.content["application/json"].schema, body, description + " response body");
   for (const [name, declaration] of Object.entries(contract.headers ?? {})) {
-    validate(declaration.schema, headers[name.toLowerCase()], description + " response header " + name);
+    const value = headers[name.toLowerCase()];
+    if (value !== undefined || declaration.required) {
+      validate(declaration.schema, value, description + " response header " + name);
+    }
   }
   if (operation.operationId === "get_branch" && response.ok()) {
     assert.equal(headers.etag, `"${body.branch_version}"`, description + " branch ETag");
