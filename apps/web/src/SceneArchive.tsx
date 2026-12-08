@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api, read } from './api'
+import { archivedScene } from './api'
+import { useSceneManifest } from './useSceneManifest'
 import { useUI } from './model'
 import { Brand, projectURL } from './Projects'
 import { Entities, Inspector } from './Objects'
@@ -15,9 +16,11 @@ export function sceneURL(
   revision: string,
   entity?: string | null,
   finding?: { runId: string; findingId: string },
+  reviewContextId?: string | null,
 ) {
   const q = new URLSearchParams({ project, view: 'scene', revision })
   if (entity) q.set('entity', entity)
+  if (reviewContextId) q.set('reviewContext', reviewContextId)
   if (finding) {
     q.set('checkRun', finding.runId)
     q.set('finding', finding.findingId)
@@ -35,17 +38,10 @@ export function SceneArchive({
   const { selected, select } = useUI()
   const query = useQuery({
     queryKey: ['scene-archive', project, revision],
-    queryFn: async () =>
-      read(
-        await api.GET('/projects/{project_id}/scenes/{scene_revision_id}', {
-          params: {
-            path: { project_id: project, scene_revision_id: revision },
-          },
-        }),
-      ),
+    queryFn: () => archivedScene(project, revision),
     retry: false,
   })
-  const scene = query.data
+  const scene = query.data?.scene
   const params = new URLSearchParams(location.search)
   const runId = params.get('checkRun'),
     findingId = params.get('finding')
@@ -69,29 +65,13 @@ export function SceneArchive({
       : analysis.data?.context?.scene_revision_id === revision
         ? analysis.data.context
         : undefined
-  const manifest = useQuery({
-    queryKey: [
-      'archive-source-manifest',
-      project,
-      approvedContext?.source_manifest_version_id,
-    ],
-    queryFn: async () =>
-      read(
-        await api.GET(
-          '/projects/{project_id}/source-manifests/{source_manifest_version_id}',
-          {
-            params: {
-              path: {
-                project_id: project,
-                source_manifest_version_id:
-                  approvedContext!.source_manifest_version_id,
-              },
-            },
-          },
-        ),
-      ),
-    enabled: !!approvedContext,
-  })
+  const manifest = useSceneManifest(
+    project,
+    revision,
+    approvedContext?.review_context_id ??
+      params.get('reviewContext') ??
+      query.data?.contextId,
+  )
   const feature =
     analysis.data?.context?.scene_revision_id === revision
       ? analysis.data.features?.find((f) => f.feature_id === featureId)
@@ -124,6 +104,7 @@ export function SceneArchive({
         {query.error && <p role="alert">{query.error.message}</p>}
         {run.error && <p role="alert">{run.error.message}</p>}
         {analysis.error && <p role="alert">{analysis.error.message}</p>}
+        {manifest.error && <p role="alert">{manifest.error.message}</p>}
         {focus && 'message' in focus && <p>검사 위치 · {focus.message}</p>}
         {scene && (
           <>
@@ -170,7 +151,13 @@ export function SceneArchive({
             {scene.parent_revision_id && (
               <a
                 className="action"
-                href={sceneURL(project, scene.parent_revision_id, selected)}
+                href={sceneURL(
+                  project,
+                  scene.parent_revision_id,
+                  selected,
+                  undefined,
+                  query.data?.parentContextId,
+                )}
               >
                 이전 장면
               </a>

@@ -99,9 +99,18 @@ def get_context(project_id: str, review_context_id: str, actor: Actor):
 
 
 @api.get("/projects/{project_id}/scenes/{scene_revision_id}")
-def get_scene(project_id: str, scene_revision_id: str, actor: Actor):
+def get_scene(project_id: str, scene_revision_id: str, response: Response, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
+        lineage = db.execute(
+            """SELECT p.candidate_context_id, c.base_review_context_id
+                 FROM previews p JOIN change_sets c USING (project_id, change_set_id)
+                WHERE p.project_id=%s AND p.candidate_scene_id=%s""",
+            (project_id, scene_revision_id),
+        ).fetchone()
+        if lineage:
+            response.headers["X-Scene-Review-Context"] = lineage["candidate_context_id"]
+            response.headers["X-Parent-Review-Context"] = lineage["base_review_context_id"]
         return scene(db, project_id, scene_revision_id)
 
 

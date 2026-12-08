@@ -19,6 +19,7 @@ import { Model } from './ModelView'
 import { Plan } from './Plan'
 import { SourcesScreen, sourcesURL } from './SourcesScreen'
 import { SceneArchive, sceneURL } from './SceneArchive'
+import { useSceneManifest } from './useSceneManifest'
 import { RequirementsScreen, requirementsURL } from './RequirementsScreen'
 import { ProposalPanel } from './ProposalPanel'
 import type { CandidateView, Preview } from './proposalApi'
@@ -119,6 +120,14 @@ function StudioScreen({ projectId }: { projectId: string }) {
   const visibleCandidate = cadEdit?.view ?? (proposing ? candidate : null)
   const candidateVisible = !!visibleCandidate
   const shown = visibleCandidate?.scene ?? data?.scene
+  const candidateManifest = useSceneManifest(
+    projectId,
+    visibleCandidate?.scene.scene_revision_id,
+    visibleCandidate?.contextId,
+  )
+  const bundleIds = visibleCandidate
+    ? candidateManifest.data?.cad_bundle_ids
+    : data?.cadBundleIds
   const activeContext =
     visibleCandidate?.contextId ?? data?.context.review_context_id
   const focus =
@@ -591,7 +600,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <div className={'views ' + view} ref={views}>
                 {view !== 'model' && (
                   <Plan
-                    bundleIds={data.cadBundleIds}
+                    bundleIds={bundleIds}
                     projectId={projectId}
                     focus={focus}
                     revisionId={shown.scene_revision_id}
@@ -607,7 +616,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
                 {view !== 'plan' && (
                   <Model
-                    bundleIds={data.cadBundleIds}
+                    bundleIds={bundleIds}
                     focus={focus}
                     revisionId={shown.scene_revision_id}
                     projectId={projectId}
@@ -615,6 +624,9 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   />
                 )}
               </div>
+              {candidateManifest.error && (
+                <p role="alert">{candidateManifest.error.message}</p>
+              )}
               <div className="history-tools">
                 {data.scene.parent_revision_id && (
                   <a
@@ -623,6 +635,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
                       projectId,
                       data.scene.parent_revision_id,
                       selected,
+                      undefined,
+                      data.parentContextId,
                     )}
                   >
                     이전 장면

@@ -9534,6 +9534,10 @@ export interface operations {
             /** @description Success */
             200: {
                 headers: {
+                    /** @description Immutable context created with this ChangePreview scene, when applicable. */
+                    "X-Scene-Review-Context"?: string;
+                    /** @description Immutable base context of the change which produced this scene, when applicable. */
+                    "X-Parent-Review-Context"?: string;
                     [name: string]: unknown;
                 };
                 content: {

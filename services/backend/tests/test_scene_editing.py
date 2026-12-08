@@ -16,6 +16,19 @@ from services.backend.tests.test_scene_flow import (
 UNDO = BRANCH + "/undo-proposals"
 
 
+def test_archive_carries_original_and_parent_review_contexts(client):
+    original = client.get(BRANCH).json()["active_review_context_id"]
+    move = command("translate_entity", "tree_001", delta_m=[1, 0, 0])
+    first = commit(client, draft(client, [move]))
+    second = commit(client, draft(client, [move]))
+    for receipt, parent in [(first, original), (second, first["review_context_id"])]:
+        archived = client.get(P + "/scenes/" + receipt["scene_revision_id"])
+        assert archived.headers.get("X-Scene-Review-Context") == receipt["review_context_id"]
+        assert archived.headers.get("X-Parent-Review-Context") == parent
+        parent_context = client.get(P + "/contexts/" + parent).json()
+        assert parent_context["scene_revision_id"] == archived.json()["parent_revision_id"]
+
+
 def scene_now(client):
     revision = client.get(BRANCH).json()["head_revision_id"]
     return client.get(P + "/scenes/" + revision).json()["entities"]
