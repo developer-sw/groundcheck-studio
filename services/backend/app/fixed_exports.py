@@ -20,7 +20,7 @@ from .foundation_refs import now
 from .requirements_extractions import LeaseLost, keep_lease
 from .store import Problem, checked, connect, digest, insert_row, read_one
 
-VERSION = "groundcheck.fixed-export/1.1"
+VERSION = "groundcheck.fixed-export/1.2"
 TEMPLATE = "p6-v1"
 MIME = {
     "pdf": "application/pdf",

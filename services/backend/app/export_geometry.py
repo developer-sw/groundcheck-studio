@@ -231,6 +231,7 @@ def circular(points, closed):
 def dxf(snap, definitions):
     doc = ezdxf.new("R2013")
     doc.units = 6
+    doc.header["$DIMSTYLE"] = "Standard"
     doc.appids.new("GROUNDCHECK")
     m = doc.modelspace()
     symbols = {}

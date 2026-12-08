@@ -97,6 +97,7 @@ def test_six_output_formats_preserve_scene(client, fmt):
     if fmt == "dxf":
         doc = ezdxf.read(io.StringIO(data.decode()))
         assert doc.units == 6 and not doc.audit().errors
+        assert doc.header["$DIMSTYLE"] in doc.dimstyles
         mapped = {
             e.get_xdata("GROUNDCHECK")[0].value: e
             for e in doc.modelspace()
