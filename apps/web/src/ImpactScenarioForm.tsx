@@ -11,11 +11,13 @@ export function ImpactScenarioForm({
   candidate,
   disabled,
   onRun,
+  submitLabel = '영향 분석 실행',
 }: {
   input: Domain['EconomicInputVersion']
   candidate: string
   disabled: boolean
   onRun: (scenario: Scenario | null) => void
+  submitLabel?: string
 }) {
   const [withCosts, setWithCosts] = useState(false)
   const [purchase, setPurchase] = useState('')
@@ -244,7 +246,7 @@ export function ImpactScenarioForm({
             </div>
           </>
         )}
-        <button className="action primary">영향 분석 실행</button>
+        <button className="action primary">{submitLabel}</button>
       </fieldset>
     </form>
   )

@@ -21,6 +21,10 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] == "alternative_generation":
+        from .generation_jobs import job_view as generation_view
+
+        return generation_view(db, p, jid)
     if row["kind"] == "as_built_review":
         from .asbuilt_jobs import job_view as as_built_view
 
@@ -141,7 +145,7 @@ def transition(db, p, jid, body, action):
         checked("CancelRequest", body)
     row = db.execute(
         """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
-           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review') FOR UPDATE""",
+           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review','alternative_generation') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
@@ -151,6 +155,11 @@ def transition(db, p, jid, body, action):
     allowed = {"cancel": {"queued", "running"}, "retry": {"cancelled", "failed"}}
     if row["status"] not in allowed[action]:
         raise Problem(409, "JOB_STATE_CONFLICT", "Refresh the current job state.")
+    if row["kind"] == "alternative_generation" and action == "retry":
+        from .generation_inputs import authorize_read, authorize_run
+
+        authorize_read(db,p,jid)
+        authorize_run(db, p, read_one(db, "generation_runs", "id", p, jid))
     if row["kind"] == "physical_analysis" and action == "retry":
         from .spatial_jobs import authorize_run, engine_version
 
@@ -175,6 +184,10 @@ def transition(db, p, jid, body, action):
         (state, p, jid),
     )
     if row["kind"] != "source_import":
+        if row["kind"] == "alternative_generation" and action == "cancel":
+            from .generation_jobs import job_view as generation_view
+
+            return generation_view(db, p, jid, cancelled=True)
         return job_view(db, p, jid)
     if action == "cancel":
         db.execute(

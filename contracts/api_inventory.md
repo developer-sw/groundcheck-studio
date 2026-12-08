@@ -76,7 +76,11 @@
 | GET | /projects/{project_id}/proposals/{proposal_id} | Read model proposal and clarifications | — | Proposal | 200 |
 | POST | /projects/{project_id}/proposals/{proposal_id}/revisions | Revise selected proposal values and issue a new ChangeSet for preview | ReviseProposal | Proposal | 201 |
 | POST | /projects/{project_id}/generations | Generate constrained distinct alternatives | CreateGeneration | Job | 202 |
+| GET | /projects/{project_id}/generations | Page through summaries of runs on one branch | — | GenerationPage | 200 |
 | GET | /projects/{project_id}/generations/{generation_run_id} | Read solver status and alternatives | — | GenerationResult | 200 |
+| POST | /projects/{project_id}/generations/{generation_run_id}/alternatives/{alternative_id}/revisions | Re-evaluate an amended command list in a new immutable candidate | ReviseAlternative | GenerationResult | 201 |
+| POST | /projects/{project_id}/generations/{generation_run_id}/comparisons | Score versions of the same candidates with different weights | CompareGeneration | GenerationComparison | 201 |
+| GET | /projects/{project_id}/generations/{generation_run_id}/comparisons/{comparison_id} | Restore a comparison with its original weights and alternatives | — | GenerationComparison | 200 |
 | POST | /projects/{project_id}/checks | Check fixed review context | CreateCheck | Job | 202 |
 | GET | /projects/{project_id}/checks | List checks on the selected branch | — | PageCheckRun | 200 |
 | GET | /projects/{project_id}/checks/{check_run_id} | Get run and immutable findings | — | CheckRun | 200 |

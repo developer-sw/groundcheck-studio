@@ -122,6 +122,15 @@ def insert_row(db, table, row):
     db.execute(query, list(row.values()))
 
 
+def editable_branch(db, project, branch_id):
+    # A solver branch exposes its evaluated head to all existing GET routes. To
+    # change it, produce a new alternative revision and evaluate the new scene.
+    if db.execute(
+        "SELECT 1 FROM generation_alternatives WHERE project_id=%s AND id=%s", (project, branch_id)
+    ).fetchone():
+        raise Problem(409, "EVALUATED_BRANCH", "Amend this alternative through its generation.")
+
+
 def branch_document(row):
     fields = DOMAIN["$defs"]["Branch"]["properties"]
     return checked("Branch", {field: row[field] for field in fields})

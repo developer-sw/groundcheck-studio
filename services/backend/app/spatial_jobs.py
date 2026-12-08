@@ -32,7 +32,11 @@ def preview_origin(db, p, bid, cid):
         """SELECT c.base_review_context_id,NOT EXISTS(
              SELECT 1 FROM scene_proposals s JOIN scene_proposals child
              ON child.project_id=s.project_id AND child.parent_id=s.id
-             WHERE s.project_id=c.project_id AND s.change_set_id=c.change_set_id) AS usable
+             WHERE s.project_id=c.project_id AND s.change_set_id=c.change_set_id)
+           AND NOT EXISTS (
+             SELECT 1 FROM generation_alternatives a JOIN generation_alternatives child
+             ON child.project_id=a.project_id AND child.run_id=a.run_id AND child.parent_id=a.id
+             WHERE a.project_id=c.project_id AND a.change_set_id=c.change_set_id) AS usable
            FROM previews v JOIN change_sets c USING(project_id,change_set_id)
            WHERE v.project_id=%s AND c.branch_id=%s AND v.candidate_context_id=%s""",
         (p, bid, cid),

@@ -5,7 +5,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from .foundation_refs import document, invalid, now, save_version
-from .store import Problem, checked, digest, read_one
+from .store import Problem, checked, digest, editable_branch, read_one
 
 
 def create(db, p, actor, body):
@@ -69,6 +69,7 @@ def active(db, project, branch_id):
 
 
 def activate(db, p, actor, branch_id, etag, body):
+    editable_branch(db, p, branch_id)
     checked("ActivateImpactBasis", body)
     branch = active(db, p, branch_id)
     if etag is None:

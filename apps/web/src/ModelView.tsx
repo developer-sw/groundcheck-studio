@@ -1,4 +1,8 @@
 import {
+  AlternativeModelOverlay,
+  type AlternativeDiff,
+} from './AlternativeOverlay'
+import {
   Component,
   useEffect,
   useLayoutEffect,
@@ -442,12 +446,16 @@ export function Model({
   entities,
   projectId,
   bundleIds,
+  differences,
+  comparisonBounds,
 }: {
   revisionId: string
   focus?: Highlight
   entities: Entity[]
   projectId: string
   bundleIds?: string[]
+  differences?: AlternativeDiff[]
+  comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { selected, select } = useUI()
   const fit = useMemo(() => viewportBounds(entities), [entities])
@@ -464,7 +472,7 @@ export function Model({
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const worldBounds =
     highlightedBounds(focus, entities) ??
-    (focused ? viewportBounds([focused]) : fit)
+    (focused ? viewportBounds([focused]) : (comparisonBounds ?? fit))
   const bounds = {
     ...worldBounds,
     cx: worldBounds.cx - origin[0],
@@ -560,6 +568,7 @@ export function Model({
           focus?.feature_id ? focus.overlays?.length : undefined
         }
         data-selected={selected ?? ''}
+        data-alternative-diffs={differences?.length}
         data-imported-mesh-count={meshes.byEntity.size}
       >
         <ModelBoundary>
@@ -641,6 +650,9 @@ export function Model({
                 focus?.geometry && <ModelHighlight geometry={focus.geometry} />
               )}
             </group>
+            {differences && (
+              <AlternativeModelOverlay diff={differences} origin={origin} />
+            )}
             <CameraRig
               bounds={bounds}
               reset={reset}

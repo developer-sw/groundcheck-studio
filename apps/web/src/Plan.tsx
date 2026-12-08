@@ -16,6 +16,10 @@ import {
   type Highlight,
 } from './FindingHighlight'
 import { PlanCadBackground } from './CadBackground'
+import {
+  AlternativePlanOverlay,
+  type AlternativeDiff,
+} from './AlternativeOverlay'
 import { CadSymbol, useCadSymbols } from './CadSymbols'
 import { PlanEnvironment } from './EnvironmentOverlay'
 import {
@@ -205,6 +209,8 @@ export function Plan({
   placing,
   ghost,
   pick,
+  differences,
+  comparisonBounds,
 }: {
   revisionId: string
   projectId: string
@@ -216,6 +222,8 @@ export function Plan({
   placing: boolean
   ghost: Entity | null
   pick: (xy: XY) => void
+  differences?: AlternativeDiff[]
+  comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { ref, width, height } = usePanelSize()
   const { selected, select } = useUI()
@@ -234,7 +242,11 @@ export function Plan({
   const allBounds = useMemo(() => siteBounds(entities), [entities])
   const bounds =
     highlightedBounds(focus, entities) ??
-    (focused ? viewportBounds([focused]) : allExtent ? allBounds : fitBounds)
+    (focused
+      ? viewportBounds([focused])
+      : allExtent
+        ? allBounds
+        : (comparisonBounds ?? fitBounds))
   const origin = useMemo<XY>(
     () =>
       entities.some((e) => e.cad_instance)
@@ -387,6 +399,7 @@ export function Plan({
         data-origin-x={ox}
         data-origin-y={oy}
         data-selected={selected ?? ''}
+        data-alternative-diffs={differences?.length}
         style={{
           backgroundSize: `${scale * 5}px ${scale * 5}px`,
           backgroundPosition: `${ox}px ${oy}px`,
@@ -490,6 +503,13 @@ export function Plan({
                   <PlanShape entity={localGhost} active scale={scale} />
                 </Group>
               )}
+              {differences && (
+                <AlternativePlanOverlay
+                  diff={differences}
+                  origin={origin}
+                  scale={scale}
+                />
+              )}
               <Group x={-origin[0]} y={origin[1]}>
                 {focus?.feature_id ? (
                   <PlanEnvironment focus={focus} scale={scale} />
@@ -538,7 +558,9 @@ export function Plan({
         </div>
       </div>
       <footer className="view-foot">
-        {background && !!bundleIds?.length && backgroundStatus && <span role="status">{backgroundStatus} </span>}
+        {background && !!bundleIds?.length && backgroundStatus && (
+          <span role="status">{backgroundStatus} </span>
+        )}
         {symbols.failed && (
           <span role="alert">심벌을 불러오지 못해 삽입점을 표시했습니다. </span>
         )}
