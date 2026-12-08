@@ -15,6 +15,16 @@ ENGINE = "groundcheck.as_built"
 VERSION = "1.1"
 
 
+def engine_version(db, project, pins):
+    cad = db.execute(
+        """SELECT 1 FROM scene_entities s JOIN entity_versions e USING(project_id,entity_id,version_id)
+           WHERE s.project_id=%s AND s.scene_revision_id=%s
+             AND (e.attributes ? 'cad_instance' OR e.attributes ? 'cad_class') LIMIT 1""",
+        (project, pins["scene_revision_id"]),
+    ).fetchone()
+    return "1.2" if cad else VERSION
+
+
 def enqueue(db, project, actor, body, etag):
     pins = checked("AsBuiltPins", asbuilt_registry.pin(db, project, body, etag))
     asbuilt_registry.allowed(db, project, actor, pins)
@@ -22,7 +32,7 @@ def enqueue(db, project, actor, body, etag):
         "RunFingerprint",
         {
             "engine": ENGINE,
-            "engine_version": VERSION,
+            "engine_version": engine_version(db, project, pins),
             "schema_version": "1.0",
             "execution_mode": "local_rules",
             "model_id": None,
@@ -143,7 +153,7 @@ def calculate(db, project, run):
 
 
 def authorize_run(db, project, run):
-    if run["fingerprint"]["engine_version"] != VERSION:
+    if run["fingerprint"]["engine_version"] != engine_version(db, project, run["pins"]):
         raise Problem(
             409, "ENGINE_VERSION_CHANGED", "Create a new review with the installed engine."
         )

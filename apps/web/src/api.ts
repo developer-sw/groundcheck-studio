@@ -92,6 +92,23 @@ export async function evidence(project_id: string, evidence_id: string) {
   return { anchor, source }
 }
 
+export async function archivedScene(
+  project_id: string,
+  scene_revision_id: string,
+) {
+  const result = await api.GET(
+    '/projects/{project_id}/scenes/{scene_revision_id}',
+    {
+      params: { path: { project_id, scene_revision_id } },
+    },
+  )
+  return {
+    scene: read(result),
+    contextId: result.response.headers.get('X-Scene-Review-Context'),
+    parentContextId: result.response.headers.get('X-Parent-Review-Context'),
+  }
+}
+
 export async function loadStudio(project_id: string) {
   const path = { project_id },
     branchPath = { project_id, branch_id: 'branch_main' }
@@ -114,14 +131,8 @@ export async function loadStudio(project_id: string) {
       },
     }),
   )
-  const [scene, catalog, latest] = await Promise.all([
-    api
-      .GET('/projects/{project_id}/scenes/{scene_revision_id}', {
-        params: {
-          path: { ...path, scene_revision_id: context.scene_revision_id },
-        },
-      })
-      .then(read),
+  const [archive, catalog, latest, sourceManifest] = await Promise.all([
+    archivedScene(project_id, context.scene_revision_id),
     api
       .GET('/projects/{project_id}/catalogs/{catalog_version_id}', {
         params: {
@@ -134,14 +145,29 @@ export async function loadStudio(project_id: string) {
         params: { path: branchPath },
       })
       .then(read),
+    api
+      .GET(
+        '/projects/{project_id}/source-manifests/{source_manifest_version_id}',
+        {
+          params: {
+            path: {
+              ...path,
+              source_manifest_version_id: context.source_manifest_version_id,
+            },
+          },
+        },
+      )
+      .then(read),
   ])
   return {
     project,
     branch,
     membership,
     etag,
-    scene,
+    scene: archive.scene,
+    parentContextId: archive.parentContextId,
     context,
+    cadBundleIds: sourceManifest.cad_bundle_ids ?? [],
     catalog,
     latest: latest.receipt,
   }
@@ -151,7 +177,7 @@ export type Edit =
   | { commands: Domain['Command'][]; reason: string; selectId?: string }
   | { undo: string }
 
-export async function commitEdit(
+export async function prepareEdit(
   snapshot: Studio,
   edit: Edit,
   onPreview?: (preview: Domain['ChangePreview']) => void,
@@ -215,10 +241,14 @@ export async function commitEdit(
       },
     )
   // Reuse the entire request, including its key, after an ambiguous network failure.
-  return read(
-    await apply().catch((error) => {
-      if (error instanceof TypeError) return apply()
-      throw error
-    }),
-  )
+  return {
+    preview,
+    apply: async () =>
+      read(
+        await apply().catch((error) => {
+          if (error instanceof TypeError) return apply()
+          throw error
+        }),
+      ),
+  }
 }

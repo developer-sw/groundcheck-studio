@@ -281,7 +281,7 @@ class DrawingReader:
 
 def parse(data: bytes, *, version: int = CURRENT_VERSIONS["dxf"]):
     # ezdxf.readfile auto-detects legacy code pages, Unicode text and binary DXF.
-    if version not in (1, 2):
+    if version not in (1, 2, 3):
         raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
     try:
         with TemporaryDirectory() as tmp:
@@ -290,6 +290,10 @@ def parse(data: bytes, *, version: int = CURRENT_VERSIONS["dxf"]):
             doc = ezdxf.readfile(path, errors="strict")
     except (OSError, UnicodeError, ezdxf.DXFError, ValueError, EOFError, IndexError):
         raise ValueError("DXF_CORRUPT") from None
+    if version == 3:
+        from .dxf_instances import read_instances
+
+        return read_instances(doc)
     reader = DrawingReader(*drawing_units(int(doc.header.get("$INSUNITS", 0))), version=version)
     if reader.result["metres_per_unit"] is None:
         reader.result["warnings"].append("unverified drawing units; calibration required")

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   api,
-  commitEdit,
+  prepareEdit,
   loadStudio,
   read,
   StudioError,
@@ -19,6 +19,7 @@ import { Model } from './ModelView'
 import { Plan } from './Plan'
 import { SourcesScreen, sourcesURL } from './SourcesScreen'
 import { SceneArchive, sceneURL } from './SceneArchive'
+import { useSceneManifest } from './useSceneManifest'
 import { RequirementsScreen, requirementsURL } from './RequirementsScreen'
 import { ProposalPanel } from './ProposalPanel'
 import type { CandidateView, Preview } from './proposalApi'
@@ -32,6 +33,13 @@ import { FieldScreen } from './FieldScreen'
 import { fieldURL } from './fieldApi'
 import { ImpactScreen } from './ImpactScreen'
 import { impactURL } from './impactApi'
+
+type CadEditPreview = {
+  snapshot: Studio
+  edit: Edit
+  command: Awaited<ReturnType<typeof prepareEdit>>
+  view: CandidateView
+}
 
 type Placement = {
   item: Item
@@ -86,7 +94,9 @@ function StudioScreen({ projectId }: { projectId: string }) {
   const [proposing, setProposing] = useState(() => {
     const url = new URL(location.href)
     return (
-      url.searchParams.has('fieldRequest') || url.searchParams.has('proposalJob') || url.searchParams.has('proposal')
+      url.searchParams.has('fieldRequest') ||
+      url.searchParams.has('proposalJob') ||
+      url.searchParams.has('proposal')
     )
   })
   const [analysisOpen, setAnalysisOpen] = useState(() => {
@@ -106,11 +116,20 @@ function StudioScreen({ projectId }: { projectId: string }) {
   const views = useRef<HTMLDivElement>(null)
   const [candidate, setCandidate] = useState<CandidateView | null>(null)
   const [manualPreview, setManualPreview] = useState<Preview | null>(null)
-  const candidateVisible = proposing && candidate !== null
-  const shown = candidateVisible ? candidate.scene : data?.scene
-  const activeContext = candidateVisible
-    ? candidate.contextId
-    : data?.context.review_context_id
+  const [cadEdit, setCadEdit] = useState<CadEditPreview | null>(null)
+  const visibleCandidate = cadEdit?.view ?? (proposing ? candidate : null)
+  const candidateVisible = !!visibleCandidate
+  const shown = visibleCandidate?.scene ?? data?.scene
+  const candidateManifest = useSceneManifest(
+    projectId,
+    visibleCandidate?.scene.scene_revision_id,
+    visibleCandidate?.contextId,
+  )
+  const bundleIds = visibleCandidate
+    ? candidateManifest.data?.cad_bundle_ids
+    : data?.cadBundleIds
+  const activeContext =
+    visibleCandidate?.contextId ?? data?.context.review_context_id
   const focus =
     highlight && highlight.contextId === activeContext
       ? highlight.finding
@@ -138,14 +157,15 @@ function StudioScreen({ projectId }: { projectId: string }) {
           params: { path: { project_id: projectId, branch_id: 'branch_main' } },
         })
         .then(read),
-    enabled: (proposing || analysisOpen || environmentOpen) && !!data,
+    enabled:
+      (proposing || !!cadEdit || analysisOpen || environmentOpen) && !!data,
     retry: false,
     refetchInterval: 2000,
   })
   const refetch = query.refetch
   useEffect(() => {
     if (
-      (proposing || analysisOpen || environmentOpen) &&
+      (proposing || !!cadEdit || analysisOpen || environmentOpen) &&
       data &&
       branchWatch.data &&
       branchWatch.data.branch_version > data.branch.branch_version
@@ -153,6 +173,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
       void refetch()
   }, [
     proposing,
+    cadEdit,
     analysisOpen,
     environmentOpen,
     data,
@@ -186,15 +207,52 @@ function StudioScreen({ projectId }: { projectId: string }) {
     if (url.href !== location.href) history.replaceState(history.state, '', url)
   }, [data, selected, select])
   const save = useMutation({
-    mutationFn: ({ snapshot, edit }: { snapshot: Studio; edit: Edit }) =>
-      commitEdit(snapshot, edit, setManualPreview),
-    onMutate: () => setManualPreview(null),
+    mutationFn: async ({
+      snapshot,
+      edit,
+      approval,
+    }: {
+      snapshot: Studio
+      edit: Edit
+      approval?: CadEditPreview
+    }) => {
+      if (approval) return approval.command.apply()
+      const command = await prepareEdit(snapshot, edit, setManualPreview)
+      if (snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)) {
+        const scene = read(
+          await api.GET('/projects/{project_id}/scenes/{scene_revision_id}', {
+            params: {
+              path: {
+                project_id: projectId,
+                scene_revision_id: command.preview.candidate_scene_revision_id,
+              },
+            },
+          }),
+        )
+        setCadEdit({
+          snapshot,
+          edit,
+          command,
+          view: {
+            scene,
+            contextId: command.preview.candidate_review_context_id,
+            baselineId: snapshot.context.review_context_id,
+          },
+        })
+        return null
+      }
+      return command.apply()
+    },
+    onMutate: ({ approval }) => {
+      if (!approval) setManualPreview(null)
+    },
     networkMode: 'always',
     retry: false,
     onSettled: async (receipt, _error, { edit }) => {
       try {
         const current = await query.refetch()
         if (receipt) {
+          setCadEdit(null)
           setPlacement(null)
           if (
             'selectId' in edit &&
@@ -244,7 +302,9 @@ function StudioScreen({ projectId }: { projectId: string }) {
         ? '불러오는 중'
         : save.isError
           ? '저장 실패'
-          : '저장됨'
+          : cadEdit
+            ? '승인 대기'
+            : '저장됨'
   const choose = (item: Item) => {
     if (!data || candidateVisible) return
     setPlacement({
@@ -298,8 +358,12 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <a className="action" href={requirementsURL(projectId)}>
                 요구사항 검수
               </a>
-              <a className="action" href={impactURL(projectId)}>관계·업무 기준</a>
-              <a className="action" href={fieldURL(projectId)}>현장·준공 검토</a>
+              <a className="action" href={impactURL(projectId)}>
+                관계·업무 기준
+              </a>
+              <a className="action" href={fieldURL(projectId)}>
+                현장·준공 검토
+              </a>
               <button
                 className="action"
                 aria-expanded={analysisOpen}
@@ -318,6 +382,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
               </button>
               <button
                 className="action"
+                disabled={!!cadEdit}
                 aria-expanded={proposing}
                 aria-controls="proposal-panel"
                 onClick={() => {
@@ -439,6 +504,45 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   ))}
                 </div>
               </div>
+              {cadEdit && (
+                <div className="place-bar" data-testid="cad-edit-preview">
+                  <div>
+                    <strong>승인 전 CAD 변경 후보</strong>
+                    <p>
+                      {cadEdit.snapshot.etag === data.etag
+                        ? '2D·3D 후보와 검사·수량을 확인한 뒤 저장하세요.'
+                        : '다른 변경이 먼저 저장됐습니다. 후보를 닫고 최신 장면에서 다시 편집하세요.'}
+                    </p>
+                  </div>
+                  <button
+                    className="action primary"
+                    disabled={
+                      !editable || busy || cadEdit.snapshot.etag !== data.etag
+                    }
+                    onClick={() => {
+                      if (inflight.current) return
+                      inflight.current = true
+                      save.mutate({
+                        snapshot: cadEdit.snapshot,
+                        edit: cadEdit.edit,
+                        approval: cadEdit,
+                      })
+                    }}
+                  >
+                    후보 승인 및 저장
+                  </button>
+                  <button
+                    className="action"
+                    disabled={save.isPending}
+                    onClick={() => {
+                      setCadEdit(null)
+                      setManualPreview(null)
+                    }}
+                  >
+                    후보 닫기
+                  </button>
+                </div>
+              )}
               {placement && editable && !candidateVisible && (
                 <div className="place-bar">
                   <div>
@@ -496,6 +600,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <div className={'views ' + view} ref={views}>
                 {view !== 'model' && (
                   <Plan
+                    bundleIds={bundleIds}
+                    projectId={projectId}
                     focus={focus}
                     revisionId={shown.scene_revision_id}
                     entities={shown.entities}
@@ -510,6 +616,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
                 {view !== 'plan' && (
                   <Model
+                    bundleIds={bundleIds}
                     focus={focus}
                     revisionId={shown.scene_revision_id}
                     projectId={projectId}
@@ -517,6 +624,9 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   />
                 )}
               </div>
+              {candidateManifest.error && (
+                <p role="alert">{candidateManifest.error.message}</p>
+              )}
               <div className="history-tools">
                 {data.scene.parent_revision_id && (
                   <a
@@ -525,6 +635,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
                       projectId,
                       data.scene.parent_revision_id,
                       selected,
+                      undefined,
+                      data.parentContextId,
                     )}
                   >
                     이전 장면
@@ -549,6 +661,12 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   </button>
                 )}
               </div>
+              {cadEdit && (
+                <LocalFindings
+                  preview={cadEdit.command.preview}
+                  saved={false}
+                />
+              )}
               {!candidateVisible &&
                 manualPreview &&
                 (save.isPending ||
@@ -583,9 +701,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   target={{
                     contextId: activeContext,
                     sceneId: shown.scene_revision_id,
-                    baselineId: candidateVisible
-                      ? candidate.baselineId
-                      : undefined,
+                    baselineId: visibleCandidate?.baselineId,
                   }}
                   refresh={refetch}
                   onSelect={(id) => {

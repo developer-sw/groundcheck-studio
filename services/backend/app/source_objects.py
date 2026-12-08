@@ -14,6 +14,7 @@ from .store import Problem, checked, read_one
 
 MAX_BYTES = 32 * 1024 * 1024
 TYPES = {
+    "dwg": {"image/vnd.dwg", "application/acad", "application/octet-stream"},
     "csv": {"text/csv"},
     "specialist_result": {"application/json"},
     "pdf": {"application/pdf"},
@@ -69,6 +70,9 @@ def put_blob(project, category, data):
 
 def detect(data, declared_kind=None):
     h = data[:65536]
+    # Identifies archived DWG bytes only. DXF is still the import reader's input.
+    if bytes(h[:6]) in {b"AC1012", b"AC1014", b"AC1015", b"AC1018", b"AC1021", b"AC1024", b"AC1027", b"AC1032"}:
+        return "dwg", "image/vnd.dwg"
     if h.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{"):
         return "specialist_result", "application/json"
     if h.startswith(b"%PDF-"):
@@ -127,7 +131,7 @@ def reserve(db, p, actor, body):
         raise Problem(
             403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only."
         )
-    if body.get("allow_external_ai") is True and pol != "external_ai_allowed":
+    if body.get("allow_external_ai") is True and (pol != "external_ai_allowed" or body["kind"] == "dwg"):
         raise Problem(
             403,
             "EXTERNAL_AI_DENIED",
@@ -135,7 +139,7 @@ def reserve(db, p, actor, body):
         )
     source_policy = (
         "external_ai_disabled"
-        if pol == "external_ai_allowed" and body.get("allow_external_ai") is False
+        if pol == "external_ai_allowed" and (body.get("allow_external_ai") is False or body["kind"] == "dwg")
         else pol
     )
     uid = str(uuid4())

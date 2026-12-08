@@ -207,6 +207,12 @@ def enrich(db, p, docs, key):
 
 def calculate(db, p, run, docs):
     from . import physical_drain, physical_soil, physical_sun, physical_walk
+    from .cad_registration import (
+        REGISTRATION_INPUT,
+        CadRegistration,
+        cad_scene,
+        display_only,
+    )
 
     key = run["analyzer_key"]
     engines = {
@@ -215,7 +221,21 @@ def calculate(db, p, run, docs):
         "shadow_screening": physical_sun.solar,
         "drainage_screening": physical_drain.drainage,
     }
-    features = [*engines[key](db, p, docs), *specialist_results.external_features(docs)]
+    registration = None
+    local = docs
+    if cad_scene(docs["scene"]):
+        registration = CadRegistration(db, p, docs["context"], docs["scene"])
+        entities = [e for e in docs["scene"]["entities"] if not display_only(e)]
+        local = {**docs, "scene": {**docs["scene"], "entities": entities}, "cad_registration": registration}
+    features = engines[key](db, p, local)
+    if registration:
+        for f in features:
+            if registration.needs_controls(f["entity_ids"]):
+                metric = f["metric"]
+                metric.update(value=None, state="unknown", definition="공통 좌표 정합 확인 후 계산")
+                metric["missing_inputs"] = list(dict.fromkeys([*metric["missing_inputs"], REGISTRATION_INPUT]))
+                f.update(outcome="unknown", geometry=None, overlays=[], assumptions=[])
+    features.extend(specialist_results.external_features(docs))
     ids = set()
     objects = {e["entity_id"] for e in docs["scene"]["entities"]}
     for feature in features:

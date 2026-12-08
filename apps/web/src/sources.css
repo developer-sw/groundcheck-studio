@@ -271,3 +271,20 @@
   }
 }
 .views.archive-views { height: min(65vh, 620px); min-height: 300px; }
+
+.cad-filters { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:end; margin:.65rem 0; }
+.cad-filters label { display:flex; flex-direction:column; gap:.2rem; min-width:8rem; max-width:18rem; }
+.cad-rule { display:flex; justify-content:space-between; align-items:center; gap:.6rem; padding:.3rem 0; }
+.cad-review > .action.primary { display:block; margin-top:.8rem; }
+.cad-identity { overflow-wrap:anywhere; font-size:.85rem; }
+
+.cad-area-review { padding:.6rem .8rem; margin:.7rem 0; border-left:3px solid #c5a065; background:#faf8f2; }
+.cad-area-review h4 { margin:.45rem 0; }
+.cad-area-review button { margin:.1rem .25rem; }
+.cad-repair-plan { margin:.5rem 0; }
+.cad-repair-plan svg { display:block; width:100%; max-width:40rem; height:10rem; background:#fafaf6; }
+.cad-repair-plan polyline,.cad-repair-plan polygon,.cad-repair-plan line { vector-effect:non-scaling-stroke; fill:none; stroke-width:1.5px; }
+.cad-repair-plan .cad-original { stroke:#393e3b; }
+.cad-repair-plan .cad-suggestion { stroke:#057956; stroke-dasharray:4 3; }
+.cad-repair-plan .cad-gap { stroke:#b04a05; }
+.cad-repair-plan circle {fill:#b04a05;}

@@ -322,7 +322,7 @@ def unknown_route(missing, ids=(), geometry=None, refs=(), keys=KEYS):
     ]
 
 
-def calculate_route(db, docs, route, entities):
+def calculate_route(db, docs, route, entities, registration=None):
     route_id = route["path_entity_id"]
     path = entities.get(route_id)
     starts = [entities.get(route[n]) for n in ("start_entity_id", "end_entity_id")]
@@ -342,6 +342,10 @@ def calculate_route(db, docs, route, entities):
     known = [eid for eid in ids if eid in entities]
     refs = set(route["evidence_ids"])
     missing = []
+    if registration and registration.needs_controls(known):
+        from .cad_registration import REGISTRATION_INPUT
+
+        missing.append(REGISTRATION_INPUT)
     for eid in known:
         refs.update(entities[eid]["evidence_ids"])
     if not path or path["geometry"]["type"] != "polyline":
@@ -509,4 +513,7 @@ def walk(db, project, docs):
     if not routes:
         return unknown_route(["검수한 통행면·장애물·경로·연결점 구성"])
     entities = {e["entity_id"]: e for e in docs["scene"]["entities"]}
-    return [f for route in routes for f in calculate_route(db, docs, route, entities)]
+    return [
+        f for route in routes
+        for f in calculate_route(db, docs, route, entities, docs.get("cad_registration"))
+    ]

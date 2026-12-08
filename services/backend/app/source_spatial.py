@@ -114,10 +114,18 @@ def mapping(db, p, body):
     ):
         fail("INVALID_MAPPING", "Mapping must match its source format.")
     entries = body["entries"]
-    if len({v["source_path"] for v in entries}) != len(entries) or any(
-        v["target_field"] not in SHAPES for v in entries
-    ):
-        fail("INVALID_MAPPING", "Choose one registered object type per source layer.")
+    if body["source_kind"] == "dxf":
+        from .cad_review import validate_profile
+
+        validate_profile(body)
+    else:
+        cad_fields = {"cad_selector", "catalog_item_id", "cad_evidence_keys"}
+        if body.get("cad_schedule_rows") or any(cad_fields.intersection(v) for v in entries):
+            fail("INVALID_MAPPING", "CAD evidence and selectors require a DXF mapping.")
+        if len({v["source_path"] for v in entries}) != len(entries) or any(
+            v["target_field"] not in SHAPES for v in entries
+        ):
+            fail("INVALID_MAPPING", "Choose one registered object type per source layer.")
     return save_version(db, p, "mapping_profiles", "mapping_profile_id", "MappingProfile", body)
 
 
@@ -129,6 +137,13 @@ def manifest(db, p, body):
     ids = body["source_version_ids"]
     for sid in ids:
         read_one(db, "source_versions", "id", p, sid)
+    for bundle_id in body.get("cad_bundle_ids", []):
+        bundle = read_one(db, "cad_bundles", "id", p, bundle_id)["document"]
+        if not {d["source_version_id"] for d in bundle["drawings"]}.issubset(ids):
+            fail("SOURCE_MANIFEST_REQUIRED", "Pin every drawing source in the reviewed bundle.")
+        if not {d["calibration_version_id"] for d in bundle["drawings"]
+                if d.get("calibration_version_id")}.issubset(body["calibration_version_ids"]):
+            fail("FRAME_MISMATCH", "Pin each drawing registration in the same review frame.")
     sources = set()
     for cid in body["calibration_version_ids"]:
         v = read_one(db, "calibrations", "id", p, cid)["document"]

@@ -4,6 +4,8 @@ import type { Domain } from '@groundcheck/contracts'
 import { loadStudio, type Studio } from './api'
 import * as sourceApi from './sourceApi'
 import { Brand, projectURL, roles } from './Projects'
+import { CadMappingPanel, CadSchedule } from './CadMappingPanel'
+import { CadBundlePanel } from './CadBundlePanel'
 import { CalibrationForm } from './CalibrationForm'
 import { GeometryPreview } from './CalibrationPreview'
 import { sceneURL } from './SceneArchive'
@@ -134,10 +136,24 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     enabled: !!resultId,
     retry: false,
   })
+  const [loadCadSiblings, setLoadCadSiblings] = useState(false)
+  const anchorCandidate = opening.data?.candidate_id
+  const cadFocus = !!anchorCandidate && parsed.data?.adapter_version === 3
+  const exact = useQuery({
+    queryKey: ['evidence-candidate', projectId, resultId, anchorCandidate],
+    queryFn: () =>
+      sourceApi.exactCandidate(projectId, resultId!, anchorCandidate!),
+    enabled: !!resultId && cadFocus,
+    retry: false,
+    staleTime: Infinity,
+  })
   const items = useQuery({
     queryKey: ['candidates', projectId, resultId],
     queryFn: () => sourceApi.candidates(projectId, resultId!),
-    enabled: !!resultId,
+    enabled:
+      !!resultId &&
+      (!!parsed.data || !requestedEvidence) &&
+      (!cadFocus || loadCadSiblings),
     retry: false,
   })
   const active = useRef(false)
@@ -146,6 +162,17 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     [file, setFile] = useState<File | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const [instanceMode, setInstanceMode] = useState(false)
+  const [sourceModeOverride, setSourceModeOverride] = useState<boolean | null>(
+    null,
+  )
+  const [newBundle, setNewBundle] = useState<string | null>(null)
+  const resolvedBundle = newBundle ?? parsed.data?.cad_bundle_id ?? ''
+  const sourceUsesInstances = sourceModeOverride ?? job?.adapter_version === 3
+  const privateCadFile =
+    !!file &&
+    (file.name.toLowerCase().endsWith('.dwg') ||
+      (file.name.toLowerCase().endsWith('.dxf') && instanceMode))
   const canWrite =
     !!studio.data &&
     !studio.data.project.archived &&
@@ -176,7 +203,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     opening.error ??
     inputs.error ??
     parsed.error ??
-    items.error
+    items.error ??
+    exact.error
   const openJob = (j: sourceApi.Job, id: string) => {
     location.assign(jobURL(projectId, j, id))
   }
@@ -231,11 +259,14 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                         synthetic,
                         studio.data?.project.data_policy ===
                           'external_ai_allowed'
-                          ? allowExternalAI
+                          ? !privateCadFile && allowExternalAI
                           : undefined,
                       )
                       await library.refetch()
-                      if (saved.kind === 'specialist_result') {
+                      if (
+                        saved.kind === 'specialist_result' ||
+                        saved.kind === 'dwg'
+                      ) {
                         location.assign(
                           sourcesURL(projectId, saved.source_version_id),
                         )
@@ -252,6 +283,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                           (v) =>
                             v.source_version_id === saved.source_version_id,
                         )?.mapping_profile_id ?? null,
+                        saved.kind === 'dxf' && instanceMode,
                       )
                       openJob(j, saved.source_version_id)
                     })
@@ -262,7 +294,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                   <input
                     aria-label="원본 파일"
                     type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,.dxf,.ifc,.json,.csv"
+                    accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.ifc,.json,.csv"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                   />
                 </label>
@@ -274,18 +306,36 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                   />{' '}
                   합성 시연 자료
                 </label>
-                {studio.data?.project.data_policy === 'external_ai_allowed' && (
+                {studio.data?.project.data_policy === 'external_ai_allowed' &&
+                  !privateCadFile && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={allowExternalAI}
+                        onChange={(e) => setAllowExternalAI(e.target.checked)}
+                      />{' '}
+                      이 원본 버전의 외부 AI 전송 허용
+                    </label>
+                  )}
+                {file?.name.toLowerCase().endsWith('.dxf') && (
                   <label>
                     <input
                       type="checkbox"
-                      checked={allowExternalAI}
-                      onChange={(e) => setAllowExternalAI(e.target.checked)}
-                    />{' '}
-                    이 원본 버전의 외부 AI 전송 허용
+                      checked={instanceMode}
+                      onChange={(e) => setInstanceMode(e.target.checked)}
+                    />
+                    반복 CAD 블록을 인스턴스로 반입
                   </label>
                 )}
+                {file?.name.toLowerCase().endsWith('.dwg') && (
+                  <small>
+                    DWG 원본을 보관한 후 로컬 변환한 DXF 버전을 연결하세요.
+                  </small>
+                )}
                 <button className="action primary" disabled={busy || !file}>
-                  업로드 및 반입
+                  {file?.name.toLowerCase().endsWith('.dwg')
+                    ? 'DWG 원본 보관'
+                    : '업로드 및 반입'}
                 </button>
               </form>
             )}
@@ -308,6 +358,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
             </nav>
           </aside>
           <div className="source-content">
+            <CadBundlePanel projectId={projectId} canWrite={canWrite} />
             {!source && (
               <section>
                 <h2>
@@ -360,8 +411,46 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                     <dd>{source.size_bytes ?? '미기록'} B</dd>
                   </dl>
                 </details>
+                {canWrite && source.kind === 'dxf' && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={sourceUsesInstances}
+                      onChange={(e) => setSourceModeOverride(e.target.checked)}
+                    />
+                    다시 반입할 때 CAD 인스턴스 사용
+                  </label>
+                )}
                 {canWrite &&
-                  ['pdf', 'dxf', 'ifc', 'image', 'csv'].includes(source.kind) && (
+                  source.kind === 'dxf' &&
+                  sourceUsesInstances &&
+                  !!inputs.data?.document.cad_bundle_ids?.length && (
+                    <label>
+                      반입에 사용할 도면 묶음
+                      <select
+                        value={resolvedBundle}
+                        onChange={(e) => setNewBundle(e.target.value)}
+                      >
+                        <option value="">단일 원본</option>
+                        {Array.from(
+                          new Set([
+                            ...(inputs.data.document.cad_bundle_ids ?? []),
+                            ...(parsed.data?.cad_bundle_id
+                              ? [parsed.data.cad_bundle_id]
+                              : []),
+                          ]),
+                        ).map((id) => (
+                          <option value={id} key={id}>
+                            {id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                {canWrite &&
+                  ['pdf', 'dxf', 'ifc', 'image', 'csv'].includes(
+                    source.kind,
+                  ) && (
                     <button
                       className="action"
                       disabled={
@@ -377,6 +466,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                               source.source_version_id,
                               activeCal,
                               activeMapping,
+                              source.kind === 'dxf' && sourceUsesInstances,
+                              resolvedBundle,
                             ),
                             source.source_version_id,
                           ),
@@ -457,7 +548,10 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
                 key={source.source_version_id + ':' + (resultId ?? '')}
                 source={source}
                 result={parsed.data}
-                candidates={items.data ?? []}
+                candidates={items.data ?? (exact.data ? [exact.data] : [])}
+                singleEvidence={cadFocus && !items.data}
+                onLoadRelated={() => setLoadCadSiblings(true)}
+                relatedLoading={items.isFetching}
                 snapshot={studio.data}
                 canWrite={canWrite}
                 initialAnchor={opening.data}
@@ -568,6 +662,9 @@ function Review({
   source,
   result,
   candidates,
+  singleEvidence,
+  onLoadRelated,
+  relatedLoading,
   snapshot,
   canWrite,
   initialAnchor,
@@ -579,6 +676,9 @@ function Review({
   source: Source
   result?: Result
   candidates: Candidate[]
+  singleEvidence: boolean
+  onLoadRelated: () => void
+  relatedLoading: boolean
   snapshot: Studio
   canWrite: boolean
   initialAnchor?: Domain['EvidenceAnchor']
@@ -600,6 +700,26 @@ function Review({
     null,
   )
   const [displayPage, setDisplayPage] = useState(1)
+  const cadMode = source.kind === 'dxf' && result?.adapter_version === 3
+  const [filters, setFilters] = useState({ layer: '', block: '', kind: '' })
+  const [page, setPage] = useState(0)
+  const filtered = useMemo(
+    () =>
+      !cadMode
+        ? candidates
+        : candidates.filter(
+            (c) =>
+              (!filters.layer || c.feature?.layer === filters.layer) &&
+              (!filters.block ||
+                c.feature?.attributes.block_name === filters.block) &&
+              (!filters.kind || c.entity?.kind === filters.kind),
+          ),
+    [cadMode, candidates, filters],
+  )
+  const pageSize = 100
+  const shownCandidates = cadMode
+    ? filtered.slice(page * pageSize, (page + 1) * pageSize)
+    : filtered
   const selected = candidates.find(
     (c) => c.candidate_id === (focus ?? initialAnchor?.candidate_id),
   )
@@ -765,19 +885,39 @@ function Review({
             />
           </section>
         )}
+      {singleEvidence && (
+        <div className="source-toolbar">
+          <span>지정한 도면 원문 요소</span>
+          <button
+            className="action"
+            disabled={relatedLoading}
+            onClick={onLoadRelated}
+          >
+            {relatedLoading ? '전체 후보 불러오는 중' : '도면 전체 후보 열기'}
+          </button>
+        </div>
+      )}
       {(source.kind === 'ifc' || source.kind === 'dxf') && result && (
         <DrawingSource
           candidates={candidates}
           selected={selected?.candidate_id ?? null}
           onSelect={select}
           kind={source.kind}
+          projectId={pid}
+          sourceId={source.source_version_id}
+          sourceUnit={result.source_unit}
+          focusEvidence={!!initialAnchor?.candidate_id}
         />
       )}
       {source.kind === 'csv' && selected?.feature && anchor.data && (
         <section className="source-card" data-testid="csv-location">
           <h3>CSV 원문 위치</h3>
-          <p>{selected.feature.key} · {source.name}</p>
-          <pre style={{ whiteSpace: 'pre-wrap' }}>{anchor.data.quote ?? '빈 셀'}</pre>
+          <p>
+            {selected.feature.key} · {source.name}
+          </p>
+          <pre style={{ whiteSpace: 'pre-wrap' }}>
+            {anchor.data.quote ?? '빈 셀'}
+          </pre>
         </section>
       )}
       {source.kind === 'specialist_result' && bytes.data && (
@@ -819,13 +959,15 @@ function Review({
             {result.source_unit ?? '미상'}
           </p>
           <p>
-            {source.kind === 'csv' ? 'CSV 행·셀 원문' : source.kind === 'pdf' && cal.data?.page != null
-              ? `검토한 보정 버전 사용 · 원본 ${cal.data.page}쪽`
-              : result.calibration_required
-                ? '좌표 보정 필요'
-                : result.metres_per_unit != null
-                  ? `1 원본 단위 = ${result.metres_per_unit} m`
-                  : '검토한 보정 버전 사용'}
+            {source.kind === 'csv'
+              ? 'CSV 행·셀 원문'
+              : source.kind === 'pdf' && cal.data?.page != null
+                ? `검토한 보정 버전 사용 · 원본 ${cal.data.page}쪽`
+                : result.calibration_required
+                  ? '좌표 보정 필요'
+                  : result.metres_per_unit != null
+                    ? `1 원본 단위 = ${result.metres_per_unit} m`
+                    : '검토한 보정 버전 사용'}
           </p>
           {!!result.warnings.length && (
             <details>
@@ -837,7 +979,10 @@ function Review({
               </ul>
             </details>
           )}
-          {canWrite && source.kind !== 'csv' && (
+          {!!result.cad_schedule_rows?.length && (
+            <CadSchedule projectId={pid} rows={result.cad_schedule_rows} />
+          )}
+          {canWrite && !singleEvidence && source.kind !== 'csv' && (
             <>
               <CalibrationForm
                 key={cal.data?.calibration_version_id ?? 'new'}
@@ -864,45 +1009,34 @@ function Review({
                         source.source_version_id,
                         c.calibration_version_id,
                         result.mapping_profile_id ?? null,
+                        result.adapter_version === 3 && source.kind === 'dxf',
+                        result.cad_bundle_id,
                       ),
                     )
                   })
                 }
               />
-              <details className="source-options">
-                <summary>레이어·유형 매핑</summary>
-                {layers.map((layer) => (
-                  <label key={layer}>
-                    {layer}
-                    <select
-                      aria-label={`${layer} 매핑`}
-                      value={mapping[layer] ?? ''}
-                      onChange={(e) =>
-                        setMapping((prev) => ({
-                          ...prev,
-                          [layer]: e.target.value,
-                        }))
-                      }
-                    >
-                      <option value="">매핑 안 함</option>
-                      {Object.entries(kinds).map(([key, v]) => (
-                        <option key={key} value={key}>
-                          {v[0]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-                <button
-                  className="action"
-                  disabled={busy || profile.isLoading || !mappingChanged}
-                  onClick={() =>
+              {cadMode ? (
+                <CadMappingPanel
+                  key={
+                    result.import_result_id +
+                    ':' +
+                    (profile.data?.mapping_profile_id ?? '')
+                  }
+                  candidates={candidates}
+                  profile={profile.data}
+                  source={source}
+                  result={result}
+                  catalog={snapshot.catalog.items}
+                  busy={busy || profile.isLoading}
+                  selected={selected}
+                  onSave={(entries, rows) =>
                     task(async () => {
-                      const m = await sourceApi.postMapping(
+                      const m = await sourceApi.postCadMapping(
                         pid,
-                        source,
-                        result,
-                        mapping,
+                        source.source_version_id,
+                        entries,
+                        rows,
                       )
                       openJob(
                         await sourceApi.startImport(
@@ -910,14 +1044,64 @@ function Review({
                           source.source_version_id,
                           result.calibration_version_id ?? null,
                           m.mapping_profile_id,
+                          true,
+                          result.cad_bundle_id,
                         ),
                       )
                     })
                   }
-                >
-                  매핑 저장 및 재반입
-                </button>
-              </details>
+                />
+              ) : (
+                <details className="source-options">
+                  <summary>레이어·유형 매핑</summary>
+                  {layers.map((layer) => (
+                    <label key={layer}>
+                      {layer}
+                      <select
+                        aria-label={`${layer} 매핑`}
+                        value={mapping[layer] ?? ''}
+                        onChange={(e) =>
+                          setMapping((prev) => ({
+                            ...prev,
+                            [layer]: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">매핑 안 함</option>
+                        {Object.entries(kinds).map(([key, v]) => (
+                          <option key={key} value={key}>
+                            {v[0]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <button
+                    className="action"
+                    disabled={busy || profile.isLoading || !mappingChanged}
+                    onClick={() =>
+                      task(async () => {
+                        const m = await sourceApi.postMapping(
+                          pid,
+                          source,
+                          result,
+                          mapping,
+                        )
+                        openJob(
+                          await sourceApi.startImport(
+                            pid,
+                            source.source_version_id,
+                            result.calibration_version_id ?? null,
+                            m.mapping_profile_id,
+                          ),
+                        )
+                      })
+                    }
+                  >
+                    매핑 저장 및 재반입
+                  </button>
+                </details>
+              )}
             </>
           )}
         </section>
@@ -928,8 +1112,92 @@ function Review({
             <h2>후보 검수</h2>
             <span>{checked.length}개 선택</span>
           </div>
+          {cadMode && !singleEvidence && (
+            <div className="cad-filters">
+              {(['layer', 'block', 'kind'] as const).map((k) => {
+                const values = candidates.flatMap((c) => {
+                  const v =
+                    k === 'layer'
+                      ? c.feature?.layer
+                      : k === 'kind'
+                        ? c.entity?.kind
+                        : c.feature?.attributes.block_name
+                  return typeof v === 'string' ? [v] : []
+                })
+                return (
+                  <label key={k}>
+                    {k === 'layer'
+                      ? '후보 레이어'
+                      : k === 'block'
+                        ? '후보 블록'
+                        : '후보 객체 유형'}
+                    <select
+                      value={filters[k]}
+                      onChange={(e) => {
+                        setFilters((v) => ({ ...v, [k]: e.target.value }))
+                        setPage(0)
+                      }}
+                    >
+                      <option value="">전체</option>
+                      {[...new Set(values)].sort().map((v) => (
+                        <option value={v} key={v}>
+                          {k === 'kind'
+                            ? (kinds[v as keyof typeof kinds]?.[0] ?? v)
+                            : v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              })}
+              <button
+                className="action"
+                disabled={!canWrite || busy || !filtered.some(applicable)}
+                onClick={() => {
+                  setChecked((v) => [
+                    ...new Set([
+                      ...v,
+                      ...filtered.filter(applicable).map((c) => c.candidate_id),
+                    ]),
+                  ])
+                  setPrepared(null)
+                  setReceipt(null)
+                }}
+              >
+                검색 결과 배치 후보 선택
+              </button>
+              <button
+                className="action"
+                disabled={busy || !checked.length}
+                onClick={() => {
+                  setChecked([])
+                  setPrepared(null)
+                  setReceipt(null)
+                }}
+              >
+                선택 해제
+              </button>
+            </div>
+          )}
+          {cadMode && filtered.length > pageSize && (
+            <div className="source-controls">
+              <button disabled={!page} onClick={() => setPage((v) => v - 1)}>
+                이전 후보
+              </button>
+              <span>
+                {page + 1} / {Math.ceil(filtered.length / pageSize)} · 전체{' '}
+                {filtered.length}개
+              </span>
+              <button
+                disabled={(page + 1) * pageSize >= filtered.length}
+                onClick={() => setPage((v) => v + 1)}
+              >
+                다음 후보
+              </button>
+            </div>
+          )}
           <div className="source-candidates">
-            {candidates.map((c) => (
+            {shownCandidates.map((c) => (
               <div
                 key={c.candidate_id}
                 className={

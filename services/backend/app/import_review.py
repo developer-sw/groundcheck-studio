@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from psycopg.types.json import Jsonb
 
-from . import commands, editing, reimport, source_spatial
+from . import cad_review, commands, editing, reimport, source_spatial
 from .source_objects import put_blob
 from .store import Problem, checked, read_one, scene
 
@@ -80,9 +80,21 @@ def publish(db, job, parsed, *, seeded_anchors=None):
         m = cal["matrix_row_major"]
         sheet = cal.get("page")
     mapping = {}
+    profile = {}
     if req["mapping_profile_id"]:
         profile = read_one(db, "mapping_profiles", "id", p, req["mapping_profile_id"])["document"]
         mapping = {v["source_path"]: v["target_field"] for v in profile["entries"]}
+    instances = source["kind"] == "dxf" and inputs["adapter_version"] == 3
+    invalid = {}
+    if instances:
+        from .cad_store import save_definitions
+
+        save_definitions(db, p, sid, parsed["cad_definitions"], parsed["items"])
+        rules = cad_review.index_rules(profile)
+        source_items = {i["key"]: i for i in parsed["items"]}
+        invalid = cad_review.topology_issues(db, parsed["items"])
+        catalog = read_one(db, "catalogs", "id", p, ctx["catalog_version_id"])["document"]
+        catalog_types = {entry["catalog_item_id"]: entry["kind"] for entry in catalog["items"]}
     warnings = list(parsed["warnings"])
     candidates = []
     supported = spatial = text_count = 0
@@ -113,8 +125,33 @@ def publish(db, job, parsed, *, seeded_anchors=None):
             supported += 1
         if item["quote"]:
             text_count += 1
-        if raw and transform:
-            kind = mapping.get(item["layer"], "reference_proxy")
+        kind = mapping.get(item["layer"], "reference_proxy")
+        catalog_id = None
+        evidence_ids = [eid]
+        label = item["label"]
+        semantic = None
+        if instances:
+            kind, semantic, selected, issue = cad_review.classify(item, rules)
+            catalog_id = selected.get("catalog_item_id")
+            for evidence_key in selected.get("cad_evidence_keys", []):
+                related = source_items.get(evidence_key)
+                if not related or related["attributes"].get("cad_role") != "annotation":
+                    raise Problem(422, "INVALID_MAPPING", "Choose annotation evidence from this drawing version.")
+                related_id = stable(jid, "anchor", evidence_key)
+                if related_id not in evidence_ids:
+                    evidence_ids.append(related_id)
+                if label == item["label"] and related["quote"]:
+                    label = related["quote"][:120]
+            if issue:
+                issues.append(issue)
+            if key in invalid:
+                kind = None
+                issues.append("INVALID_GEOMETRY: " + invalid[key])
+            if catalog_id is not None and kind not in editing.CATALOG_KINDS.get(catalog_types.get(catalog_id), set()):
+                kind = None
+                issues.append("INVALID_CATALOG_REFERENCE")
+            warnings.extend(key + ": " + why for why in issues)
+        if raw and transform and kind:
             if raw["type"] not in editing.SHAPES[kind]:
                 issues.append("MAPPING_GEOMETRY_MISMATCH")
                 warnings.append(key + ": MAPPING_GEOMETRY_MISMATCH")
@@ -130,7 +167,7 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                         "geometry": source_spatial.geometry(transform, raw),
                         "type_schema_version": "1.0",
                         "layer_id": "source_" + stable(p, sid, item["layer"]),
-                        "label": item["label"],
+                        "label": label,
                         "footprint_mode": "reference",
                         "vertical": {
                             "status": "unknown",
@@ -139,15 +176,16 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                             "note": "현장 높이 기준 미확인",
                         },
                         "properties": [],
-                        "catalog_item_id": None,
+                        "catalog_item_id": catalog_id,
                         "locked": False,
-                        "evidence_ids": [eid],
+                        "evidence_ids": evidence_ids,
                         "canonical_geometry_asset": canon,
                         "derived_mesh_asset_id": mesh,
+                        **({"cad_class": semantic, **cad_review.instance(item, sid, transform, semantic)} if instances else {}),
                     },
                 )
                 spatial += 1
-        elif raw:
+        elif raw and not transform:
             issues.append("CALIBRATION_REQUIRED")
         candidates.append(
             checked(
@@ -183,6 +221,9 @@ def publish(db, job, parsed, *, seeded_anchors=None):
             "axis": parsed["axis"],
             "calibration_version_id": req["calibration_version_id"],
             "mapping_profile_id": req["mapping_profile_id"],
+            **({"cad_bundle_id": req["cad_bundle_id"]} if req.get("cad_bundle_id") else {}),
+            **({"cad_schedule_rows": cad_review.schedule(profile["cad_schedule_rows"], parsed["items"],
+                 lambda item: stable(jid, "anchor", item["key"]))} if instances and profile.get("cad_schedule_rows") else {}),
         },
     )
     db.execute("INSERT INTO import_results VALUES (%s,%s,%s)", (p, jid, Jsonb(result)))
@@ -207,6 +248,7 @@ def accept(db, p, jid, body):
     ]
     if (
         result["source_version_id"] not in manifest["source_version_ids"]
+        or (result.get("cad_bundle_id") and result["cad_bundle_id"] not in manifest.get("cad_bundle_ids", []))
         or (
             result["calibration_version_id"]
             and result["calibration_version_id"] not in manifest["calibration_version_ids"]

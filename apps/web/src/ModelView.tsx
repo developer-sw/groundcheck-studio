@@ -18,6 +18,8 @@ import {
   Vector3,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { CadInstances3D, ReferenceLines3D } from './CadInstances3D'
+import { ModelCadBackground } from './CadBackground'
 import { ImportedMesh, useImportedMeshes } from './ImportedMesh'
 import {
   ModelHighlight,
@@ -26,6 +28,7 @@ import {
 } from './FindingHighlight'
 import { ModelEnvironment } from './EnvironmentOverlay'
 import {
+  displayEntity,
   fromThree,
   kinds,
   numberProperty,
@@ -350,11 +353,13 @@ function CursorCaption({
   rendered,
   revisionId,
   elevation,
+  origin,
 }: {
   e: Entity
   label: React.RefObject<HTMLSpanElement | null>
   rendered: React.RefObject<ThreeGroup | null>
   revisionId: string
+  origin: XY
   elevation?: number
 }) {
   const { invalidate } = useThree()
@@ -373,15 +378,28 @@ function CursorCaption({
     el.style.top = y + 'px'
     el.dataset.screenX = String(x)
     el.dataset.screenY = String(y)
-    el.dataset.anchorXyz = fromThree(world).join(',')
+    const canonical = fromThree(world)
+    el.dataset.anchorXyz = [
+      canonical[0] + origin[0],
+      canonical[1] + origin[1],
+      canonical[2],
+    ].join(',')
     if (e.kind === 'tree' && rendered.current) {
       // Include the final mesh transforms and actual geometry vertices. Bounds
       // are reported in the project's Z-up coordinates for the selected tree.
       rendered.current.updateWorldMatrix(true, true)
       const box = new Box3().setFromObject(rendered.current, true)
       if (!box.isEmpty()) {
-        el.dataset.meshMinXyz = [box.min.x, -box.max.z, box.min.y].join(',')
-        el.dataset.meshMaxXyz = [box.max.x, -box.min.z, box.max.y].join(',')
+        el.dataset.meshMinXyz = [
+          box.min.x + origin[0],
+          -box.max.z + origin[1],
+          box.min.y,
+        ].join(',')
+        el.dataset.meshMaxXyz = [
+          box.max.x + origin[0],
+          -box.min.z + origin[1],
+          box.max.y,
+        ].join(',')
         const center = box.getCenter(new Vector3())
         for (const [key, level] of [
           ['baseScreenXy', box.min.y],
@@ -423,19 +441,69 @@ export function Model({
   focus,
   entities,
   projectId,
+  bundleIds,
 }: {
   revisionId: string
   focus?: Highlight
   entities: Entity[]
   projectId: string
+  bundleIds?: string[]
 }) {
   const { selected, select } = useUI()
-  const bounds = highlightedBounds(focus, entities) ?? viewportBounds(entities)
+  const fit = useMemo(() => viewportBounds(entities), [entities])
+  const origin = useMemo<XY>(
+    () => (entities.some((e) => e.cad_instance) ? [fit.cx, fit.cy] : [0, 0]),
+    [entities, fit],
+  )
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [background, setBackground] = useState(true)
+  const local = useMemo(
+    () => entities.map((e) => displayEntity(e, origin)),
+    [entities, origin],
+  )
+  const focused = focusId && entities.find((e) => e.entity_id === focusId)
+  const worldBounds =
+    highlightedBounds(focus, entities) ??
+    (focused ? viewportBounds([focused]) : fit)
+  const bounds = {
+    ...worldBounds,
+    cx: worldBounds.cx - origin[0],
+    cy: worldBounds.cy - origin[1],
+  }
+  const batches = useMemo(() => {
+    const instances: Entity[] = [],
+      lines: Entity[] = [],
+      ordinary: Entity[] = []
+    for (const e of local) {
+      if (!background && e.cad_class === 'background') continue
+      if (e.cad_instance && e.geometry.type === 'point') instances.push(e)
+      else if (
+        local.length >= 150 &&
+        e.kind === 'reference_proxy' &&
+        !e.canonical_geometry_asset &&
+        e.geometry.type !== 'point'
+      )
+        lines.push(e)
+      else ordinary.push(e)
+    }
+    return { instances, lines, ordinary }
+  }, [local, background])
   const [reset, setReset] = useState(0)
-  const e = entities.find((obj) => obj.entity_id === selected)
+  const e = local.find((obj) => obj.entity_id === selected)
   const meshes = useImportedMeshes(projectId, entities)
   let bottom = 0,
     top = bounds.height * 0.28
+  for (const item of entities) {
+    if (item.vertical.z_min_m != null)
+      bottom = Math.min(bottom, item.vertical.z_min_m)
+    if (item.vertical.z_max_m != null)
+      top = Math.max(top, item.vertical.z_max_m)
+    if (item.kind === 'tree' && designTreeHeight(item) !== null)
+      top = Math.max(
+        top,
+        (item.vertical.z_min_m ?? 0) + designTreeHeight(item)!,
+      )
+  }
   for (const data of meshes.byEntity.values()) {
     bottom = Math.min(bottom, data.bottom)
     top = Math.max(top, data.top)
@@ -450,13 +518,41 @@ export function Model({
         <h2>
           <span className="view-tag dark">3D</span>입체 모델
         </h2>
-        <button className="text-tool" onClick={() => setReset((n) => n + 1)}>
-          시점 초기화
-        </button>
+        <div className="mini-tools">
+          {(!!bundleIds?.length ||
+            entities.some((e) => e.cad_class === 'background')) && (
+            <button
+              aria-pressed={background}
+              onClick={() => setBackground((v) => !v)}
+            >
+              배경
+            </button>
+          )}
+          {e && (
+            <button
+              onClick={() => {
+                setFocusId(e.entity_id)
+                setReset((n) => n + 1)
+              }}
+            >
+              선택 맞춤
+            </button>
+          )}
+          <button
+            className="text-tool"
+            onClick={() => {
+              setFocusId(null)
+              setReset((n) => n + 1)
+            }}
+          >
+            시점 초기화
+          </button>
+        </div>
       </div>
       <div
         className="model viewport"
         data-testid="model"
+        data-instance-count={batches.instances.length}
         data-scene-revision-id={revisionId}
         data-finding-id={focus?.finding_id}
         data-feature-id={focus?.feature_id}
@@ -486,7 +582,29 @@ export function Model({
               args={[600, 60, '#496558', '#355045']}
               position={[bounds.cx, -2.25, -bounds.cy]}
             />
-            {entities.map((item) => {
+            {background && !!bundleIds?.length && (
+              <ModelCadBackground
+                projectId={projectId}
+                entities={entities}
+                bundleIds={bundleIds}
+                origin={origin}
+              />
+            )}
+            {!!batches.instances.length && (
+              <CadInstances3D
+                entities={batches.instances}
+                selected={selected}
+                select={select}
+              />
+            )}
+            {!!batches.lines.length && (
+              <ReferenceLines3D
+                entities={batches.lines}
+                selected={selected}
+                select={select}
+              />
+            )}
+            {batches.ordinary.map((item) => {
               const mesh = meshes.byEntity.get(item.entity_id)
               const color = focus?.entity_ids.includes(item.entity_id)
                 ? '#f4a064'
@@ -503,7 +621,9 @@ export function Model({
                   }}
                 >
                   {mesh ? (
-                    <ImportedMesh data={mesh} color={color} />
+                    <group position={[-origin[0], 0, origin[1]]}>
+                      <ImportedMesh data={mesh} color={color} />
+                    </group>
                   ) : (
                     <Solid
                       e={item}
@@ -514,11 +634,13 @@ export function Model({
                 </group>
               )
             })}
-            {focus?.feature_id ? (
-              <ModelEnvironment focus={focus} />
-            ) : (
-              focus?.geometry && <ModelHighlight geometry={focus.geometry} />
-            )}
+            <group position={[-origin[0], 0, origin[1]]}>
+              {focus?.feature_id ? (
+                <ModelEnvironment focus={focus} />
+              ) : (
+                focus?.geometry && <ModelHighlight geometry={focus.geometry} />
+              )}
+            </group>
             <CameraRig
               bounds={bounds}
               reset={reset}
@@ -528,6 +650,7 @@ export function Model({
             {e && (
               <CursorCaption
                 e={e}
+                origin={origin}
                 label={label}
                 rendered={selectedGroup}
                 revisionId={revisionId}
@@ -546,6 +669,7 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
+        {batches.instances.length > 0 && <span>CAD 개념 입체 · </span>}
         {selectedTree && (
           <span data-testid="tree-height-note">
             설계 수고{' '}

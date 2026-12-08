@@ -1993,10 +1993,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/cad/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cad conversions */
+        get: operations["list_cad_conversions"];
+        put?: never;
+        /** Register cad conversion */
+        post: operations["register_cad_conversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/cad/conversions/{conversion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get cad conversion */
+        get: operations["get_cad_conversion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/cad/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cad bundles */
+        get: operations["list_cad_bundles"];
+        put?: never;
+        /** Register cad bundle */
+        post: operations["register_cad_bundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/cad/bundles/{bundle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get cad bundle */
+        get: operations["get_cad_bundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/sources/{source_id}/cad-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get cad definitions */
+        get: operations["get_cad_definitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CadSceneInstance: {
+            source_version_id: string;
+            definition_id: string;
+            insert_handle: string;
+            transform: number[];
+            metres_per_unit: number;
+            display_transform?: number[];
+            semantic_class?: string;
+            block_name?: string;
+        };
+        CadDefinitionPlacement: {
+            handle: string;
+            layer: string;
+            definition_id: string;
+            transform: number[];
+            insert_point: components["schemas"]["Vec3"];
+            block_name: string;
+            rotation_deg: number;
+            scale: components["schemas"]["Vec3"];
+            insert_path: string[];
+            /** @enum {string} */
+            cad_role: "instance" | "xref";
+            array_index?: number[];
+            xref_path?: string;
+            /** @enum {string} */
+            xref_mode?: "attach" | "overlay";
+            attached_attributes?: {
+                handle: string;
+                tag: string;
+                value: string;
+            }[];
+        };
+        CadDisplayDefinition: {
+            definition_id: string;
+            name: string;
+            base_point: components["schemas"]["Vec3"];
+            paths: {
+                handle: string;
+                layer: string;
+                points: components["schemas"]["Vec3"][];
+            }[];
+            placements: components["schemas"]["CadDefinitionPlacement"][];
+            warnings: string[];
+            annotations?: {
+                handle: string;
+                layer: string;
+                text: string;
+                anchor: components["schemas"]["Vec3"];
+            }[];
+        };
+        CadDefinitionSet: {
+            source_version_id: string;
+            definitions: components["schemas"]["CadDisplayDefinition"][];
+            model_definition_id?: string;
+        };
+        CadHandleAudit: {
+            assessed_scope: string;
+            unchanged: string[];
+            changed: {
+                original: string;
+                derived: string;
+            }[];
+            missing: string[];
+            added: string[];
+        };
+        CadConversionRequest: {
+            conversion_id: string;
+            original_source_version_id: string;
+            derived_source_version_id: string;
+            original_sha256: string;
+            derived_sha256: string;
+            tool: string;
+            tool_version: string;
+            options: string[];
+            /** Format: date-time */
+            converted_at: string;
+            source_unit: string;
+            coordinate_note: string;
+            handle_audit: components["schemas"]["CadHandleAudit"];
+            warnings: string[];
+        };
+        CadConversion: {
+            conversion_id: string;
+            original_source_version_id: string;
+            derived_source_version_id: string;
+            original_sha256: string;
+            derived_sha256: string;
+            tool: string;
+            tool_version: string;
+            options: string[];
+            /** Format: date-time */
+            converted_at: string;
+            source_unit: string;
+            coordinate_note: string;
+            handle_audit: components["schemas"]["CadHandleAudit"];
+            warnings: string[];
+            project_id: string;
+            registered_by: string;
+        };
+        CadBundleDrawing: {
+            alias: string;
+            source_version_id: string;
+            import_result_id: string;
+            conversion_id?: string;
+            calibration_version_id?: string;
+        };
+        CadBundleRequest: {
+            bundle_id: string;
+            drawings: components["schemas"]["CadBundleDrawing"][];
+            registration_tolerance_m?: number;
+            placement_calibrations?: components["schemas"]["CadPlacementCalibration"][];
+        };
+        CadPlacementCalibration: {
+            owner_source_version_id: string;
+            target_source_version_id: string;
+            calibration_version_id: string;
+            insert_path: string[];
+        };
+        CadXrefPlacement: {
+            owner_source_version_id: string;
+            target_source_version_id: string | null;
+            reference_name: string;
+            insert_handle: string;
+            insert_path: string[];
+            /** @enum {string} */
+            space: "model" | "paper";
+            layout: string;
+            /** @enum {string} */
+            xref_mode: "attach" | "overlay";
+            transform: number[];
+            /** @enum {string} */
+            status: "resolved" | "registration_required" | "missing" | "unsafe_path" | "cycle";
+            display_transform?: number[];
+            registration_error_m?: number;
+            calibration_version_id?: string;
+        };
+        CadBundle: {
+            bundle_id: string;
+            drawings: components["schemas"]["CadBundleDrawing"][];
+            project_id: string;
+            registered_by: string;
+            placements: components["schemas"]["CadXrefPlacement"][];
+            /** @enum {string} */
+            registration_status: "review_required" | "confirmed";
+            registration_tolerance_m?: number;
+            placement_calibrations?: components["schemas"]["CadPlacementCalibration"][];
+        };
+        CadConversionPage: {
+            items: components["schemas"]["CadConversion"][];
+            next_cursor: string | null;
+        };
+        CadBundlePage: {
+            items: components["schemas"]["CadBundle"][];
+            next_cursor: string | null;
+        };
         Vec2: [
             number,
             number
@@ -2078,7 +2320,7 @@ export interface components {
             mime_type: string;
             sha256: string;
             /** @enum {string} */
-            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result" | "csv";
+            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result" | "csv" | "dwg";
             synthetic: boolean;
             storage_key: string;
             /** @enum {string} */
@@ -2112,6 +2354,7 @@ export interface components {
             source_version_ids: string[];
             calibration_version_ids: string[];
             mapping_profile_versions: string[];
+            cad_bundle_ids?: string[];
         };
         GeometryAssetRef: {
             asset_id: string;
@@ -2142,6 +2385,8 @@ export interface components {
             footprint_mode?: "catalog_rectangle" | "reference";
             canonical_geometry_asset: components["schemas"]["GeometryAssetRef"] | null;
             derived_mesh_asset_id: string | null;
+            cad_instance?: components["schemas"]["CadSceneInstance"];
+            cad_class?: string;
         };
         SceneRevision: {
             scene_revision_id: string;
@@ -2559,6 +2804,26 @@ export interface components {
             calibration_version_id?: string | null;
             mapping_profile_id?: string | null;
             adapter_version?: number;
+            cad_schedule_rows?: {
+                block_name: string;
+                symbol_evidence_id: string;
+                actual_evidence_id: string;
+                recognized_evidence_id: string;
+                actual_count: number;
+                recognized_count: number;
+                specification_evidence_id?: string;
+            }[];
+            cad_bundle_id?: string;
+            cad_stats?: {
+                layout_entities?: number;
+                definitions?: number;
+                definition_entities?: number;
+                analysis_vertices?: number;
+                display_vertices?: number;
+                instances?: number;
+                definition_bytes?: number;
+                unsupported?: number;
+            };
         };
         RequirementCandidate: {
             requirement_candidate_id: string;
@@ -2590,7 +2855,6 @@ export interface components {
             source_version_ids?: string[];
         };
         MappingProfile: {
-            source_version_id?: string;
             mapping_profile_id: string;
             version: string;
             /** @enum {string} */
@@ -2600,6 +2864,20 @@ export interface components {
                 target_field: string;
                 source_unit: string | null;
                 target_unit: string | null;
+                cad_selector?: {
+                    block_name?: string;
+                    entity_type?: string;
+                    handle?: string;
+                };
+                catalog_item_id?: string;
+                cad_evidence_keys?: string[];
+            }[];
+            source_version_id?: string;
+            cad_schedule_rows?: {
+                symbol_key: string;
+                actual_key: string;
+                recognized_key: string;
+                specification_key?: string;
             }[];
         };
         GenerationResult: {
@@ -2626,6 +2904,10 @@ export interface components {
             right_metrics: components["schemas"]["Metric"][];
         };
         QuantityRow: {
+            cad_measured_areas?: {
+                entity_id: string;
+                area_m2: number;
+            }[];
             catalog_item_id: string | null;
             category: string;
             quantity: number | null;
@@ -2706,7 +2988,7 @@ export interface components {
             size_bytes: number;
             sha256: string;
             /** @enum {string} */
-            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result" | "csv";
+            kind: "pdf" | "image" | "dxf" | "ifc" | "catalog" | "text" | "workshop_note" | "specialist_result" | "csv" | "dwg";
             synthetic: boolean;
             allow_external_ai?: boolean;
         };
@@ -2725,6 +3007,9 @@ export interface components {
             source_version_id: string;
             mapping_profile_id: string | null;
             calibration_version_id: string | null;
+            /** @enum {string} */
+            cad_mode?: "instances";
+            cad_bundle_id?: string;
         };
         AcceptImport: {
             import_result_id: string;
@@ -6001,6 +6286,8 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
+                /** @description Exact candidate in this project and import result. */
+                candidate_id?: string;
                 limit?: number;
             };
             header?: never;
@@ -9247,6 +9534,10 @@ export interface operations {
             /** @description Success */
             200: {
                 headers: {
+                    /** @description Immutable context created with this ChangePreview scene, when applicable. */
+                    "X-Scene-Review-Context"?: string;
+                    /** @description Immutable base context of the change which produced this scene, when applicable. */
+                    "X-Parent-Review-Context"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -16662,6 +16953,254 @@ export interface operations {
             412: components["responses"]["P1Error"];
             422: components["responses"]["P1Error"];
             428: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    list_cad_conversions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadConversionPage"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    register_cad_conversion: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadConversionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadConversion"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    get_cad_conversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                conversion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadConversion"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    list_cad_bundles: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadBundlePage"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    register_cad_bundle: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadBundleRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadBundle"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    get_cad_bundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                bundle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadBundle"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
+            500: components["responses"]["P1Error"];
+        };
+    };
+    get_cad_definitions: {
+        parameters: {
+            query?: {
+                /** @description Display asset reader edition. The default is permanently pinned to the first instance reader. */
+                reader_version?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CadDefinitionSet"];
+                };
+            };
+            400: components["responses"]["P1Error"];
+            401: components["responses"]["P1Error"];
+            403: components["responses"]["P1Error"];
+            404: components["responses"]["P1Error"];
+            409: components["responses"]["P1Error"];
+            412: components["responses"]["P1Error"];
+            422: components["responses"]["P1Error"];
+            428: components["responses"]["P1Error"];
+            429: components["responses"]["P1Error"];
             500: components["responses"]["P1Error"];
         };
     };

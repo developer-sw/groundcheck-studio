@@ -24,6 +24,9 @@ export function ObjectEdit({
   const [angle, setAngle] = useState('15'),
     [reason, setReason] = useState(''),
     [deleting, setDeleting] = useState(false)
+  const [offsetX, setOffsetX] = useState(''),
+    [offsetY, setOffsetY] = useState('0'),
+    [moveReason, setMoveReason] = useState('')
   const existing = e.properties.find((p) => p.key === key)
   const dimension =
     e.kind === 'facility' && (key === 'width_m' || key === 'length_m')
@@ -34,6 +37,66 @@ export function ObjectEdit({
     <details className="editor">
       <summary>객체 편집</summary>
       <div className="editor-grid">
+        {(e.cad_instance || e.cad_class) && (
+          <form
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              command(
+                {
+                  type: 'translate_entity',
+                  entity_id: e.entity_id,
+                  delta_m: [Number(offsetX), Number(offsetY), 0],
+                  requirement_ids: [],
+                },
+                moveReason.trim(),
+              )
+            }}
+          >
+            <fieldset disabled={disabled || e.locked}>
+              <legend>CAD 배치 이동</legend>
+              <label>
+                X 이동량 (m)
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={offsetX}
+                  onChange={(ev) => setOffsetX(ev.target.value)}
+                />
+              </label>
+              <label>
+                Y 이동량 (m)
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={offsetY}
+                  onChange={(ev) => setOffsetY(ev.target.value)}
+                />
+              </label>
+              <label>
+                이동 사유
+                <input
+                  required
+                  value={moveReason}
+                  onChange={(ev) => setMoveReason(ev.target.value)}
+                />
+              </label>
+              <button
+                className="action"
+                disabled={
+                  !moveReason.trim() ||
+                  !offsetX.trim() ||
+                  !offsetY.trim() ||
+                  !(Math.hypot(Number(offsetX), Number(offsetY)) > 0)
+                }
+              >
+                이동 미리보기
+              </button>
+            </fieldset>
+          </form>
+        )}
+
         <form
           onSubmit={(ev) => {
             ev.preventDefault()

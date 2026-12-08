@@ -19,11 +19,20 @@ export function vertices(entity: Entity): XY[] {
 
 export function siteBounds(entities: Entity[]) {
   const site = entities.find((e) => e.kind === 'site_boundary')
-  const points = (site ? [site] : entities).flatMap(vertices)
-  const xs = points.map((p) => p[0]),
-    ys = points.map((p) => p[1])
-  const limits = points.length
-    ? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  let left = Infinity,
+    right = -Infinity,
+    low = Infinity,
+    high = -Infinity
+  for (const entity of site ? [site] : entities) {
+    for (const [x, y] of vertices(entity)) {
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      low = Math.min(low, y)
+      high = Math.max(high, y)
+    }
+  }
+  const limits = Number.isFinite(left)
+    ? [left, right, low, high]
     : [-15, 15, -10, 10]
   return {
     cx: (limits[0] + limits[1]) / 2,
@@ -36,13 +45,33 @@ export function siteBounds(entities: Entity[]) {
 // Unscaled projects start with a useful viewport in local meters. These
 // display bounds do not add a site boundary or a surveyed measurement.
 export function viewportBounds(entities: Entity[]) {
-  const bounds = siteBounds(entities)
+  const reviewed =
+    entities.some((e) => e.cad_instance) &&
+    entities.filter(
+      (e) => e.kind !== 'reference_proxy' && e.cad_class !== 'background',
+    )
+  const bounds = siteBounds(reviewed && reviewed.length ? reviewed : entities)
   if (entities.some((e) => e.kind === 'site_boundary')) return bounds
   return {
     ...bounds,
     width: Math.max(30, bounds.width),
     height: Math.max(20, bounds.height),
   }
+}
+
+// Subtract before converting any vertex to a GPU float. Stored entities and edit
+// deltas always remain in canonical project metres.
+export function displayEntity(e: Entity, origin: XY): Entity {
+  if (!origin[0] && !origin[1]) return e
+  const local = (p: XY): XY => [p[0] - origin[0], p[1] - origin[1]]
+  const g = e.geometry
+  const geometry =
+    g.type === 'point'
+      ? { ...g, coordinates: local(g.coordinates) }
+      : g.type === 'polyline'
+        ? { ...g, coordinates: g.coordinates.map(local) }
+        : { ...g, rings: g.rings.map((r) => r.map(local)) }
+  return { ...e, geometry }
 }
 
 export function numberProperty(

@@ -10,6 +10,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from psycopg.types.json import Jsonb
 
+from .cad_registration import REGISTRATION_INPUT, CadRegistration, display_only
 from .editing import SHAPES
 from .proposal_intent import KINDS, named_entities
 from .requirement_conflicts import infer_operator
@@ -213,7 +214,8 @@ class Evaluation:
         self.context = context
         self.project = project
         self.frame_id = scene["frame_version_id"]
-        self.objects = sorted(scene["entities"], key=lambda e: e["entity_id"])
+        self.objects = sorted((e for e in scene["entities"] if not display_only(e)), key=lambda e: e["entity_id"])
+        self.registration = CadRegistration(db, project, context, scene)
         self.by_id = {e["entity_id"]: e for e in self.objects}
         self.catalog = {c["catalog_item_id"]: c for c in catalog["items"]}
         self.findings = []
@@ -254,6 +256,10 @@ class Evaluation:
     ):
         key = evaluator or rule["evaluator_key"]
         ids = sorted({e["entity_id"] for e in objects})
+        if key not in {"entity_count", "required_facility", "path_width"} and self.registration.needs_controls(ids):
+            status, measured, point = "unknown", None, None
+            missing = [*missing, REGISTRATION_INPUT]
+            message = "서로 다른 도면의 위치 관계를 판정하려면 공통 기준점 정합을 확인해야 합니다."
         sources = evidence(rule) | set(extra)
         for e in objects:
             sources.update(evidence(e) if include_property_evidence else e["evidence_ids"])
@@ -714,6 +720,9 @@ class Evaluation:
         setting_depth = setting(r, "required_depth_m")
         for tree in trees:
             matches = selected_zones[tree["entity_id"]]
+            unplaced = [
+                z for z in zones if self.registration.needs_controls((tree["entity_id"], z["entity_id"]))
+            ]
             catalog = self.catalog.get(tree.get("catalog_item_id"), {})
             root = prop(tree, "rootball_depth_m")
             sources = set()
@@ -726,6 +735,7 @@ class Evaluation:
             confirmed = [(z, depth) for z, depth in confirmed if depth is not None]
             depths = {depth for _, depth in confirmed}
             contributors = [z for z, _ in confirmed] if confirmed else matches
+            contributors.extend(z for z in unplaced if z not in contributors)
             for zone in contributors:
                 sources.update(prop(zone, "soil_depth_m")["evidence_ids"])
             available = next(iter(depths)) if len(depths) == 1 else None

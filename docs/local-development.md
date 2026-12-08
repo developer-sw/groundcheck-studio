@@ -14,6 +14,23 @@ docker compose ps -a
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
+## P4.5 CAD 인스턴스 반입
+
+DWG 원본·변환 DXF·변환 로그·LibreDWG의 원본 JSON 인벤토리는 저장소 밖의 로컬 작업 폴더에 둔다. Studio에서 외부 AI 전송을 차단한 프로젝트를 만들고 두 파일을 각각 전송 차단 원본으로 등록한다. 서비스는 DWG 바이트와 해시를 보관한다. CAD 판독 입력은 로컬에서 변환한 DXF다.
+
+1. 변환 로그에서 도구 버전·입력 옵션·시간대를 확인한다. 원본과 변환본의 Studio 판본 ID를 확인한다. 아래 예에서 경로와 기록값은 사용한 변환에 맞게 지정한다. CLI는 원본을 읽고 새 JSON을 작성한다.
+
+   ```powershell
+   .\.venv\Scripts\python.exe scripts/audit-cad-conversion.py --dwg $dwg --native-json $nativeJson --dxf $dxf --original-source-id $dwgVersion --derived-source-id $dxfVersion --tool LibreDWG --tool-version $converterVersion --converted-at $convertedAt --coordinate-note $coordinateNote --option=-o --option=$outputName --output $newPrivateAudit
+   ```
+
+2. 자료 반입의 **반복 CAD 블록을 인스턴스로 반입**을 선택한다. **CAD 원본·변환 기록과 외부참조 정합**에서 변환 기록 JSON을 등록하고 각 도면의 별칭·판독 판본을 선택한다. 묶음의 누락·순환·보정 필요 상태를 확인한다.
+3. 공통 기준점은 동일한 도면 요소의 모서리나 절점에서 고른다. 서로 떨어진 두 점으로 평면 보정을 계산하고 두 점을 잇는 직선에서 떨어진 제3점과 독립 치수로 확인한다. 원본 단위가 미지정이면 그대로 두고 근거·목적 좌표·허용오차(m)를 기록한다. 모델·배치 공간, 도곽·범례·주석은 구분해서 검수한다.
+4. 모델 레이어와 블록명·객체 유형을 조합해 교목·관목·초화·시설물 등으로 매핑하고, 개별 예외는 handle로 선택한다. 표의 심벌과 실수량·인정수량·규격 셀을 지정한다. 같은 심벌에 여러 규격 행이 연결된 경우 개별 규격은 미확인으로 둔다.
+5. 검토 기준을 활성화한 후 배치할 후보를 선택한다. 변경 미리보기에 동의한 뒤 장면을 저장한다. 2D·3D·목록의 선택 ID와 원문 근거를 확인하고 대상 이동을 미리본 뒤 승인한다. 새로고침과 실행 취소 후에도 원문을 다시 열 수 있다. 단위가 확인된 곡선은 분석 시 최대 현 편차 목표 0.001 m, 표시 정의는 0.02 m를 사용한다. 실제 면적 오차는 경계마다 독립 계산값과 대조한다.
+
+공개 회귀 자료는 시험 코드가 직접 만든다. 사용이 제한된 도면과 검증 화면은 로컬에 보관한다. 계약 검증에는 `tools/requirements.txt`를 설치한 Python을 사용한다. PowerShell에서 `$env:PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path`로 지정한 뒤 `npm.cmd run generate:contracts`, `npm.cmd run test:contracts`, `npm.cmd run typecheck` 순으로 실행한다. 프런트엔드 합성 회귀는 웹 실행 후 `node scripts/test-cad-display.mjs`로 수행한다. [API 계약](03_data_api_contracts.md#p45-cad-원문정의배치)
+
 ## P4 현장 요청과 준공도서 검토
 
 Windows PowerShell 7, Node 24 및 Docker Desktop에서 위 Compose 절차로 Studio를 연다. 원본과 DB 볼륨을 유지한 채 012가 추가된다. 아래 시험은 별도 합성 프로젝트를 사용한다.
