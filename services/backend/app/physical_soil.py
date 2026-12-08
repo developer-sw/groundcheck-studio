@@ -1,5 +1,6 @@
 """Compare surveyed soil with the registered rootball and in-scope structural depth caps."""
 
+from .cad_registration import REGISTRATION_INPUT
 from .physical_common import feature
 from .spatial_rules import Evaluation
 
@@ -61,6 +62,13 @@ def soil(db, project, docs):
             if not zones[zid]:
                 missing.append("슬래브 적용구역의 확인된 평면 범위")
                 sources.update(s["evidence_ids"])
+                unknown_cap = True
+                continue
+            if check.registration.needs_controls((tree["entity_id"], zid)):
+                missing.append(REGISTRATION_INPUT)
+                ids.append(zid)
+                sources.update(s["evidence_ids"])
+                sources.update(zones[zid]["evidence_ids"])
                 unknown_cap = True
                 continue
             if (tree["entity_id"], zid) not in covers:

@@ -10,11 +10,15 @@ type Locator = { project_id: string }
 const uuid = () => crypto.randomUUID()
 const extensions: Record<
   string,
-  ['pdf' | 'dxf' | 'image' | 'ifc' | 'csv' | 'specialist_result', string]
+  [
+    'pdf' | 'dwg' | 'dxf' | 'image' | 'ifc' | 'csv' | 'specialist_result',
+    string,
+  ]
 > = {
   json: ['specialist_result', 'application/json'],
   csv: ['csv', 'text/csv'],
   pdf: ['pdf', 'application/pdf'],
+  dwg: ['dwg', 'image/vnd.dwg'],
   dxf: ['dxf', 'image/vnd.dxf'],
   ifc: ['ifc', 'application/x-step'],
   png: ['image', 'image/png'],
@@ -41,7 +45,7 @@ export async function upload(
   const format = extensions[ext]
   if (!format)
     throw Error(
-      'PDF, PNG, JPEG, DXF, IFC, CSV 또는 전문 결과 JSON 파일을 선택하세요.',
+      'PDF, PNG, JPEG, DWG, DXF, IFC, CSV 또는 전문 결과 JSON 파일을 선택하세요.',
     )
   const [kind, mime_type] = format
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
@@ -122,6 +126,26 @@ export const candidates = (project_id: string, import_result_id: string) =>
       ),
     ),
   )
+export async function exactCandidate(
+  project_id: string,
+  import_result_id: string,
+  candidate_id: string,
+) {
+  const result = read(
+    await api.GET(
+      '/projects/{project_id}/imports/{import_result_id}/candidates',
+      {
+        params: {
+          path: { project_id, import_result_id },
+          query: { candidate_id, limit: 1 },
+        },
+      },
+    ),
+  )
+  return result.items.find(
+    (candidate) => candidate.candidate_id === candidate_id,
+  )
+}
 export const anchor = (project_id: string, evidence_id: string) =>
   api
     .GET('/projects/{project_id}/evidence/{evidence_id}', {
@@ -139,11 +163,19 @@ export const startImport = (
   source_version_id: string,
   calibration_version_id: string | null = null,
   mapping_profile_id: string | null = null,
+  useInstances = false,
+  cadBundleId?: string | null,
 ) =>
   api
     .POST('/projects/{project_id}/imports', {
       params: { path: { project_id }, header: uniqueHeader() },
-      body: { source_version_id, calibration_version_id, mapping_profile_id },
+      body: {
+        source_version_id,
+        calibration_version_id,
+        mapping_profile_id,
+        ...(useInstances && cadBundleId ? { cad_bundle_id: cadBundleId } : {}),
+        ...(useInstances ? { cad_mode: 'instances' as const } : {}),
+      },
     })
     .then(read)
 export const cancelJob = (project_id: string, job_id: string) =>
@@ -203,6 +235,7 @@ export async function postMapping(
 ) {
   const id = uuid()
   if (
+    source.kind === 'dwg' ||
     source.kind === 'text' ||
     source.kind === 'workshop_note' ||
     source.kind === 'csv' ||
@@ -225,6 +258,27 @@ export async function postMapping(
             source_unit: result.source_unit ?? null,
             target_unit: 'm',
           })),
+      },
+    }),
+  )
+}
+export async function postCadMapping(
+  project_id: string,
+  source_version_id: string,
+  entries: Domain['MappingProfile']['entries'],
+  rows: Domain['MappingProfile']['cad_schedule_rows'],
+) {
+  const id = uuid()
+  return read(
+    await api.POST('/projects/{project_id}/mapping-profiles', {
+      params: { path: { project_id }, header: uniqueHeader() },
+      body: {
+        source_kind: 'dxf',
+        mapping_profile_id: id,
+        version: id,
+        source_version_id,
+        entries,
+        cad_schedule_rows: rows,
       },
     }),
   )
@@ -277,6 +331,8 @@ export function isPinned(
   if (
     !inputs ||
     !result ||
+    (result.cad_bundle_id &&
+      !inputs.document.cad_bundle_ids?.includes(result.cad_bundle_id)) ||
     !inputs.document.source_version_ids.includes(source.source_version_id)
   )
     return false
@@ -316,6 +372,14 @@ export async function activateManifest(
     project_id,
     snapshot.context.source_manifest_version_id,
   )
+  if (
+    result.cad_bundle_id &&
+    !old.cad_bundle_ids?.includes(result.cad_bundle_id)
+  ) {
+    throw Error(
+      'CAD 원본·변환 기록에서 이 반입 결과가 참조하는 도면 묶음을 확인하고 활성화하세요.',
+    )
+  }
   const selected = result.calibration_version_id
     ? (calibrations.find(
         (c) => c.calibration_version_id === result.calibration_version_id,

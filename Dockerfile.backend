@@ -8,5 +8,5 @@ COPY services/backend services/backend
 COPY contracts contracts
 COPY fixtures fixtures
 COPY tools tools
-COPY scripts/seed_object_store.py scripts/seed_object_store.py
+COPY scripts/seed_object_store.py scripts/audit-cad-conversion.py scripts/
 CMD ["python", "-m", "uvicorn", "services.backend.app.api:app", "--host", "0.0.0.0", "--port", "8000"]

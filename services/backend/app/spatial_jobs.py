@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 
 from . import catalogs, physical_profiles
 from .access import authorize
+from .cad_registration import cad_scene
 from .requirements_extractions import LeaseLost, keep_lease
 from .rule_inputs import linked_objects, quantity_policy
 from .store import Problem, checked, connect, digest, insert_row, read_one, scene
@@ -20,10 +21,10 @@ ENGINE = {
 }
 
 
-def engine_version(db, analyzer):
+def engine_version(db, analyzer, *, cad=False):
     version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
     revision = "1.1" if analyzer in (None, "shadow_screening") else "1.0"
-    return revision + "+postgis." + version
+    return ("1.2" if cad else revision) + "+postgis." + version
 
 
 def preview_origin(db, p, bid, cid):
@@ -139,15 +140,17 @@ def enqueue(db, p, actor, body, kind):
     if base:
         require_context(db, p, bid, base)
     authorize_run(db, p, actor, cid, base)
+    docs = inputs(db, p, cid, base, analyzer)
+    cad = cad_scene(docs["scene"]) or cad_scene(docs.get("baseline_scene"))
     fingerprint = checked(
         "RunFingerprint",
         {
             "engine": ENGINE[kind] + "." + analyzer if analyzer else ENGINE[kind],
-            "engine_version": engine_version(db, analyzer),
-            "schema_version": "1.0",
+            "engine_version": engine_version(db, analyzer, cad=cad),
+            "schema_version": "1.1" if cad else "1.0",
             "model_id": None,
             "prompt_version": None,
-            "input_sha256": digest(inputs(db, p, cid, base, analyzer)),
+            "input_sha256": digest(docs),
             "execution_mode": "local_rules",
         },
     )
@@ -259,6 +262,7 @@ def compute(db, p, run, docs):
             cat,
             docs.get("baseline_scene"),
             policy=policy,
+            baseline_context=docs.get("baseline_context"),
             baseline_policy=quantity_policy(docs["baseline_rule_pack"])
             if "baseline_rule_pack" in docs
             else None,
@@ -305,7 +309,7 @@ def run_job(job):
         with keep_lease(job):
             with connect() as db:
                 run = read_one(db, "spatial_runs", "id", p, jid)
-                if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
+                if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"], cad=run["fingerprint"]["schema_version"] == "1.1"):
                     raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new calculation with the installed engine.")
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]

@@ -18,6 +18,7 @@
 !tools/**
 !scripts/
 !scripts/seed_object_store.py
+!scripts/audit-cad-conversion.py
 **/node_modules
 **/dist
 apps/web/public/pdf-assets

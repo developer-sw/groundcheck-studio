@@ -110,6 +110,12 @@ export function EvidenceLinks({
   entity?: string
   property?: string
 }) {
+  const [page, setPage] = useState(0)
+  const unique = Array.from(new Set(ids))
+  const pageSize = 24,
+    pageStart =
+      Math.min(page, Math.max(0, Math.ceil(unique.length / pageSize) - 1)) *
+      pageSize
   return (
     ids.length > 0 && (
       <nav
@@ -118,7 +124,7 @@ export function EvidenceLinks({
         data-evidence-basis={basis}
       >
         <strong>{label}</strong>
-        {[...new Set(ids)].map((id) => (
+        {unique.slice(pageStart, pageStart + pageSize).map((id) => (
           <EvidenceLink
             project={project}
             key={id}
@@ -127,6 +133,26 @@ export function EvidenceLinks({
             property={property}
           />
         ))}
+        {unique.length > pageSize && (
+          <div className="source-controls">
+            <button
+              disabled={pageStart === 0}
+              onClick={() => setPage(pageStart / pageSize - 1)}
+            >
+              이전 근거
+            </button>
+            <span>
+              {pageStart + 1}–{Math.min(unique.length, pageStart + pageSize)} /{' '}
+              {unique.length}
+            </span>
+            <button
+              disabled={pageStart + pageSize >= unique.length}
+              onClick={() => setPage(pageStart / pageSize + 1)}
+            >
+              다음 근거
+            </button>
+          </div>
+        )}
       </nav>
     )
   )
@@ -496,6 +522,56 @@ export function Quantities({
             <span>{formatted(r.quantity, r.unit)}</span>
           </header>
           <p>{r.formula}</p>
+          {!!r.cad_measured_areas?.length && (
+            <details>
+              <summary>
+                CAD 경계별 개별 면적 {r.cad_measured_areas.length}건
+              </summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th>장면 객체</th>
+                    <th>검산 면적 (m²)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.cad_measured_areas.map(({ entity_id, area_m2 }) => (
+                    <tr key={entity_id}>
+                      <td>
+                        {active === run.review_context_id ? (
+                          <button
+                            className="text-tool"
+                            onClick={() => select(entity_id)}
+                          >
+                            {entity_id}
+                          </button>
+                        ) : run.context ? (
+                          <a
+                            href={sceneURL(
+                              project,
+                              run.context.scene_revision_id,
+                              entity_id,
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {entity_id}
+                          </a>
+                        ) : (
+                          entity_id
+                        )}
+                      </td>
+                      <td>
+                        {area_m2.toLocaleString('ko-KR', {
+                          maximumFractionDigits: 6,
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          )}
           {!!r.warnings?.length && (
             <ul className="analysis-warning" aria-label="산출 주의사항">
               {r.warnings.map((warning, i) => (

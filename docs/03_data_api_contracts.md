@@ -13,6 +13,14 @@
 
 ## 2. 데이터 연결
 
+### P4.5 CAD 원문·정의·배치
+
+1. 원본 DWG와 변환 DXF에 각자의 SourceVersion과 SHA-256을 부여한다. CadConversion은 두 판본, 변환 시각·도구·옵션, 원본 단위, 좌표 설명과 범위를 명시한 handle 대조 기록을 연결한다.
+2. DXF ImportRequest에 `cad_mode: "instances"`를 지정하면 v3가 모델·배치 공간을 분리한다. 판본별 불변 정의는 S3 호환 저장소의 SHA-256으로 검증하고 API에서 프로젝트 열람 권한을 검사한다. INSERT의 원문 행렬은 CAD 행벡터 4×4 변환이며, 표시용 XY 변환은 편집 기준점 상대좌표다. PostGIS의 미터 단위 형상과 객체 버전이 편집·검사의 기준이다.
+3. CadBundle은 도면별 별칭, 판독 판본·변환·보정 ID와 XREF 배치 경로를 고정한다. 도면 로컬 매트릭스와 기준점 잔차로 배치를 확인한다. 배치 공간의 참조는 원문으로 열 수 있다. 일치하는 단위만으로 도면 간 상대 위치를 확정할 수 없다.
+4. SourceManifest의 선택 필드 `cad_bundle_ids`를 통해 ReviewContext에 묶음을 고정한다. 검수한 매핑과 근거를 가진 후보는 기존 ChangeSet, Preview, Apply 및 역명령을 거친다. 수량표의 실수량 셀, 인정수량 셀, 심벌·규격 근거를 각각 보존한다. 객체별 면적과 집계 가능 여부를 분리하며 중복·겹침 또는 미확인 정합에는 합계 검수 사유를 반환한다.
+5. 마이그레이션 013이 정의 인덱스, 변환 기록, 묶음과 구성원 테이블을 추가한다. 기존 DXF 요청은 v2를 사용하며 이전 장면과 원문·보정 판본을 그대로 조회한다. [실행 계약](../contracts/openapi.yaml) · [로컬 실행](local-development.md#p45-cad-인스턴스-반입)
+
 ```mermaid
 flowchart TB
   Source[원문 버전과 근거]

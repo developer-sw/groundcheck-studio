@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from math import isfinite
 
+from .cad_registration import REGISTRATION_INPUT, CadRegistration, display_only
+
 
 def dimensions(db, project, revision, excluded):
     return {
@@ -51,10 +53,12 @@ class Measure:
     width_evidence: set = field(default_factory=set)
     warnings: set = field(default_factory=set)
     formula: str = ""
+    unreviewed_area: bool = False
+    cad_areas: dict = field(default_factory=dict)
 
     @property
     def total(self):
-        if any(v is None for v in self.values.values()):
+        if self.unreviewed_area or any(v is None for v in self.values.values()):
             return None
         return round(sum(self.values.values()), 6)
 
@@ -68,15 +72,53 @@ def length_property(entity, key):
     return None
 
 
-def groups(db, project, scene, policy):
+def cad_area_scope(db, project, scene, included, context):
+    """Return individual boundaries whose union or placement needs review."""
+    areas = [
+        e for e in included
+        if e["kind"] in {"planting_area", "lawn"} and e["geometry"]["type"] == "polygon"
+    ]
+    cad_ids = {e["entity_id"] for e in areas if "cad_class" in e or "cad_instance" in e}
+    if len(areas) < 2 or not cad_ids:
+        return set(), set()
+    ids = [e["entity_id"] for e in areas]
+    registration = CadRegistration(db, project, context, scene)
+    unresolved = set(ids) if registration.needs_controls(ids) else set()
+    overlaps = set()
+    for row in db.execute(
+        """WITH boundaries AS MATERIALIZED (
+               SELECT e.entity_id,e.shape FROM scene_entities s
+               JOIN entity_versions e USING(project_id,entity_id,version_id)
+               WHERE s.project_id=%s AND s.scene_revision_id=%s AND s.entity_id=ANY(%s))
+           SELECT a.entity_id,b.entity_id AS other_id FROM boundaries a JOIN boundaries b
+             ON a.entity_id<b.entity_id AND a.shape && b.shape
+           WHERE (a.entity_id=ANY(%s) OR b.entity_id=ANY(%s)) AND ST_Relate(a.shape,b.shape,'2********')""",
+        (project, scene["scene_revision_id"], ids, list(cad_ids), list(cad_ids)),
+    ):
+        overlaps.update((row["entity_id"], row["other_id"]))
+    return overlaps, unresolved
+
+
+def groups(db, project, scene, policy, context):
     excluded = set(policy.get("excluded_entity_ids", []))
     shapes = dimensions(db, project, scene["scene_revision_id"], excluded)
     result = defaultdict(Measure)
+    included = [e for e in scene["entities"] if e["entity_id"] not in excluded and not display_only(e)]
+    overlaps, unresolved = cad_area_scope(db, project, scene, included, context)
 
     def record(entity, category, unit, amount, formula, per_object=False, *, width_property=None):
         eid = entity["entity_id"]
         row = result[(category, unit, entity["catalog_item_id"], eid if per_object else "")]
         row.values[eid] = amount
+        if category in {"planting_area", "lawn"}:
+            if "cad_class" in entity or "cad_instance" in entity:
+                row.cad_areas[eid] = amount
+            if eid in overlaps:
+                row.unreviewed_area = True
+                row.warnings.add("겹치는 식재 경계의 산출 범위를 검수해야 합계를 확정할 수 있습니다.")
+            if eid in unresolved:
+                row.unreviewed_area = True
+                row.warnings.add(REGISTRATION_INPUT)
         row.geometry_evidence.update(entity["evidence_ids"])
         if width_property is not None:
             row.width_evidence.update(width_property["evidence_ids"])
@@ -88,9 +130,7 @@ def groups(db, project, scene, policy):
             )
         row.formula = formula
 
-    for entity in scene["entities"]:
-        if entity["entity_id"] in excluded:
-            continue
+    for entity in included:
         kind = entity["kind"]
         shape = shapes[entity["entity_id"]]
         if kind == "path":
@@ -183,11 +223,12 @@ def price(item, unit, amount):
 
 
 def compute(
-    db, project, context, scene, catalog, baseline_scene=None, *, policy=None, baseline_policy=None
+    db, project, context, scene, catalog, baseline_scene=None, *, policy=None, baseline_policy=None,
+    baseline_context=None,
 ):
     policy = policy or {}
-    current = groups(db, project, scene, policy)
-    previous = groups(db, project, baseline_scene, baseline_policy or {}) if baseline_scene else {}
+    current = groups(db, project, scene, policy, context)
+    previous = groups(db, project, baseline_scene, baseline_policy or {}, baseline_context or context) if baseline_scene else {}
     current_ids = {e["entity_id"] for e in scene["entities"]}
     baseline_ids = {e["entity_id"] for e in baseline_scene["entities"]} if baseline_scene else set()
     moved = (
@@ -213,6 +254,10 @@ def compute(
                 "quantity": amount,
                 "formula": now.formula or before.formula,
                 "warnings": sorted(now.warnings),
+                **({"cad_measured_areas": [
+                    {"entity_id": eid, "area_m2": round(value, 6)}
+                    for eid, value in sorted(now.cad_areas.items())
+                ]} if now.cad_areas else {}),
                 "entity_ids": sorted(this_group),
                 "baseline_quantity": base,
                 "delta": round(amount - base, 6)

@@ -16,6 +16,7 @@ from .asbuilt_sources import (
     recorded_property,
     semantic,
 )
+from .cad_registration import REGISTRATION_INPUT, CadRegistration, display_only
 from .foundation_refs import References
 from .physical_common import geojson
 from .requirement_conflicts import infer_operator
@@ -80,6 +81,7 @@ class Comparison:
         self.docs = Observations(db, project)
         self.design = References(db, project, context_id=context["review_context_id"])
         current = scene(db, project, context["scene_revision_id"])
+        self.cad_registration = CadRegistration(db, project, context, current)
         self.entities = {e["entity_id"]: e for e in current["entities"]}
         self.frame = current["frame_version_id"]
         self.approval = approved_evidence or {}
@@ -254,6 +256,10 @@ class Comparison:
 
     def geometry(self, row, entry, record, source):
         eid = entry["entity_ids"][0]
+        if display_only(self.entities[eid]) or self.cad_registration.needs_document_controls(
+            eid, source["source_version_id"]
+        ):
+            return unknown(row, REGISTRATION_INPUT)
         expected = self.entities[eid]["geometry"]
         actual = self.docs.location(source, record, self.frame, Decimal(entry["tolerance"]))
         row.update(expected=position(expected), unit="m")

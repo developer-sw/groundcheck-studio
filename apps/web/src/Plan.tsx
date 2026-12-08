@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Stage,
   Layer,
@@ -15,8 +15,12 @@ import {
   PlanHighlight,
   type Highlight,
 } from './FindingHighlight'
+import { PlanCadBackground } from './CadBackground'
+import { CadSymbol, useCadSymbols } from './CadSymbols'
 import { PlanEnvironment } from './EnvironmentOverlay'
 import {
+  displayEntity,
+  siteBounds,
   kinds,
   numberProperty,
   viewportBounds,
@@ -159,10 +163,9 @@ function PlanShape({
         ' Z',
     )
     .join(' ')
-  const xs = g.rings[0].map((p) => p[0]),
-    ys = g.rings[0].map((p) => p[1])
-  const left = Math.min(...xs),
-    span = Math.max(...xs) - left
+  const box = siteBounds([e])
+  const left = box.cx - box.width / 2,
+    span = box.width
   const printLabel = e.kind === 'building' || e.kind === 'zone'
   return (
     <Group>
@@ -178,7 +181,7 @@ function PlanShape({
       {printLabel && span * scale > 65 && (
         <Text
           x={left}
-          y={-(Math.max(...ys) + Math.min(...ys)) / 2 - 5 * pixels}
+          y={-box.cy - 5 * pixels}
           width={span}
           text={e.label}
           align="center"
@@ -193,6 +196,8 @@ function PlanShape({
 
 export function Plan({
   revisionId,
+  projectId,
+  bundleIds,
   focus,
   entities,
   disabled,
@@ -202,6 +207,8 @@ export function Plan({
   pick,
 }: {
   revisionId: string
+  projectId: string
+  bundleIds?: string[]
   focus?: Highlight
   entities: Entity[]
   disabled: boolean
@@ -216,7 +223,34 @@ export function Plan({
   const [pan, setPan] = useState<XY>([0, 0])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
-  const bounds = highlightedBounds(focus, entities) ?? viewportBounds(entities)
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [allExtent, setAllExtent] = useState(false)
+  const [background, setBackground] = useState(true)
+  const [backgroundStatus, setBackgroundStatus] = useState('')
+  const symbols = useCadSymbols(projectId, entities)
+  const fitBounds = useMemo(() => viewportBounds(entities), [entities])
+  const guide = entities.find((e) => e.entity_id === selected)
+  const focused = focusId && entities.find((e) => e.entity_id === focusId)
+  const allBounds = useMemo(() => siteBounds(entities), [entities])
+  const bounds =
+    highlightedBounds(focus, entities) ??
+    (focused ? viewportBounds([focused]) : allExtent ? allBounds : fitBounds)
+  const origin = useMemo<XY>(
+    () =>
+      entities.some((e) => e.cad_instance)
+        ? [fitBounds.cx, fitBounds.cy]
+        : [0, 0],
+    [entities, fitBounds],
+  )
+  const localObjects = useMemo(
+    () => entities.map((e) => displayEntity(e, origin)),
+    [entities, origin],
+  )
+  const localGhost = ghost && displayEntity(ghost, origin)
+  const hasBackground =
+    !!bundleIds?.length || entities.some((e) => e.cad_class === 'background')
+  const sceneX = bounds.cx - origin[0],
+    sceneY = bounds.cy - origin[1]
   useLayoutEffect(() => {
     if (focus) {
       setZoom(1)
@@ -224,7 +258,7 @@ export function Plan({
     }
   }, [focus])
   const fit = Math.max(
-    0.01,
+    0.0000001,
     Math.min((width - 48) / bounds.width, (height - 76) / bounds.height),
   )
   const scale = fit * zoom
@@ -239,16 +273,41 @@ export function Plan({
     ])
     setZoom(next)
   }
-  const rank = (e: Entity) =>
-    e.kind === 'site_boundary'
-      ? 0
-      : e.geometry.type === 'polygon'
-        ? 1
-        : e.geometry.type === 'polyline'
-          ? 2
-          : 3
-  const ordered = [...entities].sort((a, b) => rank(a) - rank(b))
-  const guide = selected && entities.find((e) => e.entity_id === selected)
+  const ordered = useMemo(() => {
+    const rank = (e: Entity) =>
+      e.cad_class === 'background'
+        ? -1
+        : e.kind === 'site_boundary'
+          ? 0
+          : e.geometry.type === 'polygon'
+            ? 1
+            : e.geometry.type === 'polyline'
+              ? 2
+              : 3
+    return localObjects
+      .map((e) => ({ e, box: siteBounds([e]) }))
+      .sort((a, b) => rank(a.e) - rank(b.e))
+  }, [localObjects])
+  const visible = ordered.filter(({ e, box }) => {
+    if (!background && e.cad_class === 'background') return false
+    if (ordered.length < 150 || e.entity_id === selected) return true
+    const cad = e.cad_instance,
+      t = cad?.display_transform
+    const geometry =
+      cad && symbols.bySource.get(cad.source_version_id)?.get(cad.definition_id)
+    const extent =
+      geometry && t
+        ? geometry.radius *
+          Math.max(Math.hypot(t[0], t[3]), Math.hypot(t[1], t[4]))
+        : 0
+    const margin = Math.max(18 / scale, extent)
+    return (
+      Math.abs(box.cx - sceneX + pan[0] / scale) <=
+        (width / scale + box.width) / 2 + margin &&
+      Math.abs(box.cy - sceneY - pan[1] / scale) <=
+        (height / scale + box.height) / 2 + margin
+    )
+  })
   const anchor = guide ? vertices(guide)[0] : undefined
   const stageDrag = (e: Konva.KonvaEventObject<DragEvent>) => {
     if (e.target !== e.target.getStage()) return
@@ -269,6 +328,38 @@ export function Plan({
           <span className="view-tag">2D</span>평면 배치도
         </h2>
         <div className="mini-tools">
+          {entities.some((e) => e.cad_instance) && (
+            <button
+              aria-pressed={allExtent}
+              onClick={() => {
+                setFocusId(null)
+                setAllExtent((v) => !v)
+                setPan([0, 0])
+                setZoom(1)
+              }}
+            >
+              전체 범위
+            </button>
+          )}
+          {hasBackground && (
+            <button
+              aria-pressed={background}
+              onClick={() => setBackground((v) => !v)}
+            >
+              배경
+            </button>
+          )}
+          {guide && (
+            <button
+              onClick={() => {
+                setFocusId(guide.entity_id)
+                setPan([0, 0])
+                setZoom(1)
+              }}
+            >
+              선택 맞춤
+            </button>
+          )}
           {(['select', 'pan'] as const).map((mode) => (
             <button
               key={mode}
@@ -285,6 +376,7 @@ export function Plan({
         ref={ref}
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
+        data-visible-objects={visible.length}
         data-scene-revision-id={revisionId}
         data-finding-id={focus?.finding_id}
         data-feature-id={focus?.feature_id}
@@ -317,14 +409,33 @@ export function Plan({
               magnify(zoom * Math.exp(-e.evt.deltaY * 0.0018), [p.x, p.y])
           }}
         >
+          {background && !!bundleIds?.length && (
+            <Layer listening={false}>
+              <Group
+                x={width / 2 - sceneX * scale}
+                y={height / 2 + sceneY * scale}
+                scaleX={scale}
+                scaleY={scale}
+              >
+                <PlanCadBackground
+                  projectId={projectId}
+                  entities={entities}
+                  bundleIds={bundleIds}
+                  origin={origin}
+                  scale={scale}
+                  onStatus={setBackgroundStatus}
+                />
+              </Group>
+            </Layer>
+          )}
           <Layer>
             <Group
-              x={ox - pan[0]}
-              y={oy - pan[1]}
+              x={width / 2 - sceneX * scale}
+              y={height / 2 + sceneY * scale}
               scaleX={scale}
               scaleY={scale}
             >
-              {ordered.map((e) => (
+              {visible.map(({ e }) => (
                 <Group
                   key={e.entity_id}
                   draggable={
@@ -350,28 +461,44 @@ export function Plan({
                     drag.current = null
                   }}
                 >
-                  <PlanShape
-                    entity={e}
-                    active={
-                      selected === e.entity_id ||
-                      !!focus?.entity_ids.includes(e.entity_id)
-                    }
-                    scale={scale}
-                  />
+                  {e.cad_instance && e.geometry.type === 'point' ? (
+                    <CadSymbol
+                      entity={e}
+                      outline={symbols.bySource
+                        .get(e.cad_instance.source_version_id)
+                        ?.get(e.cad_instance.definition_id)}
+                      active={
+                        selected === e.entity_id ||
+                        !!focus?.entity_ids.includes(e.entity_id)
+                      }
+                      scale={scale}
+                    />
+                  ) : (
+                    <PlanShape
+                      entity={e}
+                      active={
+                        selected === e.entity_id ||
+                        !!focus?.entity_ids.includes(e.entity_id)
+                      }
+                      scale={scale}
+                    />
+                  )}
                 </Group>
               ))}
-              {ghost && (
+              {localGhost && (
                 <Group opacity={0.65} listening={false}>
-                  <PlanShape entity={ghost} active scale={scale} />
+                  <PlanShape entity={localGhost} active scale={scale} />
                 </Group>
               )}
-              {focus?.feature_id ? (
-                <PlanEnvironment focus={focus} scale={scale} />
-              ) : (
-                focus?.geometry && (
-                  <PlanHighlight geometry={focus.geometry} scale={scale} />
-                )
-              )}
+              <Group x={-origin[0]} y={origin[1]}>
+                {focus?.feature_id ? (
+                  <PlanEnvironment focus={focus} scale={scale} />
+                ) : (
+                  focus?.geometry && (
+                    <PlanHighlight geometry={focus.geometry} scale={scale} />
+                  )
+                )}
+              </Group>
             </Group>
           </Layer>
         </Stage>
@@ -397,6 +524,8 @@ export function Plan({
           <button
             aria-label="평면도 전체 보기"
             onClick={() => {
+              setFocusId(null)
+              setAllExtent(false)
               setPan([0, 0])
               setZoom(1)
             }}
@@ -409,6 +538,13 @@ export function Plan({
         </div>
       </div>
       <footer className="view-foot">
+        {background && !!bundleIds?.length && backgroundStatus && <span role="status">{backgroundStatus} </span>}
+        {symbols.failed && (
+          <span role="alert">심벌을 불러오지 못해 삽입점을 표시했습니다. </span>
+        )}
+        {symbols.limited && (
+          <span>표시 한도에 도달한 심벌은 삽입점으로 표시합니다. </span>
+        )}
         {placing
           ? '평면도를 클릭해 배치할 위치 선택'
           : disabled

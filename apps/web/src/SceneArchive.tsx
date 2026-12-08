@@ -63,6 +63,35 @@ export function SceneArchive({
     enabled: !!analysisId && !!featureId,
     retry: false,
   })
+  const approvedContext =
+    run.data?.context?.scene_revision_id === revision
+      ? run.data.context
+      : analysis.data?.context?.scene_revision_id === revision
+        ? analysis.data.context
+        : undefined
+  const manifest = useQuery({
+    queryKey: [
+      'archive-source-manifest',
+      project,
+      approvedContext?.source_manifest_version_id,
+    ],
+    queryFn: async () =>
+      read(
+        await api.GET(
+          '/projects/{project_id}/source-manifests/{source_manifest_version_id}',
+          {
+            params: {
+              path: {
+                project_id: project,
+                source_manifest_version_id:
+                  approvedContext!.source_manifest_version_id,
+              },
+            },
+          },
+        ),
+      ),
+    enabled: !!approvedContext,
+  })
   const feature =
     analysis.data?.context?.scene_revision_id === revision
       ? analysis.data.features?.find((f) => f.feature_id === featureId)
@@ -101,6 +130,8 @@ export function SceneArchive({
             {feature && focus && <OverlayLegend focus={focus} />}
             <div className="views split archive-views">
               <Plan
+                bundleIds={manifest.data?.cad_bundle_ids}
+                projectId={project}
                 focus={focus}
                 revisionId={revision}
                 entities={scene.entities}
@@ -111,6 +142,7 @@ export function SceneArchive({
                 pick={() => {}}
               />
               <Model
+                bundleIds={manifest.data?.cad_bundle_ids}
                 focus={focus}
                 revisionId={revision}
                 entities={scene.entities}

@@ -77,6 +77,16 @@ def enqueue(db, p, body):
     if not source["synthetic"] and policy(db, p) == "synthetic_only":
         raise Problem(403, "SOURCE_POLICY_DENIED", "This project only accepts synthetic sources.")
     version = CURRENT_VERSIONS.get(source["kind"])
+    if "cad_mode" in body:
+        if source["kind"] != "dxf" or body["cad_mode"] != "instances":
+            raise Problem(422, "INVALID_CAD_MODE", "Select a converted DXF for instance import.")
+        version = 3
+    if bundle_id := body.get("cad_bundle_id"):
+        from .cad_store import require_bundle_member
+
+        if version != 3:
+            raise Problem(422, "INVALID_CAD_MODE", "Drawing bundles require instance import.")
+        require_bundle_member(db, p, bundle_id, sid)
     if version is None:
         raise Problem(422, "UNSUPPORTED_FORMAT", "Select an uploaded drawing, PDF or image.")
     branch = read_one(db, "branches", "branch_id", p, "branch_main")
@@ -99,6 +109,14 @@ def enqueue(db, p, body):
         mapping = read_one(db, "mapping_profiles", "id", p, mid)["document"]
         if mapping["source_kind"] != source["kind"] or mapping.get("source_version_id", sid) != sid:
             raise Problem(422, "INVALID_MAPPING", "Mapping must match this source and format.")
+        if source["kind"] == "dxf" and version != 3:
+            from .cad_review import CAD_CLASSES
+
+            if mapping.get("cad_schedule_rows") or any(
+                v.get("cad_selector") or v.get("catalog_item_id") or v["target_field"] in CAD_CLASSES
+                for v in mapping["entries"]
+            ):
+                raise Problem(422, "INVALID_CAD_MODE", "Use the instance adapter for this CAD mapping.")
     fingerprint = digest({"adapter_version": version, "input": body})
     existing = db.execute(
         "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)
@@ -138,7 +156,7 @@ def transition(db, p, jid, body, action):
 
         run = read_one(db, "spatial_runs", "id", p, jid)
         authorize_run(db, p, run["actor"], run["context_id"], run["baseline_id"])
-        if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
+        if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"], cad=run["fingerprint"]["schema_version"] == "1.1"):
             raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new analysis with the installed engine.")
     if row["kind"] == "as_built_review" and action == "retry":
         from .asbuilt_jobs import authorize_run

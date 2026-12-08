@@ -2,9 +2,10 @@
 
 import hashlib
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from psycopg import sql
 
 from . import import_jobs, import_review, source_objects, source_spatial
@@ -228,11 +229,19 @@ def result(project_id: str, import_result_id: str, actor: Actor):
 
 @router.get("/imports/{import_result_id}/candidates")
 def candidates(
-    project_id: str, import_result_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None
+    project_id: str, import_result_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None,
+    candidate_id: Annotated[str | None, Query(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")] = None,
 ):
     with connect() as db:
         authorize(db, project_id, actor)
         read_one(db, "import_results", "id", project_id, import_result_id)
+        if candidate_id is not None:
+            rows = db.execute(
+                """SELECT document FROM import_candidates
+                   WHERE project_id=%s AND id=%s AND result_id=%s AND id>%s""",
+                (project_id, candidate_id, import_result_id, cursor or ""),
+            )
+            return {"items": [r["document"] for r in rows], "next_cursor": None}
         return doc_page(
             db,
             project_id,

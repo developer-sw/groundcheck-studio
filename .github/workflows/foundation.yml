@@ -43,6 +43,7 @@ jobs:
       - run: npm run test:impact
       - run: npm run test:change-impact
       - run: npm run test:field-as-built
+      - run: node scripts/test-cad-display.mjs
       - name: Verify the browser projects against PostGIS and original S3 bytes
         shell: python
         run: |

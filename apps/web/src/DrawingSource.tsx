@@ -1,5 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
+
+import { useQuery } from '@tanstack/react-query'
+import { fetchDefinitions } from './CadSymbols'
+import { visitCadPaths } from './cadDisplayPaths'
+import { CadAreaReview } from './CadAreaReview'
 
 type Candidate = Domain['ImportCandidate']
 type Feature = NonNullable<Candidate['feature']>
@@ -94,16 +99,24 @@ export function DrawingSource({
   selected,
   onSelect,
   kind,
+  sourceUnit,
+  focusEvidence,
+  projectId,
+  sourceId,
 }: {
   candidates: Candidate[]
   selected: string | null
   onSelect: (id: string) => void
   kind: 'dxf' | 'ifc'
+  projectId: string
+  sourceId: string
+  focusEvidence?: boolean
+  sourceUnit?: string | null
 }) {
   const [search, setSearch] = useState(''),
     [turn, setTurn] = useState(0),
     [zoom, setZoom] = useState(1),
-    [focus, setFocus] = useState(false)
+    [focus, setFocus] = useState(!!focusEvidence)
   const features = useMemo(
     () =>
       candidates.flatMap((c) =>
@@ -111,19 +124,95 @@ export function DrawingSource({
       ),
     [candidates],
   )
+  const [space, setSpace] = useState('model'),
+    [layer, setLayer] = useState('')
+  const indexed = features.some(
+    ({ f }) => f.attributes.space === 'model' || f.attributes.space === 'paper',
+  )
   const chosen = features.find((c) => c.id === selected)
+  const attrs = chosen?.f.attributes
+  const defId =
+    attrs?.cad_role === 'instance' && typeof attrs.definition_id === 'string'
+      ? attrs.definition_id
+      : undefined
+  const definitions = useQuery({
+    queryKey: ['cad-definitions', projectId, sourceId],
+    queryFn: () => fetchDefinitions(projectId, sourceId),
+    enabled: !!defId,
+    staleTime: Infinity,
+  })
+  const symbol = useMemo(() => {
+    if (!chosen || !definitions.data || !defId) return undefined
+    const m = chosen.f.attributes.transform
+    if (!Array.isArray(m) || m.length !== 16 || !m.every(Number.isFinite))
+      return undefined
+    const defs = new Map(
+      definitions.data.definitions.map((d) => [d.definition_id, d]),
+    )
+    const root = defs.get(defId)
+    if (!root) return undefined
+    const paths: XY[][] = []
+    const result = visitCadPaths(
+      defs,
+      root,
+      (line) => {
+        paths.push(
+          line.map(([x, y, z]) => [
+            x * m[0] + y * m[4] + z * m[8] + m[12],
+            x * m[1] + y * m[5] + z * m[9] + m[13],
+          ]),
+        )
+      },
+      { placements: 4096, points: 32000 },
+    )
+    if (!paths.length || result.limited) return undefined
+    return {
+      d: paths
+        .map((line) => 'M' + line.map((p) => p.join(' ')).join('L'))
+        .join(' '),
+      bounds: paths.map((line) => ({
+        ...chosen.f,
+        geometry: { type: 'polyline' as const, coordinates: line },
+      })),
+    }
+  }, [defId, chosen, definitions.data])
+  const chosenSpace = chosen?.f.attributes.space
+  useEffect(() => {
+    if (indexed && typeof chosenSpace === 'string') {
+      setSpace(chosenSpace)
+      setLayer('')
+    }
+  }, [chosen?.id, chosenSpace, indexed])
+  const displayed = useMemo(
+    () =>
+      features.filter(
+        ({ f }) =>
+          !indexed ||
+          (f.attributes.space === space && (!layer || f.layer === layer)),
+      ),
+    [features, indexed, space, layer],
+  )
+  const fitFeatures = useMemo(() => {
+    const working = displayed.filter(
+      ({ f }) =>
+        f.attributes.cad_role === 'instance' && f.attributes.space === 'model',
+    )
+    if (working.length && !layer) return working.map(({ f }) => f)
+    const shapes = displayed.filter(({ f }) => f.attributes.cad_role !== 'xref')
+    return (shapes.length ? shapes : displayed).map(({ f }) => f)
+  }, [displayed, layer])
   const view = useMemo(
     () =>
       frame(
         focus && chosen && points(chosen.f).length
-          ? [chosen.f]
-          : features.map((c) => c.f),
+          ? (symbol?.bounds ?? [chosen.f])
+          : fitFeatures,
         turn,
         zoom,
       ),
-    [features, chosen, turn, zoom, focus],
+    [fitFeatures, chosen, symbol, turn, zoom, focus],
   )
-  const visible = features.filter((c) =>
+  const visible = displayed.filter((c) =>
     [c.f.key, c.f.layer, c.f.label].some((v) =>
       v.toLowerCase().includes(search.toLowerCase()),
     ),
@@ -145,6 +234,10 @@ export function DrawingSource({
         <button
           disabled={!chosen || !points(chosen.f).length}
           onClick={() => {
+            if (indexed && typeof chosen?.f.attributes.space === 'string') {
+              setSpace(chosen.f.attributes.space)
+              setLayer('')
+            }
             setFocus(true)
             setZoom(1)
           }}
@@ -165,6 +258,49 @@ export function DrawingSource({
         </button>
         <button onClick={() => setTurn((v) => (v + 1) % 4)}>90° 회전</button>
       </div>
+      {indexed && (
+        <div className="cad-filters">
+          <label>
+            도면 공간
+            <select
+              value={space}
+              onChange={(e) => {
+                setSpace(e.target.value)
+                setLayer('')
+                setFocus(false)
+                setZoom(1)
+              }}
+            >
+              <option value="model">모델 공간</option>
+              <option value="paper">배치·수량표</option>
+            </select>
+          </label>
+          <label>
+            도면 레이어
+            <select
+              value={layer}
+              onChange={(e) => {
+                setLayer(e.target.value)
+                setFocus(false)
+                setZoom(1)
+              }}
+            >
+              <option value="">전체 레이어</option>
+              {[
+                ...new Set(
+                  features
+                    .filter(({ f }) => f.attributes.space === space)
+                    .map(({ f }) => f.layer),
+                ),
+              ]
+                .sort()
+                .map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+            </select>
+          </label>
+        </div>
+      )}
       <svg
         role="img"
         aria-label="원본 좌표와 선택한 요소"
@@ -172,7 +308,7 @@ export function DrawingSource({
         className="source-geometry"
       >
         <g transform={`rotate(${turn * 90}) scale(1 -1)`}>
-          {features.map(({ id, f }) => (
+          {displayed.map(({ id, f }) => (
             <g
               key={id}
               className={id === selected ? 'selected' : ''}
@@ -185,9 +321,13 @@ export function DrawingSource({
               {shape(f, view.radius)}
             </g>
           ))}
-          {chosen && (
+          {chosen && (!indexed || chosen.f.attributes.space === space) && (
             <g pointerEvents="none" className="selected">
-              {shape(chosen.f, view.radius)}
+              {symbol ? (
+                <path data-cad-definition={defId} fill="none" d={symbol.d} />
+              ) : (
+                shape(chosen.f, view.radius)
+              )}
             </g>
           )}
         </g>
@@ -223,15 +363,30 @@ export function DrawingSource({
             {chosen.f.label} · {chosen.f.layer}
           </p>
           {!chosen.f.geometry && <p>평면 형상 없음</p>}
+          <CadAreaReview
+            feature={chosen.f}
+            features={features}
+            onSelect={onSelect}
+            unit={sourceUnit}
+          />
           <dl>
-            {Object.entries(chosen.f.attributes).map(([key, value]) => (
-              <div key={key}>
-                <dt>{key}</dt>
-                <dd>
-                  {typeof value === 'string' ? value : JSON.stringify(value)}
-                </dd>
-              </div>
-            ))}
+            {Object.entries(chosen.f.attributes)
+              .filter(
+                ([key]) =>
+                  ![
+                    'cad_area_review',
+                    'cad_topology_proposal',
+                    'source_boundary_handles',
+                  ].includes(key),
+              )
+              .map(([key, value]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>
+                    {typeof value === 'string' ? value : JSON.stringify(value)}
+                  </dd>
+                </div>
+              ))}
           </dl>
         </details>
       )}

@@ -227,6 +227,13 @@ def drainage(db, project, docs):
             else:
                 faces.append(face)
                 terrain_refs.update(face.refs)
+        registration = docs.get("cad_registration")
+        sample_ids = {eid for f in faces for eid in f.ids}
+        if registration and registration.needs_controls([*ids, *sample_ids]):
+            from .cad_registration import REGISTRATION_INPUT
+
+            missing.append(REGISTRATION_INPUT)
+            ids.extend(sorted(sample_ids))
         if not datum:
             missing.append("공통 지표 표고 기준면")
         if frame_datum and cfg.get("vertical_datum") and frame_datum != datum:
@@ -306,6 +313,10 @@ def drainage(db, project, docs):
                 + [reason, "삼각면 중심에서 추적한 대표 흐름선. 집수구 연결은 평면 위치 대조."],
                 "identity": i,
             }
+            if registration and registration.needs_controls([*ids, *(d["entity_id"] for d in drains)]):
+                # The nearest or captured inlet may change after alignment.
+                flow["entity_ids"] = list(dict.fromkeys([*ids, *(d["entity_id"] for d in drains)]))
+                flow["evidence_ids"].update(e for d in drains for e in d["evidence_ids"])
             indeterminate = "미확인" in reason or (grade <= EPS and drain is None)
             results.append(
                 feature(

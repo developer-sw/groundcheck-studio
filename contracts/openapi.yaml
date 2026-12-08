@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.10.0
+  version: 1.11.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -1490,6 +1490,10 @@ paths:
       - name: cursor
         in: query
         schema: *id002
+      - name: candidate_id
+        in: query
+        description: Exact candidate in this project and import result.
+        schema: *id001
       - name: limit
         in: query
         schema:
@@ -10239,6 +10243,380 @@ paths:
           $ref: '#/components/responses/P1Error'
         '500':
           $ref: '#/components/responses/P1Error'
+  /projects/{project_id}/cad/conversions:
+    get:
+      operationId: list_cad_conversions
+      tags:
+      - cad
+      summary: List cad conversions
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadConversionPage'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          minLength: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    post:
+      operationId: register_cad_conversion
+      tags:
+      - cad
+      summary: Register cad conversion
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadConversion'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CadConversionRequest'
+  /projects/{project_id}/cad/conversions/{conversion_id}:
+    get:
+      operationId: get_cad_conversion
+      tags:
+      - cad
+      summary: Get cad conversion
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadConversion'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: conversion_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+  /projects/{project_id}/cad/bundles:
+    get:
+      operationId: list_cad_bundles
+      tags:
+      - cad
+      summary: List cad bundles
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadBundlePage'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          minLength: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    post:
+      operationId: register_cad_bundle
+      tags:
+      - cad
+      summary: Register cad bundle
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadBundle'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CadBundleRequest'
+  /projects/{project_id}/cad/bundles/{bundle_id}:
+    get:
+      operationId: get_cad_bundle
+      tags:
+      - cad
+      summary: Get cad bundle
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadBundle'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: bundle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+  /projects/{project_id}/sources/{source_id}/cad-definitions:
+    get:
+      operationId: get_cad_definitions
+      tags:
+      - cad
+      summary: Get cad definitions
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadDefinitionSet'
+        '400':
+          $ref: '#/components/responses/P1Error'
+        '401':
+          $ref: '#/components/responses/P1Error'
+        '403':
+          $ref: '#/components/responses/P1Error'
+        '404':
+          $ref: '#/components/responses/P1Error'
+        '409':
+          $ref: '#/components/responses/P1Error'
+        '412':
+          $ref: '#/components/responses/P1Error'
+        '422':
+          $ref: '#/components/responses/P1Error'
+        '428':
+          $ref: '#/components/responses/P1Error'
+        '429':
+          $ref: '#/components/responses/P1Error'
+        '500':
+          $ref: '#/components/responses/P1Error'
+      parameters:
+      - name: reader_version
+        in: query
+        required: false
+        description: Display asset reader edition. The default is permanently pinned to the first instance reader.
+        schema:
+          type: integer
+          minimum: 3
+          default: 3
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
 components:
   responses:
     P1Error:
@@ -10253,6 +10631,708 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CadSceneInstance:
+      type: object
+      properties:
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        definition_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        insert_handle:
+          type: string
+          minLength: 1
+          maxLength: 512
+        transform:
+          type: array
+          items:
+            type: number
+          minItems: 16
+          maxItems: 16
+        metres_per_unit:
+          type: number
+          exclusiveMinimum: 0
+        display_transform:
+          type: array
+          items:
+            type: number
+          minItems: 6
+          maxItems: 6
+        semantic_class:
+          type: string
+          minLength: 1
+          maxLength: 512
+        block_name:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+      - source_version_id
+      - definition_id
+      - insert_handle
+      - transform
+      - metres_per_unit
+      additionalProperties: false
+    CadDefinitionPlacement:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+          maxLength: 512
+        layer:
+          type: string
+          minLength: 1
+          maxLength: 512
+        definition_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        transform:
+          type: array
+          items:
+            type: number
+          minItems: 16
+          maxItems: 16
+        insert_point:
+          $ref: '#/components/schemas/Vec3'
+        block_name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        rotation_deg:
+          type: number
+        scale:
+          $ref: '#/components/schemas/Vec3'
+        insert_path:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 32
+        cad_role:
+          type: string
+          enum:
+          - instance
+          - xref
+        array_index:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          minItems: 2
+          maxItems: 2
+        xref_path:
+          type: string
+          maxLength: 4096
+        xref_mode:
+          type: string
+          enum:
+          - attach
+          - overlay
+        attached_attributes:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+              tag:
+                type: string
+              value:
+                type: string
+            required:
+            - handle
+            - tag
+            - value
+            additionalProperties: false
+      required:
+      - handle
+      - layer
+      - definition_id
+      - transform
+      - insert_point
+      - block_name
+      - rotation_deg
+      - scale
+      - insert_path
+      - cad_role
+      additionalProperties: false
+    CadDisplayDefinition:
+      type: object
+      properties:
+        definition_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        base_point:
+          $ref: '#/components/schemas/Vec3'
+        paths:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+                minLength: 1
+                maxLength: 512
+              layer:
+                type: string
+                minLength: 1
+                maxLength: 512
+              points:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Vec3'
+                maxItems: 200000
+            required:
+            - handle
+            - layer
+            - points
+            additionalProperties: false
+          maxItems: 50000
+        placements:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadDefinitionPlacement'
+          maxItems: 50000
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 20000
+        annotations:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+              layer:
+                type: string
+              text:
+                type: string
+              anchor:
+                $ref: '#/components/schemas/Vec3'
+            required:
+            - handle
+            - layer
+            - text
+            - anchor
+            additionalProperties: false
+      required:
+      - definition_id
+      - name
+      - base_point
+      - paths
+      - placements
+      - warnings
+      additionalProperties: false
+    CadDefinitionSet:
+      type: object
+      properties:
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        definitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadDisplayDefinition'
+          maxItems: 8192
+        model_definition_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - source_version_id
+      - definitions
+      additionalProperties: false
+    CadHandleAudit:
+      type: object
+      properties:
+        assessed_scope:
+          type: string
+          minLength: 1
+          maxLength: 512
+        unchanged:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9A-Fa-f]{1,16}$
+          maxItems: 150000
+        changed:
+          type: array
+          items:
+            type: object
+            properties:
+              original:
+                type: string
+                pattern: ^[0-9A-Fa-f]{1,16}$
+              derived:
+                type: string
+                pattern: ^[0-9A-Fa-f]{1,16}$
+            required:
+            - original
+            - derived
+            additionalProperties: false
+          maxItems: 150000
+        missing:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9A-Fa-f]{1,16}$
+          maxItems: 150000
+        added:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9A-Fa-f]{1,16}$
+          maxItems: 150000
+      required:
+      - assessed_scope
+      - unchanged
+      - changed
+      - missing
+      - added
+      additionalProperties: false
+    CadConversionRequest:
+      type: object
+      properties:
+        conversion_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        original_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        derived_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        original_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        derived_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        tool:
+          type: string
+          minLength: 1
+          maxLength: 512
+        tool_version:
+          type: string
+          minLength: 1
+          maxLength: 512
+        options:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 100
+        converted_at:
+          type: string
+          format: date-time
+        source_unit:
+          type: string
+          minLength: 1
+          maxLength: 512
+        coordinate_note:
+          type: string
+          minLength: 1
+          maxLength: 512
+        handle_audit:
+          $ref: '#/components/schemas/CadHandleAudit'
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 20000
+      required:
+      - conversion_id
+      - original_source_version_id
+      - derived_source_version_id
+      - original_sha256
+      - derived_sha256
+      - tool
+      - tool_version
+      - options
+      - converted_at
+      - source_unit
+      - coordinate_note
+      - handle_audit
+      - warnings
+      additionalProperties: false
+    CadConversion:
+      type: object
+      properties:
+        conversion_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        original_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        derived_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        original_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        derived_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        tool:
+          type: string
+          minLength: 1
+          maxLength: 512
+        tool_version:
+          type: string
+          minLength: 1
+          maxLength: 512
+        options:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 100
+        converted_at:
+          type: string
+          format: date-time
+        source_unit:
+          type: string
+          minLength: 1
+          maxLength: 512
+        coordinate_note:
+          type: string
+          minLength: 1
+          maxLength: 512
+        handle_audit:
+          $ref: '#/components/schemas/CadHandleAudit'
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 20000
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        registered_by:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+      - conversion_id
+      - original_source_version_id
+      - derived_source_version_id
+      - original_sha256
+      - derived_sha256
+      - tool
+      - tool_version
+      - options
+      - converted_at
+      - source_unit
+      - coordinate_note
+      - handle_audit
+      - warnings
+      - project_id
+      - registered_by
+      additionalProperties: false
+    CadBundleDrawing:
+      type: object
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          maxLength: 512
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        import_result_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        conversion_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        calibration_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - alias
+      - source_version_id
+      - import_result_id
+      additionalProperties: false
+    CadBundleRequest:
+      type: object
+      properties:
+        bundle_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        drawings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadBundleDrawing'
+          maxItems: 128
+          minItems: 1
+        registration_tolerance_m:
+          type: number
+          minimum: 0
+          maximum: 1000
+        placement_calibrations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadPlacementCalibration'
+          maxItems: 30000
+      required:
+      - bundle_id
+      - drawings
+      additionalProperties: false
+    CadPlacementCalibration:
+      type: object
+      properties:
+        owner_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        target_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        calibration_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        insert_path:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 32
+          minItems: 1
+      required:
+      - owner_source_version_id
+      - target_source_version_id
+      - calibration_version_id
+      - insert_path
+      additionalProperties: false
+    CadXrefPlacement:
+      type: object
+      properties:
+        owner_source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        target_source_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        reference_name:
+          type: string
+          maxLength: 4096
+        insert_handle:
+          type: string
+          minLength: 1
+          maxLength: 512
+        insert_path:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 32
+        space:
+          type: string
+          enum:
+          - model
+          - paper
+        layout:
+          type: string
+          minLength: 1
+          maxLength: 512
+        xref_mode:
+          type: string
+          enum:
+          - attach
+          - overlay
+        transform:
+          type: array
+          items:
+            type: number
+          minItems: 16
+          maxItems: 16
+        status:
+          type: string
+          enum:
+          - resolved
+          - registration_required
+          - missing
+          - unsafe_path
+          - cycle
+        display_transform:
+          type: array
+          items:
+            type: number
+          minItems: 6
+          maxItems: 6
+        registration_error_m:
+          type: number
+          minimum: 0
+        calibration_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - owner_source_version_id
+      - target_source_version_id
+      - reference_name
+      - insert_handle
+      - insert_path
+      - space
+      - layout
+      - xref_mode
+      - transform
+      - status
+      additionalProperties: false
+    CadBundle:
+      type: object
+      properties:
+        bundle_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        drawings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadBundleDrawing'
+          maxItems: 128
+          minItems: 1
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        registered_by:
+          type: string
+          minLength: 1
+          maxLength: 512
+        placements:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadXrefPlacement'
+          maxItems: 30000
+        registration_status:
+          type: string
+          enum:
+          - review_required
+          - confirmed
+        registration_tolerance_m:
+          type: number
+          minimum: 0
+          maximum: 1000
+        placement_calibrations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadPlacementCalibration'
+          maxItems: 30000
+      required:
+      - bundle_id
+      - drawings
+      - project_id
+      - registered_by
+      - placements
+      - registration_status
+      additionalProperties: false
+    CadConversionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadConversion'
+          maxItems: 200
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    CadBundlePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadBundle'
+          maxItems: 200
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
     Vec2:
       type: array
       prefixItems:
@@ -10557,6 +11637,7 @@ components:
           - workshop_note
           - specialist_result
           - csv
+          - dwg
         synthetic:
           type: boolean
         storage_key:
@@ -10710,6 +11791,15 @@ components:
           items:
             type: string
             minLength: 1
+        cad_bundle_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          maxItems: 128
+          uniqueItems: true
       required:
       - source_manifest_version_id
       - project_id
@@ -10858,6 +11948,12 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           - type: 'null'
+        cad_instance:
+          $ref: '#/components/schemas/CadSceneInstance'
+        cad_class:
+          type: string
+          minLength: 1
+          maxLength: 512
       required:
       - entity_id
       - kind
@@ -12755,6 +13851,83 @@ components:
         adapter_version:
           type: integer
           minimum: 1
+        cad_schedule_rows:
+          type: array
+          items:
+            type: object
+            properties:
+              block_name:
+                type: string
+                minLength: 1
+                maxLength: 512
+              symbol_evidence_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              actual_evidence_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              recognized_evidence_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              actual_count:
+                type: integer
+                minimum: 0
+              recognized_count:
+                type: integer
+                minimum: 0
+              specification_evidence_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            required:
+            - block_name
+            - symbol_evidence_id
+            - actual_evidence_id
+            - recognized_evidence_id
+            - actual_count
+            - recognized_count
+            additionalProperties: false
+          maxItems: 10000
+        cad_bundle_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        cad_stats:
+          type: object
+          properties:
+            layout_entities:
+              type: integer
+              minimum: 0
+            definitions:
+              type: integer
+              minimum: 0
+            definition_entities:
+              type: integer
+              minimum: 0
+            analysis_vertices:
+              type: integer
+              minimum: 0
+            display_vertices:
+              type: integer
+              minimum: 0
+            instances:
+              type: integer
+              minimum: 0
+            definition_bytes:
+              type: integer
+              minimum: 0
+            unsupported:
+              type: integer
+              minimum: 0
+          additionalProperties: false
       required:
       - import_result_id
       - project_id
@@ -12904,11 +14077,6 @@ components:
     MappingProfile:
       type: object
       properties:
-        source_version_id:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
         mapping_profile_id:
           type: string
           minLength: 1
@@ -12946,12 +14114,75 @@ components:
                 - type: string
                   minLength: 1
                 - type: 'null'
+              cad_selector:
+                type: object
+                properties:
+                  block_name:
+                    type: string
+                    minLength: 1
+                    maxLength: 512
+                  entity_type:
+                    type: string
+                    minLength: 1
+                    maxLength: 512
+                  handle:
+                    type: string
+                    minLength: 1
+                    maxLength: 512
+                required: []
+                additionalProperties: false
+                minProperties: 1
+              catalog_item_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              cad_evidence_keys:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                maxItems: 16
+                uniqueItems: true
             required:
             - source_path
             - target_field
             - source_unit
             - target_unit
             additionalProperties: false
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        cad_schedule_rows:
+          type: array
+          items:
+            type: object
+            properties:
+              symbol_key:
+                type: string
+                minLength: 1
+                maxLength: 512
+              actual_key:
+                type: string
+                minLength: 1
+                maxLength: 512
+              recognized_key:
+                type: string
+                minLength: 1
+                maxLength: 512
+              specification_key:
+                type: string
+                minLength: 1
+                maxLength: 512
+            required:
+            - symbol_key
+            - actual_key
+            - recognized_key
+            additionalProperties: false
+          maxItems: 10000
       required:
       - mapping_profile_id
       - version
@@ -13092,6 +14323,23 @@ components:
     QuantityRow:
       type: object
       properties:
+        cad_measured_areas:
+          type: array
+          items:
+            type: object
+            properties:
+              entity_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              area_m2:
+                type: number
+                minimum: 0
+            required:
+            - entity_id
+            - area_m2
+            additionalProperties: false
         catalog_item_id:
           anyOf:
           - type: string
@@ -13452,6 +14700,7 @@ components:
           - workshop_note
           - specialist_result
           - csv
+          - dwg
         synthetic:
           type: boolean
         allow_external_ai:
@@ -13526,6 +14775,15 @@ components:
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
           - type: 'null'
+        cad_mode:
+          type: string
+          enum:
+          - instances
+        cad_bundle_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
       required:
       - source_version_id
       - mapping_profile_id

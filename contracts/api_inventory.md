@@ -21,10 +21,17 @@
 | GET | /projects/{project_id}/sources/{source_version_id} | Get source metadata | — | SourceVersion | 200 |
 | GET | /projects/{project_id}/sources/{source_version_id}/download | Authorized short-lived source URL | — | DownloadLink | 200 |
 | GET | /projects/{project_id}/sources/{source_version_id}/content | Download original with ticket and current authorization | — | application/octet-stream | 200 |
+| POST | /projects/{project_id}/cad/conversions | Register archived DWG and local DXF hashes, tool and handle audit | CadConversionRequest | CadConversion | 201 |
+| GET | /projects/{project_id}/cad/conversions | List immutable conversion records | — | CadConversionPage | 200 |
+| GET | /projects/{project_id}/cad/conversions/{conversion_id} | Read one conversion and its reported losses | — | CadConversion | 200 |
+| POST | /projects/{project_id}/cad/bundles | Bind reviewed XREF placements to selected project drawing versions | CadBundleRequest | CadBundle | 201 |
+| GET | /projects/{project_id}/cad/bundles | List drawing bundles and their registration states | — | CadBundlePage | 200 |
+| GET | /projects/{project_id}/cad/bundles/{bundle_id} | Read the immutable placements, spaces and transforms | — | CadBundle | 200 |
+| GET | /projects/{project_id}/sources/{source_id}/cad-definitions | Read source-scoped display definitions for the pinned reader edition | — | CadDefinitionSet | 200 |
 | GET | /projects/{project_id}/geometry-assets/{asset_id}/content | Read original IFC element or display triangles | — | application/octet-stream | 200 |
 | POST | /projects/{project_id}/imports | Run import adapter | ImportRequest | Job | 202 |
 | GET | /projects/{project_id}/imports/{import_result_id} | Get completeness and mapping warnings | — | ImportResult | 200 |
-| GET | /projects/{project_id}/imports/{import_result_id}/candidates | Read import candidates for explicit selection | — | ImportCandidate | 200 |
+| GET | /projects/{project_id}/imports/{import_result_id}/candidates | Page candidates or open one exact candidate_id in this project and import | — | PageImportCandidate | 200 |
 | POST | /projects/{project_id}/imports/{import_result_id}/change-sets | Build reviewed import ChangeSet, without applying | AcceptImport | ChangeSet | 201 |
 | POST | /projects/{project_id}/calibrations | Record reviewed calibration version | Calibration | Calibration | 201 |
 | GET | /projects/{project_id}/calibrations/{calibration_version_id} | Read pinned calibration and transform | — | Calibration | 200 |
@@ -140,3 +147,5 @@
 | GET | /projects/{project_id}/as-built-reviews | Read completed as-built comparisons | — | AsBuiltReviewPage | 200 |
 | GET | /projects/{project_id}/as-built-reviews/{run_id} | Read exact findings and separate reviewer history | — | AsBuiltReviewRun | 200 |
 | POST | /projects/{project_id}/as-built-reviews/{run_id}/findings/{finding_id}/notes | Append reviewer handling to an immutable finding | ReviewAsBuiltFinding | AsBuiltReviewRun | 200 |
+
+DWG는 `UploadRequest`와 `SourceVersion`의 보관 형식이다. 변환한 DXF를 `ImportRequest.cad_mode=instances`로 반입하면 `ImportResult`에서 판독 통계와 검수한 수량표 행을 조회할 수 있다. `MappingProfile`에서 레이어와 객체별 선택 조건, 증거 위치, 선택한 카탈로그 참조를 지정한다. `SourceManifest.cad_bundle_ids`가 승인한 도면 간 참조 묶음을 고정하고, `SceneEntity.cad_instance`가 객체의 CAD 심벌을 가리킨다. 분석용 장면 형상은 기존 `SceneGeometry`에서 조회한다. `QuantityRow.cad_measured_areas`는 식재 경계별 면적을 제공한다. [계약 생성과 검증](../docs/contract-generation.md)
