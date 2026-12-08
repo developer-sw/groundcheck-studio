@@ -65,11 +65,34 @@ def start(client, p, sid, cal=None, mid=None):
 
 
 def result(client, p, jid):
-    assert worker.run_one()
-    job = client.get(p + "/jobs/" + jid).json()
+    url = p + "/jobs/" + jid
+    job = client.get(url).json()
+    while job["status"] == "queued":
+        assert worker.run_one(), (
+            "Import is queued but the test worker found no available job."
+        )
+        job = client.get(url).json()
     assert job["status"] == "succeeded", job["error_code"] or job["status"]
     root = p + "/imports/" + jid
     return client.get(root).json(), client.get(root + "/candidates").json()["items"]
+
+
+def test_import_result_after_another_queued_job(client):
+    project = new_project(client)
+    jobs = []
+    for name in ("north", "south"):
+        source = upload(
+            client,
+            project,
+            name + ".csv",
+            "text/csv",
+            "csv",
+            f"plot,count\n{name},2\n".encode(),
+        )
+        jobs.append(start(client, project, source["source_version_id"]))
+    earlier, later = sorted(jobs)
+    result(client, project, later)
+    assert client.get(project + "/jobs/" + earlier).json()["status"] == "succeeded"
 
 
 def branch_info(client, p):

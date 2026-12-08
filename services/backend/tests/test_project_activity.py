@@ -82,3 +82,33 @@ def test_revoked_clone_owner_cannot_publish(client):
     result = client.get(DEMO + "/jobs/" + j["job_id"]).json()
     assert result["status"] == "failed" and result["error_code"] == "FORBIDDEN"
     assert len(client.get(PROJECTS).json()["items"]) == 1
+
+
+def test_long_candidate_transaction_does_not_block_independent_job_cancel(client):
+    project = "project_demo"
+    ctx = client.get(DEMO + "/branches/branch_main").json()["active_review_context_id"]
+    queued, materialized = str(uuid4()), str(uuid4())
+    insert = "INSERT INTO jobs(project_id,job_id,kind,status,review_context_id) VALUES(%s,%s,'verify_snapshot','queued',%s)"
+    with connect() as db:
+        db.execute(insert, (project, queued, ctx))
+    # A generation can create child calculation jobs before its parent lease is
+    # finalized. Another request must still be able to cancel its own job.
+    with connect() as long_transaction:
+        long_transaction.execute(insert, (project, materialized, ctx))
+        with connect() as independent:
+            independent.execute("SET LOCAL lock_timeout='500ms'")
+            independent.execute(
+                "UPDATE jobs SET status='cancelled' WHERE project_id=%s AND job_id=%s",
+                (project, queued),
+            )
+        visible = client.get(DEMO + "/events").json()["items"]
+        assert [(item["resource_id"], item["type"]) for item in visible] == [
+            (queued, "job.queued"),
+            (queued, "job.cancelled"),
+        ]
+    new = client.get(
+        DEMO + "/events", params={"cursor": visible[-1]["sequence"]}
+    ).json()["items"]
+    assert [(item["resource_id"], item["type"]) for item in new] == [
+        (materialized, "job.queued")
+    ]

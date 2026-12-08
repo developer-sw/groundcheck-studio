@@ -276,6 +276,8 @@ def run_job(job):
                 run = read_one(db, "extraction_runs", "id", project, jid)
                 req, entries = run["request"], run["inputs"]
                 mode = req["mode"]
+                if mode == "replay" and run["fingerprint"]["engine_version"] != provider.FIXTURE_VERSION:
+                    raise Problem(409, "REPLAY_VERSION_MISMATCH", "Review the installed response fixture before starting a new run.")
                 if set(req["source_version_ids"]) != {e["source_version_id"] for e in entries}:
                     raise Problem(422, "NO_SOURCE_TEXT", "One or more sources lack located text.")
                 renew(job)
