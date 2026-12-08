@@ -34,6 +34,7 @@ import { fieldURL } from './fieldApi'
 import { ImpactScreen } from './ImpactScreen'
 import { GenerationPanel, type AlternativeView } from './GenerationPanel'
 import { impactURL } from './impactApi'
+import { ReviewCenter, reviewURL } from './ReviewCenter'
 
 type CadEditPreview = {
   snapshot: Studio
@@ -59,6 +60,8 @@ export default function App() {
   const params = new URLSearchParams(window.location.search)
   const id = params.get('project')
   const revision = params.get('revision')
+  if (id && params.get('view') === 'meeting')
+    return <ReviewCenter project={id} branch={params.get('branch') || 'branch_main'} />
   if (id && params.get('view') === 'field')
     return <FieldScreen key={id} project={id} />
   if (id && params.get('view') === 'impact')
@@ -403,6 +406,7 @@ function StudioScreen({
           </div>
           {data && (
             <div className="branch">
+              <a className="action" href={reviewURL(projectId,branchId)}>회의·출력</a>
               <span data-testid="active-branch" data-branch={branchId}>
                 {data.branch.is_evaluated
                   ? '고정된 평가 후보 · 읽기 전용 · ' + data.branch.name

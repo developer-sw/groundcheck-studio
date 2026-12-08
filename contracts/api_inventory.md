@@ -101,6 +101,10 @@
 | POST | /projects/{project_id}/exports | Build fixed-context report or media | CreateExport | Job | 202 |
 | GET | /projects/{project_id}/artifacts/{artifact_id} | Read immutable export manifest | — | Artifact | 200 |
 | GET | /projects/{project_id}/artifacts/{artifact_id}/download | Authorized short-lived export URL | — | DownloadLink | 200 |
+| GET | /projects/{project_id}/briefing | Meeting for the selected branch and saved context | branch_id, review_context_id | Briefing | 200 |
+| GET | /projects/{project_id}/exports | Authorized output job history by branch | branch_id, cursor | ExportPage | 200 |
+| GET | /projects/{project_id}/exports/reopen | Verify local JSON digest and reopen its archived scene | sha256 | Artifact | 200 |
+| GET | /projects/{project_id}/artifacts/{artifact_id}/content | Actor-bound ticket, current policy and SHA-256 checked | ticket | binary | 200 |
 | POST | /projects/{project_id}/share-links | Create explicit read-only expiring snapshot link | CreateShare | ShareLink | 201 |
 | DELETE | /projects/{project_id}/share-links/{share_id} | Revoke snapshot link | — | ShareLink | 200 |
 | GET | /projects/{project_id}/jobs/{job_id} | Read durable job status | — | Job | 200 |

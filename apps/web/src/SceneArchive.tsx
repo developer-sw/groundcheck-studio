@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { archivedScene } from './api'
 import { useSceneManifest } from './useSceneManifest'
-import { useUI } from './model'
+import { useUI, viewportBounds } from './model'
 import { Brand, projectURL } from './Projects'
 import { Entities, Inspector } from './Objects'
 import { Plan } from './Plan'
@@ -93,6 +93,21 @@ export function SceneArchive({
     }
   }, [scene, select])
   const entity = scene?.entities.find((e) => e.entity_id === selected)
+  const layers = params.get('layers')?.split(',').filter(Boolean)
+  const entities = (scene?.entities || []).filter(
+    (e) => !layers?.length || layers.includes(e.layer_id),
+  )
+  const bounds = viewportBounds(entities)
+  const zoom = Math.min(
+    100,
+    Math.max(0.1, Number(params.get('zoom') || 1) || 1),
+  )
+  const cx = Number(params.get('cx') ?? bounds.cx),
+    cy = Number(params.get('cy') ?? bounds.cy)
+  const presentation =
+    params.has('display') && Number.isFinite(cx) && Number.isFinite(cy)
+      ? { cx, cy, width: bounds.width / zoom, height: bounds.height / zoom }
+      : undefined
   return (
     <>
       <Brand>
@@ -109,26 +124,42 @@ export function SceneArchive({
         {scene && (
           <>
             {feature && focus && <OverlayLegend focus={focus} />}
-            <div className="views split archive-views">
-              <Plan
-                bundleIds={manifest.data?.cad_bundle_ids}
-                projectId={project}
-                focus={focus}
-                revisionId={revision}
-                entities={scene.entities}
-                disabled
-                placing={false}
-                ghost={null}
-                move={() => {}}
-                pick={() => {}}
-              />
-              <Model
-                bundleIds={manifest.data?.cad_bundle_ids}
-                focus={focus}
-                revisionId={revision}
-                entities={scene.entities}
-                projectId={project}
-              />
+            <div
+              className={
+                'views ' +
+                (params.get('display') === 'model'
+                  ? 'model'
+                  : params.get('display') === 'plan'
+                    ? 'plan'
+                    : 'split') +
+                ' archive-views'
+              }
+            >
+              {params.get('display') !== 'model' && (
+                <Plan
+                  bundleIds={manifest.data?.cad_bundle_ids}
+                  projectId={project}
+                  focus={focus}
+                  revisionId={revision}
+                  comparisonBounds={presentation}
+                  entities={entities}
+                  disabled
+                  placing={false}
+                  ghost={null}
+                  move={() => {}}
+                  pick={() => {}}
+                />
+              )}
+              {params.get('display') !== 'plan' && (
+                <Model
+                  bundleIds={manifest.data?.cad_bundle_ids}
+                  focus={focus}
+                  revisionId={revision}
+                  comparisonBounds={presentation}
+                  entities={entities}
+                  projectId={project}
+                />
+              )}
             </div>
             <Entities entities={scene.entities} />
             <Inspector entity={entity} readOnly />

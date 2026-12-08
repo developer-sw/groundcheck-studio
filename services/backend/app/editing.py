@@ -279,10 +279,11 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
             ):
                 raise Problem(409, "ENTITY_ID_CONFLICT", "Object ID already used.")
             entity = deepcopy(command["entity"])
-            if ("cad_instance" in entity or "cad_class" in entity) and not (change["origin"] == "import" or inverse):
+            reviewed_origin = change["origin"] in ("import", "merge") or inverse
+            if ("cad_instance" in entity or "cad_class" in entity) and not reviewed_origin:
                 raise Problem(422, "UNSUPPORTED_ASSET", "A CAD source reference needs a reviewed import candidate.")
             reviewed_asset = False
-            if (change["origin"] == "import" or inverse) and entity["canonical_geometry_asset"]:
+            if reviewed_origin and entity["canonical_geometry_asset"]:
                 asset = entity["canonical_geometry_asset"]
                 native = read_one(db, "geometry_assets", "id", project, asset["asset_id"])
                 mesh = read_one(

@@ -1090,7 +1090,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List fixed version output jobs */
+        get: operations["list_exports"];
         put?: never;
         /** Build fixed-context report or media */
         post: operations["create_export"];
@@ -2132,6 +2133,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a versioned meeting briefing */
+        get: operations["get_briefing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/exports/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reopen the verified JSON package as a read-only scene */
+        get: operations["reopen_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/artifacts/{artifact_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download authorized verified bytes */
+        get: operations["artifact_bytes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2763,11 +2815,22 @@ export interface components {
             project_id: string;
             review_context_id: string;
             /** @enum {string} */
-            format: "json" | "svg" | "pdf" | "csv" | "glb" | "png" | "mp4" | "webm";
+            format: "json" | "svg" | "pdf" | "csv" | "glb" | "png" | "mp4" | "webm" | "dxf";
             storage_key: string;
             sha256: string;
             template_version: string;
             fingerprint: components["schemas"]["RunFingerprint"];
+            branch_id?: string;
+            scene_revision_id?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** @enum {string} */
+            report_type?: "design" | "impact" | "alternatives" | "as_built";
+            byte_length?: number;
+            omissions?: string[];
+            input_manifest?: {
+                [key: string]: unknown;
+            };
         };
         Issue: {
             issue_id: string;
@@ -2791,6 +2854,17 @@ export interface components {
                 /** Format: date-time */
                 updated_at: string;
             }[];
+            position?: number[];
+            /** Format: date */
+            due_on?: string;
+            requirement_ids?: string[];
+            evidence_ids?: string[];
+            links?: components["schemas"]["ReviewLinks"];
+            created_by?: string;
+            /** Format: date-time */
+            created_at?: string;
+            review_version?: number;
+            action_receipt_ids?: string[];
         };
         Comment: {
             comment_id: string;
@@ -2799,6 +2873,7 @@ export interface components {
             body: string;
             /** Format: date-time */
             created_at: string;
+            reply_to?: string;
         };
         Approval: {
             approval_id: string;
@@ -2806,12 +2881,28 @@ export interface components {
             review_context_id: string;
             check_run_ids: string[];
             /** @enum {string} */
-            decision: "approved_for_planning" | "approved_with_conditions" | "changes_requested";
+            decision: "approved_for_planning" | "approved_with_conditions" | "changes_requested" | "rejected";
             unresolved_finding_ids: string[];
             reason: string;
             actor_user_id: string;
             /** Format: date-time */
             created_at: string;
+            selection?: components["schemas"]["ReviewSelection"];
+            analysis_run_ids?: string[];
+            quantity_run_id?: string | null;
+            branch_id?: string;
+            branch_version?: number;
+            impact_basis_version_id?: string | null;
+            graph_version_id?: string | null;
+            conditions?: string[];
+            reviewed_input_sha256?: string;
+            record_versions?: {
+                [key: string]: string;
+            };
+            reviewed_record_ids?: {
+                [key: string]: string[];
+            };
+            reviewer_user_ids?: string[];
         };
         Event: {
             sequence: number;
@@ -3040,6 +3131,10 @@ export interface components {
             /** @enum {string} */
             status: "requested" | "in_review" | "decided";
             note: string;
+            branch_id?: string;
+            created_by?: string;
+            /** Format: date-time */
+            created_at?: string;
         };
         CreateProject: {
             name: string;
@@ -3169,9 +3264,12 @@ export interface components {
             review_context_id: string;
             check_run_ids: string[];
             /** @enum {string} */
-            decision: "approved_for_planning" | "approved_with_conditions" | "changes_requested";
+            decision: "approved_for_planning" | "approved_with_conditions" | "changes_requested" | "rejected";
             unresolved_finding_ids: string[];
             reason: string;
+            selection?: components["schemas"]["ReviewSelection"];
+            analysis_run_ids?: string[];
+            quantity_run_id?: string | null;
         };
         CreateIssue: {
             review_context_id: string;
@@ -3182,25 +3280,40 @@ export interface components {
             assignee_user_id: string | null;
             check_run_id?: string;
             branch_id?: string;
+            position?: number[];
+            /** Format: date */
+            due_on?: string;
+            requirement_ids?: string[];
+            evidence_ids?: string[];
+            links?: components["schemas"]["ReviewLinks"];
         };
         UpdateIssue: {
             /** @enum {string} */
             status: "open" | "acknowledged" | "resolved" | "waived";
             resolution_reason: string | null;
             assignee_user_id: string | null;
+            expected_version?: number;
+            receipt_id?: string;
         };
         CreateComment: {
             body: string;
+            reply_to?: string;
         };
         CreateExport: {
             review_context_id: string;
             /** @enum {string} */
-            format: "json" | "svg" | "pdf" | "csv" | "glb" | "png" | "mp4" | "webm";
+            format: "json" | "svg" | "pdf" | "csv" | "glb" | "png" | "mp4" | "webm" | "dxf";
             template_version: string;
             check_run_ids: string[];
             analysis_run_ids: string[];
             quantity_run_id: string | null;
             include_sections: string[];
+            branch_id?: string;
+            /** @enum {string} */
+            report_type?: "design" | "impact" | "alternatives" | "as_built";
+            selection?: components["schemas"]["ReviewSelection"];
+            view?: components["schemas"]["ReportView"];
+            baseline_context_id?: string;
         };
         CreateShare: {
             review_context_id: string;
@@ -3211,11 +3324,18 @@ export interface components {
             review_context_id: string;
             reviewer_user_ids: string[];
             note: string;
+            branch_id?: string;
         };
         MergePreviewRequest: {
             source_branch_id: string;
             target_branch_id: string;
             base_review_context_id: string;
+            resolutions?: {
+                [key: string]: "current" | "candidate";
+            };
+            selected_entity_ids?: string[];
+            source_version?: number;
+            target_version?: number;
         };
         MergePreview: {
             merge_preview_id: string;
@@ -3223,6 +3343,18 @@ export interface components {
             conflicting_entity_ids: string[];
             conflicting_requirement_ids: string[];
             warnings: string[];
+            entity_changes?: components["schemas"]["MergeDelta"][];
+            source_version?: number;
+            target_version?: number;
+            ancestor_scene_revision_id?: string;
+            criteria_changes?: {
+                key: string;
+                base: string | null;
+                current: string | null;
+                candidate: string | null;
+            }[];
+            preview?: components["schemas"]["ChangePreview"] | null;
+            review_differences?: components["schemas"]["ReviewDifference"][];
         };
         DownloadLink: {
             download_url: string;
@@ -4580,6 +4712,126 @@ export interface components {
             /** @enum {string} */
             freshness: "current" | "stale";
             branch_version: number;
+        };
+        ReviewLinks: {
+            impact_run_id?: string;
+            as_built_run_id?: string;
+            field_revision_id?: string;
+            receipt_id?: string;
+        };
+        ReviewSelection: {
+            generation_run_id?: string;
+            comparison_id?: string;
+            alternative_id?: string;
+            impact_run_ids?: string[];
+            field_revision_ids?: string[];
+            as_built_run_ids?: string[];
+            receipt_ids?: string[];
+            approval_ids?: string[];
+            review_request_ids?: string[];
+        };
+        ReportView: {
+            selected_entity_ids?: string[];
+            layer_ids?: string[];
+            center?: number[];
+            zoom?: number;
+            /** @enum {string} */
+            view?: "both" | "plan" | "model";
+        };
+        MergeDelta: {
+            entity_id: string;
+            base: components["schemas"]["SceneEntity"] | null;
+            current: components["schemas"]["SceneEntity"] | null;
+            candidate: components["schemas"]["SceneEntity"] | null;
+            conflict: boolean;
+            changes: string[];
+        };
+        ReviewDifference: {
+            group: string;
+            item: string;
+            current: string[];
+            candidate: string[];
+        };
+        ExportPage: {
+            items: components["schemas"]["Job"][];
+            next_cursor: string | null;
+        };
+        MeetingSnapshot: {
+            project_id: string;
+            branch_id: string;
+            context: components["schemas"]["ReviewContext"];
+            project_name: string;
+            available: {
+                check_run_ids: string[];
+                analysis_run_ids: string[];
+                quantity_run_ids: string[];
+                impact_run_ids: string[];
+                field_revision_ids: string[];
+                as_built_run_ids: string[];
+                approval_ids: string[];
+                receipt_ids: string[];
+                review_request_ids: string[];
+                comparisons: {
+                    generation_run_id: string;
+                    comparison_id: string;
+                    alternative_ids: string[];
+                }[];
+            };
+            request: {
+                review_context_id: string;
+                check_run_ids: string[];
+                analysis_run_ids: string[];
+                quantity_run_id: string | null;
+                branch_id?: string;
+                /** @enum {string} */
+                report_type?: "design" | "impact" | "alternatives" | "as_built";
+                selection?: components["schemas"]["ReviewSelection"];
+                view?: components["schemas"]["ReportView"];
+                baseline_context_id?: string;
+            };
+            history: {
+                context_id: string;
+                scene_revision_id: string;
+            }[];
+            docs: {
+                scene: components["schemas"]["SceneRevision"];
+                requirement_set: components["schemas"]["RequirementSet"];
+            } & {
+                [key: string]: unknown;
+            };
+            issues: {
+                issue: components["schemas"]["Issue"];
+                comments: components["schemas"]["Comment"][];
+            }[];
+            records: {
+                approvals: components["schemas"]["Approval"][];
+                review_requests: components["schemas"]["ReviewRequest"][];
+            } & {
+                [key: string]: unknown;
+            };
+            evidence: components["schemas"]["EvidenceAnchor"][];
+            report_rows: string[][];
+            spatial: ({
+                id: string;
+                result: {
+                    findings?: components["schemas"]["Finding"][];
+                } & {
+                    [key: string]: unknown;
+                };
+            } & {
+                [key: string]: unknown;
+            })[];
+        } & {
+            [key: string]: unknown;
+        };
+        Briefing: {
+            project_id: string;
+            branch_id: string;
+            review_context_id: string;
+            scene_revision_id: string;
+            branch_version: number;
+            is_current: boolean;
+            snapshot: components["schemas"]["MeetingSnapshot"];
         };
     };
     responses: {
@@ -13317,6 +13569,122 @@ export interface operations {
             };
         };
     };
+    list_exports: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPage"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     create_export: {
         parameters: {
             query?: never;
@@ -17765,6 +18133,350 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerationResult"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_briefing: {
+        parameters: {
+            query: {
+                branch_id?: string;
+                review_context_id: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Briefing"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reopen_export: {
+        parameters: {
+            query: {
+                sha256: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    artifact_bytes: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             /** @description Structured error */

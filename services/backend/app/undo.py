@@ -15,7 +15,7 @@ def eligible(db, project, branch, actor, receipt_id=None):
           JOIN change_sets c ON c.project_id=r.project_id AND c.change_set_id=r.response->>'change_set_id'
           JOIN events e ON e.project_id=c.project_id AND e.change_set_id=c.change_set_id
          WHERE r.project_id=%s AND c.branch_id=%s AND r.actor=%s AND r.operation='apply_change_set'
-           AND c.document->>'origin' IN ('manual','import','ai_proposal','generation')
+           AND c.document->>'origin' IN ('manual','import','ai_proposal','generation','merge')
            AND (%s::text IS NULL OR r.response->>'receipt_id'=%s)
            AND NOT EXISTS (
                SELECT 1 FROM undo_proposals u JOIN events applied USING(project_id,change_set_id)

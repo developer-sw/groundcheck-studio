@@ -86,6 +86,8 @@ def finalize(project_id: str, doc: Document, actor: Actor, key: Key):
 def download(project_id: str, source_version_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
+        from .review_snapshot import source_access
+        source_access(db,project_id,[source_version_id])
         read_one(db, "source_versions", "id", project_id, source_version_id)
         token = uuid4()
         until = datetime.now(UTC) + timedelta(minutes=5)
@@ -122,6 +124,8 @@ def binary(data):
 def source_bytes(project_id: str, source_version_id: str, ticket: UUID, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
+        from .review_snapshot import source_access
+        source_access(db,project_id,[source_version_id])
         if not db.execute(
             "SELECT 1 FROM source_downloads WHERE project_id=%s AND source_id=%s AND actor=%s AND ticket=%s AND expires_at>clock_timestamp()",
             (project_id, source_version_id, actor, ticket),
@@ -139,6 +143,9 @@ def asset_bytes(project_id: str, asset_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
         asset = read_one(db, "geometry_assets", "id", project_id, asset_id)
+        from .review_snapshot import source_access
+
+        source_access(db, project_id, [asset["source_id"]])
     data = source_objects.get_blob(asset["storage_key"])
     if hashlib.sha256(data).hexdigest() != asset["sha256"]:
         raise Problem(503, "STORAGE_INTEGRITY", "Asset hash mismatch.")
@@ -174,7 +181,11 @@ def jobs(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None
 def job(project_id: str, job_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
-        return import_jobs.job_view(db, project_id, job_id)
+        result=import_jobs.job_view(db, project_id, job_id)
+        if result["type"]=="fixed_export":
+            from .fixed_exports import run_access
+            run_access(db,project_id,actor,job_id)
+        return result
 
 
 def lifecycle_roles(project, actor, jid):
@@ -183,10 +194,13 @@ def lifecycle_roles(project, actor, jid):
     with connect() as db:
         authorize(db, project, actor)
         kind = read_one(db, "jobs", "job_id", project, jid)["kind"]
+        if kind=="fixed_export":
+            from .fixed_exports import run_access
+            run_access(db,project,actor,jid)
     if kind == "requirement_extraction":
         from .requirements_extractions import ROLES as extraction_roles
         return extraction_roles
-    return ROLES if kind in (PHYSICAL, "change_impact", "as_built_review") else None
+    return ROLES if kind in (PHYSICAL, "change_impact", "as_built_review","fixed_export") else None
 
 
 @router.post("/jobs/{job_id}/cancel")

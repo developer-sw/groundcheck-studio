@@ -21,6 +21,9 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] == "fixed_export":
+        from .fixed_exports import job_view as export_view
+        return export_view(db,p,jid)
     if row["kind"] == "alternative_generation":
         from .generation_jobs import job_view as generation_view
 
@@ -145,13 +148,17 @@ def transition(db, p, jid, body, action):
         checked("CancelRequest", body)
     row = db.execute(
         """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
-           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review','alternative_generation') FOR UPDATE""",
+           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review','alternative_generation','fixed_export') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
         raise Problem(404, "RESOURCE_NOT_FOUND", "No cancellable or retryable job with this ID.")
     if row["kind"] in ("scene_proposal", "requirement_extraction") and action == "retry":
         raise Problem(409, "AI_NEW_RUN_REQUIRED", "Review transmission and accounting, then start a new run.")
+    if row["kind"]=="fixed_export" and action=="retry":
+        from .fixed_exports import run_access
+        owner=read_one(db,"export_runs","id",p,jid)["actor"]
+        run_access(db,p,owner,jid)
     allowed = {"cancel": {"queued", "running"}, "retry": {"cancelled", "failed"}}
     if row["status"] not in allowed[action]:
         raise Problem(409, "JOB_STATE_CONFLICT", "Refresh the current job state.")

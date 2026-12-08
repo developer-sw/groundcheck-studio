@@ -204,7 +204,10 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
     )
 
 
+from .collaboration_api import router as collaboration_router
+
 app.include_router(api)
+app.include_router(collaboration_router)
 app.include_router(ai_usage_router)
 app.include_router(cad_router)
 app.include_router(generation_router)

@@ -1,5 +1,5 @@
 FROM python:3.13-slim
-RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr-eng tesseract-ocr-kor tesseract-ocr && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr-eng tesseract-ocr-kor tesseract-ocr fonts-nanum && rm -rf /var/lib/apt/lists/*
 WORKDIR /studio
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 COPY services/backend/requirements.lock services/backend/requirements.lock
