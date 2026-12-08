@@ -116,9 +116,15 @@ export function ProposalPanel({
   const [ids, setIds] = useState(locationIds)
   const [request, setRequest] = useState('')
   const [mode, setMode] = useState<Mode>('local_rules')
-  const [scope, setScope] = useState<string[]>(() =>
-    selected ? [selected] : [],
-  )
+  const [scope, setScope] = useState<string[]>(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.has('fieldRequest')) {
+      const targets = params.getAll('fieldTarget')
+      if (targets.length) return targets
+    }
+    const initial = selected ?? params.get('entity')
+    return initial ? [initial] : []
+  })
   const [answer, setAnswer] = useState('')
   const [filter, setFilter] = useState('')
   const [submittedScope, setSubmittedScope] = useState<string[] | null>(null)
@@ -543,8 +549,9 @@ function ProposalResult({
     preview.error?.message,
   ].some((s) => s?.includes('PROPOSAL_SUPERSEDED'))
   const inactive = !!receipt || stale || obsolete
+  const fieldRequest = new URLSearchParams(location.search).get('fieldRequest')
   const mayApprove =
-    canEdit &&
+    !fieldRequest && canEdit &&
     !inactive &&
     !pending &&
     !dirty &&
@@ -817,7 +824,7 @@ function ProposalResult({
               }
             }}
           >
-            미리보기 승인
+            {fieldRequest ? '현장 요청 승인 후 적용' : '미리보기 승인'}
           </button>
         </div>
       )}

@@ -128,9 +128,11 @@ def preview(db, project, change_id, actor):
     return result
 
 
-def apply(db, project, actor, branch_id, change_id, etag, body):
+def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decision_id=None):
+    from .field_decisions import require_apply_path
     from .proposal_jobs import check_change
 
+    require_apply_path(db, project, change_id, field_decision_id)
     branch = read_one(db, "branches", "branch_id", project, branch_id)
     if not etag:
         raise Problem(428, "ETAG_REQUIRED", "Send the ETag of the branch you reviewed.")

@@ -28,6 +28,8 @@ import { environmentHighlight, OverlayLegend } from './EnvironmentOverlay'
 import type { Feature } from './environmentApi'
 import { focusEntity, type Highlight } from './FindingHighlight'
 import { LocalFindings } from './LocalFindings'
+import { FieldScreen } from './FieldScreen'
+import { fieldURL } from './fieldApi'
 import { ImpactScreen } from './ImpactScreen'
 import { impactURL } from './impactApi'
 
@@ -48,6 +50,8 @@ export default function App() {
   const params = new URLSearchParams(window.location.search)
   const id = params.get('project')
   const revision = params.get('revision')
+  if (id && params.get('view') === 'field')
+    return <FieldScreen key={id} project={id} />
   if (id && params.get('view') === 'impact')
     return <ImpactScreen key={id} project={id} />
   if (id && params.get('view') === 'requirements')
@@ -82,7 +86,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
   const [proposing, setProposing] = useState(() => {
     const url = new URL(location.href)
     return (
-      url.searchParams.has('proposalJob') || url.searchParams.has('proposal')
+      url.searchParams.has('fieldRequest') || url.searchParams.has('proposalJob') || url.searchParams.has('proposal')
     )
   })
   const [analysisOpen, setAnalysisOpen] = useState(() => {
@@ -295,6 +299,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 요구사항 검수
               </a>
               <a className="action" href={impactURL(projectId)}>관계·업무 기준</a>
+              <a className="action" href={fieldURL(projectId)}>현장·준공 검토</a>
               <button
                 className="action"
                 aria-expanded={analysisOpen}

@@ -1,0 +1,36 @@
+[
+  {
+    "project": "11434ed0-6463-5df6-96ff-e23dbfcb0d0e",
+    "first_run": "4500371d-927f-415e-9a99-398b698045aa",
+    "first_engine": "1.0",
+    "final_run": "def771cc-6d81-4040-bc63-846787597215",
+    "final_engine": "1.1",
+    "input_sha256": "6b37ccbc4b92504dfb69e976ed951f62b9a06e4b8ad4081e39566e203925c795",
+    "findings_sha256": "680653d7d27fd050009786e37d2094108408bc9a52f23f4b130ff8b7954e0ce0",
+    "coverage": {
+      "pass": 0,
+      "unknown": 0,
+      "mismatch": 1,
+      "needs_review": 0
+    },
+    "same_pins_findings_evidence_and_coverage": true,
+    "prior_run_read_back": true
+  },
+  {
+    "project": "6d364e57-0b23-4ea3-becf-0382e3931131",
+    "first_run": "03382c33-2102-4c2b-9171-99e073782db8",
+    "first_engine": "1.0",
+    "final_run": "56800683-dc72-4534-88cd-67325f4fc32a",
+    "final_engine": "1.1",
+    "input_sha256": "b10681e08c516e30900004246e54871cad94ab8ead8f5350722eed428bf29329",
+    "findings_sha256": "ef53f62fac56eaab6b34c37d74ec81f2bdb364984ce379a63bc251c1d5c98430",
+    "coverage": {
+      "pass": 4,
+      "unknown": 1,
+      "mismatch": 0,
+      "needs_review": 1
+    },
+    "same_pins_findings_evidence_and_coverage": true,
+    "prior_run_read_back": true
+  }
+]

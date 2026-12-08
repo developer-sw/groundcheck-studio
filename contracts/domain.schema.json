@@ -10900,6 +10900,2286 @@
         "next_cursor"
       ],
       "additionalProperties": false
+    },
+    "FieldMeasurement": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "evidence_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "FieldLocation": {
+      "type": "object",
+      "properties": {
+        "frame_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "xy_m": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "frame_version_id",
+        "xy_m"
+      ],
+      "additionalProperties": false
+    },
+    "FieldFindingReview": {
+      "type": "object",
+      "properties": {
+        "finding_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "finding_index",
+        "note"
+      ],
+      "additionalProperties": false
+    },
+    "CreateFieldChange": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_entity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 1,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "request_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "request_kind": {
+          "type": "string",
+          "enum": [
+            "written",
+            "verbal",
+            "temporary",
+            "work_ahead"
+          ]
+        },
+        "procurement_stage": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "planned",
+            "ordered",
+            "delivered",
+            "installed"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "photo_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldMeasurement"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldLocation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "branch_id",
+        "base_review_context_id",
+        "impact_basis_version_id",
+        "target_entity_ids",
+        "request_text",
+        "reason",
+        "request_kind",
+        "procurement_stage",
+        "evidence_ids",
+        "photo_version_ids",
+        "measurements"
+      ],
+      "additionalProperties": false
+    },
+    "ReviseFieldChange": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_entity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 1,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "request_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "request_kind": {
+          "type": "string",
+          "enum": [
+            "written",
+            "verbal",
+            "temporary",
+            "work_ahead"
+          ]
+        },
+        "procurement_stage": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "planned",
+            "ordered",
+            "delivered",
+            "installed"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "photo_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldMeasurement"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldLocation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "revision_id",
+        "base_review_context_id",
+        "impact_basis_version_id",
+        "target_entity_ids",
+        "request_text",
+        "reason",
+        "request_kind",
+        "procurement_stage",
+        "evidence_ids",
+        "photo_version_ids",
+        "measurements"
+      ],
+      "additionalProperties": false
+    },
+    "FieldChangeRevision": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "previous_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_entity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 1,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "request_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "request_kind": {
+          "type": "string",
+          "enum": [
+            "written",
+            "verbal",
+            "temporary",
+            "work_ahead"
+          ]
+        },
+        "procurement_stage": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "planned",
+            "ordered",
+            "delivered",
+            "installed"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "photo_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldMeasurement"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldLocation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branch_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "revision_id",
+        "previous_revision_id",
+        "actor",
+        "created_at",
+        "version",
+        "base_review_context_id",
+        "impact_basis_version_id",
+        "target_entity_ids",
+        "request_text",
+        "reason",
+        "request_kind",
+        "procurement_stage",
+        "evidence_ids",
+        "photo_version_ids",
+        "measurements",
+        "location",
+        "impact_run_id",
+        "branch_version",
+        "base_scene_revision_id"
+      ],
+      "additionalProperties": false
+    },
+    "DecideFieldChange": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "in_review",
+            "approved",
+            "rejected",
+            "withdrawn"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "impact_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preview_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review_notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldFindingReview"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        }
+      },
+      "required": [
+        "revision_id",
+        "status",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "FieldChangeDecision": {
+      "type": "object",
+      "properties": {
+        "decision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "in_review",
+            "approved",
+            "rejected",
+            "withdrawn"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "impact_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preview_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review_notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldFindingReview"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        },
+        "change_set_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "candidate_review_context_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_result_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decision_id",
+        "actor",
+        "created_at",
+        "version",
+        "revision_id",
+        "status",
+        "reason",
+        "impact_run_id",
+        "preview_id",
+        "candidate_sha256",
+        "payload_sha256",
+        "review_notes",
+        "change_set_id",
+        "base_review_context_id",
+        "candidate_review_context_id",
+        "impact_basis_version_id",
+        "impact_result_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "ReportFieldAction": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "reported_in_progress",
+            "reported_done",
+            "verified"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ordinary",
+            "verbal",
+            "temporary",
+            "work_ahead"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "photo_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldMeasurement"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        }
+      },
+      "required": [
+        "revision_id",
+        "status",
+        "kind",
+        "note",
+        "evidence_ids",
+        "photo_version_ids",
+        "measurements"
+      ],
+      "additionalProperties": false
+    },
+    "FieldActionReport": {
+      "type": "object",
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "reported_in_progress",
+            "reported_done",
+            "verified"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ordinary",
+            "verbal",
+            "temporary",
+            "work_ahead"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "photo_version_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 400,
+          "uniqueItems": true
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldMeasurement"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        }
+      },
+      "required": [
+        "action_id",
+        "actor",
+        "created_at",
+        "version",
+        "revision_id",
+        "status",
+        "kind",
+        "note",
+        "evidence_ids",
+        "photo_version_ids",
+        "measurements"
+      ],
+      "additionalProperties": false
+    },
+    "ApplyFieldChange": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "decision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "revision_id",
+        "decision_id"
+      ],
+      "additionalProperties": false
+    },
+    "FieldChangeApplication": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "decision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "receipt": {
+          "$ref": "#/$defs/CommandReceipt"
+        }
+      },
+      "required": [
+        "revision_id",
+        "decision_id",
+        "actor",
+        "created_at",
+        "version",
+        "receipt"
+      ],
+      "additionalProperties": false
+    },
+    "FieldChangeRecord": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "field_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "submitted",
+            "in_review",
+            "approved",
+            "rejected",
+            "withdrawn"
+          ]
+        },
+        "action_status": {
+          "type": "string",
+          "enum": [
+            "not_reported",
+            "not_started",
+            "reported_in_progress",
+            "reported_done",
+            "verified"
+          ]
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldChangeRevision"
+          },
+          "minItems": 1
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldChangeDecision"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldActionReport"
+          }
+        },
+        "application": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldChangeApplication"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "design_status": {
+          "type": "string",
+          "enum": [
+            "never_applied",
+            "current",
+            "changed_since_apply",
+            "reverted"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "field_id",
+        "branch_id",
+        "version",
+        "revision_id",
+        "review_status",
+        "action_status",
+        "revisions",
+        "decisions",
+        "actions",
+        "application",
+        "design_status"
+      ],
+      "additionalProperties": false
+    },
+    "FieldChangePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldChangeRecord"
+          },
+          "minItems": 0,
+          "maxItems": 400
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltSourceInput": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "import_result_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "drawing",
+            "quantity",
+            "specification"
+          ]
+        },
+        "coverage": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "source_version_id",
+        "import_result_id",
+        "role",
+        "coverage",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltPinnedSource": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "import_result_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "drawing",
+            "quantity",
+            "specification"
+          ]
+        },
+        "coverage": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "parse_status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "needs_review",
+            "partial",
+            "failed",
+            "unparsed"
+          ]
+        },
+        "adapter_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "calibration_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "mapping_profile_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "source_version_id",
+        "import_result_id",
+        "role",
+        "coverage",
+        "scope",
+        "source_sha256",
+        "parse_status",
+        "adapter_version",
+        "calibration_version_id",
+        "mapping_profile_id"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltMappingEntry": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,79}$"
+        },
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "entity_ids": {
+          "type": "array",
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          }
+        },
+        "evidence_ids": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          }
+        },
+        "match": {
+          "type": "string",
+          "enum": [
+            "exact_id",
+            "reviewed",
+            "candidate"
+          ]
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "tolerance": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,9})(?:\\.[0-9]{1,8})?$"
+        },
+        "tolerance_basis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "suggested_by": {
+          "type": "string",
+          "enum": [
+            "human",
+            "local_rules",
+            "replay",
+            "openai",
+            "anthropic"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "landscape_record_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        }
+      },
+      "required": [
+        "field",
+        "source_version_id",
+        "entity_ids",
+        "evidence_ids",
+        "match",
+        "tolerance",
+        "tolerance_basis",
+        "note"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltMappingInput": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "series_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "supersedes_mapping_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "review_note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltSourceInput"
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltMappingEntry"
+          },
+          "minItems": 0,
+          "maxItems": 300
+        }
+      },
+      "required": [
+        "branch_id",
+        "series_id",
+        "supersedes_mapping_id",
+        "review_context_id",
+        "scope",
+        "review_note",
+        "sources",
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltMappingVersion": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "series_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "supersedes_mapping_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "review_note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltPinnedSource"
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltMappingEntry"
+          },
+          "minItems": 0,
+          "maxItems": 300
+        },
+        "mapping_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reviewed_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "branch_id",
+        "series_id",
+        "supersedes_mapping_id",
+        "review_context_id",
+        "scope",
+        "review_note",
+        "sources",
+        "entries",
+        "mapping_id",
+        "project_id",
+        "sequence",
+        "reviewed_by",
+        "created_at",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltFinding": {
+      "type": "object",
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dimension",
+            "specification",
+            "quantity",
+            "position",
+            "missing_item",
+            "duplicate_item",
+            "mapping",
+            "superseded_design",
+            "change_omitted",
+            "information"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "entity_ids": {
+          "type": "array",
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "mismatch",
+            "unknown",
+            "needs_review"
+          ]
+        },
+        "expected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delta": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "tolerance": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,9})(?:\\.[0-9]{1,8})?$"
+        },
+        "tolerance_basis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "design_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourcePin"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "asbuilt_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourcePin"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "mapping_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "next_action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "finding_id",
+        "kind",
+        "field",
+        "scope",
+        "entity_ids",
+        "status",
+        "expected",
+        "observed",
+        "delta",
+        "unit",
+        "tolerance",
+        "tolerance_basis",
+        "design_evidence",
+        "asbuilt_evidence",
+        "mapping_index",
+        "reason",
+        "next_action"
+      ],
+      "additionalProperties": false
+    },
+    "CreateAsBuiltReview": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "approval_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "mapping_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "field_decision_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "branch_id",
+        "approval_id",
+        "review_context_id",
+        "mapping_id",
+        "impact_basis_version_id",
+        "field_decision_ids"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltPins": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "approval_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "mapping_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "impact_basis_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "field_decision_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "uniqueItems": true
+        },
+        "branch_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "prior_scene_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context": {
+          "$ref": "#/$defs/ReviewContext"
+        },
+        "approval": {
+          "$ref": "#/$defs/Approval"
+        },
+        "applied_changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "revision_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "decision_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "receipt_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "change_set_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "base_review_context_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "candidate_review_context_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "review_context_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "scene_revision_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "impact_run_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "target_entity_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "uniqueItems": true
+              },
+              "evidence_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "uniqueItems": true
+              },
+              "design_status": {
+                "enum": [
+                  "current",
+                  "changed_since_apply"
+                ]
+              }
+            },
+            "required": [
+              "field_id",
+              "revision_id",
+              "decision_id",
+              "receipt_id",
+              "change_set_id",
+              "base_review_context_id",
+              "candidate_review_context_id",
+              "review_context_id",
+              "scene_revision_id",
+              "impact_run_id",
+              "target_entity_ids",
+              "evidence_ids",
+              "design_status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "graph_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "graph_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_basis_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mapping_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "series_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "source_manifest_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_hashes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "required": [
+        "branch_id",
+        "approval_id",
+        "review_context_id",
+        "mapping_id",
+        "impact_basis_version_id",
+        "field_decision_ids",
+        "branch_version",
+        "scene_revision_id",
+        "prior_scene_revision_id",
+        "context",
+        "approval",
+        "applied_changes",
+        "graph_version_id",
+        "graph_sha256",
+        "impact_basis_sha256",
+        "mapping_sha256",
+        "series_id",
+        "source_manifest_version_id",
+        "source_hashes"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewAsBuiltFinding": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "open",
+            "in_review",
+            "resolved"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assignee": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "reason",
+        "assignee"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltFindingNote": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "open",
+            "in_review",
+            "resolved"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assignee": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "finding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "state",
+        "reason",
+        "assignee",
+        "note_id",
+        "finding_id",
+        "revision",
+        "actor",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltReviewRun": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "freshness": {
+          "enum": [
+            "current",
+            "stale"
+          ]
+        },
+        "pins": {
+          "$ref": "#/$defs/AsBuiltPins"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/RunFingerprint"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "requested_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltFindingNote"
+          }
+        },
+        "review_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltFinding"
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "properties": {
+            "pass": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mismatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "needs_review": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "pass",
+            "mismatch",
+            "unknown",
+            "needs_review"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "run_id",
+        "project_id",
+        "branch_id",
+        "freshness",
+        "pins",
+        "fingerprint",
+        "created_at",
+        "requested_by",
+        "notes",
+        "review_version",
+        "findings",
+        "coverage"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltMappingPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltMappingVersion"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "AsBuiltReviewPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AsBuiltReviewRun"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
     }
   }
 }

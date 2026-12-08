@@ -185,7 +185,7 @@ def lifecycle_roles(project, actor, jid):
     if kind == "requirement_extraction":
         from .requirements_extractions import ROLES as extraction_roles
         return extraction_roles
-    return ROLES if kind in (PHYSICAL, "change_impact") else None
+    return ROLES if kind in (PHYSICAL, "change_impact", "as_built_review") else None
 
 
 @router.post("/jobs/{job_id}/cancel")

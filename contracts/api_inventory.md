@@ -126,3 +126,17 @@
 | GET | /projects/{project_id}/change-impact-runs | List immutable change impact results | — | PageChangeImpactRun | 200 |
 | POST | /projects/{project_id}/change-impact-runs | Queue a reviewed change impact comparison | CreateChangeImpactRun | Job | 202 |
 | GET | /projects/{project_id}/change-impact-runs/{run_id} | Read an exact change impact result | — | ChangeImpactRun | 200 |
+| GET | /projects/{project_id}/field-changes | Read field requests on this branch | — | FieldChangePage | 200 |
+| POST | /projects/{project_id}/field-changes | Register an immutable field request | CreateFieldChange | FieldChangeRecord | 201 |
+| GET | /projects/{project_id}/field-changes/{field_id} | Read the request, revisions, decisions and actions | — | FieldChangeRecord | 200 |
+| POST | /projects/{project_id}/field-changes/{field_id}/revisions | Append a field request revision | ReviseFieldChange | FieldChangeRecord | 200 |
+| POST | /projects/{project_id}/field-changes/{field_id}/decisions | Record a decision on the reviewed request and preview | DecideFieldChange | FieldChangeRecord | 200 |
+| POST | /projects/{project_id}/field-changes/{field_id}/actions | Report or verify field work and supporting evidence | ReportFieldAction | FieldChangeRecord | 200 |
+| POST | /projects/{project_id}/field-changes/{field_id}/apply | Apply the approved preview and connect its actual receipt | ApplyFieldChange | FieldChangeRecord | 200 |
+| GET | /projects/{project_id}/as-built-mappings | Read reviewed as-built submissions on this branch | — | AsBuiltMappingPage | 200 |
+| POST | /projects/{project_id}/as-built-mappings | Publish the document set, mapping and its review coverage | AsBuiltMappingInput | AsBuiltMappingVersion | 201 |
+| GET | /projects/{project_id}/as-built-mappings/{mapping_id} | Read a specific immutable submission version | — | AsBuiltMappingVersion | 200 |
+| POST | /projects/{project_id}/as-built-reviews | Compare an approved design and a pinned as-built submission | CreateAsBuiltReview | Job | 202 |
+| GET | /projects/{project_id}/as-built-reviews | Read completed as-built comparisons | — | AsBuiltReviewPage | 200 |
+| GET | /projects/{project_id}/as-built-reviews/{run_id} | Read exact findings and separate reviewer history | — | AsBuiltReviewRun | 200 |
+| POST | /projects/{project_id}/as-built-reviews/{run_id}/findings/{finding_id}/notes | Append reviewer handling to an immutable finding | ReviewAsBuiltFinding | AsBuiltReviewRun | 200 |

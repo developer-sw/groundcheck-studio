@@ -1,0 +1,295 @@
+{
+  "scope": "synthetic field and document review",
+  "postgis": "3.5.2",
+  "field": {
+    "project_id": "11434ed0-6463-5df6-96ff-e23dbfcb0d0e",
+    "field_id": "d4f945cb-6e55-4e07-b4b5-3b2567076e8c",
+    "revision_ids": [
+      "eea2378a-df31-4476-9f8c-f451e875a050",
+      "e78353b1-168d-4646-a1ce-6d7950d34ef8"
+    ],
+    "reported_version": 2,
+    "review_status_history": [
+      "submitted",
+      "in_review",
+      "approved"
+    ],
+    "approval_version": 6,
+    "decision_id": "87c8f400-b611-4855-9ece-e00d5a87b8ac",
+    "application_version": 7,
+    "receipt": "bbded22d-7f37-48cf-ae01-ff834529da72",
+    "context_id": "0b4f4dba-70ba-4969-bd6e-112368c76215",
+    "impact_run_id": "d484859b-dfe2-4696-a34e-2b23370cea1f",
+    "impact_result_sha256": "065f131cab4019599d7dde5881169ba373157d4ade768f85b59caf0e1424dbb9",
+    "finding_review_count": 1,
+    "tree_m": [
+      "0.2",
+      "0.08"
+    ],
+    "unchanged_other_entities": 9,
+    "order_sha256": "b3b52e43f6b2ceae10f7b752b1076d0c7c0a0573e9485da0f47dbc52f021bd18",
+    "approved_m": "1.2",
+    "ordered_m": "1.8",
+    "delta_m": "0.6",
+    "evidence": [
+      {
+        "source_version_id": "271c670d-ded4-5d6a-9696-b0ae5dacfc8a",
+        "sha256": "031071f6c927106fab337c79e80898a726b0ffb5c878cbb245f7966ef2fa8282",
+        "locator": "page=1; bbox=44.7700,273.3980,216.9860,283.6060"
+      },
+      {
+        "source_version_id": "41b3148a-a7f7-5470-a7ee-2f2a2a439f9e",
+        "sha256": "b3b52e43f6b2ceae10f7b752b1076d0c7c0a0573e9485da0f47dbc52f021bd18",
+        "locator": "R2C4"
+      },
+      {
+        "source_version_id": "41b3148a-a7f7-5470-a7ee-2f2a2a439f9e",
+        "sha256": "b3b52e43f6b2ceae10f7b752b1076d0c7c0a0573e9485da0f47dbc52f021bd18",
+        "locator": "R2"
+      },
+      {
+        "source_version_id": "6b43eebf-9d83-5b68-bda4-33ef3424b985",
+        "sha256": "049b965af92bddab16af386fbd8532e19b81f9d5cece7b9279603dc1dafa5c20",
+        "locator": "page=1; bbox=44.7700,235.3980,303.1710,245.5730"
+      }
+    ],
+    "separate_asbuilt_review": {
+      "run_id": "4500371d-927f-415e-9a99-398b698045aa",
+      "field_receipt": "bbded22d-7f37-48cf-ae01-ff834529da72",
+      "actual_document_m": "1.8",
+      "delta_m": "0.6",
+      "design_evidence": [
+        {
+          "source_version_id": "20913b54-ab9c-5eef-b793-45399618b6c4",
+          "sha256": "2adb70db553e3ab251a4a41700363f99a476eaf23670c2f449ce9780cd953241",
+          "locator": "3C"
+        },
+        {
+          "source_version_id": "271c670d-ded4-5d6a-9696-b0ae5dacfc8a",
+          "sha256": "031071f6c927106fab337c79e80898a726b0ffb5c878cbb245f7966ef2fa8282",
+          "locator": "page=1; bbox=44.7700,273.3980,216.9860,283.6060"
+        }
+      ],
+      "asbuilt_evidence": [
+        {
+          "source_version_id": "199e43fb-998d-5814-b5e5-c5ec6ab57c76",
+          "sha256": "60b6652349598fb2790a0425619e9d4f0bec698f8fcc8c23013cd86dc857682d",
+          "locator": "R2C4"
+        }
+      ]
+    }
+  },
+  "incomplete_submission": {
+    "run_id": "e743435d-bd69-43b8-8187-7ab045fdedb2",
+    "mapping_id": "e1211d1f-165b-45ca-9823-d908e374cf63",
+    "parent_mapping_id": "2b0c67b3-efcd-4535-b441-ac84d1b68369",
+    "quantity_status": "unknown",
+    "quantity_delta": null,
+    "original_sha256": {
+      "asbuilt-partial.dxf": "be270e90777392f91e6f6ecb98e2934c4ee44f7ddc759604e5be1c4bcecb2f8e",
+      "quantities-r1.csv": "c56588a964731072f544403c864aaa7d7dbc52c7aaa15b679967380fd1bac025"
+    }
+  },
+  "asbuilt": [
+    {
+      "run_id": "b26bc51a-f7fe-441b-91fe-55fef4e35f96",
+      "project_id": "6d364e57-0b23-4ea3-becf-0382e3931131",
+      "mapping_id": "2b0c67b3-efcd-4535-b441-ac84d1b68369",
+      "supersedes_mapping_id": null,
+      "context_id": "f43fb3d8-18d2-4a2c-9e97-bbee60c2b751",
+      "approval_id": "27e0a38f-cda5-42f9-ad5a-c53bbfc01c66",
+      "frozen_outcome_sha256": "dfa4b38ac48c3207a49e7f5bd4274896396c2eb2cdb5fb674ac9a9c15e5196d5",
+      "review_notes": [
+        {
+          "finding_id": "ab-03985b1fa3ba86bfabbaa0ff53cfeaf2",
+          "revision": 1,
+          "state": "resolved"
+        }
+      ],
+      "original_sha256": {
+        "design_dxf": "f5b519fd345958a79c7170429adc495673e11b0d3adb2f362b60d90f8823bf85",
+        "asbuilt_dxf": "bb69edb50cb5a2015c8fbd96e98bd4d709a5cb363468af3ddd1876705c081980",
+        "asbuilt_csv": "c56588a964731072f544403c864aaa7d7dbc52c7aaa15b679967380fd1bac025"
+      },
+      "width_m": {
+        "design": 1.8,
+        "document": 1.5,
+        "difference": -0.3
+      },
+      "tree_EA": {
+        "design": 8,
+        "document": 7,
+        "difference": -1
+      },
+      "facility": {
+        "approved_bbox_m": [
+          12.0,
+          10.0,
+          14.0,
+          11.0
+        ],
+        "document_bbox_m": [
+          10.0,
+          10.0,
+          12.0,
+          11.0
+        ],
+        "offset_m": 2.0,
+        "status": "mismatch"
+      },
+      "coverage": {
+        "pass": 1,
+        "unknown": 1,
+        "mismatch": 3,
+        "needs_review": 1
+      },
+      "evidence": {
+        "width_m": {
+          "design": [
+            {
+              "source_version_id": "5d70ee5d-002a-54ff-829d-d3074525454b",
+              "sha256": "f5b519fd345958a79c7170429adc495673e11b0d3adb2f362b60d90f8823bf85",
+              "locator": "30"
+            }
+          ],
+          "asbuilt": [
+            {
+              "source_version_id": "76f3db3c-8807-5bc5-a0dd-85d27d287448",
+              "sha256": "bb69edb50cb5a2015c8fbd96e98bd4d709a5cb363468af3ddd1876705c081980",
+              "locator": "30"
+            }
+          ]
+        },
+        "quantity": {
+          "design": [
+            {
+              "source_version_id": "source_scene_v1",
+              "sha256": "e53d5cf79d14939d09adefbdc50b41de042cd701cc8d229a11de620772d1719f",
+              "locator": "JSON Pointer /entities; synthetic coordinates and dimensions"
+            }
+          ],
+          "asbuilt": [
+            {
+              "source_version_id": "49463b5a-81bf-5393-80dd-c5a232512a99",
+              "sha256": "c56588a964731072f544403c864aaa7d7dbc52c7aaa15b679967380fd1bac025",
+              "locator": "R2C3"
+            }
+          ]
+        },
+        "position": {
+          "design": [
+            {
+              "source_version_id": "source_scene_v1",
+              "sha256": "e53d5cf79d14939d09adefbdc50b41de042cd701cc8d229a11de620772d1719f",
+              "locator": "JSON Pointer /entities; synthetic coordinates and dimensions"
+            }
+          ],
+          "asbuilt": [
+            {
+              "source_version_id": "76f3db3c-8807-5bc5-a0dd-85d27d287448",
+              "sha256": "bb69edb50cb5a2015c8fbd96e98bd4d709a5cb363468af3ddd1876705c081980",
+              "locator": "31"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run_id": "03382c33-2102-4c2b-9171-99e073782db8",
+      "project_id": "6d364e57-0b23-4ea3-becf-0382e3931131",
+      "mapping_id": "164626fb-404b-4ac5-b80e-4ff5a84cfeb6",
+      "supersedes_mapping_id": "e1211d1f-165b-45ca-9823-d908e374cf63",
+      "context_id": "f43fb3d8-18d2-4a2c-9e97-bbee60c2b751",
+      "approval_id": "27e0a38f-cda5-42f9-ad5a-c53bbfc01c66",
+      "frozen_outcome_sha256": "0d41441eca349bc2b2f396793d248d0a856bae18f27c36ad78c57296cc9d04b1",
+      "review_notes": [],
+      "original_sha256": {
+        "design_dxf": "f5b519fd345958a79c7170429adc495673e11b0d3adb2f362b60d90f8823bf85",
+        "asbuilt_dxf": "08d1c6795d8a9f8c933125be4d277f28069c788148dba7089cac02e9f533c129",
+        "asbuilt_csv": "05951fdbfc48162ba024c931efa66fd546da6844f95a3b5af49c74007a53fddd"
+      },
+      "width_m": {
+        "design": 1.8,
+        "document": 1.8,
+        "difference": 0.0
+      },
+      "tree_EA": {
+        "design": 8,
+        "document": 8,
+        "difference": 0
+      },
+      "facility": {
+        "approved_bbox_m": [
+          12.0,
+          10.0,
+          14.0,
+          11.0
+        ],
+        "document_bbox_m": [
+          12.0,
+          10.0,
+          14.0,
+          11.0
+        ],
+        "offset_m": 0.0,
+        "status": "pass"
+      },
+      "coverage": {
+        "pass": 4,
+        "unknown": 1,
+        "mismatch": 0,
+        "needs_review": 1
+      },
+      "evidence": {
+        "width_m": {
+          "design": [
+            {
+              "source_version_id": "5d70ee5d-002a-54ff-829d-d3074525454b",
+              "sha256": "f5b519fd345958a79c7170429adc495673e11b0d3adb2f362b60d90f8823bf85",
+              "locator": "30"
+            }
+          ],
+          "asbuilt": [
+            {
+              "source_version_id": "d00483df-567a-5bbc-8da4-1790e024b3c4",
+              "sha256": "08d1c6795d8a9f8c933125be4d277f28069c788148dba7089cac02e9f533c129",
+              "locator": "30"
+            }
+          ]
+        },
+        "quantity": {
+          "design": [
+            {
+              "source_version_id": "source_scene_v1",
+              "sha256": "e53d5cf79d14939d09adefbdc50b41de042cd701cc8d229a11de620772d1719f",
+              "locator": "JSON Pointer /entities; synthetic coordinates and dimensions"
+            }
+          ],
+          "asbuilt": [
+            {
+              "source_version_id": "d46cbbe0-03e8-5961-b40f-e515fa222279",
+              "sha256": "05951fdbfc48162ba024c931efa66fd546da6844f95a3b5af49c74007a53fddd",
+              "locator": "R2C3"
+            }
+          ]
+        },
+        "position": {
+          "design": [
+            {
+              "source_version_id": "source_scene_v1",
+              "sha256": "e53d5cf79d14939d09adefbdc50b41de042cd701cc8d229a11de620772d1719f",
+              "locator": "JSON Pointer /entities; synthetic coordinates and dimensions"
+            }
+          ],
+          "asbuilt": [
+            {
+              "source_version_id": "d00483df-567a-5bbc-8da4-1790e024b3c4",
+              "sha256": "08d1c6795d8a9f8c933125be4d277f28069c788148dba7089cac02e9f533c129",
+              "locator": "31"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import {
   type ImpactRun,
 } from './changeImpactApi'
 import { ImpactEvidence } from './ImpactEvidence'
+import { fieldURL } from './fieldApi'
 import { ImpactMoney, ImpactSchedule } from './ImpactComparison'
 import { sceneURL } from './SceneArchive'
 import { runFreshness } from './AnalysisResults'
@@ -188,6 +189,7 @@ export function ChangeImpactResult({
   focus?: Focus
 }) {
   const [tab, setTab] = useState<Tab>('relations')
+  const fieldRequest = new URLSearchParams(location.search).get('fieldRequest')
   return (
     <div
       className="change-impact-result"
@@ -231,6 +233,7 @@ export function ChangeImpactResult({
         </dl>
         <p>입력 해시 · {run.fingerprint.input_sha256}</p>
       </details>
+      {focus && fieldRequest && <p><a href={fieldURL(run.project_id, fieldRequest)+'&impactRun='+encodeURIComponent(run.run_id)}>현장 요청에 이 영향 분석 연결</a></p>}
       {focus && (
         <a
           href={impactHistoryURL(run.project_id, run.run_id)}

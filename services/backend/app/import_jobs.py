@@ -21,6 +21,10 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] == "as_built_review":
+        from .asbuilt_jobs import job_view as as_built_view
+
+        return as_built_view(db, p, jid)
     if row["kind"] == "change_impact":
         from .impact_jobs import job_view as impact_view
 
@@ -119,7 +123,7 @@ def transition(db, p, jid, body, action):
         checked("CancelRequest", body)
     row = db.execute(
         """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
-           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact') FOR UPDATE""",
+           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
@@ -136,6 +140,10 @@ def transition(db, p, jid, body, action):
         authorize_run(db, p, run["actor"], run["context_id"], run["baseline_id"])
         if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"]):
             raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new analysis with the installed engine.")
+    if row["kind"] == "as_built_review" and action == "retry":
+        from .asbuilt_jobs import authorize_run
+
+        authorize_run(db, p, read_one(db, "as_built_runs", "id", p, jid))
     if row["kind"] == "change_impact" and action == "retry":
         from . import impact_jobs, impact_pins
 

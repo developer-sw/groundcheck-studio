@@ -64,9 +64,23 @@ def standard_usage(raw):
         return False
     if raw.get("inference_geo") not in (None, "global"):
         return False
+    details = raw.get("output_tokens_details")
+    if details is not None:
+        if not isinstance(details, dict):
+            return False
+        # Messages bills output_tokens inclusively. Only this documented subset
+        # may be nonzero without a separate price.
+        thinking = details.get("thinking_tokens")
+        if not tokens(thinking) or thinking > raw["output_tokens"]:
+            return False
+        if any(
+            not zero_counters(v) for k, v in details.items() if k != "thinking_tokens"
+        ):
+            return False
     metadata = {
         "input_tokens",
         "output_tokens",
+        "output_tokens_details",
         "service_tier",
         "speed",
         "inference_geo",
@@ -74,6 +88,30 @@ def standard_usage(raw):
     return all(
         zero_counters(value) for key, value in raw.items() if key not in metadata
     )
+
+
+def answer_text(parts):
+    """Extract the sole structured answer from a tool-free Messages response."""
+    if not isinstance(parts, list):
+        raise TypeError
+    answer = None
+    for part in parts:
+        match part:
+            case {"type": "text", "text": str() as text} if answer is None:
+                answer = text
+            case {"type": "thinking", "thinking": str(), "signature": str()}:
+                continue
+            case {"type": "redacted_thinking", "data": str()}:
+                continue
+            case _:
+                raise ValueError
+    if answer is None:
+        raise ValueError
+    return answer
+
+
+def reject_non_json_number(_):
+    raise ValueError
 
 
 def structured(model, instructions, data, schema, max_output):
@@ -188,12 +226,11 @@ def structured(model, instructions, data, schema, max_output):
     if body.get("stop_reason") != "end_turn":
         raise ProviderError("AI_INCOMPLETE")
     try:
-        parts = body["content"]
-        if not isinstance(parts, list) or len(parts) != 1 or parts[0]["type"] != "text":
-            raise ValueError
-        result = json.loads(parts[0]["text"])
+        result = json.loads(
+            answer_text(body["content"]), parse_constant=reject_non_json_number
+        )
         if not Draft202012Validator(schema).is_valid(result):
             raise ValueError
-    except (ValueError, TypeError, KeyError, IndexError):
+    except (ValueError, TypeError, KeyError):
         raise ProviderError("AI_INVALID_OUTPUT") from None
     return result, actual

@@ -14,6 +14,24 @@ docker compose ps -a
 
 초기화 프로그램이 기존 `.env`를 보존하며 처음 실행할 때 DB와 S3 암호를 생성한다. `init`은 마이그레이션, S3 원본 적재 및 바이트 검증, DB seed 순서로 실행한 뒤 종료한다. 기존 시연 프로젝트와 편집 이력을 보존한다. `docker compose stop`으로 멈추고 같은 명령으로 재개한다. 프로젝트 데이터를 유지하려면 명명된 볼륨을 보관한다.
 
+## P4 현장 요청과 준공도서 검토
+
+Windows PowerShell 7, Node 24 및 Docker Desktop에서 위 Compose 절차로 Studio를 연다. 원본과 DB 볼륨을 유지한 채 012가 추가된다. 아래 시험은 별도 합성 프로젝트를 사용한다.
+
+```powershell
+$env:CHROME_CHANNEL = 'chrome'
+npm.cmd run test:field-as-built
+$demo = Get-Content -Raw -Encoding utf8 .local/acceptance/p4-browser.json | ConvertFrom-Json
+Get-Content -Raw -Encoding utf8 scripts/verify-as-built-field.py | docker compose exec -T api python - $demo.field.project_id $demo.field.field_id $demo.asbuilt.project_id $demo.asbuilt.run_ids[0] $demo.asbuilt.run_ids[1]
+```
+
+1. 수목·지주 데이터팩을 초안 장면으로 열고 현장 변경관리에서 대상과 근거를 선택해 구두 변경을 기록한다. 선시공 완료를 신고한 뒤 현재 도면과 검토 상태를 확인한다.
+2. 배치 Studio에서 후보를 만들고 P3 영향 분석을 실행한다. 현장 요청의 수정본에 이 실행을 연결하고 미확인 사항·발주 불일치의 처리 사유를 기록한다. 검토 후 제품 내 승인, 설계 적용을 차례로 수행하고 실제 영수증을 연다.
+3. 준공 검토에서 저장 장면의 공간 검사를 확인하고 유보 사항과 최종 설계 판본을 승인한다. 독립된 준공 원본과 파싱 결과를 선택하고 대상·행·셀·도면 요소, 제출 범위·정합·허용오차를 검수한다.
+4. 준공 비교를 실행하고 항목에서 기준 원문과 준공 원문, 대상의 2D·3D 위치를 연다. 수정본은 같은 제출 묶음의 새 판본으로 등록한다. 두 실행의 값과 판정·이슈 처리 이력을 각각 조회한다.
+
+보행로 합성 자료는 [원본과 독립 기대값](../fixtures/p4-asbuilt/oracle.json)에 있다. P1 수목·지주 자료와 분리된 프로젝트에서 실행한다.
+
 ## P3 수목·지주 변경 영향 비교
 
 위 Compose 서비스를 실행하고 Studio의 프로젝트 목록에서 조경 데이터팩을 고른다. 시작 장면으로 **초안 장면에서 개정 규격과 발주 비교**를 선택해 새 프로젝트를 만든다. 기존 프로젝트와 과거 실행은 각각 자신의 원본 판본을 유지한다.
@@ -98,6 +116,23 @@ docker compose exec -T api python -m services.backend.app.ai_accounting $studioP
 ```
 
 공급자를 지정하지 않은 기존 배포는 OpenAI Responses와 기존 `OPENAI_MODEL`, worker의 `OPENAI_API_KEY`를 사용한다. OpenAI 사용량에 Claude 크레딧은 적용하지 않는다. 공급자 오류가 발생하면 오류와 복구 방법을 확인한 뒤 사용자가 직접 새 실행 또는 수동 검수를 선택한다.
+
+### 이미 키를 등록한 IntelliJ PowerShell에서 워커 갱신
+
+수정 커밋이 있는 로컬 체크아웃에서, 기존 워커에 키를 전달했던 IntelliJ PowerShell 세션을 사용한다. Studio의 작업 목록에서 라이브 작업이 종료됐음을 확인한 뒤 실행한다. 아래 검사는 환경변수 이름의 존재 여부만 확인한다.
+
+```powershell
+if (-not (Test-Path Env:ANTHROPIC_API_KEY)) { throw '키를 등록했던 PowerShell 세션에서 실행하세요.' }
+docker compose build worker
+if ($LASTEXITCODE -ne 0) { throw '워커 이미지 빌드 실패' }
+docker compose up -d --no-deps --no-build --force-recreate worker
+if ($LASTEXITCODE -ne 0) { throw '워커 교체 실패' }
+docker compose ps worker
+```
+
+**미정산 실행 대조.** 운영진 또는 공급자의 청구 내역에서 요청 식별자·시각·모델과 실제 청구액을 대조한다. 청구액을 특정할 수 있을 때 위의 정산 명령에 확인 금액과 근거 참조를 입력한다. 미확인 동안 예약액은 팀 한도에 계속 포함된다. 정산은 원장에만 기록되며 이전 작업과 후보 발행 이력은 유지된다.
+
+**후속 라이브 재검증.** 동일 입력은 기존 미정산 건을 대조한 후, 지출 승인 유효기간·잔액·프로젝트와 각 원본의 외부 전송 허가를 확인하고 **요구 검수 → 라이브 → 새 추출**을 한 번 실행한다. 새 작업의 모델·입력 해시·사용량·추정액과 원본 셀의 값·단위·인용을 대조한다. 추정 비용은 입력 총량과 출력 총량으로만 계산한다. `output_tokens_details.thinking_tokens`는 출력 총량의 일부다. Sonnet 5.5는 추론 표시 생략이 기본이므로 별도 요청 파라미터가 필요하지 않다. [추론 표시](https://platform.claude.com/docs/en/build-with-claude/thinking) · [토큰 집계](https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost) · [모델 단가](https://platform.claude.com/docs/en/models/sonnet-5-5/overview)
 
 ## P1 관계와 업무 기준
 

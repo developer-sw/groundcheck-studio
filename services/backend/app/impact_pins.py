@@ -9,13 +9,17 @@ def authorize(db, project, actor, pins):
     spatial_jobs.authorize_run(
         db, project, actor, pins["candidate_review_context_id"], pins["base_review_context_id"]
     )
+    authorize_business_manifest(db, project, pins["source_manifest_version_id"])
+
+
+def authorize_business_manifest(db, project, manifest_id):
     excluded = db.execute(
         """
         SELECT 1 FROM projects p JOIN source_manifests m USING(project_id)
         JOIN source_versions s ON s.project_id=m.project_id AND m.document->'source_version_ids' ? s.id
         WHERE p.project_id=%s AND m.id=%s AND p.document->>'data_policy'='synthetic_only'
           AND s.document->>'synthetic'='false' LIMIT 1""",
-        (project, pins["source_manifest_version_id"]),
+        (project, manifest_id),
     ).fetchone()
     if excluded:
         raise Problem(
