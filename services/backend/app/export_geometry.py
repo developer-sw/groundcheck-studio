@@ -376,6 +376,33 @@ def dxf(snap, definitions):
     return out.getvalue().encode("utf-8"), mapping, omissions
 
 
+def mesh_triangles(mesh, matrix, entity_origin):
+    vertices = mesh["vertices"]
+    indices = mesh["triangles"]
+    if len(indices) > 500000 or len(vertices) > 500000:
+        raise Problem(
+            413, "EXPORT_RESOURCE_LIMIT", "Display mesh exceeds the triangle budget."
+        )
+    x0, y0, z0 = entity_origin
+    points = []
+    for x, y, z in vertices:
+        p = (
+            matrix[0] * x + matrix[1] * y + matrix[2] * z + matrix[3] - x0,
+            matrix[8] * x + matrix[9] * y + matrix[10] * z + matrix[11] - z0,
+            y0 - (matrix[4] * x + matrix[5] * y + matrix[6] * z + matrix[7]),
+        )
+        if not all(map(math.isfinite, p)):
+            raise Problem(422, "INVALID_MESH", "Nonfinite display vertex.")
+        points.append(p)
+    if any(
+        len(tri) != 3
+        or any(type(i) is not int or not 0 <= i < len(points) for i in tri)
+        for tri in indices
+    ):
+        raise Problem(422, "INVALID_MESH", "Invalid triangle index.")
+    return [points[i] for tri in indices for i in tri]
+
+
 def glb(snap, definitions=None):
     items = entities(snap)
     x0, y0, x1, y1 = extent(items)
@@ -430,8 +457,23 @@ def glb(snap, definitions=None):
             if kind == "point"
             else e["entity_id"]
         )
+        asset = e.get("derived_mesh_asset_id")
+        if asset:
+            key = e["entity_id"]
         if key not in cache:
-            if kind == "point":
+            if asset:
+                mesh = (definitions or {}).get(("mesh", asset))
+                if not mesh:
+                    raise Problem(
+                        422, "MISSING_MESH", "Pinned display mesh unavailable."
+                    )
+                coords = mesh_triangles(
+                    mesh,
+                    e["canonical_geometry_asset"]["native_to_local_matrix_row_major"],
+                    (x, y, z or 0),
+                )
+                mode = 4
+            elif kind == "point":
                 coords = [(0, 0, 0)]
                 mode = 0
                 if has_symbol:
@@ -483,6 +525,8 @@ def glb(snap, definitions=None):
                 coords = [(0, 0, 0)]
                 mode = 0
             offset = len(blob)
+            if offset + len(coords) * 12 > 64 * 1024 * 1024:
+                raise Problem(413, "EXPORT_RESOURCE_LIMIT", "Narrow the output layers.")
             blob.extend(b"".join(struct.pack("<3f", *p) for p in coords))
             vi = len(doc["bufferViews"])
             doc["bufferViews"].append(
@@ -519,12 +563,13 @@ def glb(snap, definitions=None):
                     "evidence_ids": e["evidence_ids"],
                     "vertical": vertical,
                     "height_m": height,
+                    "display_asset_id": asset,
                     "render_plane_assumed": z is None,
                     "cad_instance": e.get("cad_instance"),
                 },
             }
         )
-        if kind == "point" and (rotation := prop(e, "rotation_deg")):
+        if not asset and kind == "point" and (rotation := prop(e, "rotation_deg")):
             radians = math.radians(rotation) / 2
             doc["nodes"][-1]["rotation"] = [0, math.sin(radians), 0, math.cos(radians)]
     if blob:

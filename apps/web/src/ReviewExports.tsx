@@ -49,12 +49,14 @@ export function ReviewExports({
   data,
   selected,
   canWrite,
+  liveVersion,
 }: {
   project: string
   branch: string
   data: MeetingData
   selected: string
   canWrite: boolean
+  liveVersion?: number
 }) {
   const path = { project_id: project },
     params = { path, query: { branch_id: branch } }
@@ -406,6 +408,7 @@ export function ReviewExports({
           job={j}
           project={project}
           current={input.review_context_id}
+          liveVersion={liveVersion}
           canWrite={canWrite}
           refresh={() => void jobs.refetch()}
         />
@@ -421,12 +424,14 @@ function ExportItem({
   job,
   project,
   current,
+  liveVersion,
   canWrite,
   refresh,
 }: {
   job: Domain['Job']
   project: string
   current: string
+  liveVersion?: number
   canWrite: boolean
   refresh: () => void
 }) {
@@ -470,7 +475,12 @@ function ExportItem({
       <p>
         {a?.format.toUpperCase() || '출력'} · {job.status} ·{' '}
         {job.review_context_id === current ? '선택 판본' : '다른 판본'} ·{' '}
-        {job.job_id}
+        {a &&
+          liveVersion !== undefined &&
+          (a.input_manifest?.branch_version === liveVersion
+            ? '현재 장면·업무 기준'
+            : '과거 장면·업무 기준')}{' '}
+        · {job.job_id}
       </p>
       {a && (
         <>

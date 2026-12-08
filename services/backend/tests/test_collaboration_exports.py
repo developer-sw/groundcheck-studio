@@ -486,3 +486,231 @@ def test_reviewer_decision_pins_hard_findings_and_request(client):
     ok(move(client, "branch_main", "tree_001", 1))
     assert ok(client.get(DEMO + "/approvals")) == previous
     assert not snapshot(client)["records"]["approvals"]
+
+
+def test_edit_while_renderer_is_active_and_verify_corrupt_download(client, monkeypatch):
+    snap = snapshot(client)
+    rid = enqueue(client, snap)
+    original = fixed_exports.render
+
+    def render(pinned, definitions):
+        receipt = ok(move(client, "branch_main", "tree_001", 3))
+        assert receipt["scene_revision_id"] != pinned["context"]["scene_revision_id"]
+        return original(pinned, definitions)
+
+    monkeypatch.setattr(fixed_exports, "render", render)
+    drain()
+    info, blob = artifact(client, rid)
+    assert json.loads(blob)["review"]["docs"]["scene"] == snap["docs"]["scene"]
+    link = ok(client.get(DEMO + "/artifacts/" + rid + "/download"))["download_url"]
+    monkeypatch.setattr(
+        fixed_exports.source_objects, "get_blob", lambda key: b"different stored bytes"
+    )
+    assert client.get(link).json()["code"] == "STORAGE_INTEGRITY"
+
+
+def test_csv_formula_input_and_signed_decimal_are_distinct(monkeypatch):
+    from services.backend.app import export_reports
+
+    monkeypatch.setattr(
+        export_reports,
+        "report_rows",
+        lambda _: iter(
+            [("수량", " =SUM(2,3)", "-0.60", "+5+2", "@A1", "m", "\t=1", "고정 원문")]
+        ),
+    )
+    values = list(
+        csv.reader(io.StringIO(export_reports.csv_file({}).decode("utf-8-sig")))
+    )[1]
+    assert values[1:7] == ["' =SUM(2,3)", "-0.60", "'+5+2", "'@A1", "m", "'\t=1"]
+
+
+def test_business_basis_change_keeps_earlier_output_with_its_graph(client):
+    from services.backend.tests.test_impact_graph import make_study
+
+    pack = make_study(client)
+    p = "/api/v1/projects/" + pack["project_id"]
+    branch = p + "/branches/branch_main"
+    state = client.get(branch)
+    cid = ok(state)["active_review_context_id"]
+
+    def submit():
+        return ok(
+            write(
+                client,
+                "POST",
+                p + "/exports",
+                dict(
+                    review_context_id=cid,
+                    format="json",
+                    template_version="p6-v1",
+                    check_run_ids=[],
+                    analysis_run_ids=[],
+                    quantity_run_id=None,
+                    include_sections=[],
+                ),
+            ),
+            202,
+        )["job_id"]
+
+    first = submit()
+    ok(
+        write(
+            client,
+            "PUT",
+            branch + "/impact-basis",
+            {"impact_basis_version_id": None},
+            etag=state.headers["etag"],
+        )
+    )
+    second = submit()
+    drain()
+    previous = ok(client.get(p + "/artifacts/" + first))
+    current = ok(client.get(p + "/artifacts/" + second))
+    assert previous["review_context_id"] == current["review_context_id"] == cid
+    assert (
+        previous["input_manifest"]["impact_basis_version_id"]
+        and previous["input_manifest"]["graph_version_id"]
+    )
+    assert current["input_manifest"]["impact_basis_version_id"] is None
+    assert (
+        previous["input_manifest"]["branch_version"]
+        < current["input_manifest"]["branch_version"]
+    )
+    href = ok(client.get(p + "/artifacts/" + first + "/download"))["download_url"]
+    assert (
+        json.loads(client.get(href).content)["review"]["business_basis"][
+            "graph_version_id"
+        ]
+        == previous["input_manifest"]["graph_version_id"]
+    )
+
+
+def test_native_circular_curves_text_and_hole_in_supported_dxf(client):
+    import math
+    from copy import deepcopy
+    from services.backend.app import export_geometry
+
+    s = snapshot(client)
+    entities = s["docs"]["scene"]["entities"]
+    source = next(e for e in entities if e["geometry"]["type"] == "point")
+    s["docs"]["scene"]["entities"] = []
+    points = [
+        [2 * math.cos(i * math.pi / 6), 2 * math.sin(i * math.pi / 6)]
+        for i in range(12)
+    ]
+    for kind, geometry in (
+        ("ARC", {"type": "polyline", "coordinates": points[:5]}),
+        ("CIRCLE", {"type": "polygon", "rings": [points + [points[0]]]}),
+        ("TEXT", {"type": "point", "coordinates": [3, 4]}),
+        (
+            "LWPOLYLINE",
+            {
+                "type": "polygon",
+                "rings": [
+                    [[0, 0], [12, 0], [12, 12], [0, 12], [0, 0]],
+                    [[1, 1], [1, 3], [3, 3], [3, 1], [1, 1]],
+                ],
+            },
+        ),
+    ):
+        e = deepcopy(source)
+        e.update(entity_id=kind, geometry=geometry, evidence_ids=[kind])
+        s["docs"]["scene"]["entities"].append(e)
+        s["evidence"].append(
+            dict(
+                evidence_id=kind,
+                source_version_id="synthetic",
+                candidate_id=kind,
+                locator_type="dxf_entity",
+                quote="검토한 도면 문자",
+            )
+        )
+        s["cad_elements"][kind] = {"entity_type": kind, "handle": "A0"}
+    data, mapping, _ = export_geometry.dxf(s, {})
+    doc = ezdxf.read(io.StringIO(data.decode()))
+    by = {}
+    for item in mapping:
+        by.setdefault(item["entity_id"], []).append(doc.entitydb[item["output_handle"]])
+    assert not doc.audit().errors
+    assert by["CIRCLE"][0].dxftype() == "CIRCLE" and by["CIRCLE"][
+        0
+    ].dxf.radius == pytest.approx(2)
+    assert by["ARC"][0].dxftype() == "ARC" and by["ARC"][
+        0
+    ].dxf.end_angle == pytest.approx(120)
+    assert by["TEXT"][0].plain_text() == "검토한 도면 문자"
+    assert len(by["LWPOLYLINE"]) == 2 and all(e.closed for e in by["LWPOLYLINE"])
+    assert all(i["source_handle"] == "A0" for i in mapping)
+
+
+def test_imported_ifc_triangle_asset_is_pinned_and_exported_in_project_metres(client):
+    from services.backend.tests import test_import_flow as imp
+
+    p = imp.new_project(client)
+    name = "landscape-mm.ifc"
+    source = imp.upload(
+        client,
+        p,
+        name,
+        "application/x-step",
+        "ifc",
+        (imp.ROOT / "fixtures/imports/ifc" / name).read_bytes(),
+    )
+    sid = source["source_version_id"]
+    job = imp.start(client, p, sid)
+    _, candidates = imp.result(client, p, job)
+    chosen = next(
+        c for c in candidates if c["entity"] and c["entity"]["derived_mesh_asset_id"]
+    )
+    ctx = imp.activate(client, p, sid)
+    receipt = imp.apply(client, p, imp.draft(client, p, job, chosen, ctx))
+    export = ok(
+        write(
+            client,
+            "POST",
+            p + "/exports",
+            dict(
+                format="glb",
+                review_context_id=receipt["review_context_id"],
+                template_version="p6-v1",
+                check_run_ids=[],
+                analysis_run_ids=[],
+                quantity_run_id=None,
+                include_sections=[],
+            ),
+        ),
+        202,
+    )["job_id"]
+    drain()
+    manifest = ok(client.get(p + "/artifacts/" + export))
+    pin = manifest["input_manifest"]["display_assets"][0]
+    native = client.get(p + "/geometry-assets/" + pin["id"] + "/content")
+    assert (
+        hashlib.sha256(native.content).hexdigest() == pin["sha256"]
+        and pin["source_version_id"] == sid
+    )
+    href = ok(client.get(p + "/artifacts/" + export + "/download"))["download_url"]
+    glb = client.get(href).content
+    length = struct.unpack_from("<I", glb, 12)[0]
+    doc = json.loads(glb[20 : 20 + length])
+    node = doc["nodes"][0]
+    assert node["extras"]["display_asset_id"] == pin["id"]
+    assert (
+        doc["accessors"][0]["count"] == 36
+        and doc["meshes"][0]["primitives"][0]["mode"] == 4
+    )
+    origin = doc["scenes"][0]["extras"]["origin_xy_m"]
+    mesh = native.json()
+    m = chosen["entity"]["canonical_geometry_asset"]["native_to_local_matrix_row_major"]
+    x, y, z = mesh["vertices"][mesh["triangles"][0][0]]
+    expected = (
+        m[0] * x + m[1] * y + m[2] * z + m[3],
+        m[4] * x + m[5] * y + m[6] * z + m[7],
+        m[8] * x + m[9] * y + m[10] * z + m[11],
+    )
+    lx, ly, lz = struct.unpack_from("<3f", glb, 28 + length)
+    tx, ty, tz = node["translation"]
+    assert (lx + tx + origin[0], origin[1] - lz - tz, ly + ty) == pytest.approx(
+        expected, abs=1e-5
+    )

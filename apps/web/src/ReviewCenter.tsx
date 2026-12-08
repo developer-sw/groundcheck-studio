@@ -34,6 +34,26 @@ export function ReviewCenter({
     studio.data?.context.review_context_id ||
     ''
   const path = { project_id: project }
+  const [approvalCursor, approvalPage] = useState<string>()
+  const decisions = useQuery({
+    queryKey: ['meeting-decisions', project, approvalCursor],
+    queryFn: async () =>
+      read(
+        await api.GET('/projects/{project_id}/approvals', {
+          params: { path, query: { cursor: approvalCursor } },
+        }),
+      ),
+  })
+  const basis = useQuery({
+    queryKey: ['meeting-active-basis', project, branch],
+    queryFn: async () =>
+      read(
+        await api.GET(
+          '/projects/{project_id}/branches/{branch_id}/impact-basis',
+          { params: { path: { ...path, branch_id: branch } } },
+        ),
+      ),
+  })
   const brief = useQuery({
     queryKey: ['briefing', project, branch, cid],
     queryFn: async () =>
@@ -72,7 +92,7 @@ export function ReviewCenter({
     setMessage('')
     try {
       await op()
-      await brief.refetch()
+      await Promise.all([brief.refetch(), decisions.refetch(), basis.refetch()])
       setMessage('기록을 저장했습니다.')
     } catch (e) {
       setMessage((e as Error).message)
@@ -407,6 +427,37 @@ export function ReviewCenter({
                   {a.decision} · {a.actor_user_id} · {a.reason} · {a.created_at}
                 </p>
               ))}
+              <details>
+                <summary>과거 결정과 당시 판본</summary>
+                {decisions.data?.items
+                  .filter((a) => (a.branch_id ?? 'branch_main') === branch)
+                  .map((a) => (
+                    <p key={a.approval_id}>
+                      <a href={reviewURL(project, branch, a.review_context_id)}>
+                        {a.decision} · {a.review_context_id}
+                      </a>{' '}
+                      ·{' '}
+                      {a.branch_version === basis.data?.branch_version &&
+                      a.review_context_id ===
+                        studio.data?.context.review_context_id
+                        ? '현재 기준'
+                        : '당시 기준'}{' '}
+                      · {a.actor_user_id} · {a.reason} · {a.created_at}
+                    </p>
+                  ))}
+                {approvalCursor && (
+                  <button onClick={() => approvalPage(undefined)}>
+                    최신 결정
+                  </button>
+                )}
+                {decisions.data?.next_cursor && (
+                  <button
+                    onClick={() => approvalPage(decisions.data!.next_cursor!)}
+                  >
+                    이전 결정
+                  </button>
+                )}
+              </details>
               {role !== 'viewer' && (
                 <fieldset disabled={busy}>
                   <label>
@@ -559,6 +610,7 @@ export function ReviewCenter({
               project={project}
               branch={branch}
               data={s}
+              liveVersion={basis.data?.branch_version}
               selected={selected}
               canWrite={role !== 'viewer'}
             />

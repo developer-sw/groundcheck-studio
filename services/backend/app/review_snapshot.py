@@ -251,6 +251,7 @@ def selected_records(db, p, bid, cid, basis, sel):
         r = read_one(db, "planning_approvals", "id", p, aid)
         if (r["branch_id"], r["context_id"], r["basis_id"]) != (bid, cid, basis):
             mismatch()
+        approval_access(db, p, r["document"])
         records["approvals"].append(r["document"])
     records["receipts"] = [
         receipt(db, p, rid, bid) for rid in sel.get("receipt_ids", [])
@@ -266,8 +267,27 @@ def selected_records(db, p, bid, cid, basis, sel):
     return records
 
 
+def approval_access(db, p, decision):
+    context_access(db, p, decision["review_context_id"])
+    pins = decision.get("reviewed_record_ids", {})
+    for cid in pins.get("contexts", []):
+        context_access(db, p, cid)
+    source_access(db, p, pins.get("source_versions", []))
+    basis = decision.get("impact_basis_version_id")
+    if basis:
+        impact_pins.authorize_business_manifest(
+            db,
+            p,
+            document(db, p, "impact_basis_versions", basis)[
+                "source_manifest_version_id"
+            ],
+        )
+
+
 def access(db, p, actor, snap):
     authorize(db, p, actor)
+    for decision in snap["records"]["approvals"]:
+        approval_access(db, p, decision)
     for cid in snap["contexts_used"]:
         context_access(db, p, cid)
     source_access(db, p, snap["sources_used"])
@@ -342,6 +362,21 @@ def capture(db, p, actor, body):
             }
         )
     cad = generation_inputs.cad_inputs(db, p, docs)
+    assets = {
+        e["derived_mesh_asset_id"]
+        for e in docs["scene"]["entities"]
+        if e.get("derived_mesh_asset_id")
+    }
+    mesh_pins = [
+        dict(r)
+        for r in db.execute(
+            """SELECT id,sha256,source_id AS source_version_id,frame_id,evidence_id FROM geometry_assets
+        WHERE project_id=%s AND id=ANY(%s) AND asset_type='triangles' ORDER BY id""",
+            (p, sorted(assets)),
+        )
+    ]
+    if {r["id"] for r in mesh_pins} != assets:
+        mismatch()
     snap = {
         "project_id": p,
         "project_name": document_project(db, p)["name"],
@@ -357,6 +392,7 @@ def capture(db, p, actor, body):
         "spatial": spatial,
         "issues": issues,
         "cad": cad,
+        "display_assets": mesh_pins,
         "view": body.get("view", {}),
         "include_sections": body.get("include_sections", []),
     }

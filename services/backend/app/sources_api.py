@@ -143,6 +143,9 @@ def asset_bytes(project_id: str, asset_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
         asset = read_one(db, "geometry_assets", "id", project_id, asset_id)
+        from .review_snapshot import source_access
+
+        source_access(db, project_id, [asset["source_id"]])
     data = source_objects.get_blob(asset["storage_key"])
     if hashlib.sha256(data).hexdigest() != asset["sha256"]:
         raise Problem(503, "STORAGE_INTEGRITY", "Asset hash mismatch.")

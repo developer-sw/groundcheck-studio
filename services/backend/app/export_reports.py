@@ -250,6 +250,14 @@ def report_rows(snap):
             )
 
     for r in rec["impacts"]:
+        row(
+            "impact",
+            "검토한 변경 전후 판본",
+            r["pins"]["base_review_context_id"],
+            r["pins"]["candidate_review_context_id"],
+            note="선택 실행의 기준·후보 비교",
+            source=r["run_id"],
+        )
         impact_tables(r, "선택 변경")
     if g := rec.get("generation"):
         for a in g["alternatives"]:
@@ -278,6 +286,13 @@ def report_rows(snap):
             after=g["comparison"]["weights"],
             note=g["comparison"]["scores"],
             source=g["comparison"]["comparison_id"],
+        )
+        row(
+            "alternatives",
+            "보고서에서 선택한 대안",
+            after=g["selected_id"] or "선택 보류",
+            source=g["comparison"]["comparison_id"],
+            note="제품 승인 여부와 사유는 검토 결정에 기록합니다.",
         )
     for f in rec["field_changes"]:
         rev = f["revision"]

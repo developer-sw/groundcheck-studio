@@ -58,6 +58,8 @@ try {
   await page.getByLabel('댓글 또는 조치 사유').fill('수목 위치를 확인했습니다.')
   await page.getByRole('button', { name: '댓글 저장' }).click()
   await page.getByText(/local-editor · 수목 위치를 확인했습니다/).waitFor()
+  await page.getByLabel('발표 중심').selectOption('object')
+  await page.getByLabel('발표 확대 배율').fill('2')
   const formats = {}
   for (const fmt of ['pdf', 'json', 'csv', 'svg', 'glb', 'dxf']) {
     await page.getByLabel('파일 형식').selectOption(fmt)
@@ -79,6 +81,23 @@ try {
     const row = btn.locator('xpath=ancestor::article')
     await row.getByText('파일 무결성과 포함 범위', { exact: true }).click()
     assert.ok((await row.innerText()).includes(sha256))
+    if (fmt === 'json') {
+      await page.getByLabel('저장한 JSON 다시 열기').setInputFiles({
+        name: 'saved.json',
+        mimeType: 'application/json',
+        buffer: bytes,
+      })
+      await page.getByRole('link', { name: /검증된 JSON 장면/ }).waitFor()
+      const archive = await row.getByRole('link', { name: '발표 장면 열기' }).getAttribute('href')
+      assert.ok(archive)
+      const saved = new URL(archive, baseURL)
+      assert.equal(saved.searchParams.get('zoom'), '2')
+      assert.ok(saved.searchParams.has('cx') && saved.searchParams.has('cy'))
+      const slide = await context.newPage()
+      await slide.goto(saved.href)
+      await slide.locator('[data-testid="plan"][data-selected="tree_001"] canvas').first().waitFor()
+      await slide.close()
+    }
     formats[fmt] = { bytes: bytes.length, sha256 }
   }
   await page.reload()

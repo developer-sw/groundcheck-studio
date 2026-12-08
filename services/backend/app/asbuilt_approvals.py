@@ -133,6 +133,8 @@ def record(db, project, actor, body, etag):
                 }
             ),
             "reviewed_record_ids": {
+                "source_versions": snapshot["sources_used"],
+                "contexts": snapshot["contexts_used"],
                 "field_decisions": [
                     d["decision_id"]
                     for f in snapshot["records"]["field_changes"]

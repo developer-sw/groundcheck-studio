@@ -51,28 +51,56 @@ def history(db, project, table, branch, limit, cursor):
 
 
 @router.post("/approvals", status_code=201)
-def record_approval(project_id: str, actor: Actor, key: Key, doc: Document, if_match: Match = None):
-    return versioned(
+def record_approval(
+    project_id: str, actor: Actor, key: Key, doc: Document, if_match: Match = None
+):
+    from .review_snapshot import approval_access
+
+    return mutate(
         project_id,
         actor,
         key,
         "create_approval",
-        doc.root,
-        if_match,
+        {"body": doc.root, "etag": if_match},
         lambda db: asbuilt_approvals.record(db, project_id, actor, doc.root, if_match),
-        asbuilt_approvals.REVIEWERS,
+        roles=asbuilt_approvals.REVIEWERS,
+        authorize_replay=lambda db, d: approval_access(db, project_id, d),
     )
 
 
 @router.get("/approvals")
 def approvals(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None):
+    from .review_snapshot import approval_access
+    from .workspace import page
+
     with connect() as db:
         authorize(db, project_id, actor)
-        return history(db, project_id, "planning_approvals", None, limit, cursor)
+        before = (
+            read_one(db, "planning_approvals", "id", project_id, cursor)["sequence"]
+            if cursor
+            else None
+        )
+        values = []
+        for r in db.execute(
+            "SELECT document FROM planning_approvals WHERE project_id=%s AND (%s::bigint IS NULL OR sequence<%s) ORDER BY sequence DESC",
+            (project_id, before, before),
+        ):
+            try:
+                approval_access(db, project_id, r["document"])
+            except Problem as exc:
+                if exc.status == 403:
+                    continue
+                raise
+            values.append(r["document"])
+            if len(values) > limit:
+                break
+        return page(values, limit, "approval_id")
 
 
 @router.post("/as-built-mappings", status_code=201)
-def create_mapping(project_id: str, actor: Actor, key: Key, doc: Document, if_match: Match = None):
+def create_mapping(
+    project_id: str, actor: Actor, key: Key, doc: Document, if_match: Match = None
+):
     return versioned(
         project_id,
         actor,
@@ -80,7 +108,9 @@ def create_mapping(project_id: str, actor: Actor, key: Key, doc: Document, if_ma
         "publish_as_built_mapping",
         doc.root,
         if_match,
-        lambda db: asbuilt_registry.publish_mapping(db, project_id, actor, doc.root, if_match),
+        lambda db: asbuilt_registry.publish_mapping(
+            db, project_id, actor, doc.root, if_match
+        ),
         asbuilt_approvals.REVIEWERS,
     )
 

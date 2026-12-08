@@ -20,7 +20,7 @@ from .foundation_refs import now
 from .requirements_extractions import LeaseLost, keep_lease
 from .store import Problem, checked, connect, digest, insert_row, read_one
 
-VERSION = "groundcheck.fixed-export/1.0"
+VERSION = "groundcheck.fixed-export/1.1"
 TEMPLATE = "p6-v1"
 MIME = {
     "pdf": "application/pdf",
@@ -142,7 +142,7 @@ def render(snap, defs):
     elif fmt == "glb":
         data = export_geometry.glb(snap, defs)
         omissions.append(
-            "검토 장면의 배치와 확인된 수관·수고를 표시합니다. 미확인 표고는 표시 평면이며 상세 제작 메시·XREF는 제외됩니다."
+            "검토된 IFC 표시 메시와 CAD 평면 심벌을 포함합니다. 미확인 표고는 표시 평면을 사용하며 미정합 XREF와 미제공 제작 형상은 제외됩니다."
         )
     else:
         raise Problem(422, "FORMAT_UNSUPPORTED", "Unsupported output format.")
@@ -195,6 +195,17 @@ def run_job(job):
                                 "Select one reviewed symbol definition version.",
                             )
                         defs[sid] = parsed
+                if snap["format"] == "glb":
+                    for pin in snap["display_assets"]:
+                        asset = read_one(db, "geometry_assets", "id", p, pin["id"])
+                        data = source_objects.get_blob(asset["storage_key"])
+                        if hashlib.sha256(data).hexdigest() != pin["sha256"]:
+                            raise Problem(
+                                503,
+                                "STORAGE_INTEGRITY",
+                                "The display mesh differs from its pinned digest.",
+                            )
+                        defs[("mesh", pin["id"])] = json.loads(data)
             if (
                 digest({k: v for k, v in snap.items() if k != "created_at"})
                 != fp["input_sha256"]
@@ -220,6 +231,7 @@ def run_job(job):
                     for k in (
                         "context",
                         "cad",
+                        "display_assets",
                         "selection",
                         "view",
                         "contexts_used",
