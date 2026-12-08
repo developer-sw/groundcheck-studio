@@ -3,10 +3,11 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from . import editing, footprints, spatial_rules, undo
-from .store import Problem, checked, digest, insert_row, read_one, scene
+from .store import Problem, checked, digest, editable_branch, insert_row, read_one, scene
 
 
 def current_base(db, project, change):
+    editable_branch(db, project, change["branch_id"])
     branch = read_one(db, "branches", "branch_id", project, change["branch_id"])
     if (branch["active_review_context_id"], branch["head_revision_id"]) != (
         change["base_review_context_id"],
@@ -59,10 +60,20 @@ def candidate_hash(context, document):
 
 
 def preview(db, project, change_id, actor):
-    from .proposal_jobs import check_change
-
     change = read_one(db, "change_sets", "change_set_id", project, change_id)["document"]
     current_base(db, project, change)
+    if change["origin"] == "generation":
+        from .generation_decisions import reviewed_preview
+
+        return reviewed_preview(db, project, actor, change)
+    return preview_snapshot(db, project, change, actor)
+
+
+def preview_snapshot(db, project, change, actor):
+    """Materialize a candidate from its immutable base. Does not advance any branch."""
+    from .proposal_jobs import check_change
+
+    change_id = change["change_set_id"]
     check_change(db, project, actor, change)
     source = undo.original_for(db, project, change, actor) if change["origin"] == "undo" else None
     changed = editing.edit(
@@ -142,6 +153,12 @@ def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decisio
         )
     checked("ApplyRequest", body)
     change = read_one(db, "change_sets", "change_set_id", project, change_id)["document"]
+    if change["origin"] == "generation":
+        from .generation_decisions import reviewed_preview
+
+        reviewed = reviewed_preview(db, project, actor, change)
+        if reviewed["preview_id"] != body["preview_id"]:
+            raise Problem(409, "STALE_PREVIEW", "Apply the exact evaluated alternative.")
     if (
         change["branch_id"] != branch_id
         or body["base_review_context_id"] != branch["active_review_context_id"]

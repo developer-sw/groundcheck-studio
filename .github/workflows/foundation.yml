@@ -7,7 +7,7 @@ permissions:
 jobs:
   foundation:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -44,6 +44,7 @@ jobs:
       - run: npm run test:change-impact
       - run: npm run test:field-as-built
       - run: node scripts/test-cad-display.mjs
+      - run: node scripts/test-requirements-browser.mjs --generation
       - name: Verify the browser projects against PostGIS and original S3 bytes
         shell: python
         run: |

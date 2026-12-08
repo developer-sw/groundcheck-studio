@@ -95,10 +95,20 @@ def validate_scenario(db, project, basis, scenario):
         raise Problem(422, "INVALID_TASK_REFERENCE", "Select tasks from the pinned schedule.")
 
 
-def resolve(db, p, body, etag):
+def resolve(db, p, body, etag, *, generation_branch=None):
     preview = read_one(db, "previews", "preview_id", p, body["preview_id"])["document"]
     change = read_one(db, "change_sets", "change_set_id", p, body["change_set_id"])["document"]
-    branch = commands.current_base(db, p, change)
+    if generation_branch is None:
+        branch = commands.current_base(db, p, change)
+    else:
+        branch = generation_branch
+        if (
+            change["origin"] != "generation"
+            or branch["branch_id"] != change["branch_id"]
+            or branch["head_revision_id"] != change["base_scene_revision_id"]
+            or branch["active_review_context_id"] != change["base_review_context_id"]
+        ):
+            raise Problem(409, "CONTEXT_CONFLICT", "A solver calculation requires its pinned base.")
     if etag is None:
         raise Problem(428, "ETAG_REQUIRED", "Send the branch ETag reviewed in the Studio.")
     if etag != f'"{branch["branch_version"]}"':

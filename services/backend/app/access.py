@@ -32,13 +32,13 @@ def authorize(db, project, actor, write=False, manage=False):
 
 
 def mutate(
-    project, actor, key, operation, payload, action, *, manage=False, roles=None
+    project, actor, key, operation, payload, action, *, manage=False, roles=None, authorize_replay=None
 ):
     with connect() as db:
         # Serialize this project's short commands. Both the dedup lookup and the branch CAS
         # see the preceding transaction's commit under PostgreSQL READ COMMITTED.
         record = db.execute(
-            "SELECT document FROM projects WHERE project_id=%s FOR UPDATE", (project,)
+            "SELECT document FROM projects WHERE project_id=%s FOR NO KEY UPDATE", (project,)
         ).fetchone()
         role = authorize(db, project, actor, write=roles is None, manage=manage)
         if roles is not None and role not in roles:
@@ -62,6 +62,8 @@ def mutate(
                     "IDEMPOTENCY_PAYLOAD_MISMATCH",
                     "This key already identifies a different request.",
                 )
+            if authorize_replay is not None:
+                authorize_replay(db, prior["response"])
             return prior["response"]
         result = action(db)
         db.execute(

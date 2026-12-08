@@ -6,9 +6,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
-from . import commands, undo
+from . import commands, generation_inputs, study_branches, undo
 from .ai_usage_api import router as ai_usage_router
 from .cad_api import router as cad_router
+from .generation_api import router as generation_router
 from .impact_runs_api import router as impact_runs_router
 from .field_api import router as field_router
 from .asbuilt_api import router as asbuilt_router
@@ -82,7 +83,15 @@ def get_project(project_id: str, actor: Actor):
 def get_branch(project_id: str, branch_id: str, response: Response, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
-        branch = read_one(db, "branches", "branch_id", project_id, branch_id)
+        # A member uses the original main pointer and ETag to recover after
+        # import policy changes. The source, preview and solver routes enforce
+        # their own permissions before reading geometry or producing a result.
+        if branch_id == "branch_main":
+            branch = read_one(db, "branches", "branch_id", project_id, branch_id)
+        else:
+            branch = study_branches.visible_branch(db, project_id, branch_id)
+        if branch.get("is_evaluated") is False:
+            branch.pop("is_evaluated")
         response.headers["ETag"] = '"{}"'.format(branch["branch_version"])
         response.headers["Cache-Control"] = "no-store"
         return branch_document(branch)
@@ -92,6 +101,7 @@ def get_branch(project_id: str, branch_id: str, response: Response, actor: Actor
 def get_context(project_id: str, review_context_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
+        generation_inputs.authorize_resource(db, project_id, "context", review_context_id)
         return checked(
             "ReviewContext",
             read_one(db, "contexts", "review_context_id", project_id, review_context_id),
@@ -102,6 +112,7 @@ def get_context(project_id: str, review_context_id: str, actor: Actor):
 def get_scene(project_id: str, scene_revision_id: str, response: Response, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
+        generation_inputs.authorize_resource(db, project_id, "scene", scene_revision_id)
         lineage = db.execute(
             """SELECT p.candidate_context_id, c.base_review_context_id
                  FROM previews p JOIN change_sets c USING (project_id, change_set_id)
@@ -130,6 +141,7 @@ def create_change(project_id: str, doc: Document, actor: Actor, key: Key):
 def get_change(project_id: str, change_set_id: str, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
+        generation_inputs.authorize_resource(db, project_id, "change", change_set_id)
         return checked(
             "ChangeSet",
             read_one(db, "change_sets", "change_set_id", project_id, change_set_id)["document"],
@@ -145,6 +157,7 @@ def preview_change(project_id: str, change_set_id: str, actor: Actor, key: Key):
         "preview_change_set",
         {"change_set_id": change_set_id},
         lambda db: commands.preview(db, project_id, change_set_id, actor),
+        authorize_replay=lambda db, saved: generation_inputs.authorize_resource(db, project_id, "change", change_set_id),
     )
 
 
@@ -172,6 +185,7 @@ def apply_change(
         lambda db: commands.apply(
             db, project_id, actor, branch_id, change_set_id, if_match, doc.root
         ),
+        authorize_replay=lambda db, saved: generation_inputs.authorize_resource(db, project_id, "change", change_set_id),
     )
 
 
@@ -193,6 +207,7 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
 app.include_router(api)
 app.include_router(ai_usage_router)
 app.include_router(cad_router)
+app.include_router(generation_router)
 app.include_router(impact_runs_router)
 app.include_router(field_router)
 app.include_router(asbuilt_router)

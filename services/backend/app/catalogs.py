@@ -134,6 +134,9 @@ def compatible_versions(db, project, body):
 
 
 def activate(db, project, branch_id, etag, body):
+    from .store import editable_branch
+
+    editable_branch(db, project, branch_id)
     branch = read_one(db, "branches", "branch_id", project, branch_id)
     if etag is None:
         raise Problem(428, "ETAG_REQUIRED", "Send the branch ETag.")

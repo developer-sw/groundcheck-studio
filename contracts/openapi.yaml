@@ -4758,6 +4758,108 @@ paths:
         required: true
         schema: *id001
   /projects/{project_id}/generations:
+    get:
+      operationId: list_generations
+      tags:
+      - generation
+      summary: List archived generation runs for a branch
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: branch_id
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 10
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationPage'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     post:
       operationId: create_generation
       tags:
@@ -4842,6 +4944,12 @@ paths:
           type: string
           minLength: 8
           maxLength: 120
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
       requestBody:
         required: true
         content:
@@ -10624,6 +10732,324 @@ paths:
           minLength: 1
           maxLength: 120
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+  /projects/{project_id}/generations/{generation_run_id}/comparisons:
+    post:
+      operationId: compare_generation
+      tags:
+      - generation
+      summary: Re-evaluate the latest candidates with explicit weights
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: generation_run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationComparison'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompareGeneration'
+  /projects/{project_id}/generations/{generation_run_id}/comparisons/{comparison_id}:
+    get:
+      operationId: get_generation_comparison
+      tags:
+      - generation
+      summary: Read an immutable candidate comparison
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: generation_run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: comparison_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationComparison'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /projects/{project_id}/generations/{generation_run_id}/alternatives/{alternative_id}/revisions:
+    post:
+      operationId: revise_alternative
+      tags:
+      - generation
+      summary: Preview and evaluate a new alternative revision
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: generation_run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: alternative_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationResult'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviseAlternative'
 components:
   responses:
     P1Error:
@@ -12478,6 +12904,8 @@ components:
         branch_version:
           type: integer
           minimum: 1
+        is_evaluated:
+          type: boolean
       required:
       - branch_id
       - project_id
@@ -13022,6 +13450,7 @@ components:
           - import
           - merge
           - undo
+          - generation
         reason:
           type: string
           minLength: 1
@@ -14248,6 +14677,79 @@ components:
             minLength: 1
         fingerprint:
           $ref: '#/components/schemas/RunFingerprint'
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+          - cancelled
+        freshness:
+          type: string
+          enum:
+          - current
+          - stale
+        request:
+          $ref: '#/components/schemas/CreateGeneration'
+        pins:
+          $ref: '#/components/schemas/GenerationPins'
+        alternatives:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenerationAlternative'
+        comparison:
+          anyOf:
+          - $ref: '#/components/schemas/GenerationComparison'
+          - type: 'null'
+        comparison_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        attempt_history:
+          type: array
+          items:
+            type: object
+            properties:
+              attempt:
+                type: integer
+                minimum: 0
+              status:
+                type: string
+                enum:
+                - queued
+                - running
+                - succeeded
+                - failed
+                - cancelled
+                - expired
+              error_code:
+                type:
+                - string
+                - 'null'
+              recorded_at:
+                type: string
+                format: date-time
+            required:
+            - attempt
+            - status
+            - error_code
+            - recorded_at
+            additionalProperties: false
       required:
       - generation_run_id
       - review_context_id
@@ -14257,6 +14759,15 @@ components:
       - unmet_requirement_ids
       - warnings
       - fingerprint
+      - project_id
+      - branch_id
+      - status
+      - freshness
+      - request
+      - pins
+      - alternatives
+      - comparison
+      - comparison_ids
       additionalProperties: false
     Comparison:
       type: object
@@ -14940,6 +15451,14 @@ components:
           minLength: 1
           maxLength: 120
           pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        from_branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        from_branch_version:
+          type: integer
+          minimum: 1
       required:
       - name
       - from_review_context_id
@@ -15015,6 +15534,85 @@ components:
           type: integer
           minimum: 1
           maximum: 600
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        work_area:
+          type: array
+          items:
+            type: number
+          minItems: 4
+          maxItems: 4
+        movable_entity_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        search_radius_m:
+          type: number
+          exclusiveMinimum: 0
+        weights:
+          type: object
+          additionalProperties:
+            type: number
+            minimum: 0
+          maxProperties: 64
+        property_options:
+          type: array
+          items:
+            type: object
+            properties:
+              entity_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              property:
+                $ref: '#/components/schemas/TypedValue'
+            required:
+            - entity_id
+            - property
+            additionalProperties: false
+          maxItems: 64
+        economic_scenarios:
+          type: array
+          items:
+            type: object
+            properties:
+              entity_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              property_key:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              property_value:
+                type:
+                - number
+                - string
+                - boolean
+              scenario:
+                $ref: '#/components/schemas/ImpactScenario'
+            required:
+            - entity_id
+            - property_key
+            - property_value
+            - scenario
+            additionalProperties: false
+          maxItems: 64
+        work_area_entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
       required:
       - review_context_id
       - requested_count
@@ -20527,4 +21125,405 @@ components:
       required:
       - items
       - next_cursor
+      additionalProperties: false
+    GenerationPins:
+      type: object
+      properties:
+        branch_version:
+          type: integer
+          minimum: 0
+        base_context:
+          $ref: '#/components/schemas/ReviewContext'
+        base_scene_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        impact_basis_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        graph_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        input_version_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        business_manifest_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        basis_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
+        graph_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
+        input_sha256:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
+        cad_sources:
+          type: array
+          items:
+            type: object
+            properties:
+              source_version_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+              reader_version:
+                type: integer
+                minimum: 0
+              definition_sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+            required:
+            - source_version_id
+            - sha256
+            - reader_version
+            - definition_sha256
+            additionalProperties: false
+        cad_bundles:
+          type: array
+          items:
+            type: object
+            properties:
+              bundle_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+            required:
+            - bundle_id
+            - sha256
+            additionalProperties: false
+        cad_conversions:
+          type: array
+          items:
+            type: object
+            properties:
+              conversion_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+            required:
+            - conversion_id
+            - sha256
+            additionalProperties: false
+        cad_calibrations:
+          type: array
+          items:
+            type: object
+            properties:
+              calibration_version_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+            required:
+            - calibration_version_id
+            - sha256
+            additionalProperties: false
+        algorithm_version:
+          type: string
+          minLength: 1
+      required:
+      - branch_version
+      - base_context
+      - base_scene_sha256
+      - impact_basis_version_id
+      - graph_version_id
+      - input_version_id
+      - business_manifest_id
+      - basis_sha256
+      - graph_sha256
+      - input_sha256
+      - cad_sources
+      - cad_bundles
+      - cad_conversions
+      - cad_calibrations
+      - algorithm_version
+      additionalProperties: false
+    GenerationAlternative:
+      type: object
+      properties:
+        alternative_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        parent_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        objective_profile_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        change_set_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        commands:
+          type: array
+          items:
+            $ref: '#/components/schemas/Command'
+        preview:
+          $ref: '#/components/schemas/ChangePreview'
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Metric'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        analyses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisFeature'
+        quantity_rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuantityRow'
+        impact:
+          anyOf:
+          - $ref: '#/components/schemas/ImpactOutcome'
+          - type: 'null'
+        impact_run_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        constraint_status:
+          type: string
+          enum:
+          - satisfied
+          - violated
+          - unknown
+        unmet_requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        layout_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - alternative_id
+      - parent_id
+      - objective_profile_id
+      - change_set_id
+      - commands
+      - preview
+      - metrics
+      - findings
+      - analyses
+      - quantity_rows
+      - impact
+      - impact_run_id
+      - constraint_status
+      - unmet_requirement_ids
+      - warnings
+      additionalProperties: false
+    GenerationComparison:
+      type: object
+      properties:
+        comparison_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        generation_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        weights:
+          type: object
+          additionalProperties:
+            type: number
+            minimum: 0
+          maxProperties: 64
+        scales:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              direction:
+                type: string
+                enum:
+                - min
+                - max
+              scale:
+                type: number
+                exclusiveMinimum: 0
+              unit:
+                type: string
+                minLength: 1
+            required:
+            - direction
+            - scale
+            - unit
+            additionalProperties: false
+        scores:
+          type: array
+          items:
+            type: object
+            properties:
+              alternative_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              score:
+                anyOf:
+                - type: number
+                - type: 'null'
+              pareto:
+                anyOf:
+                - type: boolean
+                - type: 'null'
+            required:
+            - alternative_id
+            - score
+            - pareto
+            additionalProperties: false
+      required:
+      - comparison_id
+      - generation_run_id
+      - weights
+      - scales
+      - scores
+      additionalProperties: false
+    GenerationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenerationSummary'
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+      additionalProperties: false
+    CompareGeneration:
+      type: object
+      properties:
+        weights:
+          type: object
+          additionalProperties:
+            type: number
+            minimum: 0
+          maxProperties: 64
+      required:
+      - weights
+      additionalProperties: false
+    ReviseAlternative:
+      type: object
+      properties:
+        commands:
+          type: array
+          items:
+            $ref: '#/components/schemas/Command'
+          minItems: 1
+          maxItems: 200
+      required:
+      - commands
+      additionalProperties: false
+    GenerationSummary:
+      type: object
+      properties:
+        generation_run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+          - cancelled
+        freshness:
+          type: string
+          enum:
+          - current
+          - stale
+        branch_version:
+          type: integer
+          minimum: 0
+      required:
+      - generation_run_id
+      - branch_id
+      - review_context_id
+      - status
+      - freshness
+      - branch_version
       additionalProperties: false

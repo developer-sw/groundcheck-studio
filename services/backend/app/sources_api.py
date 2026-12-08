@@ -204,6 +204,8 @@ def cancel(project_id: str, job_id: str, doc: Document, actor: Actor, key: Key):
 
 @router.post("/jobs/{job_id}/retry")
 def retry(project_id: str, job_id: str, actor: Actor, key: Key):
+    from .generation_inputs import authorize_read
+
     return mutate(
         project_id,
         actor,
@@ -212,6 +214,7 @@ def retry(project_id: str, job_id: str, actor: Actor, key: Key):
         {"id": job_id},
         lambda db: import_jobs.transition(db, project_id, job_id, {}, "retry"),
         roles=lifecycle_roles(project_id, actor, job_id),
+        authorize_replay=lambda db, saved: authorize_read(db,project_id,job_id) if saved["type"]=="alternative_generation" else None,
     )
 
 

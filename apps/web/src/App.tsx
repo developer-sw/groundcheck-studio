@@ -32,6 +32,7 @@ import { LocalFindings } from './LocalFindings'
 import { FieldScreen } from './FieldScreen'
 import { fieldURL } from './fieldApi'
 import { ImpactScreen } from './ImpactScreen'
+import { GenerationPanel, type AlternativeView } from './GenerationPanel'
 import { impactURL } from './impactApi'
 
 type CadEditPreview = {
@@ -73,12 +74,27 @@ export default function App() {
       params.has('evidence'))
   )
     return <SourcesScreen projectId={id} />
-  return id ? <StudioScreen key={id} projectId={id} /> : <Projects />
+  const branchId = params.get('branch') || 'branch_main'
+  return id ? (
+    <StudioScreen
+      key={id + '/' + branchId}
+      projectId={id}
+      branchId={branchId}
+    />
+  ) : (
+    <Projects />
+  )
 }
-function StudioScreen({ projectId }: { projectId: string }) {
+function StudioScreen({
+  projectId,
+  branchId,
+}: {
+  projectId: string
+  branchId: string
+}) {
   const query = useQuery({
-    queryKey: ['studio', projectId, 'branch_main'],
-    queryFn: () => loadStudio(projectId),
+    queryKey: ['studio', projectId, branchId],
+    queryFn: () => loadStudio(projectId, branchId),
     refetchOnWindowFocus: false,
     retry: false,
     networkMode: 'always',
@@ -115,10 +131,27 @@ function StudioScreen({ projectId }: { projectId: string }) {
   })
   const views = useRef<HTMLDivElement>(null)
   const [candidate, setCandidate] = useState<CandidateView | null>(null)
+  const [generating, setGenerating] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return params.has('generation') || params.get('view') === 'alternatives'
+  })
+  const [alternative, setAlternative] = useState<AlternativeView | null>(null)
   const [manualPreview, setManualPreview] = useState<Preview | null>(null)
   const [cadEdit, setCadEdit] = useState<CadEditPreview | null>(null)
-  const visibleCandidate = cadEdit?.view ?? (proposing ? candidate : null)
-  const candidateVisible = !!visibleCandidate
+  const visibleCandidate =
+    cadEdit?.view ??
+    (generating && alternative ? alternative : proposing ? candidate : null)
+  const area = generating && alternative?.area
+  const comparisonBounds = area
+    ? {
+        cx: (area[0] + area[2]) / 2,
+        cy: (area[1] + area[3]) / 2,
+        width: area[2] - area[0],
+        height: area[3] - area[1],
+      }
+    : undefined
+  const [reviewLoading, setReviewLoading] = useState(false)
+  const candidateVisible = !!visibleCandidate || (generating && reviewLoading)
   const shown = visibleCandidate?.scene ?? data?.scene
   const candidateManifest = useSceneManifest(
     projectId,
@@ -150,22 +183,31 @@ function StudioScreen({ projectId }: { projectId: string }) {
   }
   // Other editors can advance the branch while a proposal is under review.
   const branchWatch = useQuery({
-    queryKey: ['proposal-branch-head', projectId, data?.etag],
+    queryKey: ['proposal-branch-head', projectId, branchId, data?.etag],
     queryFn: () =>
       api
         .GET('/projects/{project_id}/branches/{branch_id}', {
-          params: { path: { project_id: projectId, branch_id: 'branch_main' } },
+          params: { path: { project_id: projectId, branch_id: branchId } },
         })
         .then(read),
     enabled:
-      (proposing || !!cadEdit || analysisOpen || environmentOpen) && !!data,
+      (proposing ||
+        generating ||
+        !!cadEdit ||
+        analysisOpen ||
+        environmentOpen) &&
+      !!data,
     retry: false,
     refetchInterval: 2000,
   })
   const refetch = query.refetch
   useEffect(() => {
     if (
-      (proposing || !!cadEdit || analysisOpen || environmentOpen) &&
+      (proposing ||
+        generating ||
+        !!cadEdit ||
+        analysisOpen ||
+        environmentOpen) &&
       data &&
       branchWatch.data &&
       branchWatch.data.branch_version > data.branch.branch_version
@@ -173,6 +215,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
       void refetch()
   }, [
     proposing,
+    generating,
     cadEdit,
     analysisOpen,
     environmentOpen,
@@ -194,10 +237,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
       started.current = true
       return
     }
-    if (
-      selected &&
-      !data.scene.entities.some((e) => e.entity_id === selected)
-    ) {
+    if (selected && !shown?.entities.some((e) => e.entity_id === selected)) {
       select(null)
       return
     }
@@ -205,7 +245,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
     if (selected) url.searchParams.set('entity', selected)
     else url.searchParams.delete('entity')
     if (url.href !== location.href) history.replaceState(history.state, '', url)
-  }, [data, selected, select])
+  }, [data, selected, select, shown])
   const save = useMutation({
     mutationFn: async ({
       snapshot,
@@ -272,13 +312,25 @@ function StudioScreen({ projectId }: { projectId: string }) {
   })
   const editable =
     !!data &&
+    !data.branch.is_evaluated &&
     !data.project.archived &&
     ['owner', 'editor'].includes(data.membership.role)
   const busy = save.isPending || query.isError || query.isFetching
+  function closeGeneration() {
+    setGenerating(false)
+    setAlternative(null)
+    const url = new URL(location.href)
+    for (const key of ['generation', 'alternative', 'comparison'])
+      url.searchParams.delete(key)
+    if (url.searchParams.get('view') === 'alternatives')
+      url.searchParams.delete('view')
+    history.replaceState(history.state, '', url)
+  }
   function commit(edit: Edit, snapshot = data) {
     if (!snapshot || !editable || candidateVisible || inflight.current || busy)
       return
     inflight.current = true
+    if (generating) closeGeneration()
     save.mutate({ snapshot, edit })
   }
   const move = (entity_id: string, [x, y]: XY) =>
@@ -351,19 +403,42 @@ function StudioScreen({ projectId }: { projectId: string }) {
           </div>
           {data && (
             <div className="branch">
-              <span>{data.branch.name}</span>
-              <a className="action" href={sourcesURL(projectId)}>
-                자료 반입
-              </a>
-              <a className="action" href={requirementsURL(projectId)}>
-                요구사항 검수
-              </a>
-              <a className="action" href={impactURL(projectId)}>
-                관계·업무 기준
-              </a>
-              <a className="action" href={fieldURL(projectId)}>
-                현장·준공 검토
-              </a>
+              <span data-testid="active-branch" data-branch={branchId}>
+                {data.branch.is_evaluated
+                  ? '고정된 평가 후보 · 읽기 전용 · ' + data.branch.name
+                  : branchId === 'branch_main'
+                  ? data.branch.name
+                  : '시험 분기 · ' + data.branch.name}
+              </span>
+              {branchId === 'branch_main' ? (
+                <>
+                  <a className="action" href={sourcesURL(projectId)}>
+                    자료 반입
+                  </a>
+                  <a className="action" href={requirementsURL(projectId)}>
+                    요구사항 검수
+                  </a>
+                  <a className="action" href={impactURL(projectId)}>
+                    관계·업무 기준
+                  </a>
+                  <a className="action" href={fieldURL(projectId)}>
+                    현장·준공 검토
+                  </a>
+                </>
+              ) : (
+                <a
+                  className="action"
+                  href={
+                    '?' +
+                    new URLSearchParams({
+                      project: projectId,
+                      view: 'alternatives',
+                    })
+                  }
+                >
+                  기본안 돌아가기
+                </a>
+              )}
               <button
                 className="action"
                 aria-expanded={analysisOpen}
@@ -383,9 +458,25 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <button
                 className="action"
                 disabled={!!cadEdit}
+                aria-expanded={generating}
+                aria-controls="generation-panel"
+                onClick={() => {
+                  setProposing(false)
+                  setCandidate(null)
+                  setPlacement(null)
+                  if (generating) closeGeneration()
+                  else setGenerating(true)
+                }}
+              >
+                대안 생성·비교
+              </button>
+              <button
+                className="action"
+                disabled={!!cadEdit || !!data?.branch.is_evaluated}
                 aria-expanded={proposing}
                 aria-controls="proposal-panel"
                 onClick={() => {
+                  closeGeneration()
                   setPlacement(null)
                   setCandidate(null)
                   setProposing(!proposing)
@@ -476,7 +567,12 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   <h2>배치 작업공간</h2>
                   {candidateVisible && (
                     <span className="proposal-candidate-tag">
-                      후보 장면 · 읽기 전용
+                      {reviewLoading
+                        ? '대안 조회 중 · 저장 장면 표시'
+                        : alternative?.baseline
+                          ? '고정 기준안'
+                          : '후보 장면'}{' '}
+                      · 읽기 전용
                     </span>
                   )}
                   {data.scene.synthetic && (
@@ -600,6 +696,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
               <div className={'views ' + view} ref={views}>
                 {view !== 'model' && (
                   <Plan
+                    differences={alternative?.differences}
+                    comparisonBounds={comparisonBounds}
                     bundleIds={bundleIds}
                     projectId={projectId}
                     focus={focus}
@@ -616,6 +714,8 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
                 {view !== 'plan' && (
                   <Model
+                    differences={alternative?.differences}
+                    comparisonBounds={comparisonBounds}
                     bundleIds={bundleIds}
                     focus={focus}
                     revisionId={shown.scene_revision_id}
@@ -624,6 +724,13 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   />
                 )}
               </div>
+              {!!alternative?.differences.length && (
+                <p className="gen-legend">
+                  <span>변경 전</span>
+                  <span>후보 형상·규격</span>
+                  <span>이동 경로</span>
+                </p>
+              )}
               {candidateManifest.error && (
                 <p role="alert">{candidateManifest.error.message}</p>
               )}
@@ -644,7 +751,11 @@ function StudioScreen({ projectId }: { projectId: string }) {
                 )}
                 <span>
                   {candidateVisible
-                    ? '승인 전 후보 장면'
+                    ? reviewLoading
+                      ? '대안 불러오는 중'
+                      : alternative?.baseline
+                        ? '고정된 기준 장면'
+                        : '승인 전 후보 장면'
                     : editable
                       ? '서버 버전에 저장'
                       : '읽기 전용 장면'}
@@ -680,7 +791,7 @@ function StudioScreen({ projectId }: { projectId: string }) {
                     }
                   />
                 )}
-              {proposing && (
+              {proposing && !data.branch.is_evaluated && (
                 <ProposalPanel
                   studio={data}
                   selected={selected}
@@ -690,6 +801,31 @@ function StudioScreen({ projectId }: { projectId: string }) {
                   focusEntity={(id) => {
                     select(id)
                     setHighlight(null)
+                    setView('split')
+                    views.current?.scrollIntoView({ block: 'center' })
+                  }}
+                />
+              )}
+              {generating && (
+                <GenerationPanel
+                  studio={data}
+                  selected={selected}
+                  busy={busy || branchWatch.isError}
+                  onView={setAlternative}
+                  onReviewLoading={setReviewLoading}
+                  refresh={query.refetch}
+                  onSelect={(id) => {
+                    select(id)
+                    setHighlight(null)
+                    setView('split')
+                    views.current?.scrollIntoView({ block: 'center' })
+                  }}
+                  onFocus={(finding) => {
+                    if (!activeContext || !shown) return
+                    setHighlight({ contextId: activeContext, finding })
+                    select(
+                      focusEntity(finding, shown.entities)?.entity_id ?? null,
+                    )
                     setView('split')
                     views.current?.scrollIntoView({ block: 'center' })
                   }}

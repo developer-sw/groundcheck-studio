@@ -109,9 +109,12 @@ export async function archivedScene(
   }
 }
 
-export async function loadStudio(project_id: string) {
+export async function loadStudio(
+  project_id: string,
+  branch_id = 'branch_main',
+) {
   const path = { project_id },
-    branchPath = { project_id, branch_id: 'branch_main' }
+    branchPath = { project_id, branch_id }
   const [pr, br, member] = await Promise.all([
     api.GET('/projects/{project_id}', { params: { path } }),
     api.GET('/projects/{project_id}/branches/{branch_id}', {

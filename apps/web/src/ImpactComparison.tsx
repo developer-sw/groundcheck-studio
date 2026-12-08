@@ -55,7 +55,7 @@ function Costs({
     </div>
   )
 }
-export function ImpactMoney({ run }: { run: ImpactRun }) {
+export function ImpactMoney({ run }: { run: Pick<ImpactRun,'project_id'|'economics'> }) {
   const e = run.economics
   const extra = e.lines.filter((line) => line.role === 'early' || line.role === 'late')
   const avoidanceBasis = extra.some((line) => line.amount_basis === 'synthetic')
@@ -170,7 +170,7 @@ export function ImpactMoney({ run }: { run: ImpactRun }) {
     </section>
   )
 }
-export function ImpactSchedule({ run }: { run: ImpactRun }) {
+export function ImpactSchedule({ run }: { run: Pick<ImpactRun,'project_id'|'economics'|'schedule'> }) {
   const s = run.schedule
   return (
     <section data-testid="impact-schedule">

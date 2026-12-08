@@ -2,13 +2,38 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Response
 
-from . import catalogs, workspace
+from . import catalogs, study_branches, workspace
 from .access import Actor, Document, Key, authorize, mutate
 from .store import Problem, checked, connect, read_one
 
 router = APIRouter(prefix="/api/v1")
 Limit = Annotated[int, Query(ge=1, le=200)]
 Cursor = Annotated[str | None, Query(min_length=1)]
+
+
+@router.get("/projects/{project_id}/branches")
+def list_branches(
+    project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None
+):
+    with connect() as db:
+        authorize(db, project_id, actor)
+        return study_branches.list_branches(db, project_id, cursor, limit)
+
+
+@router.post("/projects/{project_id}/branches", status_code=201)
+def create_branch(project_id: str, actor: Actor, key: Key, doc: Document):
+    return mutate(
+        project_id,
+        actor,
+        key,
+        "create_study_branch",
+        doc.root,
+        lambda db: study_branches.create(db, project_id, actor, doc.root),
+        roles=("owner", "editor"),
+        authorize_replay=lambda db, saved: study_branches.authorize_replay(
+            db, project_id, actor, saved
+        ),
+    )
 
 
 @router.get("/projects")

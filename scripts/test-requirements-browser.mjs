@@ -3,7 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
-const baseURL = 'http://127.0.0.1:5173'
+const generation = process.argv.includes('--generation')
+const baseURL = process.env.STUDIO_TEST_URL || 'http://127.0.0.1:5173'
 const dir = '.local/acceptance'
 const spatial = process.argv.includes('--spatial')
   ? await import('./spatial-acceptance.mjs')
@@ -53,12 +54,37 @@ async function seedDesign() {
   const baseline = JSON.parse(
     readFileSync('fixtures/demo_bundle.json', 'utf8'),
   ).scene
-  const entities = baseline.entities.filter((e) =>
-    ['tree', 'utility', 'path', 'zone'].includes(e.kind),
-  )
-  if (spatial) {
-    await spatial.configureSpatial(project, snapshot, request, entities)
+  const entities = generation
+    ? baseline.entities
+    : baseline.entities.filter((e) =>
+        ['tree', 'utility', 'path', 'zone'].includes(e.kind),
+      )
+  if (spatial || generation) {
+    const setup = spatial ?? (await import('./spatial-acceptance.mjs'))
+    await setup.configureSpatial(project, snapshot, request, entities)
     before = await snapshot()
+    if (generation) {
+      const profile = JSON.parse(
+        readFileSync('fixtures/demo_bundle.json', 'utf8'),
+      ).analysis_profile
+      const saved = await request('POST', '/analysis-profiles', {
+        ...profile,
+        project_id: project,
+        analysis_profile_version_id: randomUUID(),
+      })
+      const { project_id, review_context_id, ...pins } = before.ctx
+      await request(
+        'PUT',
+        '/branches/branch_main/context',
+        {
+          ...pins,
+          base_review_context_id: review_context_id,
+          analysis_profile_version_id: saved.analysis_profile_version_id,
+        },
+        { 'If-Match': '"' + before.branch.branch_version + '"' },
+      )
+      before = await snapshot()
+    }
   }
   const change = await request('POST', '/change-sets', {
     change_set_id: randomUUID(),
@@ -101,13 +127,11 @@ async function seedDesign() {
 }
 async function upload(name) {
   const bytes = readFileSync('fixtures/requirements/' + name)
-  await page
-    .getByLabel('원본 파일', { exact: true })
-    .setInputFiles({
-      name: '조경 요구서.dxf',
-      mimeType: 'image/vnd.dxf',
-      buffer: bytes,
-    })
+  await page.getByLabel('원본 파일', { exact: true }).setInputFiles({
+    name: '조경 요구서.dxf',
+    mimeType: 'image/vnd.dxf',
+    buffer: bytes,
+  })
   await page.getByLabel('합성 시연 자료').check()
   const created = page.waitForResponse(
     (r) =>
@@ -160,7 +184,10 @@ async function extract(ids, mode = 'replay') {
   const usage = await get('/jobs/' + job + '/ai-usage')
   assert.equal(usage.mode, mode)
   assert.equal(usage.state, 'no_record')
-  await page.getByTestId('ai-usage').getByText(/실행 모드·사용량/).waitFor()
+  await page
+    .getByTestId('ai-usage')
+    .getByText(/실행 모드·사용량/)
+    .waitFor()
   assert.deepEqual([...result.source_version_ids].sort(), [...ids].sort())
   const candidates = await Promise.all(
     result.requirement_candidate_ids.map((cid) =>
@@ -254,18 +281,29 @@ async function publish(reason) {
   })
   return set
 }
-try {
-  await page.goto('/')
-  await page
-    .getByLabel('프로젝트 이름', { exact: true })
-    .fill('첫날 요구 검수 QA ' + randomUUID().slice(0, 8))
-  await button('프로젝트 만들기').click()
-  await page.waitForURL((u) => u.searchParams.has('project'))
-  project = new URL(page.url()).searchParams.get('project')
-  report.project = project
-  const scene = await seedDesign()
-  await page.reload()
-  await page.getByRole('link', { name: '자료 반입', exact: true }).click()
+async function runGenerationAcceptance(scene) {
+  const revision = await upload('brief-revised.dxf')
+  await page.getByRole('link', { name: '배치 스튜디오', exact: true }).click()
+  await page.getByRole('link', { name: '요구사항 검수', exact: true }).click()
+  const reviewed = await extract([revision])
+  const width = measured(reviewed, 'min_width', 1.8),
+    trees = measured(reviewed, 'retained_tree_count', 8)
+  assert.ok(width && trees)
+  await decide(width, '승인', '대안 비교의 합성 최소 폭', { include: true })
+  await decide(trees, '승인', '수목 8주 유지', { include: true })
+  await publish('대안 비교에 적용할 합성 도면의 요구 확정')
+  assert.deepEqual((await snapshot()).scene, scene)
+  const { verifyGeneration } = await import('./generation-acceptance.mjs')
+  await verifyGeneration({
+    page,
+    project,
+    get,
+    snapshot,
+    dir,
+    browser: browser.version(),
+  })
+}
+async function runRequirementsAcceptance(scene) {
   const draft = await upload('brief-draft.dxf'),
     revision = await upload('brief-revised.dxf')
   assert.notEqual(draft, revision)
@@ -356,6 +394,21 @@ try {
     setA.requirement_set_version_id,
     setB.requirement_set_version_id,
   )
+}
+try {
+  await page.goto('/')
+  await page
+    .getByLabel('프로젝트 이름', { exact: true })
+    .fill('첫날 요구 검수 QA ' + randomUUID().slice(0, 8))
+  await button('프로젝트 만들기').click()
+  await page.waitForURL((u) => u.searchParams.has('project'))
+  project = new URL(page.url()).searchParams.get('project')
+  report.project = project
+  const scene = await seedDesign()
+  await page.reload()
+  await page.getByRole('link', { name: '자료 반입', exact: true }).click()
+  if (generation) await runGenerationAcceptance(scene)
+  else await runRequirementsAcceptance(scene)
 } catch (err) {
   await page
     .screenshot({ path: dir + '/requirements-failure.png' })

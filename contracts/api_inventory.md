@@ -59,7 +59,7 @@
 | GET | /projects/{project_id}/source-manifests/{source_manifest_version_id} | Read pinned source manifest | — | SourceManifest | 200 |
 | GET | /projects/{project_id}/geometry-assets/{asset_id} | Read canonical geometry asset metadata | — | GeometryAssetRef | 200 |
 | GET | /projects/{project_id}/geometry-assets/{asset_id}/download | Read authorized canonical geometry bytes | — | DownloadLink | 200 |
-| GET | /projects/{project_id}/branches | List branches and context pointers | — | Branch | 200 |
+| GET | /projects/{project_id}/branches | List available branch heads and evaluated alternatives | — | PageBranch | 200 |
 | POST | /projects/{project_id}/branches | Branch from a pinned context | CreateBranch | Branch | 201 |
 | GET | /projects/{project_id}/branches/{branch_id} | Get active context and branch ETag | — | Branch | 200 |
 | PUT | /projects/{project_id}/branches/{branch_id}/context | Activate metadata tuple atomically; scene must equal current head | ActivateContext | Branch | 200 |
@@ -76,7 +76,11 @@
 | GET | /projects/{project_id}/proposals/{proposal_id} | Read model proposal and clarifications | — | Proposal | 200 |
 | POST | /projects/{project_id}/proposals/{proposal_id}/revisions | Revise selected proposal values and issue a new ChangeSet for preview | ReviseProposal | Proposal | 201 |
 | POST | /projects/{project_id}/generations | Generate constrained distinct alternatives | CreateGeneration | Job | 202 |
+| GET | /projects/{project_id}/generations | Page through summaries of runs on one branch | — | GenerationPage | 200 |
 | GET | /projects/{project_id}/generations/{generation_run_id} | Read solver status and alternatives | — | GenerationResult | 200 |
+| POST | /projects/{project_id}/generations/{generation_run_id}/alternatives/{alternative_id}/revisions | Re-evaluate an amended command list in a new immutable candidate | ReviseAlternative | GenerationResult | 201 |
+| POST | /projects/{project_id}/generations/{generation_run_id}/comparisons | Score versions of the same candidates with different weights | CompareGeneration | GenerationComparison | 201 |
+| GET | /projects/{project_id}/generations/{generation_run_id}/comparisons/{comparison_id} | Restore a comparison with its original weights and alternatives | — | GenerationComparison | 200 |
 | POST | /projects/{project_id}/checks | Check fixed review context | CreateCheck | Job | 202 |
 | GET | /projects/{project_id}/checks | List checks on the selected branch | — | PageCheckRun | 200 |
 | GET | /projects/{project_id}/checks/{check_run_id} | Get run and immutable findings | — | CheckRun | 200 |
