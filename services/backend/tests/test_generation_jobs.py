@@ -474,12 +474,19 @@ def test_source_policy_blocks_history_results_direct_links_and_replay(client):
     )
     ok(write(client, "POST", DEMO + "/jobs/" + queued + "/cancel", {"reason": "시험"}))
     ok(write(client, "POST", retry, {}, key=retry_key))
+    prior_main = client.get(BRANCH)
     with connect() as db:
         db.execute(
             """UPDATE projects SET document=document||'{"data_policy":"synthetic_only"}' WHERE project_id='project_demo'"""
         )
     assert not ok(client.get(GEN))["items"]
     assert not ok(client.get(DEMO + "/branches"))["items"]
+    member_main = client.get(BRANCH, headers={"Authorization": "Bearer local-viewer"})
+    assert ok(member_main) == ok(prior_main)
+    assert member_main.headers["etag"] == prior_main.headers["etag"]
+    assert "is_evaluated" not in member_main.json()
+    outsider = client.get(BRANCH, headers={"Authorization": "Bearer local-reviewer"})
+    assert outsider.status_code == 403
     assert (
         write(
             client, "POST", DEMO + "/branches", branch_body, key=branch_key

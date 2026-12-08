@@ -83,8 +83,14 @@ def get_project(project_id: str, actor: Actor):
 def get_branch(project_id: str, branch_id: str, response: Response, actor: Actor):
     with connect() as db:
         authorize(db, project_id, actor)
-        branch = study_branches.visible_branch(db, project_id, branch_id)
-        if not branch["is_evaluated"]:
+        # A member uses the original main pointer and ETag to recover after
+        # import policy changes. The source, preview and solver routes enforce
+        # their own permissions before reading geometry or producing a result.
+        if branch_id == "branch_main":
+            branch = read_one(db, "branches", "branch_id", project_id, branch_id)
+        else:
+            branch = study_branches.visible_branch(db, project_id, branch_id)
+        if branch.get("is_evaluated") is False:
             branch.pop("is_evaluated")
         response.headers["ETag"] = '"{}"'.format(branch["branch_version"])
         response.headers["Cache-Control"] = "no-store"
