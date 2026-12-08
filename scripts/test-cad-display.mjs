@@ -366,6 +366,18 @@ try {
     objects.length,
   )
   assert.equal(assets, 1)
+  await page.setViewportSize({ width: 820, height: 1000 })
+  await page.waitForFunction(() =>
+    ['plan', 'model'].every(
+      (view) =>
+        document.querySelector('[data-testid=' + view + ']')?.clientWidth > 300,
+    ),
+  )
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    820,
+  )
+  await page.setViewportSize({ width: 1600, height: 1050 })
   await page.goto(
     base +
       '/?' +

@@ -4,6 +4,7 @@ import type { Domain } from '@groundcheck/contracts'
 import { api, read } from './api'
 import { sources } from './sourceApi'
 import { Icon, useWorkspaceVersion, workspaceURL } from './WorkspaceShell'
+import { runFreshness } from './AnalysisResults'
 
 type Scene = Domain['SceneRevision']
 type Point = readonly number[]
@@ -259,9 +260,24 @@ export function ProjectOverview({
   const latestAsBuilt = (
     s.records.as_built as Domain['AsBuiltReviewRun'][] | undefined
   )?.[0]
+  const fields = (s.records.field_changes || []) as {
+    field_id: string
+    application?: unknown
+    decisions: Domain['FieldChangeDecision'][]
+  }[]
+  const requests = new Set(fields.map((f) => f.field_id))
+  const applied = new Set(
+    fields.filter((f) => f.application).map((f) => f.field_id),
+  )
   const reviewResult = approvals[0]
-  const next =
-    !docs.isError && docs.data?.length === 0
+  const reader = head.data.member.role === 'viewer'
+  const next = reader
+    ? [
+        'meeting',
+        '검토 기록 조회',
+        '승인 조건과 원문을 고정 판본에서 확인하세요.',
+      ]
+    : !docs.isError && docs.data?.length === 0
       ? ['sources', '원본 자료 반입', '검토에 사용할 파일을 등록하세요.']
       : !req.length
         ? [
@@ -411,7 +427,8 @@ export function ProjectOverview({
                 'impact',
                 '연관 부재·발주 규격',
                 latestImpact
-                  ? '불일치 ' +
+                  ? runFreshness[latestImpact.freshness] +
+                    ' · 불일치 ' +
                     latestImpact.graph.findings.filter(
                       (f) => f.status === 'mismatch',
                     ).length +
@@ -421,13 +438,14 @@ export function ProjectOverview({
               [
                 'field',
                 '현장 변경',
-                s.available.field_revision_ids.length + '개 판본',
+                requests.size + '건 · 설계 반영 ' + applied.size + '건',
               ],
               [
                 'field',
                 '준공도서 검토',
                 latestAsBuilt
-                  ? '불일치 ' +
+                  ? (latestAsBuilt.freshness === 'current' ? '현재' : '과거') +
+                    ' · 불일치 ' +
                     latestAsBuilt.findings.filter(
                       (f) => f.status === 'mismatch',
                     ).length +

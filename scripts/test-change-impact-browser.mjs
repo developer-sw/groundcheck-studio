@@ -320,7 +320,7 @@ try {
   assert.deepEqual((await sceneAndHead()).branch, before.branch)
 
   const comparison = integrated ? await (await import('./p7-landscape-output.mjs'))
-    .compareAlternatives({page,context,project,branch:before.branch,scene:before.scene,impact:second}) : null
+    .compareAlternatives({context,project,branch:before.branch,scene:before.scene,impact:second,output}) : null
   const applied = page.waitForResponse(
     (r) => r.request().method() === 'POST' && r.url().endsWith('/apply'),
   )

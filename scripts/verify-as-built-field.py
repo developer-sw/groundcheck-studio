@@ -1,4 +1,4 @@
-"""Read-only independent audit of the two synthetic P4 browser projects.
+"""Read-only independent audit of synthetic field and as-built browser workflows.
 
 Run in the API container. Arguments: FIELD_PROJECT FIELD_ID ASBUILT_PROJECT R1_RUN R2_RUN.
 Only hashed synthetic fixture bytes and the named test projects are reported.
@@ -23,12 +23,17 @@ def sha(raw):
 
 
 def doc_hash(doc):
-    return sha(json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode())
+    return sha(
+        json.dumps(
+            doc, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        ).encode()
+    )
 
 
 def original(db, project, source_id):
     row = db.execute(
-        "SELECT document FROM source_versions WHERE project_id=%s AND id=%s", (project, source_id)
+        "SELECT document FROM source_versions WHERE project_id=%s AND id=%s",
+        (project, source_id),
     ).fetchone()["document"]
     assert row["synthetic"], "Verifier only accepts synthetic case inputs."
     raw = get_blob(row["storage_key"])
@@ -70,7 +75,11 @@ def source_evidence(db, project, finding, cache):
         ).fetchone()["document"]
         assert source["sha256"] == pin["source_sha256"]
         out.append(
-            {"source_version_id": sid, "sha256": source["sha256"], "locator": citation["locator"]}
+            {
+                "source_version_id": sid,
+                "sha256": source["sha256"],
+                "locator": citation["locator"],
+            }
         )
     return out
 
@@ -98,11 +107,15 @@ def field_case(db, project, field_id):
             prms,
         )
     ]
-    assert len(revisions) >= 2 and len({r["revision_id"] for r in revisions}) == len(revisions)
+    assert len(revisions) >= 2 and len({r["revision_id"] for r in revisions}) == len(
+        revisions
+    )
     assert revisions[0]["request_kind"] == "verbal"
     (approved,) = [r for r in decisions if r["status"] == "approved"]
     reported = next(
-        a for a in actions if a["kind"] == "work_ahead" and a["status"] == "reported_done"
+        a
+        for a in actions
+        if a["kind"] == "work_ahead" and a["status"] == "reported_done"
     )
     assert reported["version"] < approved["version"]
     applied = db.execute(
@@ -142,9 +155,14 @@ def field_case(db, project, field_id):
     assert before.keys() == after.keys()
     changed = [k for k in before if before[k]["version_id"] != after[k]["version_id"]]
     assert changed == ["T-A"] and prop(after["T-A"], "dbh_m") is None
-    sizes = [Decimal(str(prop(rows["T-A"], "root_collar_diameter_m"))) for rows in (before, after)]
+    sizes = [
+        Decimal(str(prop(rows["T-A"], "root_collar_diameter_m")))
+        for rows in (before, after)
+    ]
     assert sizes == [Decimal(".20"), Decimal(".08")]
-    (mismatch,) = [f for f in impact["document"]["graph"]["findings"] if f["status"] == "mismatch"]
+    (mismatch,) = [
+        f for f in impact["document"]["graph"]["findings"] if f["status"] == "mismatch"
+    ]
     cache = {}
     evidence = source_evidence(db, project, mismatch["evidence"], cache)
     order = next(
@@ -169,7 +187,10 @@ def field_case(db, project, field_id):
         AND v->>'key'='height_m' AND v->>'unit'='m' AND v->>'state'='known'""",
         (project, receipt["review_context_id"]),
     ).fetchall()
-    design, observed = Decimal(criterion["value"]), Decimal(order_row["ordered_height_m"])
+    design, observed = (
+        Decimal(criterion["value"]),
+        Decimal(order_row["ordered_height_m"]),
+    )
     assert [design, observed, observed - design] == [
         Decimal(mismatch[k]) for k in ("expected", "observed", "difference")
     ]
@@ -180,10 +201,27 @@ def field_case(db, project, field_id):
            ON r.project_id=a.project_id AND r.id=a.run_id JOIN as_built_results s
            ON s.project_id=a.project_id AND s.run_id=a.run_id
            WHERE a.project_id=%s AND a.field_id=%s AND a.decision_id=%s AND a.receipt_id=%s
-           ORDER BY r.sequence DESC LIMIT 1""",
+           AND EXISTS (
+             SELECT 1 FROM jsonb_array_elements(s.document->'findings') finding
+             WHERE finding->>'field'='height_m' AND finding->'entity_ids' ? 'S-A'
+           ) ORDER BY r.sequence DESC LIMIT 1""",
         (*prms, approved["decision_id"], receipt["receipt_id"]),
     ).fetchone()
-    assert linked and linked["pins"]["review_context_id"] == receipt["review_context_id"]
+    assert linked
+    # The approved field receipt may be followed by another reviewed scene save.
+    assert db.execute(
+        """WITH RECURSIVE ancestors(id) AS (
+          SELECT scene_revision_id FROM contexts WHERE project_id=%s AND review_context_id=%s
+          UNION SELECT s.parent_revision_id FROM scenes s JOIN ancestors a ON s.scene_revision_id=a.id
+          WHERE s.project_id=%s AND s.parent_revision_id IS NOT NULL
+        ) SELECT 1 FROM ancestors WHERE id=%s""",
+        (
+            project,
+            linked["pins"]["review_context_id"],
+            project,
+            receipt["scene_revision_id"],
+        ),
+    ).fetchone()
     (support,) = [
         f
         for f in linked["document"]["findings"]
@@ -194,7 +232,9 @@ def field_case(db, project, field_id):
     built_evidence = source_evidence(db, project, support["asbuilt_evidence"], cache)
     assert design_evidence and built_evidence
     schedule = next(
-        raw for source, raw in cache.values() if source["name"] == "as-built-quantities.csv"
+        raw
+        for source, raw in cache.values()
+        if source["name"] == "as-built-quantities.csv"
     )
     (built_row,) = [
         r
@@ -246,9 +286,9 @@ def dxf_facts(raw):
     width = re.fullmatch(r"route_main width_m\s*=\s*([\d.]+) m", records["30"].dxf.text)
     assert width and records["33"].dxf.text == "utility_001 depth_m = unknown"
     pts = list(records["31"].vertices())
-    assert list(records["34"].dxf.location)[:2] == [0, 0] and list(records["35"].dxf.location)[
-        :2
-    ] == [10, 0]
+    assert list(records["34"].dxf.location)[:2] == [0, 0] and list(
+        records["35"].dxf.location
+    )[:2] == [10, 0]
     return Decimal(width[1]), [
         float(min(x for x, y in pts)),
         float(min(y for x, y in pts)),
@@ -257,7 +297,7 @@ def dxf_facts(raw):
     ]
 
 
-def document_case(db, project, run_id, edition):
+def document_case(db, project, run_id, edition, field=None):
     args = (project, run_id)
     run = db.execute(
         """SELECT r.*,s.document AS outcome,a.document AS approval,m.document AS mapping
@@ -270,9 +310,15 @@ def document_case(db, project, run_id, edition):
     assert run["approval"]["review_context_id"] == run["context_id"]
     mapping = run["mapping"]
     assert mapping["review_context_id"] == run["context_id"]
-    assert not run["pins"]["applied_changes"], (
-        "Projects A and B must have independent approval records."
-    )
+    if field:
+        assert [
+            (c["field_id"], c["decision_id"], c["receipt_id"])
+            for c in run["pins"]["applied_changes"]
+        ] == [(field["field_id"], field["decision_id"], field["receipt"])]
+    else:
+        assert not run["pins"]["applied_changes"], (
+            "The older two-project fixture keeps independent decisions."
+        )
     folder = ROOT / "fixtures/p4-asbuilt"
     cached = {}
     for source in mapping["sources"]:
@@ -287,7 +333,7 @@ def document_case(db, project, run_id, edition):
         return data
 
     dxf = by_fixture(f"asbuilt-r{edition}.dxf")
-    csv_bytes = by_fixture(f"quantities-r{edition}.csv")
+    csv_bytes = by_fixture(("north-" if field else "") + f"quantities-r{edition}.csv")
     drawings = db.execute(
         "SELECT id, document FROM source_versions WHERE project_id=%s AND document->>'sha256'=%s",
         (project, sha((folder / "approved.dxf").read_bytes())),
@@ -304,9 +350,29 @@ def document_case(db, project, run_id, edition):
     offsets = [a - b for a, b in zip(design_box, observed_box)]
     assert offsets[:2] == offsets[2:] and offsets[1] == 0
     moved = abs(offsets[0])
-    tree_count = sum(e["attributes"]["kind"] == "tree" for e in scene.values())
     (row,) = list(csv.DictReader(io.StringIO(csv_bytes.decode("utf-8-sig"))))
-    assert (row["scope"], row["kind"], row["unit"]) == ("project", "tree", "EA")
+    assert (row["scope"], row["kind"], row["unit"]) == (
+        "north-sector" if field else "project",
+        "tree",
+        "EA",
+    )
+    if field:
+        register = (folder / "planning-placement-register.csv").read_bytes()
+        (src,) = db.execute(
+            "SELECT id FROM source_versions WHERE project_id=%s AND document->>'sha256'=%s",
+            (project, sha(register)),
+        ).fetchall()
+        assert original(db, project, src["id"])[1] == register
+        scoped = {
+            r["entity_id"]
+            for r in csv.DictReader(io.StringIO(register.decode("utf8")))
+            if r["scope"] == row["scope"] and r["kind"] == "tree"
+        }
+        assert scoped == set(row["entity_ids"].split("|"))
+        assert all(scene[i]["attributes"]["kind"] == "tree" for i in scoped)
+        tree_count = len(scoped)
+    else:
+        tree_count = sum(e["attributes"]["kind"] == "tree" for e in scene.values())
     doc_count = int(row["quantity"])
     fs = run["outcome"]["findings"]
 
@@ -333,7 +399,9 @@ def document_case(db, project, run_id, edition):
         (width, expected_width, observed_width),
         (quantity, tree_count, doc_count),
     ):
-        assert tuple(Decimal(finding[k]) for k in ("expected", "observed", "delta")) == (
+        assert tuple(
+            Decimal(finding[k]) for k in ("expected", "observed", "delta")
+        ) == (
             expected,
             observed,
             observed - expected,
@@ -349,8 +417,13 @@ def document_case(db, project, run_id, edition):
         7 if edition == 1 else 8,
         2 if edition == 1 else 0,
     )
-    assert any("utility_001" in f["entity_ids"] and f["status"] == "unknown" for f in fs)
-    assert any(f["status"] in ("unknown", "needs_review") and f["kind"] == "mapping" for f in fs)
+    assert any(
+        "utility_001" in f["entity_ids"] and f["status"] == "unknown" for f in fs
+    )
+    assert any(
+        f["status"] in ("unknown", "needs_review") and f["kind"] == "mapping"
+        for f in fs
+    )
     notes = [
         r["document"]
         for r in db.execute(
@@ -361,7 +434,8 @@ def document_case(db, project, run_id, edition):
     assert all(n["finding_id"] in {f["finding_id"] for f in fs} for n in notes)
     if edition == 1:
         assert any(
-            n["finding_id"] == width["finding_id"] and n["state"] == "resolved" for n in notes
+            n["finding_id"] == width["finding_id"] and n["state"] == "resolved"
+            for n in notes
         )
     evidence = {}
     for f in (width, quantity, position):
@@ -378,7 +452,11 @@ def document_case(db, project, run_id, edition):
         "approval_id": run["approval_id"],
         "frozen_outcome_sha256": doc_hash(run["outcome"]),
         "review_notes": [
-            {"finding_id": n["finding_id"], "revision": n["revision"], "state": n["state"]}
+            {
+                "finding_id": n["finding_id"],
+                "revision": n["revision"],
+                "state": n["state"],
+            }
             for n in notes
         ],
         "original_sha256": {
@@ -412,12 +490,17 @@ if __name__ == "__main__":
     for name in ("field_project", "field_id", "drawing_project", "first", "corrected"):
         parser.add_argument(name)
     a = parser.parse_args()
-    assert a.field_project != a.drawing_project
     with connect() as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         field = field_case(db, a.field_project, a.field_id)
         reviews = [
-            document_case(db, a.drawing_project, r, n)
+            document_case(
+                db,
+                a.drawing_project,
+                r,
+                n,
+                field if a.field_project == a.drawing_project else None,
+            )
             for n, r in enumerate((a.first, a.corrected), 1)
         ]
         partial = db.execute(
@@ -434,9 +517,18 @@ if __name__ == "__main__":
             source, raw = original(db, a.drawing_project, pin["source_version_id"])
             assert sha(raw) == pin["source_sha256"]
             partial_sources[source["name"]] = pin["source_sha256"]
-        for name in ("asbuilt-partial.dxf", "quantities-r1.csv"):
-            assert partial_sources[name] == sha((ROOT / "fixtures/p4-asbuilt" / name).read_bytes())
-        quantity = next(r for r in partial["outcome"]["findings"] if r["field"] == "quantity")
+        for name in (
+            "asbuilt-partial.dxf",
+            "north-quantities-r1.csv"
+            if a.field_project == a.drawing_project
+            else "quantities-r1.csv",
+        ):
+            assert partial_sources[name] == sha(
+                (ROOT / "fixtures/p4-asbuilt" / name).read_bytes()
+            )
+        quantity = next(
+            r for r in partial["outcome"]["findings"] if r["field"] == "quantity"
+        )
         assert quantity["status"] == "unknown" and quantity["delta"] is None
         partial_record = {
             "run_id": partial["id"],
@@ -451,7 +543,9 @@ if __name__ == "__main__":
             json.dumps(
                 {
                     "scope": "synthetic field and document review",
-                    "postgis": db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"],
+                    "postgis": db.execute(
+                        "SELECT PostGIS_Lib_Version() AS v"
+                    ).fetchone()["v"],
                     "field": field,
                     "incomplete_submission": partial_record,
                     "asbuilt": reviews,

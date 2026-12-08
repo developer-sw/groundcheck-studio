@@ -236,6 +236,8 @@ def test_revisions_history_and_review_are_independent(client, review):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         a, b = pool.map(launch, range(2))
+    listed=ok(client.get(project + "/jobs?scope=all&limit=10"))
+    assert a["job_id"] in {j["job_id"] for j in listed["items"]}
     assert a == b
     rid = ready(client, project, a)
     first = ok(client.get(path + "/" + rid))

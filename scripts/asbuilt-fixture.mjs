@@ -2,21 +2,8 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-export async function prepareAsBuilt(context, existingProject) {
-  const api = '/api/v1'
-  let project = existingProject
-  if (!project) {
-    const projectRes = await context.request.post(api + '/projects', {
-      data: {
-        name: 'P4 준공 대조 ' + randomUUID().slice(0, 8),
-        data_policy: 'synthetic_only',
-      },
-      headers: { 'Idempotency-Key': randomUUID() },
-    })
-    assert.equal(projectRes.status(), 201, await projectRes.text())
-    project = (await projectRes.json()).project_id
-  }
-  const base = api + '/projects/' + project
+export async function prepareAsBuilt(context, project) {
+  const base = '/api/v1/projects/' + project
   const request = async (method, path, data, headers = {}) => {
     const r = await context.request.fetch(base + path, {
       method,

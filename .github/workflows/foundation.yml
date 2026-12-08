@@ -41,7 +41,7 @@ jobs:
       - run: npm run test:environment
       - run: npm run test:specialist
       - run: npm run test:impact
-      - run: npm run test:change-impact
+      - run: npm run test:change-impact -- --integration
       - run: npm run test:field-as-built
       - run: node scripts/test-cad-display.mjs
       - run: node scripts/test-requirements-browser.mjs --generation

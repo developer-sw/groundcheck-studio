@@ -105,9 +105,13 @@ def bundle_for(db, project, context_id, name, target):
     visible = {a["evidence_id"] for a in destination["evidence"]}
     if not refs <= visible or not sources <= set(public):
         unsupported()
-    if destination["requirement_set"].get("review_ids"):
-        destination["requirement_set"].pop("review_ids")
-        destination["requirement_set"].pop("reviewer_id", None)
+    requirements = destination["requirement_set"]
+    for key in ("previous_set_version_id", "review_ids", "reviewer_id", "reason"):
+        requirements.pop(key, None)
+    for item in requirements["requirements"]:
+        item["supersedes_requirement_id"] = None
+    if destination["analysis_profile"].get("specialist_source_version_ids"):
+        unsupported()
     if any(item.get("mesh_asset_id") for item in destination["catalog"]["items"]):
         unsupported()
     return destination
@@ -115,6 +119,8 @@ def bundle_for(db, project, context_id, name, target):
 
 def enqueue(db, p, actor, body):
     checked("CloneProject", body)
+    if read_one(db, "projects", "project_id", p, p)["document"]["archived"]:
+        raise Problem(409, "PROJECT_ARCHIVED", "프로젝트를 다시 연 뒤 복제하세요.")
     name = workspace.project_name(body["name"])
     cid = body["from_review_context_id"]
     if not db.execute(
@@ -173,7 +179,13 @@ def run_job(job):
     p, jid = job["project_id"], job["job_id"]
     try:
         with connect() as db:
-            db.execute("SELECT 1 FROM projects WHERE project_id=%s FOR SHARE", (p,))
+            source_project = db.execute(
+                "SELECT document FROM projects WHERE project_id=%s FOR SHARE", (p,)
+            ).fetchone()
+            if source_project["document"]["archived"]:
+                raise Problem(
+                    409, "PROJECT_ARCHIVED", "프로젝트를 다시 연 뒤 복제하세요."
+                )
             req = read_one(db, "project_clone_inputs", "job_id", p, jid)
             authorize(db, p, req["actor"], manage=True)
             bundle = bundle_for(

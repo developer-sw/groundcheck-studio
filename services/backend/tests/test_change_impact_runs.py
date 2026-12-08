@@ -117,6 +117,8 @@ def test_source_decision_and_frozen_result(client, comparison):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         a, b = list(pool.map(lambda _: enqueue(), range(2)))
+    listed=ok(client.get(p + "/jobs?scope=all&limit=10"))
+    assert a["job_id"] in {j["job_id"] for j in listed["items"]}
     assert a == b
     run = ready(client, p, a)
     report = ok(client.get(endpoint + "/" + run))

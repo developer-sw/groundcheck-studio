@@ -64,14 +64,14 @@ def readable(db, p, actor, j):
         from .asbuilt_registry import source_policy
 
         source_policy(
-            db, p, read_one(db, "as_built_runs", "id", p, jid)["pins"]["mapping_id"]
+            db, p, read_one(db, "as_built_runs", "id", p, jid)["mapping_id"]
         )
     elif kind == "change_impact":
         from .impact_pins import authorize_business_manifest
 
         rec = read_one(db, "change_impact_runs", "id", p, jid)
         basis = read_one(
-            db, "impact_basis_versions", "impact_basis_version_id", p, rec["basis_id"]
+            db, "impact_basis_versions", "id", p, rec["basis_id"]
         )
         authorize_business_manifest(db, p, basis["manifest_id"])
 

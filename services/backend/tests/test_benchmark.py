@@ -150,10 +150,15 @@ def test_trials_seal_inputs_permissions_timing_and_cross_over(client):
     assert score["cost_error_krw"] == "0" and score["actions"] is None
     assert client.get(url + "/raw").json() == result
     assert client.get(PATH).json()["groups"] == [
-        dict(protocol_sha256=run["protocol"]["protocol_sha256"],
-             dataset_label=run["protocol"]["label"], cohort="automation",
-             method="studio", samples=1, discontinued=0,
-             median_completed_ms=result["result"]["elapsed_ms"])
+        dict(
+            protocol_sha256=run["protocol"]["protocol_sha256"],
+            dataset_label=run["protocol"]["label"],
+            cohort="automation",
+            method="studio",
+            samples=1,
+            discontinued=0,
+            median_completed_ms=result["result"]["elapsed_ms"],
+        )
     ]
     assert result["result"]["observations_sha256"] == digest(result["observations"])
     assert write(client, "POST", url + "/observations", obs).status_code == 409

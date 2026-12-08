@@ -217,6 +217,11 @@
     font-size: 12px;
   }
 }
+@media (min-width: 761px) and (max-width: 850px) {
+  .design-studio .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 760px) {
   .design-studio .layout {
     display: flex;

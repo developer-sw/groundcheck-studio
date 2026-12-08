@@ -11,6 +11,7 @@ $env:STUDIO_TEST_URL = 'http://127.0.0.1:19471'
 $env:CHROME_CHANNEL = 'chrome'
 node scripts/test-workspace-navigation.mjs
 node scripts/test-project-activity.mjs
+node scripts/test-change-impact-browser.mjs --integration
 ```
 
 이 PC의 검증 환경에는 프로젝트와 원본 사본이 들어 있다. 새 PC에서는 아래의 일반 Compose 절차로 합성 프로젝트를 만든다. 보호 자료·로컬 백업·실행 증거의 공개 업로드를 피한다. [동일 과업 절차](benchmark-protocol.md) · [고정 시연 인계](p7-demo-handoff.md)
@@ -25,7 +26,7 @@ docker compose up -d --no-deps --build worker
 docker compose ps worker
 ```
 
-이전 미정산 실행은 공급자 실제 청구액과 대조 식별자가 확인된 뒤 정산한다. 이번 검증의 모델 응답과 원장은 독립 실행 두 건에 해당한다. [Claude 예산·대조 절차](#p2-claude-공급자와-예산)
+기존 운영 이미지에는 OCI 커밋 레이블이 없었다. 실제 API·worker 각각의 Python 모듈 77개를 비교한 결과 저장소의 `68eae0d`와 모두 일치했다. 라이브 검증 프로세스에는 `9d0833e`의 Claude 호환 모듈을 사용했다. 이전 미정산 실행은 공급자 실제 청구액과 대조 식별자가 확인된 뒤 정산한다. 이번 검증의 모델 응답과 원장은 독립 실행 두 건에 해당한다. [Claude 예산·대조 절차](#p2-claude-공급자와-예산)
 
 ## P6 공동 검토와 출력
 

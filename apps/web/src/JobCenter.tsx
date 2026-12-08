@@ -63,9 +63,14 @@ export function JobCenter({
   const jobs = useQuery({
     queryKey: ['activity', project, cursor],
     queryFn: async () => {
-      return read(await api.GET('/projects/{project_id}/jobs', {params:{
-        path:{project_id:project},query:{scope:'all',limit:25,cursor}
-      }}))
+      return read(
+        await api.GET('/projects/{project_id}/jobs', {
+          params: {
+            path: { project_id: project },
+            query: { scope: 'all', limit: 25, cursor },
+          },
+        }),
+      )
     },
     refetchInterval: stream ? false : 4000,
   })
@@ -199,6 +204,8 @@ export function JobCenter({
             member.data?.role === 'reviewer' &&
             [
               'fixed_export',
+              'physical_analysis',
+              'change_impact',
               'as_built_review',
               'requirement_extraction',
             ].includes(j.type)
