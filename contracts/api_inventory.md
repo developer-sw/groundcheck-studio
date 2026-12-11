@@ -157,3 +157,15 @@
 | POST | /projects/{project_id}/as-built-reviews/{run_id}/findings/{finding_id}/notes | Append reviewer handling to an immutable finding | ReviewAsBuiltFinding | AsBuiltReviewRun | 200 |
 
 DWG는 `UploadRequest`와 `SourceVersion`의 보관 형식이다. 변환한 DXF를 `ImportRequest.cad_mode=instances`로 반입하면 `ImportResult`에서 판독 통계와 검수한 수량표 행을 조회할 수 있다. `MappingProfile`에서 레이어와 객체별 선택 조건, 증거 위치, 선택한 카탈로그 참조를 지정한다. `SourceManifest.cad_bundle_ids`가 승인한 도면 간 참조 묶음을 고정하고, `SceneEntity.cad_instance`가 객체의 CAD 심벌을 가리킨다. 분석용 장면 형상은 기존 `SceneGeometry`에서 조회한다. `QuantityRow.cad_measured_areas`는 식재 경계별 면적을 제공한다. [계약 생성과 검증](../docs/contract-generation.md)
+
+### 동일 과업 비교 실험
+
+| Method | Path | 목적 | Request | Response | HTTP |
+|---|---|---|---|---|---|
+| GET | /projects/{project_id}/benchmarks | List visible matched-task periods | — | BenchmarkPage | 200 |
+| POST | /projects/{project_id}/benchmarks | Seal sources and start a participant period | CreateBenchmark | BenchmarkRun | 201 |
+| GET | /projects/{project_id}/benchmarks/{run_id} | Read the trial with its raw observations | — | BenchmarkRun | 200 |
+| GET | /projects/{project_id}/benchmarks/{run_id}/raw | Download the reproducible trial record as JSON | — | BenchmarkRun | 200 |
+| GET | /projects/{project_id}/benchmarks/{run_id}/files/{filename} | Download a source from the frozen study inputs | — | binary | 200 |
+| POST | /projects/{project_id}/benchmarks/{run_id}/observations | Append a timed task attempt | CreateBenchmarkObservation | BenchmarkObservation | 201 |
+| POST | /projects/{project_id}/benchmarks/{run_id}/finish | Seal the run and score it against the pinned answer key | FinishBenchmark | BenchmarkRun | 200 |

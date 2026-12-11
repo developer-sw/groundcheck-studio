@@ -21,6 +21,9 @@ from .store import Problem, checked, connect, digest, read_one
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
+    if row["kind"] == "project_clone":
+        from .project_clones import job_view as clone_view
+        return clone_view(db,p,jid)
     if row["kind"] == "fixed_export":
         from .fixed_exports import job_view as export_view
         return export_view(db,p,jid)
@@ -148,7 +151,7 @@ def transition(db, p, jid, body, action):
         checked("CancelRequest", body)
     row = db.execute(
         """SELECT * FROM jobs WHERE project_id=%s AND job_id=%s
-           AND kind IN ('source_import','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review','alternative_generation','fixed_export') FOR UPDATE""",
+           AND kind IN ('source_import','spatial_check','quantity','physical_analysis','scene_proposal','requirement_extraction','change_impact','as_built_review','alternative_generation','fixed_export') FOR UPDATE""",
         (p, jid),
     ).fetchone()
     if not row:
@@ -167,7 +170,7 @@ def transition(db, p, jid, body, action):
 
         authorize_read(db,p,jid)
         authorize_run(db, p, read_one(db, "generation_runs", "id", p, jid))
-    if row["kind"] == "physical_analysis" and action == "retry":
+    if row["kind"] in ("physical_analysis","spatial_check","quantity") and action == "retry":
         from .spatial_jobs import authorize_run, engine_version
 
         run = read_one(db, "spatial_runs", "id", p, jid)

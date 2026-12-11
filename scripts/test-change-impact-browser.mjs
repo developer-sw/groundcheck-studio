@@ -3,14 +3,15 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
-const output = '.local/acceptance'
+const integrated = process.argv.includes('--integration')
+const output = process.env.P7_TEST_OUTPUT || '.local/acceptance'
 mkdirSync(output, { recursive: true })
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 const context = await browser.newContext({
-  baseURL: 'http://127.0.0.1:5173',
+  baseURL: process.env.STUDIO_TEST_URL || 'http://127.0.0.1:5173',
   viewport: { width: 1560, height: 1020 },
 })
 context.setDefaultTimeout(45000)
@@ -118,6 +119,8 @@ try {
   )
   project = new URL(page.url()).searchParams.get('project')
   const pack = await get('/data-packs/landscape-support-v1')
+  const inputs = integrated ? await (await import('./p7-landscape-requirements.mjs'))
+    .reviewLandscapeRequirements({page,context,project,pack}) : null
   const before = await sceneAndHead()
   const tree = sceneEntity(before.scene, 'T-A')
   assert.equal(property(tree, 'root_collar_diameter_m'), 0.2)
@@ -129,7 +132,7 @@ try {
   )
   assert.equal(await bytesHash(order.source_version_id), expectedHash)
   const active = await get('/branches/branch_main/impact-basis')
-  assert.equal(active.active_impact_basis_version_id, pack.impact_basis_version_id)
+  assert.equal(active.active_impact_basis_version_id, inputs?.basisId ?? pack.impact_basis_version_id)
 
   await page.goto('/?' + new URLSearchParams({ project, entity: 'T-A' }))
   await displayed(before.scene.scene_revision_id, 'T-A')
@@ -316,6 +319,8 @@ try {
     .getAttribute('href')
   assert.deepEqual((await sceneAndHead()).branch, before.branch)
 
+  const comparison = integrated ? await (await import('./p7-landscape-output.mjs'))
+    .compareAlternatives({context,project,branch:before.branch,scene:before.scene,impact:second,output}) : null
   const applied = page.waitForResponse(
     (r) => r.request().method() === 'POST' && r.url().endsWith('/apply'),
   )
@@ -333,6 +338,14 @@ try {
     assert.deepEqual(sceneEntity(after.scene, other.entity_id), other)
   assert.equal(await bytesHash(order.source_version_id), expectedHash)
 
+  if (integrated) {
+    const pdf = await (await import('./p7-landscape-output.mjs'))
+      .exportReport({page,context,project,branch:after.branch,impact:second,output})
+    writeFileSync(output+'/at48-a.json',JSON.stringify({project,inputs,comparison,pdf,
+      receipt:receipt.receipt_id, revision:after.branch.head_revision_id,
+      proposal:e06id, preview:preview.preview_id, impact:second.run_id,
+      costs:cost,schedule, modes:['fixture_replay','local_rules','developer_automation']},null,2))
+  }
   await page.goto(historyLink)
   await report.getByText('현재 저장 기준', { exact: true }).waitFor()
   await button(page, '업무 기준').click()

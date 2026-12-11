@@ -1312,7 +1312,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read import jobs for this project */
+        /** Read import jobs or the authorized project job history */
         get: operations["list_import_jobs"];
         put?: never;
         post?: never;
@@ -2178,6 +2178,109 @@ export interface paths {
         get: operations["artifact_bytes"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List visible matched-task periods */
+        get: operations["list_benchmarks"];
+        put?: never;
+        /** Seal sources and start a participant period */
+        post: operations["start_benchmark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/benchmarks/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the trial with its raw observations */
+        get: operations["get_benchmark"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/benchmarks/{run_id}/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the reproducible trial record as JSON */
+        get: operations["download_benchmark"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/benchmarks/{run_id}/files/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a source from the frozen study inputs */
+        get: operations["get_benchmark_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/benchmarks/{run_id}/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append a timed task attempt */
+        post: operations["observe_benchmark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/benchmarks/{run_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seal the run and score it against the pinned answer key */
+        post: operations["finish_benchmark"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4832,6 +4935,222 @@ export interface components {
             branch_version: number;
             is_current: boolean;
             snapshot: components["schemas"]["MeetingSnapshot"];
+        };
+        CreateBenchmark: {
+            /** Format: uuid */
+            pair_id: string;
+            /** @enum {integer} */
+            period: 1 | 2;
+            participant: string;
+            /** @enum {string} */
+            cohort: "automation" | "developer" | "practitioner";
+            skill: string;
+            tools: string;
+            /** @enum {string} */
+            sequence: "east_standard" | "east_studio" | "west_standard" | "west_studio";
+        };
+        BenchmarkPlan: {
+            /** Format: uuid */
+            pair_id: string;
+            /** @enum {integer} */
+            period: 1 | 2;
+            participant: string;
+            /** @enum {string} */
+            cohort: "automation" | "developer" | "practitioner";
+            skill: string;
+            tools: string;
+            /** @enum {string} */
+            sequence: "east_standard" | "east_studio" | "west_standard" | "west_studio";
+            /** @enum {string} */
+            method: "studio" | "standard";
+        };
+        BenchmarkProtocol: {
+            edition: string;
+            /** @enum {string} */
+            dataset: "east" | "west";
+            label: string;
+            tasks: {
+                /** @enum {string} */
+                task: "A" | "B" | "C" | "D";
+                title: string;
+                instruction: string;
+                items: {
+                    key: string;
+                    label: string;
+                    unit: string;
+                }[];
+            }[];
+            files: {
+                name: string;
+                sha256: string;
+                locators: string[];
+            }[];
+            dataset_sha256: string;
+            answer_sha256: string;
+            protocol_sha256: string;
+        };
+        CreateBenchmarkObservation: {
+            /** @enum {string} */
+            task: "A" | "B" | "C" | "D";
+            /** @enum {string} */
+            status: "completed" | "failed" | "interrupted";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            phase_ms: {
+                setup: number | null;
+                analysis: number | null;
+                review: number | null;
+                report: number | null;
+                provider_wait: number | null;
+            };
+            actions: number | null;
+            transport_calls: number | null;
+            /** @enum {string} */
+            ai_mode: "none" | "local_rules" | "replay" | "live" | "unmeasured";
+            ai_job_ids: string[];
+            answers: {
+                key: string;
+                /** @enum {string} */
+                finding: "confirmed" | "mismatch" | "unknown";
+                value: string | null;
+                sources: string[];
+            }[];
+            note: string;
+            report: string;
+        };
+        BenchmarkObservation: {
+            /** @enum {string} */
+            task: "A" | "B" | "C" | "D";
+            /** @enum {string} */
+            status: "completed" | "failed" | "interrupted";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            phase_ms: {
+                setup: number | null;
+                analysis: number | null;
+                review: number | null;
+                report: number | null;
+                provider_wait: number | null;
+            };
+            actions: number | null;
+            transport_calls: number | null;
+            /** @enum {string} */
+            ai_mode: "none" | "local_rules" | "replay" | "live" | "unmeasured";
+            ai_job_ids: string[];
+            answers: {
+                key: string;
+                /** @enum {string} */
+                finding: "confirmed" | "mismatch" | "unknown";
+                value: string | null;
+                sources: string[];
+            }[];
+            note: string;
+            report: string;
+            usage: {
+                job_id: string;
+                provider: string;
+                model: string | null;
+                accounting_state: string;
+                cost_usd: string | null;
+                input_tokens: number | null;
+                output_tokens: number | null;
+            }[];
+            /** Format: uuid */
+            observation_id: string;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        FinishBenchmark: {
+            /** @enum {string} */
+            status: "completed" | "discontinued";
+            reason: string;
+        };
+        BenchmarkScore: {
+            tp: number;
+            fp: number;
+            fn: number;
+            precision: number | null;
+            recall: number | null;
+            scored_items: number;
+            answered_items: number;
+            correct_findings: number;
+            exact_evidence: number;
+            evidence_rate: number | null;
+            unknown_correct: number;
+            unknown_expected: number;
+            absolute_errors: {
+                [key: string]: string;
+            };
+            area_error_m2: string | null;
+            cost_error_krw: string | null;
+            failures: number;
+            interruptions: number;
+            retries: number;
+            phase_ms: {
+                setup: number | null;
+                analysis: number | null;
+                review: number | null;
+                report: number | null;
+                provider_wait: number | null;
+            };
+            actions: number | null;
+        };
+        BenchmarkRun: {
+            project_id: string;
+            /** Format: uuid */
+            run_id: string;
+            actor: string;
+            /** Format: date-time */
+            started_at: string;
+            plan: components["schemas"]["BenchmarkPlan"];
+            protocol: components["schemas"]["BenchmarkProtocol"];
+            observations: components["schemas"]["BenchmarkObservation"][];
+            result: {
+                /** @enum {string} */
+                status: "completed" | "discontinued";
+                reason: string;
+                /** Format: date-time */
+                finished_at: string;
+                elapsed_ms: number;
+                score: components["schemas"]["BenchmarkScore"];
+                observations_sha256: string;
+            } | null;
+        };
+        BenchmarkPage: {
+            items: {
+                /** Format: uuid */
+                run_id: string;
+                /** Format: date-time */
+                started_at: string;
+                participant: string;
+                /** @enum {string} */
+                method: "studio" | "standard";
+                /** @enum {string} */
+                cohort: "automation" | "developer" | "practitioner";
+                label: string;
+                /** Format: uuid */
+                pair_id: string;
+                /** @enum {integer} */
+                period: 1 | 2;
+                /** @enum {string} */
+                status: "running" | "completed" | "discontinued";
+            }[];
+            next_cursor: string | null;
+            groups: {
+                protocol_sha256: string;
+                dataset_label: string;
+                /** @enum {string} */
+                cohort: "automation" | "developer" | "practitioner";
+                /** @enum {string} */
+                method: "studio" | "standard";
+                samples: number;
+                discontinued: number;
+                median_completed_ms: number | null;
+            }[];
         };
     };
     responses: {
@@ -15167,6 +15486,7 @@ export interface operations {
     list_import_jobs: {
         parameters: {
             query?: {
+                scope?: "imports" | "all";
                 limit?: number;
                 cursor?: string;
             };
@@ -18562,6 +18882,502 @@ export interface operations {
             };
             /** @description Structured error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_benchmarks: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkPage"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    start_benchmark: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBenchmark"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkRun"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_benchmark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkRun"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    download_benchmark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkRun"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_benchmark_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                run_id: string;
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    observe_benchmark: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBenchmarkObservation"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkObservation"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    finish_benchmark: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishBenchmark"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkRun"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

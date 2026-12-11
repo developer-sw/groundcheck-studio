@@ -1,10 +1,10 @@
 import { AiProvider, AiUsage } from './AiExecution'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read, type Studio } from './api'
 import { parameterLabels } from './editing'
-import { kinds } from './model'
+import { kinds, objectName } from './model'
 import { job as getJob } from './requirementsApi'
 import { sourcesURL } from './SourcesScreen'
 import {
@@ -127,6 +127,47 @@ export function ProposalPanel({
   })
   const [answer, setAnswer] = useState('')
   const [filter, setFilter] = useState('')
+  const [scopePage, setScopePage] = useState(0)
+  const scopeMatches = useMemo(() => {
+    const needle = filter.trim().toLowerCase()
+    return studio.scene.entities.filter((e) =>
+      [objectName(e), e.label, e.entity_id, kinds[e.kind][0]].some((s) =>
+        s.toLowerCase().includes(needle),
+      ),
+    )
+  }, [studio.scene.entities, filter])
+  const pageSize = 40
+  const page = Math.min(
+    scopePage,
+    Math.max(0, Math.ceil(scopeMatches.length / pageSize) - 1),
+  )
+  const picked = studio.scene.entities.find((e) => e.entity_id === selected)
+  const [showRequirements, setShowRequirements] = useState(false)
+  const confirmed = useQuery({
+    queryKey: [
+      'approved-requirements',
+      project,
+      studio.context.requirement_set_version_id,
+    ],
+    queryFn: async () =>
+      read(
+        await api.GET(
+          '/projects/{project_id}/requirement-sets/{requirement_set_version_id}',
+          {
+            params: {
+              path: {
+                project_id: project,
+                requirement_set_version_id:
+                  studio.context.requirement_set_version_id,
+              },
+            },
+          },
+        ),
+      ),
+    enabled: showRequirements,
+    retry: false,
+    staleTime: Infinity,
+  })
   const [submittedScope, setSubmittedScope] = useState<string[] | null>(null)
   const [submittedMode, setSubmittedMode] = useState<Mode | null>(null)
   const [newResult, setNewResult] = useState(false)
@@ -228,10 +269,65 @@ export function ProposalPanel({
       <header className="proposal-heading">
         <div>
           <h2>자연어 장면 편집</h2>
-          <p>적용할 객체와 변경값을 검토한 뒤 후보 장면을 승인하세요.</p>
+          <p>
+            선택한 객체나 구역에 적용할 기준을 입력하고, 후보 장면을 검토한 뒤
+            승인하세요.
+          </p>
         </div>
         <span>기준 v{studio.branch.branch_version}</span>
       </header>
+      <div className="assistant-context">
+        <span>
+          장면에서 선택한 대상{' '}
+          <strong>{picked ? objectName(picked) : '선택 없음'}</strong>
+        </span>
+        {picked && !scope.includes(picked.entity_id) && (
+          <button
+            className="action"
+            onClick={() => setScope([...scope, picked.entity_id])}
+          >
+            요청 대상에 추가
+          </button>
+        )}
+        <button
+          className="action"
+          aria-expanded={showRequirements}
+          onClick={() => setShowRequirements(!showRequirements)}
+        >
+          이 판본의 확정 요구 확인
+        </button>
+      </div>
+      {showRequirements && (
+        <div className="assistant-rules">
+          {confirmed.isPending && (
+            <p role="status">확정 요구를 불러오는 중입니다.</p>
+          )}
+          {confirmed.error && (
+            <p role="alert">
+              {confirmed.error.message}{' '}
+              <button
+                className="action"
+                onClick={() => void confirmed.refetch()}
+              >
+                다시 조회
+              </button>
+            </p>
+          )}
+          {confirmed.data &&
+            (confirmed.data.requirements.length ? (
+              <ul>
+                {confirmed.data.requirements.map((r) => (
+                  <li key={r.requirement_id}>
+                    <span>{r.text}</span>
+                    <Evidence project={project} ids={r.evidence_ids} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>이 판본에 확정된 요구가 없습니다.</p>
+            ))}
+        </div>
+      )}
       <form
         className="proposal-form"
         onSubmit={(e) => {
@@ -272,7 +368,14 @@ export function ProposalPanel({
             </button>
           </div>
         </div>
-        {job && <AiUsage project={project} job={job.job_id} status={job.status} canCancel={canEdit} />}
+        {job && (
+          <AiUsage
+            project={project}
+            job={job.job_id}
+            status={job.status}
+            canCancel={canEdit}
+          />
+        )}
         <fieldset className="proposal-scope">
           <legend>요청 대상</legend>
           <label className="scope-filter">
@@ -281,17 +384,15 @@ export function ProposalPanel({
               aria-label="요청 대상 검색"
               placeholder="이름 또는 ID 검색"
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => {
+                setFilter(e.target.value)
+                setScopePage(0)
+              }}
             />
           </label>
           <div className="scope-list">
-            {entities
-              .filter((e) =>
-                [e.entity_id, e.label, kinds[e.kind][0]]
-                  .join(' ')
-                  .toLowerCase()
-                  .includes(filter.trim().toLowerCase()),
-              )
+            {scopeMatches
+              .slice(page * pageSize, (page + 1) * pageSize)
               .map((e) => (
                 <label key={e.entity_id} data-entity-id={e.entity_id}>
                   <input
@@ -306,12 +407,35 @@ export function ProposalPanel({
                     }
                   />
                   <span>
-                    {e.label} <small>{e.entity_id}</small>
+                    {objectName(e)} <small>{kinds[e.kind][0]}</small>
                   </span>
                   {e.locked && <small>잠김</small>}
                 </label>
               ))}
           </div>
+          {scopeMatches.length > pageSize && (
+            <div className="scope-pages">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setScopePage(page - 1)}
+              >
+                이전 대상
+              </button>
+              <span>
+                {page * pageSize + 1}–
+                {Math.min((page + 1) * pageSize, scopeMatches.length)} /{' '}
+                {scopeMatches.length}
+              </span>
+              <button
+                type="button"
+                disabled={(page + 1) * pageSize >= scopeMatches.length}
+                onClick={() => setScopePage(page + 1)}
+              >
+                다음 대상
+              </button>
+            </div>
+          )}
         </fieldset>
       </form>
       {!canEdit && (
@@ -551,7 +675,8 @@ function ProposalResult({
   const inactive = !!receipt || stale || obsolete
   const fieldRequest = new URLSearchParams(location.search).get('fieldRequest')
   const mayApprove =
-    !fieldRequest && canEdit &&
+    !fieldRequest &&
+    canEdit &&
     !inactive &&
     !pending &&
     !dirty &&
@@ -748,9 +873,15 @@ function ProposalResult({
       {reviewed && !inactive && !dirty && !requestChanged && (
         <>
           <LocalFindings preview={reviewed.preview} />
-          <ChangeImpactPanel key={reviewed.preview.preview_id + studio.etag}
-            studio={studio} preview={reviewed.preview}
-            focus={(id) => { setCandidateView(true); focusEntity(id) }} />
+          <ChangeImpactPanel
+            key={reviewed.preview.preview_id + studio.etag}
+            studio={studio}
+            preview={reviewed.preview}
+            focus={(id) => {
+              setCandidateView(true)
+              focusEntity(id)
+            }}
+          />
         </>
       )}
       {requestChanged && changeId && !inactive && (

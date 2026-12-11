@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Shape } from 'react-konva'
 import { api, read } from './api'
@@ -84,7 +84,7 @@ function compileSymbols(result: Awaited<ReturnType<typeof fetchDefinitions>>) {
   )
 }
 
-export function CadSymbol({
+export const CadSymbol = memo(function CadSymbol({
   entity,
   outline,
   scale,
@@ -160,4 +160,4 @@ export function CadSymbol({
       fill={stroke}
     />
   )
-}
+})

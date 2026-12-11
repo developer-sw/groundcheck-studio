@@ -17,13 +17,17 @@ export function vertices(entity: Entity): XY[] {
       : g.rings[0]
 }
 
-export function siteBounds(entities: Entity[]) {
-  const site = entities.find((e) => e.kind === 'site_boundary')
+export type CameraCommand = {
+  mode: 'scene' | 'work' | 'selection'
+  entityId?: string
+}
+
+export function geometryBounds(entities: Entity[]) {
   let left = Infinity,
     right = -Infinity,
     low = Infinity,
     high = -Infinity
-  for (const entity of site ? [site] : entities) {
+  for (const entity of entities) {
     for (const [x, y] of vertices(entity)) {
       left = Math.min(left, x)
       right = Math.max(right, x)
@@ -40,6 +44,55 @@ export function siteBounds(entities: Entity[]) {
     width: Math.max(limits[1] - limits[0], 1),
     height: Math.max(limits[3] - limits[2], 1),
   }
+}
+
+export function siteBounds(entities: Entity[]) {
+  const sites = entities.filter((e) => e.kind === 'site_boundary')
+  return geometryBounds(sites.length ? sites : entities)
+}
+
+const groupNames = {
+  trees: '교목·수목',
+  shrubs: '관목',
+  herbs: '초화',
+  facilities: '시설물',
+  areas: '식재·녹지',
+  paths: '포장·보행',
+  space: '건물·구역',
+  other: '참조·기타',
+}
+export const objectGroups = Object.entries(groupNames) as [
+  keyof typeof groupNames,
+  string,
+][]
+export type ObjectGroup = keyof typeof groupNames
+export function objectGroup(e: Entity): ObjectGroup {
+  if (e.cad_class === 'shrub') return 'shrubs'
+  if (e.cad_class === 'herbaceous') return 'herbs'
+  if (e.kind === 'tree') return 'trees'
+  if (e.kind === 'facility') return 'facilities'
+  if (e.kind === 'planting_area' || e.kind === 'lawn') return 'areas'
+  if (e.kind === 'path') return 'paths'
+  if (['site_boundary', 'building', 'zone'].includes(e.kind)) return 'space'
+  return 'other'
+}
+
+export function objectName(e: Entity) {
+  if (!e.cad_class && !e.cad_instance) return e.label
+  const cadLabel =
+    /^(?:INSERT|HATCH|LWPOLYLINE|POLYLINE|CIRCLE|ARC|LINE|POINT|SPLINE|ELLIPSE) · (.+)$/.exec(
+      e.label,
+    )
+  if (!cadLabel) return e.label
+  const label =
+    e.cad_class === 'tree'
+      ? '교목'
+      : e.cad_class === 'shrub'
+        ? '관목'
+        : e.cad_class === 'herbaceous'
+          ? '초화'
+          : kinds[e.kind][0]
+  return label + ' · ' + cadLabel[1]
 }
 
 // Unscaled projects start with a useful viewport in local meters. These

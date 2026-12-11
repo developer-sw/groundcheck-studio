@@ -343,7 +343,41 @@ try {
   assert.ok(
     Number(await plan.getAttribute('data-visible-objects')) <= objects.length,
   )
+  const typeFilter = page.getByRole('combobox', {
+    name: '2D·3D 표시할 객체 유형',
+  })
+  await typeFilter.selectOption('facilities')
+  await page.waitForFunction(
+    (id) =>
+      ['plan', 'model', 'inspector'].every((key) => {
+        const state = document.querySelector('[data-testid=' + key + ']').dataset
+        return (key === 'inspector' ? state.entityId : state.selected) === id
+      }),
+    objects[0].entity_id,
+  )
+  assert.equal(await page.locator('button.object').count(), 1)
+  assert.equal(await model.getAttribute('data-instance-count'), '1')
+  await page.getByRole('button', { name: '선택 객체로 이동' }).click()
+  await page.getByRole('button', { name: '전체 단지 맞춤' }).click()
+  assert.equal(await typeFilter.inputValue(), 'all')
+  await page.waitForFunction(
+    (n) =>
+      Number(document.querySelector('[data-testid=model]').dataset.instanceCount) === n,
+    objects.length,
+  )
   assert.equal(assets, 1)
+  await page.setViewportSize({ width: 820, height: 1000 })
+  await page.waitForFunction(() =>
+    ['plan', 'model'].every(
+      (view) =>
+        document.querySelector('[data-testid=' + view + ']')?.clientWidth > 300,
+    ),
+  )
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    820,
+  )
+  await page.setViewportSize({ width: 1600, height: 1050 })
   await page.goto(
     base +
       '/?' +

@@ -2,18 +2,8 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-export async function prepareAsBuilt(context) {
-  const api = '/api/v1'
-  const projectRes = await context.request.post(api + '/projects', {
-    data: {
-      name: 'P4 준공 대조 ' + randomUUID().slice(0, 8),
-      data_policy: 'synthetic_only',
-    },
-    headers: { 'Idempotency-Key': randomUUID() },
-  })
-  assert.equal(projectRes.status(), 201, await projectRes.text())
-  const project = (await projectRes.json()).project_id,
-    base = api + '/projects/' + project
+export async function prepareAsBuilt(context, project) {
+  const base = '/api/v1/projects/' + project
   const request = async (method, path, data, headers = {}) => {
     const r = await context.request.fetch(base + path, {
       method,
@@ -128,7 +118,11 @@ export async function prepareAsBuilt(context) {
   }
   const empty = await branch(),
     emptyScene = await request('GET', '/scenes/' + empty.head_revision_id),
-    design = await persist('approved.dxf', emptyScene.frame_version_id)
+    design = await persist('approved.dxf', emptyScene.frame_version_id),
+    register = await persist(
+      'planning-placement-register.csv',
+      emptyScene.frame_version_id,
+    )
   // Establish the design file's separate source manifest before scene editing.
   const ctx = await request(
     'GET',
@@ -141,7 +135,11 @@ export async function prepareAsBuilt(context) {
   const manifest = await request('POST', '/source-manifests', {
     ...previous,
     source_manifest_version_id: randomUUID(),
-    source_version_ids: [...previous.source_version_ids, design.id],
+    source_version_ids: [
+      ...previous.source_version_ids,
+      design.id,
+      register.id,
+    ],
     calibration_version_ids: [...previous.calibration_version_ids, design.cal],
   })
   const { project_id, review_context_id, ...pins } = ctx
@@ -183,6 +181,16 @@ export async function prepareAsBuilt(context) {
     evidence_ids: ['ev_demo_scene'],
   })
   entities.push(movable)
+  // Pin every synthetic placement to its own row of the design register.
+  for (const entity of entities) {
+    const row = Object.values(register.features).find(
+      (f) => f.layer === 'rows' && f.label === f.key + ' ' + entity.entity_id,
+    )
+    assert.ok(row, 'Planning register row for ' + entity.entity_id)
+    entity.evidence_ids = [row.evidence_id]
+    entity.catalog_item_id = null
+    for (const property of entity.properties) property.evidence_ids = []
+  }
   async function apply(commands, evidence_ids, reason) {
     const b = await branch()
     const change = await request('POST', '/change-sets', {
@@ -243,29 +251,41 @@ export async function prepareAsBuilt(context) {
         },
         requirement_ids: [],
       },
-      {
-        type: 'translate_entity',
-        entity_id: 'facility_p4',
-        delta_m: [2, 0, 0],
-        requirement_ids: [],
-      },
     ],
-    [width, location],
-    '승인 도면에 맞춘 보행로와 시설 변경',
+    [width],
+    '승인 도면에 맞춘 보행로 설계 폭',
   )
-  const files = {}
-  for (const name of [
-    'asbuilt-r1.dxf',
-    'asbuilt-r2.dxf',
-    'asbuilt-partial.dxf',
-    'quantities-r1.csv',
-    'quantities-r2.csv',
-  ])
-    files[name] = await persist(name, emptyScene.frame_version_id)
+  const locateFacility = () =>
+    apply(
+      [
+        {
+          type: 'translate_entity',
+          entity_id: 'facility_p4',
+          delta_m: [2, 0, 0],
+          requirement_ids: [],
+        },
+      ],
+      [location],
+      '현장 변경 적용 후 별도 승인 도면의 시설 위치 반영',
+    )
+  async function importSubmissions() {
+    const files = {}
+    for (const name of [
+      'asbuilt-r1.dxf',
+      'asbuilt-r2.dxf',
+      'asbuilt-partial.dxf',
+      'north-quantities-r1.csv',
+      'north-quantities-r2.csv',
+    ])
+      files[name] = await persist(name, emptyScene.frame_version_id)
+    return files
+  }
   return {
     project,
     request,
-    files,
+    importSubmissions,
+    locateFacility,
+    register,
     design,
     before,
     approved,

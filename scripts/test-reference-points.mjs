@@ -121,6 +121,10 @@ async function previewProject(page, kind) {
     model = page.getByTestId('model')
   await page
     .getByTestId('inspector')
+    .getByText('객체 식별자와 도면 정보', { exact: true })
+    .click()
+  await page
+    .getByTestId('inspector')
     .getByText(entity.entity_id, { exact: true })
     .waitFor()
   const clear = async () => {

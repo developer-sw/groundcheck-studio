@@ -41,11 +41,14 @@ jobs:
       - run: npm run test:environment
       - run: npm run test:specialist
       - run: npm run test:impact
-      - run: npm run test:change-impact
+      - run: npm run test:change-impact -- --integration
       - run: npm run test:field-as-built
       - run: node scripts/test-cad-display.mjs
       - run: node scripts/test-requirements-browser.mjs --generation
       - run: node scripts/test-review-exports.mjs
+      - run: node scripts/test-workspace-navigation.mjs
+      - run: node scripts/test-benchmark-browser.mjs
+      - run: node scripts/test-project-activity.mjs
       - name: Verify the browser projects against PostGIS and original S3 bytes
         shell: python
         run: |

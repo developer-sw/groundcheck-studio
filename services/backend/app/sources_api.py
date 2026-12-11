@@ -2,7 +2,7 @@
 
 import hashlib
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Query, Request, Response
@@ -165,9 +165,12 @@ def enqueue(project_id: str, doc: Document, actor: Actor, key: Key):
 
 
 @router.get("/jobs")
-def jobs(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None):
+def jobs(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None, scope: Literal["imports","all"]="imports"):
     with connect() as db:
         authorize(db, project_id, actor)
+        if scope=="all":
+            from .activity import list_jobs
+            return list_jobs(db,project_id,actor,cursor,limit)
         rows = db.execute(
             "SELECT job_id FROM import_inputs WHERE project_id=%s AND job_id>%s ORDER BY job_id LIMIT %s",
             (project_id, cursor or "", limit + 1),

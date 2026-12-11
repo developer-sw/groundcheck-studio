@@ -59,19 +59,33 @@ function Batch({
     mesh.current.computeBoundingSphere()
     invalidate()
   }, [entities, invalidate, shape])
+  const indexes = useMemo(
+    () => new Map(entities.map((e, i) => [e.entity_id, i])),
+    [entities],
+  )
+  const previous = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
     const m = mesh.current
     if (!m) return
     const color = new Color()
-    entities.forEach((e, i) =>
-      m.setColorAt(
-        i,
-        color.set(e.entity_id === selected ? '#b9ef60' : kinds[e.kind][1]),
-      ),
-    )
+    entities.forEach((e, i) => m.setColorAt(i, color.set(kinds[e.kind][1])))
+    previous.current = undefined
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     invalidate()
-  }, [entities, selected, invalidate])
+  }, [entities, invalidate])
+  useLayoutEffect(() => {
+    const m = mesh.current
+    if (!m) return
+    const old = previous.current,
+      next = selected ? indexes.get(selected) : undefined
+    if (old === next) return
+    if (old !== undefined)
+      m.setColorAt(old, new Color(kinds[entities[old].kind][1]))
+    if (next !== undefined) m.setColorAt(next, new Color('#b9ef60'))
+    previous.current = next
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+    invalidate()
+  }, [entities, indexes, selected, invalidate])
   if (!entities.length) return null
   return (
     <instancedMesh

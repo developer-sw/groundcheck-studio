@@ -8,6 +8,7 @@ from psycopg import OperationalError
 
 from . import commands, generation_inputs, study_branches, undo
 from .ai_usage_api import router as ai_usage_router
+from .activity import router as activity_router
 from .cad_api import router as cad_router
 from .generation_api import router as generation_router
 from .impact_runs_api import router as impact_runs_router
@@ -205,10 +206,13 @@ def propose_undo(project_id: str, branch_id: str, doc: Document, actor: Actor, k
 
 
 from .collaboration_api import router as collaboration_router
+from .benchmark_api import router as benchmark_router
 
 app.include_router(api)
 app.include_router(collaboration_router)
+app.include_router(benchmark_router)
 app.include_router(ai_usage_router)
+app.include_router(activity_router)
 app.include_router(cad_router)
 app.include_router(generation_router)
 app.include_router(impact_runs_router)

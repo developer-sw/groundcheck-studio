@@ -11,7 +11,7 @@ async function posted(page, test, op) {
   assert.ok(res.ok(), (await res.text()).slice(0, 450))
   return res.json()
 }
-export async function verifyField(page, ctx, out) {
+export async function verifyField(page, ctx, out, prepareBaseline) {
   const get = async (path) => {
     const r = await ctx.request.get('/api/v1/projects/' + project + path)
     assert.ok(r.ok())
@@ -27,6 +27,7 @@ export async function verifyField(page, ctx, out) {
   const project = new URL(page.url()).searchParams.get('project')
   const pack = await get('/data-packs/landscape-support-v1')
   console.log('Field fixture', project)
+  if (prepareBaseline) await prepareBaseline(project)
   await page.goto('/?' + new URLSearchParams({ project, view: 'field' }))
   await button(page, '새 변경 요청').click()
   await page.getByLabel('요청 구분').selectOption('verbal')

@@ -1,0 +1,85 @@
+[
+  {
+    "task": "A",
+    "title": "요구 개정",
+    "instruction": "승인 요구와 도면 폭을 각각 확인하고 적용값을 기록한다.",
+    "items": [
+      {
+        "key": "width",
+        "label": "보행로 폭 · 승인 대비 설계",
+        "unit": "m"
+      },
+      {
+        "key": "old_width",
+        "label": "개정 전 보행로 폭",
+        "unit": "m"
+      }
+    ]
+  },
+  {
+    "task": "B",
+    "title": "연관 규격",
+    "instruction": "수목 규격 변경과 각 지주대의 승인·발주 높이를 대조한다. 차이는 발주 높이에서 승인 높이를 뺀 값이다.",
+    "items": [
+      {
+        "key": "diameter",
+        "label": "변경된 T-01 근원직경",
+        "unit": "cm"
+      },
+      {
+        "key": "support1",
+        "label": "S-01 지주대 높이 차이",
+        "unit": "m"
+      },
+      {
+        "key": "support2",
+        "label": "S-02 지주대 높이 차이",
+        "unit": "m"
+      }
+    ]
+  },
+  {
+    "task": "C",
+    "title": "준공 대조",
+    "instruction": "폭·수목 수량·시설물 위치를 두 도면에서 대조한다. 편차는 절댓값으로 기록하고 미제공 깊이는 비워 둔다.",
+    "items": [
+      {
+        "key": "as_width",
+        "label": "보행로 폭 편차",
+        "unit": "m"
+      },
+      {
+        "key": "trees",
+        "label": "수목 수량 편차",
+        "unit": "주"
+      },
+      {
+        "key": "bench",
+        "label": "벤치 위치 편차",
+        "unit": "m"
+      },
+      {
+        "key": "depth",
+        "label": "관로 깊이",
+        "unit": "m"
+      }
+    ]
+  },
+  {
+    "task": "D",
+    "title": "수량·비용 보고",
+    "instruction": "승인 개정에 따른 포장 증가량과 재료비를 산출하고 산식과 근거를 보고서에 기록한다.",
+    "items": [
+      {
+        "key": "area",
+        "label": "포장 증가 면적",
+        "unit": "㎡"
+      },
+      {
+        "key": "cost",
+        "label": "개략 재료비 증가액",
+        "unit": "KRW"
+      }
+    ]
+  }
+]

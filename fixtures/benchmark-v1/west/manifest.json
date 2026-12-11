@@ -1,0 +1,10 @@
+{
+  "dataset": "west",
+  "label": "서측 정원",
+  "files": {
+    "brief.pdf": "abc868c7277ba808b5016868ed49394250a6ec4cea496fb06a3068d1ccbf5170",
+    "plan.dxf": "58e33a9be3ec3fba07f55c0f4a89adb60a9ba9012c0b78568d78cdf781e32c29",
+    "asbuilt.dxf": "6d053595b87f5fb4c84bdd16f6a61d77a7d777f002ab5bb28284a28983657e28",
+    "ledger.csv": "1394a09548ef66e6c4045135247cdb39c903794ca2bc12b6325380019cc97fe7"
+  }
+}

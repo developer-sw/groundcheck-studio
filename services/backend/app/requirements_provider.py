@@ -18,7 +18,7 @@ from .structured_responses import ProviderError, request_structured
 ENGINE_VERSION = "1"
 PROMPT_VERSION = "groundcheck-requirements-3"
 SCHEMA_VERSION = "1"
-FIXTURE_VERSION = "korean-brief-1"
+FIXTURE_VERSION = "korean-brief-2"
 MAX_ROWS = 256
 MAX_INPUT_BYTES = 160_000
 
@@ -123,8 +123,11 @@ def extract(mode, model, entries, instructions):
             if document
             else None
         )
-        if match is None or entry["locator_type"] != "dxf_entity" or entry.get("page") is not None:
+        if (match is None or entry["locator_type"] != document.get("locator_type", "dxf_entity")
+                or entry.get("page") != document.get("page")):
             raise ProviderError("REPLAY_SOURCE_MISMATCH")
+        if match.get("non_requirement"):
+            continue
         rows.append(
             {
                 **{k: match[k] for k in ROW_FIELDS if k != "evidence_id"},

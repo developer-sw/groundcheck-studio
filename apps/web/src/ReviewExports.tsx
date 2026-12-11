@@ -473,7 +473,7 @@ function ExportItem({
   return (
     <article data-testid="export-job" data-status={job.status}>
       <p>
-        {a?.format.toUpperCase() || '출력'} · {job.status} ·{' '}
+        {a?.format.toUpperCase() || '출력'} · {{queued:'대기',running:'생성 중',succeeded:'생성 완료',failed:'실패',cancelled:'취소'}[job.status]} ·{' '}
         {job.review_context_id === current ? '선택 판본' : '다른 판본'} ·{' '}
         {a &&
           liveVersion !== undefined &&
