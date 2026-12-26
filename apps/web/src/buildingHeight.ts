@@ -84,6 +84,15 @@ export const metres = (n: number | null) =>
   n === null ? '미확인' : Number(n.toFixed(6)) + ' m'
 
 export function evidenceLabel(e: Entity, index: number) {
+  if(e.height_zones){
+    const proposal=e.height_zones.proposal
+    const id=e.evidence_ids[index]
+    const floor=proposal.labels.find(l=>l.evidence_id===id)
+    if(floor) return floor.floors+'층 · '+floor.handle
+    if(id===proposal.insert.evidence_id)return '블록 배치 원문'
+    if(id===proposal.evidence_id)return '외곽선 원문'
+    if(proposal.numbers.some(n=>n.evidence_id===id))return '동 번호 원문'
+  }
   const count = e.properties.find((p) => p.key === 'floor_count')
   if (e.kind !== 'building' || !count || !e.cad_class)
     return '원문 근거 ' + (index + 1)

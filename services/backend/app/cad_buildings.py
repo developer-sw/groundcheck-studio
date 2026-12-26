@@ -122,6 +122,9 @@ class OutlineReview:
     warnings: set[str] = field(default_factory=set)
     duplicates: int = 0
     closure: dict | None = None
+    zone_proposal: dict | None = None
+    zone_decision: dict | None = None
+    height_zones: dict | None = None
 
     def details(self):
         # Keep every occurrence for source navigation even if the values agree.
@@ -132,6 +135,8 @@ class OutlineReview:
             "floor_evidence_ids": self.floor_ids,
             **({"duplicate_count": self.duplicates} if self.duplicates else {}),
             **({"closure": self.closure} if self.closure else {}),
+            **({"zone_proposal": self.zone_proposal} if self.zone_proposal else {}),
+            **({"zone_decision": self.zone_decision} if self.zone_decision else {}),
         }
 
     def floor_property(self):
@@ -143,6 +148,31 @@ class OutlineReview:
             "state": "known",
             "evidence_ids": self.floor_ids,
         }
+
+
+def review_zones(parsed, reviews, matrix, evidence_id, sid, cid, decisions):
+    """Only a fresh decision about this source, footprint and proof can lift a conflict."""
+    from .cad_height_lines import proposals
+    from .store import Problem, checked
+
+    for key, proposal in proposals(parsed, reviews, matrix, evidence_id, sid, cid).items():
+        reviews[key].zone_proposal = checked("HeightZoneProposal", proposal)
+    for decision in decisions:
+        result = reviews.get(decision["handle"])
+        if not result:
+            raise Problem(422, "INVALID_MAPPING", "Choose a mapped building in this source.")
+        result.zone_decision = decision
+        if not result.zone_proposal or result.zone_proposal["basis_hash"] != decision["basis_hash"]:
+            result.warnings.add("BUILDING_ZONE_STALE")
+            continue
+        if decision["state"] == "held":
+            result.warnings.add("BUILDING_ZONE_HELD")
+            continue
+        from .zone_decisions import adopt
+
+        result.height_zones = adopt(result.zone_proposal, decision)
+        if result.height_zones:
+            result.warnings.discard("BUILDING_FLOOR_CONFLICT")
 
 
 def _labels(quote, *, use_numbers=True, use_floors=True):

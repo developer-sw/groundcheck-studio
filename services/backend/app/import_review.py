@@ -124,6 +124,11 @@ def publish(db, job, parsed, *, seeded_anchors=None):
             entries=profile.get("entries", ()),
             matrix=m,
         )
+        if buildings or profile.get("height_zone_decisions"):
+            cad_buildings.review_zones(
+                parsed, buildings, m, lambda key: stable(jid, "anchor", key), sid,
+                req["calibration_version_id"], profile.get("height_zone_decisions", ()),
+            )
         repairs = []
         for key, review in buildings.items():
             if review.closure:
@@ -175,6 +180,7 @@ def publish(db, job, parsed, *, seeded_anchors=None):
         catalog_id = None
         evidence_ids = [eid]
         properties = []
+        height_zones = None
         label = item["label"]
         semantic = None
         if instances:
@@ -204,7 +210,11 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                         # The immutable SourceFeature remains a polyline. Only
                         # the proposed SceneEntity may use the repaired face.
                         raw = {"type": "polygon", "rings": [review.closure["ring"]]}
-                    properties.append(review.floor_property())
+                    height_zones = review.height_zones
+                    if height_zones:
+                        evidence_ids.append(review.zone_proposal["insert"]["evidence_id"])
+                    else:
+                        properties.append(review.floor_property())
                     evidence_ids = list(dict.fromkeys([eid, *review.number_ids, *review.floor_ids, *evidence_ids]))
             if key in invalid:
                 kind = None
@@ -238,6 +248,7 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                             "note": "현장 높이 기준 미확인",
                         },
                         "properties": properties,
+                        **({"height_zones": height_zones} if height_zones else {}),
                         "catalog_item_id": catalog_id,
                         "locked": False,
                         "evidence_ids": evidence_ids,

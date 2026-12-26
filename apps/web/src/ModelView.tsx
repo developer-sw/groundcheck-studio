@@ -1,3 +1,4 @@
+import { ZoneBody } from './ZoneViews'
 import {
   AlternativeModelOverlay,
   type AlternativeDiff,
@@ -53,13 +54,31 @@ import {
 } from './model'
 
 type Bounds = ReturnType<typeof siteBounds>
+const angles = {
+  사선: [0.64, 0.93, 1],
+  정면: [0, 0, 1],
+  상부: [0, 1, 0.000001],
+  단차: [1, 0.55, 0.3],
+} as const
+function displayTop(e: Entity) {
+  const model = e.height_zones
+  if (model)
+    return (
+      model.base_m +
+      Math.max(...model.zones.map((z) => z.floors * z.floor_height_m))
+    )
+  const b = resolveBuilding(e)
+  return (b.baseM ?? 0) + (b.heightM ?? 0)
+}
 function CameraRig({
   bounds,
+  angle,
   reset,
   bottom,
   top,
 }: {
   bounds: Bounds
+  angle: keyof typeof angles
   reset: number
   bottom: number
   top: number
@@ -74,7 +93,7 @@ function CameraRig({
     camera.position
       .copy(controls.target)
       .add(
-        new Vector3(0.64, 0.93, 1).multiplyScalar(
+        new Vector3(...angles[angle]).multiplyScalar(
           Math.max(width, height, top - bottom) * 1.5,
         ),
       )
@@ -98,7 +117,7 @@ function CameraRig({
     camera.updateProjectionMatrix()
     controls.minZoom = camera.zoom * 0.35
     controls.maxZoom = camera.zoom * 8
-    controls.maxPolarAngle = Math.PI * 0.48
+    controls.maxPolarAngle = Math.PI * 0.5
     const redraw = () => invalidate()
     controls.addEventListener('change', redraw)
     controls.update()
@@ -113,6 +132,7 @@ function CameraRig({
     size.width,
     size.height,
     invalidate,
+    angle,
     cx,
     cy,
     width,
@@ -249,9 +269,20 @@ function Solid({
   active: boolean
 }) {
   const g = e.geometry
+  // Match the GLB vertex frame before the GPU rounds to Float32. The mesh
+  // transform restores the first vertex in the common campus frame.
+  const [ax, ay] =
+    e.kind === 'building' && g.type === 'polygon' ? g.rings[0][0] : [0, 0]
   const shape = useMemo(
-    () => (g.type === 'polygon' ? footprint(g.rings) : null),
-    [g],
+    () =>
+      g.type === 'polygon'
+        ? footprint(
+            ax || ay
+              ? g.rings.map((r) => r.map(([x, y]): XY => [x - ax, y - ay]))
+              : g.rings,
+          )
+        : null,
+    [g, ax, ay],
   )
   const base = e.vertical.z_min_m ?? 0
   if (g.type === 'point') {
@@ -321,7 +352,7 @@ function Solid({
     return (
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, building.baseM ?? 0, 0]}
+        position={[ax, building.baseM ?? 0, -ay]}
       >
         {depth !== null && depth > 0 ? (
           <extrudeGeometry args={[shape, { depth, bevelEnabled: false }]} />
@@ -381,12 +412,7 @@ function captionPoint(e: Entity): XYZ {
     return toThree([(x + points[1][0]) / 2, (y + points[1][1]) / 2, low + 0.25])
   const box = siteBounds([e])
   if (e.kind === 'building') {
-    const building = resolveBuilding(e)
-    return toThree([
-      box.cx,
-      box.cy,
-      (building.baseM ?? 0) + (building.heightM ?? 0),
-    ])
+    return toThree([box.cx, box.cy, displayTop(e)])
   }
   return toThree([box.cx, box.cy, e.vertical.z_max_m ?? low])
 }
@@ -445,12 +471,14 @@ function CursorCaption({
         ].join(',')
         if (e.kind === 'building') {
           // Project all eight corners of the actual mesh bounds into CSS pixels.
-          const screen = box.clone().applyMatrix4(
-            new Matrix4().multiplyMatrices(
-              camera.projectionMatrix,
-              camera.matrixWorldInverse,
-            ),
-          )
+          const screen = box
+            .clone()
+            .applyMatrix4(
+              new Matrix4().multiplyMatrices(
+                camera.projectionMatrix,
+                camera.matrixWorldInverse,
+              ),
+            )
           el.dataset.screenBounds = [
             ((screen.min.x + 1) * size.width) / 2,
             ((1 - screen.max.y) * size.height) / 2,
@@ -521,7 +549,9 @@ export function Model({
   showCaption?: boolean
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
-  const { selected, select } = useUI()
+  const { selected, select, zone, boundary } = useUI()
+  const [angle, setAngle] = useState<keyof typeof angles>('사선')
+  const [isolate, setIsolate] = useState(false)
   const fit = useMemo(() => viewportBounds(entities), [entities])
   const origin = useMemo<XY>(
     () => (entities.some(usesCadOrigin) ? [fit.cx, fit.cy] : [0, 0]),
@@ -572,6 +602,7 @@ export function Model({
   const [reset, setReset] = useState(0)
   useLayoutEffect(() => {
     if (!cameraCommand) return
+    setIsolate(false)
     setAllExtent(cameraCommand.mode === 'scene')
     setFocusId(
       cameraCommand.mode === 'selection'
@@ -581,9 +612,16 @@ export function Model({
     setReset((n) => n + 1)
   }, [cameraCommand])
   const e = local.find((obj) => obj.entity_id === selected)
+  const isolated = isolate && !!e?.height_zones && e.entity_id === focusId
+  const region = e?.height_zones?.zones.find((z) => z.zone_id === zone)
+  const edge =
+    e?.height_zones?.boundaries.findIndex((b) => b.boundary_id === boundary) ??
+    -1
   const meshes = useImportedMeshes(projectId, entities)
   const selectedBuilding =
-    e?.kind === 'building' && !e.derived_mesh_asset_id ? resolveBuilding(e) : null
+    e?.kind === 'building' && !e.derived_mesh_asset_id
+      ? resolveBuilding(e)
+      : null
   let bottom = 0,
     top = bounds.height * 0.28
   const focusBuilding =
@@ -591,8 +629,8 @@ export function Model({
   for (const item of focusBuilding ? [focusBuilding] : entities) {
     if (item.kind === 'building' && !item.derived_mesh_asset_id) {
       const building = resolveBuilding(item)
-      const low = building.baseM ?? 0
-      const high = low + (building.heightM ?? 0)
+      const low = item.height_zones?.base_m ?? building.baseM ?? 0
+      const high = displayTop(item)
       bottom = focusBuilding ? low : Math.min(bottom, low)
       top = focusBuilding ? high : Math.max(top, high)
       continue
@@ -623,6 +661,30 @@ export function Model({
           <span className="view-tag dark">3D</span>입체 모델
         </h2>
         <div className="mini-tools">
+          {e?.height_zones && (
+            <button
+              aria-pressed={isolated}
+              onClick={() => {
+                setIsolate(!isolated)
+                setFocusId(e.entity_id)
+              }}
+            >
+              이 동만
+            </button>
+          )}
+          {entities.some((item) => item.height_zones) && (
+            <select
+              aria-label="입체 시점"
+              value={angle}
+              onChange={(ev) =>
+                setAngle(ev.target.value as keyof typeof angles)
+              }
+            >
+              {Object.keys(angles).map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          )}
           {(!!bundleIds?.length ||
             entities.some((e) => e.cad_class === 'background')) && (
             <button aria-pressed={background} onClick={toggleBackground}>
@@ -643,6 +705,8 @@ export function Model({
             className="text-tool"
             onClick={() => {
               setAllExtent(false)
+              setAngle('사선')
+              setIsolate(false)
               setFocusId(null)
               setReset((n) => n + 1)
             }}
@@ -664,6 +728,8 @@ export function Model({
           focus?.feature_id ? focus.overlays?.length : undefined
         }
         data-selected={selected ?? ''}
+        data-zone={zone ?? ''}
+        data-boundary={boundary ?? ''}
         data-alternative-diffs={differences?.length}
         data-imported-mesh-count={meshes.byEntity.size}
       >
@@ -687,7 +753,7 @@ export function Model({
               args={[600, 60, '#496558', '#355045']}
               position={[bounds.cx, -2.25, -bounds.cy]}
             />
-            {background && !!bundleIds?.length && (
+            {!isolated && background && !!bundleIds?.length && (
               <ModelCadBackground
                 projectId={projectId}
                 entities={backgroundEntities}
@@ -695,14 +761,14 @@ export function Model({
                 origin={origin}
               />
             )}
-            {!!batches.instances.length && (
+            {!isolated && !!batches.instances.length && (
               <CadInstances3D
                 entities={batches.instances}
                 selected={selected}
                 select={select}
               />
             )}
-            {!!batches.lines.length && (
+            {!isolated && !!batches.lines.length && (
               <ReferenceLines3D
                 entities={batches.lines}
                 selected={selected}
@@ -710,6 +776,7 @@ export function Model({
               />
             )}
             {batches.ordinary.map((item) => {
+              if (isolated && item.entity_id !== selected) return null
               const mesh = meshes.byEntity.get(item.entity_id)
               const color = focus?.entity_ids.includes(item.entity_id)
                 ? '#f4a064'
@@ -726,7 +793,9 @@ export function Model({
                     if (event.delta < 5) select(item.entity_id)
                   }}
                 >
-                  {mesh ? (
+                  {item.height_zones ? (
+                    <ZoneBody entity={item} origin={origin} />
+                  ) : mesh ? (
                     <group position={[-origin[0], 0, origin[1]]}>
                       <ImportedMesh data={mesh} color={color} />
                     </group>
@@ -752,6 +821,7 @@ export function Model({
             )}
             <CameraRig
               bounds={bounds}
+              angle={angle}
               reset={reset}
               bottom={bottom}
               top={top}
@@ -776,6 +846,13 @@ export function Model({
             style={{ visibility: showCaption ? 'visible' : 'hidden' }}
           >
             {objectName(e)}
+            {region &&
+              ' · ' +
+                region.floors +
+                '층 ' +
+                metres(region.floor_height_m * region.floors) +
+                ' 가정'}
+            {edge >= 0 && ' · 경계 ' + (edge + 1)}
           </span>
         )}
         <span className="axis-legend" aria-label="모델 좌표계">
@@ -783,19 +860,29 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
-        {selectedBuilding && (
-          <span data-testid="building-height-note">
-            {selectedBuilding.conflict
-              ? '높이 근거 충돌 · 평면만 표시'
-              : selectedBuilding.heightM === null
-                ? '높이 미확인 · 평면만 표시'
-                : `높이 ${metres(selectedBuilding.heightM)} (${stateLabel[selectedBuilding.heightState]})`}
-            {' · '}
-            {selectedBuilding.baseM === null
-              ? '하단 표고 미확인 · 화면 기준면 사용'
-              : `하단 표고 ${metres(selectedBuilding.baseM)} (${stateLabel[selectedBuilding.baseState]})`}
-            {' · '}
+        {e?.height_zones ? (
+          <span data-testid="stepped-height-note">
+            구역별 가정 ·{' '}
+            {e.height_zones.zones
+              .map((z) => metres(z.floor_height_m * z.floors))
+              .join(' / ')}{' '}
+            · 실제 표고 미확인 ·{' '}
           </span>
+        ) : (
+          selectedBuilding && (
+            <span data-testid="building-height-note">
+              {selectedBuilding.conflict
+                ? '높이 근거 충돌 · 평면만 표시'
+                : selectedBuilding.heightM === null
+                  ? '높이 미확인 · 평면만 표시'
+                  : `높이 ${metres(selectedBuilding.heightM)} (${stateLabel[selectedBuilding.heightState]})`}
+              {' · '}
+              {selectedBuilding.baseM === null
+                ? '하단 표고 미확인 · 화면 기준면 사용'
+                : `하단 표고 ${metres(selectedBuilding.baseM)} (${stateLabel[selectedBuilding.baseState]})`}
+              {' · '}
+            </span>
+          )
         )}
         {batches.instances.length > 0 && <span>CAD 개념 입체 · </span>}
         {selectedTree && (

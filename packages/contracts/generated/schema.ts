@@ -2575,6 +2575,121 @@ export interface components {
             verified_for: ("render" | "shadow_screening" | "planar_check" | "volume_interference" | "drainage_screening")[];
             evidence_ids: string[];
         };
+        HeightZoneDecision: {
+            handle: string;
+            basis_hash: string;
+            /** @constant */
+            state: "assumed";
+            floor_height_m: number;
+            base_m: number;
+            offsets_m: {
+                [key: string]: number;
+            };
+        } | {
+            handle: string;
+            basis_hash: string;
+            /** @constant */
+            state: "held";
+        };
+        HeightZoneCut: {
+            boundary_id: string;
+            points: components["schemas"]["Vec2"][];
+            segments: ({
+                handles: string[];
+                points: components["schemas"]["Vec2"][];
+                indices: number[];
+                layers: string[];
+            } & {
+                [key: string]: unknown;
+            })[];
+            delta_m: components["schemas"]["Vec2"];
+            extension_m: number;
+            trim_m: number;
+            offset_m: number;
+        } & {
+            [key: string]: unknown;
+        };
+        HeightZoneProposal: {
+            handle: string;
+            rings: components["schemas"]["Vec2"][][];
+            source_version_id: string;
+            calibration_version_id: string | null;
+            basis_hash: string;
+            evidence_id: string;
+            insert: {
+                handle: string;
+                evidence_id: string;
+                definition_id: string;
+                insert_path: string[];
+                transform: number[];
+            } & {
+                [key: string]: unknown;
+            };
+            cuts: components["schemas"]["HeightZoneCut"][];
+            seams: components["schemas"]["HeightZoneCut"][];
+            numbers: ({
+                handle: string;
+                evidence_id: string;
+                point: components["schemas"]["Vec2"];
+            } & {
+                [key: string]: unknown;
+            })[];
+            labels: ({
+                point: components["schemas"]["Vec2"];
+                handle: string;
+                evidence_id: string;
+                floors: number;
+            } & {
+                [key: string]: unknown;
+            })[];
+        } & {
+            [key: string]: unknown;
+        };
+        HeightZoneModel: {
+            /** @constant */
+            state: "assumed";
+            base_m: number;
+            floor_height_m: number;
+            proposal: components["schemas"]["HeightZoneProposal"];
+            review_hash: string;
+            zones: {
+                zone_id: string;
+                rings: components["schemas"]["Vec2"][][];
+                floors: number;
+                floor_height_m: number;
+                evidence_ids: string[];
+                area_m2: number;
+            }[];
+            boundaries: {
+                boundary_id: string;
+                points: components["schemas"]["Vec2"][];
+                offset_m: number;
+                zone_ids: string[];
+            }[];
+            mesh: {
+                volume_m3: number;
+                faces: {
+                    /** @enum {unknown} */
+                    kind: "floor" | "roof" | "exterior" | "step";
+                    zone_id: string;
+                    boundary_id: string | null;
+                    vertices: components["schemas"]["Vec3"][];
+                }[];
+            };
+        };
+        SetHeightZones: {
+            /** @constant */
+            type: "set_height_zones";
+            entity_id: string;
+            review_hash: string;
+            offsets_m: {
+                [key: string]: number;
+            };
+            floor_heights_m: {
+                [key: string]: number;
+            };
+            requirement_ids: string[];
+        };
         SceneEntity: {
             entity_id: string;
             /** @enum {string} */
@@ -2594,6 +2709,7 @@ export interface components {
             derived_mesh_asset_id: string | null;
             cad_instance?: components["schemas"]["CadSceneInstance"];
             cad_class?: string;
+            height_zones?: components["schemas"]["HeightZoneModel"];
         };
         SceneRevision: {
             scene_revision_id: string;
@@ -2827,7 +2943,7 @@ export interface components {
             evidence_ids: string[];
             requirement_ids: string[];
         };
-        Command: components["schemas"]["AddEntity"] | components["schemas"]["TranslateEntity"] | components["schemas"]["ReplaceGeometry"] | components["schemas"]["SetProperty"] | components["schemas"]["DeleteEntity"] | components["schemas"]["SetLock"] | components["schemas"]["ReplaceVertical"] | components["schemas"]["UpdateImportedEntity"];
+        Command: components["schemas"]["AddEntity"] | components["schemas"]["TranslateEntity"] | components["schemas"]["ReplaceGeometry"] | components["schemas"]["SetProperty"] | components["schemas"]["DeleteEntity"] | components["schemas"]["SetLock"] | components["schemas"]["ReplaceVertical"] | components["schemas"]["UpdateImportedEntity"] | components["schemas"]["SetHeightZones"];
         ChangeSet: {
             change_set_id: string;
             project_id: string;
@@ -3126,6 +3242,7 @@ export interface components {
                 recognized_key: string;
                 specification_key?: string;
             }[];
+            height_zone_decisions?: components["schemas"]["HeightZoneDecision"][];
         };
         GenerationResult: {
             generation_run_id: string;

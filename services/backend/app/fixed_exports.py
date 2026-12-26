@@ -20,7 +20,7 @@ from .foundation_refs import now
 from .requirements_extractions import LeaseLost, keep_lease
 from .store import Problem, checked, connect, digest, insert_row, read_one
 
-VERSION = "groundcheck.fixed-export/1.3"
+VERSION = "groundcheck.fixed-export/1.4"
 TEMPLATE = "p6-v1"
 MIME = {
     "pdf": "application/pdf",
@@ -141,6 +141,10 @@ def render(snap, defs):
         data = export_reports.pdf_file(snap)
     elif fmt == "glb":
         data = export_geometry.glb(snap, defs)
+        if any(e.get("height_zones") for e in export_geometry.entities(snap)):
+            omissions.append(
+                "구역별 높이는 검수자가 채택한 경계와 층고·기준면 가정으로 만든 검토 모형입니다. 실제 층고·절대 표고·옥탑은 미확인입니다."
+            )
         omissions.append(
             "검토된 IFC 표시 메시와 CAD 평면 심벌을 포함합니다. 건물의 미확인 높이는 평면으로, 미확인 하단 표고는 표시 원점으로 나타냅니다. 미정합 XREF와 미제공 제작 형상은 제외됩니다."
         )

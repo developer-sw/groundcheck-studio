@@ -298,6 +298,8 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 raise Problem(409, "ENTITY_ID_CONFLICT", "Object ID already used.")
             entity = deepcopy(command["entity"])
             reviewed_origin = change["origin"] in ("import", "merge") or inverse
+            if "height_zones" in entity and (not reviewed_origin or entity.get("cad_class") != "building"):
+                raise Problem(422, "INVALID_HEIGHT_ZONES", "원본 도면에서 층수 구역을 검토하세요.")
             if entity["kind"] == "building" and not reviewed_origin and any(
                 prop["key"] == "floor_count" for prop in entity["properties"]
             ):
@@ -328,6 +330,8 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 )
             if entity["locked"] and op != "set_lock":
                 raise Problem(422, "LOCKED_ENTITY", "The selected object is locked.")
+            if entity.get("height_zones") and op not in {"set_height_zones", "delete_entity", "set_lock"}:
+                raise Problem(422, "INVALID_HEIGHT_ZONES", "분할 건물은 원본 외곽을 유지합니다. 구역 편집을 이용하세요.")
             if op in {"translate_entity", "replace_geometry"} and (
                 entity["canonical_geometry_asset"] or entity["derived_mesh_asset_id"]
             ):
@@ -346,7 +350,11 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 rectangle_targets[target] = footprints.drives_geometry(
                     db, project, base, entity
                 )
-            if op == "set_lock":
+            if op == "set_height_zones":
+                from .zone_decisions import revise
+
+                entity["height_zones"] = revise(entity.get("height_zones"), command)
+            elif op == "set_lock":
                 if not command["reason"].strip():
                     raise Problem(422, "INVALID_INPUT", "A lock change requires a reason.")
                 entity["locked"] = command["locked"]

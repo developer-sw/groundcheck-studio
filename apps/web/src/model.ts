@@ -125,9 +125,11 @@ export function displayEntity(e: Entity, origin: XY): Entity {
   const local = (p: XY): XY => [p[0] - origin[0], p[1] - origin[1]]
   // Keep the original indexing in the stored geometry and evidence. Only
   // exact consecutive repeats can be removed without moving an edge.
-  const ring = (r: XY[]) => (cadOutline
-    ? r.filter(([x, y], i) => !i || x !== r[i - 1][0] || y !== r[i - 1][1])
-    : r).map(local)
+  const ring = (r: XY[]) =>
+    (cadOutline
+      ? r.filter(([x, y], i) => !i || x !== r[i - 1][0] || y !== r[i - 1][1])
+      : r
+    ).map(local)
   const g = e.geometry
   const geometry =
     g.type === 'point'
@@ -165,13 +167,24 @@ export const kinds: Record<Entity['kind'], [string, string]> = {
 type View = 'split' | 'plan' | 'model'
 type UI = {
   selected: string | null
+  zone: string | null
+  boundary: string | null
+  pickZone: (
+    selected: string,
+    zone: string | null,
+    boundary?: string | null,
+  ) => void
   select: (id: string | null) => void
   view: View
   setView: (v: View) => void
 }
 export const useUI = create<UI>((set) => ({
   selected: null,
-  select: (selected) => set({ selected }),
+  zone: null,
+  boundary: null,
+  select: (selected) => set({ selected, zone: null, boundary: null }),
+  pickZone: (selected, zone, boundary = null) =>
+    set({ selected, zone, boundary }),
   view: 'split',
   setView: (view) => set({ view }),
 }))

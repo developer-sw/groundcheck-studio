@@ -43,7 +43,17 @@ def same_building(db, project, current, candidate):
         return {**record, "evidence_ids": [locators[eid] for eid in record["evidence_ids"]]}
 
     def projection(entity):
-        return {**normalize(entity), "properties": [normalize(p) for p in entity["properties"]]}
+        projected = {**normalize(entity), "properties": [normalize(p) for p in entity["properties"]]}
+        if model := entity.get("height_zones"):
+            # The basis hash binds source edition, insert path, labels and linework
+            # independently of job IDs. Compare all adopted geometry and assumptions
+            # as well; a different offset or height is a real source revision.
+            projected["height_zones"] = {
+                **{k: v for k, v in model.items() if k not in {"proposal", "review_hash"}},
+                "basis_hash": model["proposal"]["basis_hash"],
+                "zones": [normalize(z) for z in model["zones"]],
+            }
+        return projected
 
     return projection(prior) == projection(proposed)
 

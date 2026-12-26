@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import type { Domain } from '@groundcheck/contracts'
+import { ZoneReview } from './ZoneReview'
 import type { Candidate } from './sourceApi'
 import { buildingReview, candidateReason } from './CadBuildingReview'
 import type { XY } from './model'
@@ -285,6 +287,7 @@ export function BuildingBatch({
   onCheck,
   disabled,
   onDecision,
+  onZones,
   url,
 }: {
   candidates: Candidate[]
@@ -294,6 +297,7 @@ export function BuildingBatch({
   onCheck: (ids: string[]) => void
   disabled: boolean
   onDecision: (candidate: Candidate, decision: Decision) => void
+  onZones: (d: Domain['HeightZoneDecision']) => void
   url: (id: string) => string
 }) {
   const rows = candidates
@@ -375,7 +379,7 @@ export function BuildingBatch({
                         requested: '복구 후보',
                         blocked: '복구 불가',
                       }[gap.state]
-                    : c.entity
+                    : c.entity?.height_zones ? '구역별 가정' : b.proposal && !b.decision ? '구역 제안 검토' : c.entity
                       ? '검수 가능'
                       : c.warnings.map(candidateReason).join(' · ') ||
                         '검토 대기'}
@@ -393,6 +397,8 @@ export function BuildingBatch({
           )
         })}
       </div>
+      {active?.b.proposal && <ZoneReview key={active.c.candidate_id} proposal={active.b.proposal}
+        decision={active.b.decision} url={url} disabled={disabled} save={onZones} />}
       {active?.gap && (
         <GapReview
           key={active.c.candidate_id}

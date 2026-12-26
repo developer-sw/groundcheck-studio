@@ -12,9 +12,11 @@ import {
 import { tiltedCadPlacement } from './cadDisplayPaths'
 import { parameterLabels } from './editing'
 import { BuildingMetrics } from './BuildingDetails'
+import { ZoneInspector } from './ZoneReview'
 import { resolveBuilding, metres, stateLabel } from './buildingHeight'
 
 function BuildingSummary({ entity }: { entity: Entity }) {
+  if(entity.height_zones) return <>{entity.height_zones.zones.map(z=>z.floors+'층').join(' · ')} 가정</>
   const b = resolveBuilding(entity)
   return <>{b.floors ? b.floors + '층' : '건물'} · {b.heightM === null
     ? (b.conflict ? '높이 충돌' : '높이 미확인')
@@ -82,7 +84,7 @@ export function Inspector({
               </span>
             </div>
           </div>
-          {e.kind === 'building' && !e.derived_mesh_asset_id && (
+          {e.height_zones ? <ZoneInspector entity={e}/> : e.kind === 'building' && !e.derived_mesh_asset_id && (
             <BuildingMetrics entity={e} />
           )}
           <details className="object-source-detail">

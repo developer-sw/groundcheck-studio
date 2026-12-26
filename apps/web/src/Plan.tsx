@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ZonePlan } from './ZoneViews'
 import {
   Stage,
   Layer,
@@ -240,7 +241,7 @@ export function Plan({
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { ref, width, height } = usePanelSize()
-  const { selected, select } = useUI()
+  const { selected, select,zone,boundary } = useUI()
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
@@ -424,6 +425,8 @@ export function Plan({
         data-origin-x={ox}
         data-origin-y={oy}
         data-selected={selected ?? ''}
+        data-zone={zone??''}
+        data-boundary={boundary??''}
         data-alternative-diffs={differences?.length}
         style={{
           backgroundSize: `${scale * 5}px ${scale * 5}px`,
@@ -478,7 +481,7 @@ export function Plan({
                   key={e.entity_id}
                   id={e.entity_id}
                   draggable={
-                    !placing && tool === 'select' && !disabled && !e.locked
+                    !e.height_zones && !placing && tool === 'select' && !disabled && !e.locked
                   }
                   listening={!placing && tool === 'select'}
                   onClick={() => select(e.entity_id)}
@@ -500,7 +503,7 @@ export function Plan({
                     drag.current = null
                   }}
                 >
-                  {e.cad_instance && e.geometry.type === 'point' ? (
+                  {e.height_zones ? <ZonePlan entity={e} origin={origin} scale={scale}/> : e.cad_instance && e.geometry.type === 'point' ? (
                     <CadSymbol
                       entity={e}
                       outline={symbols.bySource
@@ -595,6 +598,8 @@ export function Plan({
         )}
         {placing
           ? '평면도를 클릭해 배치할 위치 선택'
+          : guide?.height_zones
+            ? '구역·경계 선택 · 청록 실선은 공통선, 주황 점선은 추정 연장, 보라색은 수정선'
           : disabled
             ? '객체를 눌러 선택 · 휠로 확대 및 축소'
             : '드래그로 객체 이동 · 휠로 확대 및 축소'}

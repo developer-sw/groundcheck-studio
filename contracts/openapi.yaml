@@ -13147,6 +13147,415 @@ components:
       - verified_for
       - evidence_ids
       additionalProperties: false
+    HeightZoneDecision:
+      oneOf:
+      - type: object
+        properties:
+          handle:
+            type: string
+            minLength: 1
+          basis_hash:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          state:
+            const: assumed
+          floor_height_m:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 100
+          base_m:
+            type: number
+          offsets_m:
+            type: object
+            maxProperties: 64
+            additionalProperties:
+              type: number
+        required:
+        - handle
+        - basis_hash
+        - state
+        - floor_height_m
+        - base_m
+        - offsets_m
+        additionalProperties: false
+      - type: object
+        properties:
+          handle:
+            type: string
+            minLength: 1
+          basis_hash:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          state:
+            const: held
+        required:
+        - handle
+        - basis_hash
+        - state
+        additionalProperties: false
+    HeightZoneCut:
+      type: object
+      properties:
+        boundary_id:
+          type: string
+          minLength: 1
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 2
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              handles:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                minItems: 1
+              points:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vec2"
+                minItems: 2
+              indices:
+                type: array
+                items:
+                  type: integer
+                minItems: 1
+              layers:
+                type: array
+                items:
+                  type: string
+                minItems: 1
+            required:
+            - handles
+            - points
+            - indices
+            - layers
+            additionalProperties: true
+          minItems: 1
+        delta_m:
+          $ref: "#/components/schemas/Vec2"
+        extension_m:
+          type: number
+        trim_m:
+          type: number
+        offset_m:
+          type: number
+      required:
+      - boundary_id
+      - points
+      - segments
+      - delta_m
+      - extension_m
+      - trim_m
+      - offset_m
+      additionalProperties: true
+    HeightZoneProposal:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        rings:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: "#/components/schemas/Vec2"
+            minItems: 4
+          minItems: 1
+        source_version_id:
+          type: string
+          minLength: 1
+        calibration_version_id:
+          type:
+          - string
+          - "null"
+        basis_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        evidence_id:
+          type: string
+          minLength: 1
+        insert:
+          type: object
+          properties:
+            handle:
+              type: string
+              minLength: 1
+            evidence_id:
+              type: string
+              minLength: 1
+            definition_id:
+              type: string
+              minLength: 1
+            insert_path:
+              type: array
+              items:
+                type: string
+                minLength: 1
+              minItems: 0
+            transform:
+              type: array
+              items:
+                type: number
+              minItems: 1
+          required:
+          - handle
+          - evidence_id
+          - definition_id
+          - insert_path
+          - transform
+          additionalProperties: true
+        cuts:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneCut"
+          minItems: 1
+        seams:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneCut"
+          minItems: 0
+        numbers:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+                minLength: 1
+              evidence_id:
+                type: string
+                minLength: 1
+              point:
+                $ref: "#/components/schemas/Vec2"
+            required:
+            - handle
+            - evidence_id
+            - point
+            additionalProperties: true
+          minItems: 1
+        labels:
+          type: array
+          items:
+            type: object
+            properties:
+              point:
+                $ref: "#/components/schemas/Vec2"
+              handle:
+                type: string
+                minLength: 1
+              evidence_id:
+                type: string
+                minLength: 1
+              floors:
+                type: integer
+                minimum: 1
+            required:
+            - point
+            - handle
+            - evidence_id
+            - floors
+            additionalProperties: true
+          minItems: 2
+      required:
+      - handle
+      - rings
+      - source_version_id
+      - calibration_version_id
+      - basis_hash
+      - evidence_id
+      - insert
+      - cuts
+      - seams
+      - numbers
+      - labels
+      additionalProperties: true
+    HeightZoneModel:
+      type: object
+      properties:
+        state:
+          const: assumed
+        base_m:
+          type: number
+        floor_height_m:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        proposal:
+          $ref: "#/components/schemas/HeightZoneProposal"
+        review_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        zones:
+          type: array
+          items:
+            type: object
+            properties:
+              zone_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              rings:
+                type: array
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Vec2"
+                  minItems: 4
+                minItems: 1
+              floors:
+                type: integer
+                minimum: 1
+              floor_height_m:
+                type: number
+                exclusiveMinimum: 0
+                maximum: 100
+              evidence_ids:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                minItems: 1
+              area_m2:
+                type: number
+            required:
+            - zone_id
+            - rings
+            - floors
+            - floor_height_m
+            - evidence_ids
+            - area_m2
+            additionalProperties: false
+          minItems: 2
+        boundaries:
+          type: array
+          items:
+            type: object
+            properties:
+              boundary_id:
+                type: string
+                minLength: 1
+              points:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vec2"
+                minItems: 2
+              offset_m:
+                type: number
+              zone_ids:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                minItems: 2
+            required:
+            - boundary_id
+            - points
+            - offset_m
+            - zone_ids
+            additionalProperties: false
+          minItems: 1
+        mesh:
+          type: object
+          properties:
+            volume_m3:
+              type: number
+            faces:
+              type: array
+              items:
+                type: object
+                properties:
+                  kind:
+                    enum:
+                    - floor
+                    - roof
+                    - exterior
+                    - step
+                  zone_id:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                  boundary_id:
+                    type:
+                    - string
+                    - "null"
+                  vertices:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Vec3"
+                    minItems: 3
+                required:
+                - kind
+                - zone_id
+                - boundary_id
+                - vertices
+                additionalProperties: false
+              minItems: 1
+          required:
+          - volume_m3
+          - faces
+          additionalProperties: false
+      required:
+      - state
+      - base_m
+      - floor_height_m
+      - proposal
+      - review_hash
+      - zones
+      - boundaries
+      - mesh
+      additionalProperties: false
+    SetHeightZones:
+      type: object
+      properties:
+        type:
+          const: set_height_zones
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        offsets_m:
+          type: object
+          maxProperties: 64
+          additionalProperties:
+            type: number
+        floor_heights_m:
+          type: object
+          maxProperties: 64
+          additionalProperties:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 100
+        requirement_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          uniqueItems: true
+      required:
+      - type
+      - entity_id
+      - review_hash
+      - offsets_m
+      - floor_heights_m
+      - requirement_ids
+      additionalProperties: false
     SceneEntity:
       type: object
       properties:
@@ -13182,20 +13591,20 @@ components:
           type: string
           minLength: 1
         geometry:
-          $ref: '#/components/schemas/SceneGeometry'
+          $ref: "#/components/schemas/SceneGeometry"
         vertical:
-          $ref: '#/components/schemas/Vertical'
+          $ref: "#/components/schemas/Vertical"
         properties:
           type: array
           items:
-            $ref: '#/components/schemas/TypedValue'
+            $ref: "#/components/schemas/TypedValue"
         catalog_item_id:
           anyOf:
           - type: string
             minLength: 1
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
+          - type: "null"
         locked:
           type: boolean
         evidence_ids:
@@ -13213,21 +13622,23 @@ components:
           - reference
         canonical_geometry_asset:
           anyOf:
-          - $ref: '#/components/schemas/GeometryAssetRef'
-          - type: 'null'
+          - $ref: "#/components/schemas/GeometryAssetRef"
+          - type: "null"
         derived_mesh_asset_id:
           anyOf:
           - type: string
             minLength: 1
             maxLength: 120
             pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
-          - type: 'null'
+          - type: "null"
         cad_instance:
-          $ref: '#/components/schemas/CadSceneInstance'
+          $ref: "#/components/schemas/CadSceneInstance"
         cad_class:
           type: string
           minLength: 1
           maxLength: 512
+        height_zones:
+          $ref: "#/components/schemas/HeightZoneModel"
       required:
       - entity_id
       - kind
@@ -14247,14 +14658,15 @@ components:
       additionalProperties: false
     Command:
       oneOf:
-      - $ref: '#/components/schemas/AddEntity'
-      - $ref: '#/components/schemas/TranslateEntity'
-      - $ref: '#/components/schemas/ReplaceGeometry'
-      - $ref: '#/components/schemas/SetProperty'
-      - $ref: '#/components/schemas/DeleteEntity'
-      - $ref: '#/components/schemas/SetLock'
-      - $ref: '#/components/schemas/ReplaceVertical'
-      - $ref: '#/components/schemas/UpdateImportedEntity'
+      - $ref: "#/components/schemas/AddEntity"
+      - $ref: "#/components/schemas/TranslateEntity"
+      - $ref: "#/components/schemas/ReplaceGeometry"
+      - $ref: "#/components/schemas/SetProperty"
+      - $ref: "#/components/schemas/DeleteEntity"
+      - $ref: "#/components/schemas/SetLock"
+      - $ref: "#/components/schemas/ReplaceVertical"
+      - $ref: "#/components/schemas/UpdateImportedEntity"
+      - $ref: "#/components/schemas/SetHeightZones"
     ChangeSet:
       type: object
       properties:
@@ -15547,12 +15959,12 @@ components:
                 anyOf:
                 - type: string
                   minLength: 1
-                - type: 'null'
+                - type: "null"
               target_unit:
                 anyOf:
                 - type: string
                   minLength: 1
-                - type: 'null'
+                - type: "null"
               cad_selector:
                 type: object
                 properties:
@@ -15622,6 +16034,12 @@ components:
             - recognized_key
             additionalProperties: false
           maxItems: 10000
+        height_zone_decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneDecision"
+          minItems: 0
+          maxItems: 256
       required:
       - mapping_profile_id
       - version

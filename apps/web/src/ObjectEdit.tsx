@@ -3,6 +3,7 @@ import type { Domain } from '@groundcheck/contracts'
 import type { Entity } from './model'
 import type { Edit } from './api'
 import { BuildingHeightEdit } from './BuildingDetails'
+import { ZoneEdit } from './ZoneReview'
 import { resolveBuilding } from './buildingHeight'
 import {
   editableKeys,
@@ -38,12 +39,13 @@ export function ObjectEdit({
   return (
     <details className="editor">
       <summary>객체 편집</summary>
-      {e.kind === 'building' &&
+      {!e.height_zones && e.kind === 'building' &&
         !e.derived_mesh_asset_id &&
         resolveBuilding(e).floors !== null && (
           <BuildingHeightEdit entity={e} disabled={disabled} commit={commit} />
         )}
       <div className="editor-grid">
+        {e.height_zones ? <ZoneEdit model={e.height_zones} id={e.entity_id} disabled={disabled || e.locked} commit={commit}/> : <>
         {(e.cad_instance || e.cad_class) && (
           <form
             onSubmit={(ev) => {
@@ -223,6 +225,7 @@ export function ObjectEdit({
             </button>
           </fieldset>
         </form>
+        </>}
         <fieldset disabled={disabled}>
           <legend>잠금과 삭제</legend>
           <label>

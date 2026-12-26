@@ -18,6 +18,8 @@ from .adapters import CURRENT_VERSIONS
 from .source_objects import get_blob
 from .store import Problem, checked, connect, digest, read_one
 
+BUILDING_REVIEW_VERSION = 4
+
 
 def job_view(db, p, jid):
     row = read_one(db, "jobs", "job_id", p, jid)
@@ -122,7 +124,7 @@ def enqueue(db, p, body):
         if source["kind"] == "dxf" and version != 3:
             from .cad_review import CAD_CLASSES
 
-            if mapping.get("cad_schedule_rows") or any(
+            if mapping.get("cad_schedule_rows") or mapping.get("height_zone_decisions") or any(
                 v.get("cad_selector") or v.get("catalog_item_id") or v["target_field"] in CAD_CLASSES | {"building"}
                 for v in mapping["entries"]
             ):
@@ -134,7 +136,10 @@ def enqueue(db, p, body):
         # Preserve the parser version and immutable CAD definitions. Only the
         # building projection changed, so unrelated requests can reuse their jobs.
         building_review = mid and any(e["target_field"] == "building" for e in mapping["entries"])
-        identity.update(review_version=3 if building_review else 2, conversion_units=declarations(db, p, [sid]))
+        identity.update(
+            review_version=BUILDING_REVIEW_VERSION if building_review else 2,
+            conversion_units=declarations(db, p, [sid]),
+        )
     fingerprint = digest(identity)
     existing = db.execute(
         "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)

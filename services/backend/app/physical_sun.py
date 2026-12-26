@@ -285,7 +285,9 @@ def solar(db, project, docs):
                 length_input(e, "canopy_radius_m") if e["kind"] == "tree" else (None, "known", [])
             )
             needs = []
-            if building and building["conflict"]:
+            if e.get("height_zones"):
+                needs.append("다중 높이 건물의 구역별 그림자 투영은 지원하지 않습니다.")
+            elif building and building["conflict"]:
                 needs.append("건물 높이 또는 하단 표고의 상충 근거 검토")
             elif height is None:
                 needs.append("물체 높이 또는 확인된 상·하단 표고")

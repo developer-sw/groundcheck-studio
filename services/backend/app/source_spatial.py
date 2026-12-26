@@ -114,6 +114,14 @@ def mapping(db, p, body):
     ):
         fail("INVALID_MAPPING", "Mapping must match its source format.")
     entries = body["entries"]
+    decisions = body.get("height_zone_decisions", [])
+    if decisions and (
+        body["source_kind"] != "dxf"
+        or not body.get("source_version_id")
+        or not any(row["target_field"] == "building" for row in entries)
+        or len({d["handle"] for d in decisions}) != len(decisions)
+    ):
+        fail("INVALID_MAPPING", "Bind each height decision to one building and DXF version.")
     if body["source_kind"] == "dxf":
         from .cad_review import validate_profile
 

@@ -1,5 +1,24 @@
 # Windows에서 Studio 실행
 
+## GC-03 층수 구역 검수
+
+아래 GC-01 전용 합성 QA에서 실행한다. 루프백 주소와 전용 DB·버킷을 확인한다. 이전 이미지가 구버전 계약을 담고 있다면 생성 파일을 갱신한 뒤 해당 QA의 api와 web만 다시 빌드하고 같은 QA의 api, worker, web을 갱신한다. 기존 계약과 SDK를 읽기 전용으로 연결한 별도 Compose 파일이 있으면 동일한 파일을 함께 지정한다. 기존 DB 마이그레이션을 다시 실행할 필요는 없다.
+
+```powershell
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+if (Test-Path .local/gc03/contract.yaml) { $qa += @('-f','.local/gc03/contract.yaml') }
+docker @qa ps
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+docker @qa run --rm --no-deps -T api python -m pytest -q services/backend/tests/test_cad_height_lines.py services/backend/tests/test_stepped_mesh.py
+node scripts/test-gc03-browser.mjs
+```
+
+스크립트는 독립 합성 DXF와 새 프로젝트를 만들며 결과는 `.local/gc03/browser/<실행 ID>/`에 남긴다. 수동 재현 시 FACES를 건물, NAMES를 동 번호, LEVELS를 층수로 연결한다. 건물 행에서 공통선, 연장과 반복 표기를 확인한다. 보류 또는 가설 채택 후 새 자료 기준을 활성화하고 대상만 선택해 미리보기에서 승인한다.
+
+장면에서 건물을 먼저 누른 뒤 평면의 구역·경계 또는 입체의 지붕·외벽·단차를 누른다. 다른 건물에 가리면 ‘이 동만’을 켠다. 객체 편집에서 경계 이동량이나 층고를 바꾸고, 후보를 검토해 저장한다. 원본 축 스냅은 이동량을 0으로 돌린다. 최근 변경 되돌리기도 별도 승인이 필요하다. 이전 장면과 고정 판본 GLB에서 이력을 검토한다.
+
 ## GC-02 복수 건물과 끝점 병합
 
 아래 GC-01 전용 합성 QA 구성을 재사용한다. 같은 worktree에서 GC-01을 실행했다면 기존 설정과 볼륨을 유지한다. `docker @qa ps`로 프로젝트명과 포트를 확인하고 코드가 바뀐 경우에만 해당 QA의 api, worker, web을 재시작한다. 아래 예시는 루프백 웹, 전용 DB·버킷 및 Python 경로를 확인한 후 실행한다.

@@ -18,6 +18,7 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import triangulate
 
 from .building_height import resolve_building
+from .height_zones import build_mesh
 from .store import Problem
 
 COLORS = {
@@ -447,6 +448,32 @@ def building_triangles(paths, height, remaining_bytes):
     return coords
 
 
+def _zone_triangles(entity, x, y):
+    data = entity["height_zones"]
+    if data.get("state") != "assumed":
+        raise Problem(422, "UNAPPROVED_HEIGHT_ZONES", "Only adopted height zones can be exported.")
+    mesh = build_mesh(entity)
+    if data.get("mesh", mesh) != mesh:
+        raise Problem(409, "SNAPSHOT_MISMATCH", "Stored zone mesh differs from its reviewed geometry.")
+    z = data["base_m"]
+    coords, ranges = [], []
+    for face in mesh["faces"]:
+        points = face["vertices"]
+        ranges.append({
+            "kind": face["kind"],
+            "zone_id": face["zone_id"],
+            "boundary_id": face["boundary_id"],
+            "start": len(coords),
+            "count": len(points),
+        })
+        coords.extend((px - x, pz - z, y - py) for px, py, pz in points)
+    return coords, {
+        "height_zones": {k: v for k, v in data.items() if k != "mesh"},
+        "face_ranges": ranges,
+        "volume_m3": mesh["volume_m3"],
+    }
+
+
 def glb(snap, definitions=None):
     items = entities(snap)
     x0, y0, x1, y1 = extent(items)
@@ -503,7 +530,14 @@ def glb(snap, definitions=None):
         )
         asset = e.get("derived_mesh_asset_id")
         building = None
-        if not asset and e["kind"] == "building" and kind == "polygon":
+        zone_extras = {}
+        if e.get("height_zones"):
+            if asset or kind != "polygon" or e["kind"] != "building":
+                raise Problem(422, "INVALID_HEIGHT_ZONES", "Only planar building outlines support height zones.")
+            # There is no valid single physical height for a stepped building.
+            z, height = e["height_zones"]["base_m"], None
+            key = e["entity_id"]
+        elif not asset and e["kind"] == "building" and kind == "polygon":
             building = resolve_building(e)
             z, height = building["base_m"], building["height_m"]
         if asset or building:
@@ -520,6 +554,9 @@ def glb(snap, definitions=None):
                     e["canonical_geometry_asset"]["native_to_local_matrix_row_major"],
                     (x, y, z or 0),
                 )
+                mode = 4
+            elif e.get("height_zones"):
+                coords, zone_extras = _zone_triangles(e, x, y)
                 mode = 4
             elif building:
                 coords = building_triangles(paths, height, 64 * 1024 * 1024 - len(blob))
@@ -616,8 +653,9 @@ def glb(snap, definitions=None):
                     "height_m": height,
                     "display_asset_id": asset,
                     "render_plane_assumed": (
-                        building["base_state"] != "known" if building else z is None
+                        building["base_state"] != "known" if building else bool(zone_extras) or z is None
                     ),
+                    **zone_extras,
                     **({"building_height": building} if building else {}),
                     "cad_instance": e.get("cad_instance"),
                 },

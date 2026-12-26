@@ -1,4 +1,5 @@
 import type { Candidate } from './sourceApi'
+import type { Domain } from '@groundcheck/contracts'
 
 const reasons: Record<string, string> = {
   BUILDING_OPEN_OUTLINE: '열린 외곽선',
@@ -9,6 +10,9 @@ const reasons: Record<string, string> = {
   BUILDING_NUMBER_CONFLICT: '여러 동 번호',
   BUILDING_FLOOR_MISSING: '층수 없음',
   BUILDING_FLOOR_CONFLICT: '여러 층수',
+  BUILDING_ZONE_HELD: '경계 검토 보류',
+  BUILDING_ZONE_STALE: '경계 근거 변경 · 재검토 필요',
+  BUILDING_ZONE_REVIEW_LIMIT: '공통선 판독 한도 초과 · 경계 검토 보류',
   BUILDING_DUPLICATE_NUMBER: '같은 동 번호의 외곽선이 여러 개',
   BUILDING_REVIEW_LIMIT: '검수 범위 한도 초과',
   BUILDING_CLOSURE_SCALE: '축척을 먼저 검산하세요.',
@@ -38,6 +42,8 @@ export function buildingReview(candidate: Candidate) {
     floorIds: strings(fields.floor_evidence_ids),
     duplicates: Number(fields.duplicate_count ?? 0),
     closure: fields.closure,
+    proposal: fields.zone_proposal as Domain['HeightZoneProposal'] | undefined,
+    decision: fields.zone_decision as Domain['HeightZoneDecision'] | undefined,
   }
 }
 
@@ -48,7 +54,7 @@ export function CandidateLabel({ candidate: c }: { candidate: Candidate }) {
     <>
       {building.numbers.map((n) => n + '동').join(' / ') || '건물 외곽선'} ·{' '}
       {building.floors.map((n) => n + '층').join(' / ') || '층수 미확인'}
-      {c.entity ? ' · 높이 미확인' : ' · 검토 대기'}
+      {c.entity?.height_zones ? ' · 구역별 높이 가정' : c.entity ? ' · 높이 미확인' : ' · 검토 대기'}
     </>
   )
 }

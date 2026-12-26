@@ -132,6 +132,9 @@ class InstanceReader:
         )
         self.items = []
         self.definitions = {}
+        # Transient eligibility for line evidence. The immutable v3 display
+        # assets also contain hatch paths and tessellations of curves.
+        self.straight_paths = {}
         self.warnings = []
         self.count = Counter()
         self.attribute_count = 0
@@ -163,6 +166,7 @@ class InstanceReader:
             "warnings": self.warnings,
             "unsupported_count": self.count["unsupported"],
             "cad_definitions": self.definitions,
+            "cad_straight_paths": self.straight_paths,
             "cad_stats": dict(self.count),
         }
 
@@ -288,8 +292,9 @@ class InstanceReader:
                                 }
                             )
                 else:
+                    notes = []
                     points, shape, quote = _vertices(
-                        child, self.display_tolerance, {}, []
+                        child, self.display_tolerance, {}, notes
                     )
                     _finite(points)
                     if not points:
@@ -316,6 +321,8 @@ class InstanceReader:
                         asset["paths"].append(
                             {"handle": h, "layer": layer, "points": path}
                         )
+                        if kind in {"LINE", "POLYLINE", "LWPOLYLINE"} and not notes:
+                            self.straight_paths[h] = kind
             except (Unsupported, DXFError, ArithmeticError, IndexError) as exc:
                 errors[
                     (

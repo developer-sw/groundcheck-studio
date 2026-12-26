@@ -804,11 +804,12 @@ function Review({
   function saveCadReview(
     entries: Domain['MappingProfile']['entries'],
     rows: Domain['MappingProfile']['cad_schedule_rows'],
+    decisions = profile.data?.height_zone_decisions,
   ) {
     if (!result || !canWrite || singleEvidence) return
     task(async () => {
       setPrepared(null)
-      const m = await sourceApi.postCadMapping(pid, source.source_version_id, entries, rows)
+      const m = await sourceApi.postCadMapping(pid, source.source_version_id, entries, rows, decisions)
       openJob(await sourceApi.startImport(
         pid, source.source_version_id, result.calibration_version_id ?? null,
         m.mapping_profile_id, true, result.cad_bundle_id,
@@ -1135,6 +1136,11 @@ function Review({
           onSelect={select}
           url={(id) => sourcesURL(pid, null, id)}
           disabled={!canWrite || busy || !profile.data}
+          onZones={(decision) => {
+            if(!profile.data) return
+            const {entries, cad_schedule_rows, height_zone_decisions=[]}=profile.data
+            saveCadReview(entries,cad_schedule_rows,[...height_zone_decisions.filter(d=>d.handle!==decision.handle),decision])
+          }}
           onCheck={(ids) => {
             setChecked(ids)
             setPrepared(null)
