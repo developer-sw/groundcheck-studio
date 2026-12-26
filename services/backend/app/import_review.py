@@ -107,13 +107,39 @@ def publish(db, job, parsed, *, seeded_anchors=None):
         source_items = {i["key"]: i for i in parsed["items"]}
         invalid = cad_review.topology_issues(db, parsed["items"])
         classified = {key: cad_review.classify(item, rules) for key, item in source_items.items()}
+        for entry in profile.get("entries", ()):
+            if entry["target_field"] in cad_review.CLOSURE_RULES:
+                handle = entry["cad_selector"]["handle"]
+                if (
+                    handle not in source_items
+                    or source_items[handle]["layer"] != entry["source_path"]
+                    or classified[handle][0] != "building"
+                ):
+                    raise Problem(422, "INVALID_MAPPING", "Review the current building handle first.")
         buildings = cad_buildings.review(
             parsed["items"],
             [key for key, entry in classified.items() if entry[0] == "building"],
             invalid,
             lambda key: stable(jid, "anchor", key),
             entries=profile.get("entries", ()),
+            matrix=m,
         )
+        repairs = []
+        for key, review in buildings.items():
+            if review.closure:
+                review.closure.update(
+                    handle=key,
+                    source_version_id=sid,
+                    mapping_profile_id=req["mapping_profile_id"],
+                    calibration_version_id=req["calibration_version_id"],
+                    source_unit=parsed["unit"],
+                )
+                if review.closure["state"] in ("available", "requested"):
+                    polygon = {"type": "polygon", "rings": [review.closure["ring"]]}
+                    repairs.append({"key": key, "geometry": source_spatial.geometry(m, polygon)})
+        for key in cad_review.topology_issues(db, repairs):
+            buildings[key].warnings.add("BUILDING_CLOSURE_INVALID")
+            buildings[key].closure.update(state="blocked", reason="BUILDING_CLOSURE_INVALID")
         catalog = read_one(db, "catalogs", "id", p, ctx["catalog_version_id"])["document"]
         catalog_types = {entry["catalog_item_id"]: entry["kind"] for entry in catalog["items"]}
     candidates = []
@@ -174,6 +200,10 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                 else:
                     (number,) = review.numbers
                     label = number + "동"
+                    if review.closure:
+                        # The immutable SourceFeature remains a polyline. Only
+                        # the proposed SceneEntity may use the repaired face.
+                        raw = {"type": "polygon", "rings": [review.closure["ring"]]}
                     properties.append(review.floor_property())
                     evidence_ids = list(dict.fromkeys([eid, *review.number_ids, *review.floor_ids, *evidence_ids]))
             if key in invalid:
@@ -323,6 +353,7 @@ def accept(db, p, jid, body):
         ):
             raise Problem(409, "SOURCE_MANIFEST_REQUIRED", "Reprocess using the active mapping.")
     added = []
+    skipped = repairs = 0
     existing = {e["entity_id"]: e for e in scene(db, p, branch["head_revision_id"])["entities"]}
     for cid in body["selected_candidate_ids"]:
         entry = read_one(db, "import_candidates", "id", p, cid)
@@ -355,13 +386,27 @@ def accept(db, p, jid, body):
                 )
         command = {"type": "add_entity", "entity": entity, "requirement_ids": []}
         if current := existing.get(entity["entity_id"]):
+            if reimport.same_building(db, p, current, entry["document"]):
+                skipped += 1
+                continue
             prior = reimport.placed_candidate(db, p, branch["head_revision_id"], current)
             command.update(
                 type="update_imported_entity",
                 previous_candidate_id=prior["candidate_id"],
                 candidate_id=cid,
             )
+        feature = entry["document"].get("feature") or {}
+        review = feature.get("attributes", {}).get("building_review", {})
+        if review.get("closure", {}).get("state") == "requested":
+            repairs += 1
         added.append(command)
+    if not added:
+        raise Problem(409, "SOURCE_ELEMENT_EXISTS", "The selected buildings are already placed.")
+    reason = "사용자가 검수한 원본 요소 반입"
+    if repairs:
+        reason += f" · 열린 외곽선 끝점 병합 {repairs}건"
+    if skipped:
+        reason += f" · 기존 건물 {skipped}건 유지"
     change = checked(
         "ChangeSet",
         {
@@ -373,7 +418,7 @@ def accept(db, p, jid, body):
             "base_review_context_id": ctx["review_context_id"],
             "commands": added,
             "evidence_ids": [v["entity"]["evidence_ids"][0] for v in added],
-            "reason": "사용자가 검수한 원본 요소 반입",
+            "reason": reason,
         },
     )
     editing.edit(db, p, change)

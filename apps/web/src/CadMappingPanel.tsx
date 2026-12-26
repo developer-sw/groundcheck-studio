@@ -30,6 +30,7 @@ function entryId(e: Entry) {
     e.cad_selector?.block_name ?? '',
     e.cad_selector?.entity_type ?? '',
     e.cad_selector?.handle ?? '',
+    ['building_close_gap', 'building_hold_gap'].includes(e.target_field) ? 'repair' : '',
   ])
 }
 export function CadMappingPanel({
@@ -231,7 +232,9 @@ export function CadMappingPanel({
             ]
               .filter(Boolean)
               .join(' · ')}{' '}
-            → {targets[e.target_field] ?? e.target_field}
+            → {e.target_field === 'building_close_gap' ? '끝점 병합 검수' :
+              e.target_field === 'building_hold_gap' ? '끝점 병합 보류' :
+              targets[e.target_field] ?? e.target_field}
           </span>
           <button
             onClick={() => {

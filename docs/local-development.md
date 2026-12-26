@@ -1,5 +1,22 @@
 # Windows에서 Studio 실행
 
+## GC-02 복수 건물과 끝점 병합
+
+아래 GC-01 전용 합성 QA 구성을 재사용한다. 같은 worktree에서 GC-01을 실행했다면 기존 설정과 볼륨을 유지한다. `docker @qa ps`로 프로젝트명과 포트를 확인하고 코드가 바뀐 경우에만 해당 QA의 api, worker, web을 재시작한다. 아래 예시는 루프백 웹, 전용 DB·버킷 및 Python 경로를 확인한 후 실행한다.
+
+```powershell
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+docker @qa run --rm --no-deps -T api python -m pytest -q services/backend/tests/test_cad_closure.py services/backend/tests/test_campus_glb.py
+node scripts/test-gc02-browser.mjs
+```
+
+스크립트가 새 합성 프로젝트를 만든다. 결과는 `.local/gc02/browser/<실행 ID>/`에서 확인한다. 전체 회귀는 아래 GC-01 절차와 함께 실행한다. 입력 자료, 화면, 실제 배치 좌표 및 내보낸 검수 파일은 Git에 추가하지 않는다.
+
+건물 일괄 검수에서 개별 동이나 적용 가능한 동 전체를 선택할 수 있다. 열린 선은 행을 눌러 간격과 중첩을 확인하고 문제 구간을 확대한다. 보류와 취소는 매핑 이력에 남는다. 복구 후보 생성 후 새 판본에서 자료 기준을 활성화하고 미리보기의 실제 변경 대상과 유지 대상을 확인한다. 장면에 적용한 뒤 외곽선 원문에서 검수 기록을 다시 열 수 있다. 층고 가정은 동별로 입력한다. 전체 단지 맞춤으로 돌아오면 한 좌표계에서 건물 사이의 배치를 비교할 수 있다.
+
 ## GC-01 건물 반입과 GLB 회귀
 
 새 worktree의 루트에서 PowerShell, Python 3.13, Node 24, Docker Desktop, Chrome을 사용한다. 아래 절차는 합성 자료 전용이다. 기존 프로젝트·볼륨을 연결하지 않는다. 처음 실행할 때 `gc01-qa`라는 프로젝트와 같은 이름의 볼륨, 전용 이미지 태그, 루프백 포트 28103~28106이 다른 용도로 쓰이지 않는지 확인한다. 두 기반 이미지는 미리 로컬에 준비한다.

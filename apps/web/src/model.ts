@@ -120,15 +120,21 @@ export function viewportBounds(entities: Entity[]) {
 // Subtract before converting any vertex to a GPU float. Stored entities and edit
 // deltas always remain in canonical project metres.
 export function displayEntity(e: Entity, origin: XY): Entity {
-  if (!origin[0] && !origin[1]) return e
+  const cadOutline = e.cad_class === 'building' && e.geometry.type === 'polygon'
+  if (!origin[0] && !origin[1] && !cadOutline) return e
   const local = (p: XY): XY => [p[0] - origin[0], p[1] - origin[1]]
+  // Keep the original indexing in the stored geometry and evidence. Only
+  // exact consecutive repeats can be removed without moving an edge.
+  const ring = (r: XY[]) => (cadOutline
+    ? r.filter(([x, y], i) => !i || x !== r[i - 1][0] || y !== r[i - 1][1])
+    : r).map(local)
   const g = e.geometry
   const geometry =
     g.type === 'point'
       ? { ...g, coordinates: local(g.coordinates) }
       : g.type === 'polyline'
         ? { ...g, coordinates: g.coordinates.map(local) }
-        : { ...g, rings: g.rings.map((r) => r.map(local)) }
+        : { ...g, rings: g.rings.map(ring) }
   return { ...e, geometry }
 }
 

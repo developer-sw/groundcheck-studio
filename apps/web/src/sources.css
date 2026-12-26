@@ -228,6 +228,79 @@
   text-underline-offset: 3px;
   color: #14573e;
 }
+.building-batch .source-toolbar {
+  gap: .7rem;
+  flex-wrap: wrap;
+  font-size: .85rem;
+}
+.batch-rows {
+  margin-top: 1rem;
+  max-height: 23rem;
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+}
+.batch-rows > div {
+  display: flex;
+  align-items: center;
+  padding-inline: .5rem;
+  gap: .75rem;
+  color: #78440f;
+  font-size: .85rem;
+}
+.batch-rows > div + div { border-top: 1px solid #e2e6dc }
+.batch-rows > [data-eligible="true"] { color: #16624b }
+.batch-rows > [data-current="true"] { background: #e7f1e7 }
+.batch-rows button {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(4rem, .7fr) 1fr 1.6fr;
+  gap: .6rem;
+  align-items: center;
+  text-align: left;
+  color: inherit;
+  font-size: inherit;
+  padding: .55rem 0;
+  border: 0;
+  background: none;
+}
+.batch-rows b { color: #182f2b }
+.batch-rows a { color: #14573e; text-underline-offset: 3px }
+.gap-review {
+  margin-top: .9rem;
+  padding: 1rem;
+  background: #f2f5ef;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: .85rem;
+}
+.gap-stats, .gap-compare {
+  margin: .8rem 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr));
+  gap: .75rem;
+}
+.gap-stats span { color: var(--muted) }
+.gap-stats b { font-variant-numeric: tabular-nums; display: block; color: #183c33; font-size: 1rem }
+.gap-compare figure {
+  margin: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.gap-compare figcaption { padding: .5rem 1rem; font-weight: 600 }
+.gap-compare svg {
+  display: block;
+  width: 100%;
+  max-height: 24rem;
+  background: radial-gradient(#dbe3dc .7px, transparent 1px) 0 0/12px 12px;
+}
+.gap-compare text { font: 12px sans-serif; fill: #1b3933; paint-order: stroke; stroke: white; stroke-width: 4 }
+.gap-before, .gap-review [role=alert] { color: #9f4b0b }
+.gap-after { color: #055a4d }
+@media (max-width: 660px) {
+  .batch-rows button { grid-template-columns: 1fr }
+}
 .source-preview {
   padding: 0.75rem;
   border: 1px solid var(--line);

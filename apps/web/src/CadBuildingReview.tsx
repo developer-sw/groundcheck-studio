@@ -11,10 +11,19 @@ const reasons: Record<string, string> = {
   BUILDING_FLOOR_CONFLICT: '여러 층수',
   BUILDING_DUPLICATE_NUMBER: '같은 동 번호의 외곽선이 여러 개',
   BUILDING_REVIEW_LIMIT: '검수 범위 한도 초과',
+  BUILDING_CLOSURE_SCALE: '축척을 먼저 검산하세요.',
+  BUILDING_CLOSURE_UNSUPPORTED: '끝점 병합을 지원하지 않는 형식',
+  BUILDING_CLOSURE_INVALID: '교차 또는 유효하지 않은 면',
+  BUILDING_CLOSURE_DEGENERATE: '면적 또는 삼각형이 퇴화함',
+  BUILDING_CLOSURE_DUPLICATE: '중복 정점 검토 필요',
+  BUILDING_CLOSURE_PRECISION: '좌표 정밀도 부족',
+  BUILDING_CLOSURE_GAP: '허용 간격 초과',
+  BUILDING_CLOSURE_NOT_OPEN: '열린 선이 아님',
+  BUILDING_CLOSURE_HELD: '검토자가 보류함',
   CALIBRATION_REQUIRED: '좌표 보정 필요',
 }
 
-function review(candidate: Candidate) {
+export function buildingReview(candidate: Candidate) {
   const value = candidate.feature?.attributes.building_review
   if (!value || typeof value !== 'object') return null
   const fields = value as Record<string, unknown>
@@ -27,11 +36,13 @@ function review(candidate: Candidate) {
       : [],
     numberIds: strings(fields.number_evidence_ids),
     floorIds: strings(fields.floor_evidence_ids),
+    duplicates: Number(fields.duplicate_count ?? 0),
+    closure: fields.closure,
   }
 }
 
 export function CandidateLabel({ candidate: c }: { candidate: Candidate }) {
-  const building = review(c)
+  const building = buildingReview(c)
   if (!building) return c.feature?.label ?? c.entity?.label ?? c.candidate_id
   return (
     <>
@@ -53,11 +64,12 @@ export function CadBuildingReview({
   candidate: Candidate
   url: (id: string) => string
 }) {
-  const b = review(candidate)
+  const b = buildingReview(candidate)
   if (!b) return null
   return (
     <div className="cad-building-review" data-testid="building-review">
       <strong><CandidateLabel candidate={candidate} /></strong>
+      {b.duplicates > 0 && <p>원본 중복점 {b.duplicates}개 · 원문 정점은 원본 판본에 보존합니다.</p>}
       {candidate.warnings.length > 0 && (
         <p>{candidate.warnings.map(candidateReason).join(' · ')}</p>
       )}

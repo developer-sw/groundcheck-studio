@@ -11,14 +11,38 @@ from . import editing
 from .store import Problem
 
 BUILDING_TEXT = {"building_number", "building_floor"}
+CLOSE_GAP = "building_close_gap"
+HOLD_GAP = "building_hold_gap"
+CLOSURE_RULES = {CLOSE_GAP, HOLD_GAP}
 NON_SPATIAL = {"annotation", "legend", "schedule"} | BUILDING_TEXT
-CAD_CLASSES = {"shrub", "herbaceous", "background", "unclassified"} | NON_SPATIAL
+CAD_CLASSES = {"shrub", "herbaceous", "background", "unclassified"} | NON_SPATIAL | CLOSURE_RULES
 
 
 def validate_profile(body):
     selectors = set()
+    closures = set()
+    outlines = {e["source_path"] for e in body["entries"] if e["target_field"] == "building"}
     for entry in body["entries"]:
         selector = entry.get("cad_selector", {})
+        if entry["target_field"] in CLOSURE_RULES:
+            handle = selector.get("handle")
+            if (
+                not body.get("source_version_id")
+                or entry["source_path"] not in outlines
+                or set(selector) != {"handle"}
+                or not handle or not handle.strip()
+                or handle in closures
+                or entry.get("catalog_item_id")
+                or entry.get("cad_evidence_keys")
+                or entry.get("source_unit") is not None
+                or entry.get("target_unit") is not None
+            ):
+                raise Problem(
+                    422, "INVALID_MAPPING",
+                    "Bind each endpoint repair to one source version, building layer and handle.",
+                )
+            closures.add(handle)
+            continue
         if entry["target_field"] in BUILDING_TEXT and (
             selector or entry.get("catalog_item_id") or entry.get("cad_evidence_keys")
         ):
@@ -61,6 +85,10 @@ def validate_profile(body):
 def index_rules(profile):
     rules = defaultdict(list)
     for entry in profile.get("entries", []):
+        # A repair request supplements the original classification. It cannot
+        # turn an unrelated line or reference into a building by itself.
+        if entry["target_field"] in CLOSURE_RULES:
+            continue
         rules[entry["source_path"]].append(entry)
     return rules
 

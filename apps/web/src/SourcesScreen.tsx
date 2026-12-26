@@ -11,6 +11,7 @@ import {
   candidateReason,
 } from './CadBuildingReview'
 import { CadBundlePanel } from './CadBundlePanel'
+import { ArchivedClosure, BuildingBatch } from './BuildingBatch'
 import { CalibrationForm } from './CalibrationForm'
 import { GeometryPreview } from './CalibrationPreview'
 import { sceneURL } from './SceneArchive'
@@ -800,6 +801,20 @@ function Review({
     ...new Set(candidates.flatMap((c) => (c.feature ? [c.feature.layer] : []))),
   ]
   const attrs = selected?.feature?.attributes ?? {}
+  function saveCadReview(
+    entries: Domain['MappingProfile']['entries'],
+    rows: Domain['MappingProfile']['cad_schedule_rows'],
+  ) {
+    if (!result || !canWrite || singleEvidence) return
+    task(async () => {
+      setPrepared(null)
+      const m = await sourceApi.postCadMapping(pid, source.source_version_id, entries, rows)
+      openJob(await sourceApi.startImport(
+        pid, source.source_version_id, result.calibration_version_id ?? null,
+        m.mapping_profile_id, true, result.cad_bundle_id,
+      ))
+    })
+  }
   function candidatePage(candidate?: Candidate) {
     const feature = candidate?.feature
     if (typeof feature?.attributes.page === 'number')
@@ -947,6 +962,7 @@ function Review({
               url={(id) => sourcesURL(pid, null, id)}
             />
           )}
+          {selected && singleEvidence && <ArchivedClosure candidate={selected} />}
           {jsonPointer && bytes.data && (
             <JsonRecord bytes={bytes.data} pointer={jsonPointer} />
           )}
@@ -1050,26 +1066,7 @@ function Review({
                   catalog={snapshot.catalog.items}
                   busy={busy || profile.isLoading}
                   selected={selected}
-                  onSave={(entries, rows) =>
-                    task(async () => {
-                      const m = await sourceApi.postCadMapping(
-                        pid,
-                        source.source_version_id,
-                        entries,
-                        rows,
-                      )
-                      openJob(
-                        await sourceApi.startImport(
-                          pid,
-                          source.source_version_id,
-                          result.calibration_version_id ?? null,
-                          m.mapping_profile_id,
-                          true,
-                          result.cad_bundle_id,
-                        ),
-                      )
-                    })
-                  }
+                  onSave={saveCadReview}
                 />
               ) : (
                 <details className="source-options">
@@ -1129,6 +1126,35 @@ function Review({
             </>
           )}
         </section>
+      )}
+      {cadMode && !singleEvidence && (
+        <BuildingBatch
+          candidates={candidates}
+          checked={checked}
+          selected={selected}
+          onSelect={select}
+          url={(id) => sourcesURL(pid, null, id)}
+          disabled={!canWrite || busy || !profile.data}
+          onCheck={(ids) => {
+            setChecked(ids)
+            setPrepared(null)
+            setReceipt(null)
+          }}
+          onDecision={({feature}, decision) => {
+            if (!feature || !profile.data) return
+            const entries = profile.data.entries.filter(e =>
+              !(['building_close_gap', 'building_hold_gap'].includes(e.target_field) &&
+                e.source_path === feature.layer && e.cad_selector?.handle === feature.key))
+            if (decision) entries.push({
+              source_path: feature.layer,
+              target_field: decision,
+              source_unit: null,
+              target_unit: null,
+              cad_selector: {handle: feature.key},
+            })
+            saveCadReview(entries, profile.data.cad_schedule_rows ?? [])
+          }}
+        />
       )}
       {result && (
         <section className="source-card">
@@ -1303,6 +1329,8 @@ function Review({
           {prepared && (
             <section className="source-preview">
               <h3>장면 변경 미리보기</h3>
+              {prepared.proposed.some(e => e.cad_class === 'building') &&
+                <p>{prepared.change.reason}</p>}
               <GeometryPreview
                 caption="저장할 후보 장면 · m"
                 matrix={[1, 0, 0, 0, 1, 0, 0, 0, 1]}
@@ -1361,6 +1389,9 @@ function Review({
                 <code>{prepared.preview.candidate_scene_revision_id}</code>
                 <p>{prepared.preview.candidate_sha256}</p>
               </details>
+              <button className="action" disabled={busy} onClick={() => setPrepared(null)}>
+                미리보기 취소
+              </button>
               <button
                 className="action primary"
                 disabled={busy}

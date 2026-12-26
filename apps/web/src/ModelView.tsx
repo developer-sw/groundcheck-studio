@@ -654,6 +654,8 @@ export function Model({
       <div
         className="model viewport"
         data-testid="model"
+        data-origin-x={origin[0]}
+        data-origin-y={origin[1]}
         data-instance-count={batches.instances.length}
         data-scene-revision-id={revisionId}
         data-finding-id={focus?.finding_id}
@@ -717,6 +719,7 @@ export function Model({
               return (
                 <group
                   key={item.entity_id}
+                  name={item.entity_id}
                   ref={item.entity_id === selected ? selectedGroup : undefined}
                   onClick={(event) => {
                     event.stopPropagation()

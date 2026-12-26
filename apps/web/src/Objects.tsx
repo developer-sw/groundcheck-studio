@@ -12,6 +12,14 @@ import {
 import { tiltedCadPlacement } from './cadDisplayPaths'
 import { parameterLabels } from './editing'
 import { BuildingMetrics } from './BuildingDetails'
+import { resolveBuilding, metres, stateLabel } from './buildingHeight'
+
+function BuildingSummary({ entity }: { entity: Entity }) {
+  const b = resolveBuilding(entity)
+  return <>{b.floors ? b.floors + '층' : '건물'} · {b.heightM === null
+    ? (b.conflict ? '높이 충돌' : '높이 미확인')
+    : metres(b.heightM) + ' ' + stateLabel[b.heightState]}</>
+}
 
 const fmt = (n: number) => Number(n.toFixed(3)).toString()
 const valueState = { assumed: '가정', known: '확인', unknown: '미확인' }
@@ -275,7 +283,7 @@ export function Entities({
             <span className="object-label">
               {objectName(e)}
               <small>
-                {kinds[e.kind][0]}
+                {e.cad_class === 'building' ? <BuildingSummary entity={e}/> : kinds[e.kind][0]}
                 {e.cad_instance
                   ? ' · 도면 번호 ' + e.cad_instance.insert_handle
                   : e.locked

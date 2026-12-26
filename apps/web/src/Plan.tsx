@@ -476,6 +476,7 @@ export function Plan({
               {visible.map(({ e }) => (
                 <Group
                   key={e.entity_id}
+                  id={e.entity_id}
                   draggable={
                     !placing && tool === 'select' && !disabled && !e.locked
                   }

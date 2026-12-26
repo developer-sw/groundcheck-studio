@@ -289,9 +289,12 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                         409, "SOURCE_ELEMENT_EDIT_CONFLICT", "The placed object is absent."
                     )
                 reimport.verify_update(db, project, change, command, entities[target], inverse)
-            elif target in entities or (
-                not inverse and (target in changed or previously_used(db, project, base, target))
-            ):
+            elif target in entities or (not inverse and (
+                target in changed or (
+                    previously_used(db, project, base, target)
+                    and not reimport.undo_removed_building(db, project, change, command["entity"])
+                )
+            )):
                 raise Problem(409, "ENTITY_ID_CONFLICT", "Object ID already used.")
             entity = deepcopy(command["entity"])
             reviewed_origin = change["origin"] in ("import", "merge") or inverse

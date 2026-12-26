@@ -131,7 +131,10 @@ def enqueue(db, p, body):
     if source["kind"] == "dxf":
         from .cad_units import declarations
 
-        identity.update(review_version=2, conversion_units=declarations(db, p, [sid]))
+        # Preserve the parser version and immutable CAD definitions. Only the
+        # building projection changed, so unrelated requests can reuse their jobs.
+        building_review = mid and any(e["target_field"] == "building" for e in mapping["entries"])
+        identity.update(review_version=3 if building_review else 2, conversion_units=declarations(db, p, [sid]))
     fingerprint = digest(identity)
     existing = db.execute(
         "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)
