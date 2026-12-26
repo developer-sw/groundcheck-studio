@@ -5,12 +5,19 @@ import io
 import json
 import math
 import struct
+from itertools import pairwise
 from xml.etree import ElementTree as ET
 
 import ezdxf
+from shapely import (
+    constrained_delaunay_triangles,
+    orient_polygons,
+    remove_repeated_points,
+)
 from shapely.geometry import LineString, Polygon
 from shapely.ops import triangulate
 
+from .building_height import resolve_building
 from .store import Problem
 
 COLORS = {
@@ -404,13 +411,49 @@ def mesh_triangles(mesh, matrix, entity_origin):
     return [points[i] for tri in indices for i in tri]
 
 
+def building_triangles(paths, height, remaining_bytes):
+    """Extrude in site metres, rotating Z-up to glTF Y-up without reflecting winding."""
+    poly = Polygon(paths[0], paths[1:])
+    if not poly.is_valid or poly.is_empty:
+        raise Problem(422, "INVALID_GEOMETRY", "Review the building footprint before export.")
+    poly = orient_polygons(remove_repeated_points(poly))
+    rings = [poly.exterior, *poly.interiors]
+    edges = sum(len(r.coords) - 1 for r in rings)
+    cap_count = edges + 2 * len(poly.interiors) - 2
+    triangles = 2 * (cap_count + edges) if height else cap_count
+    if triangles * 3 * 12 > remaining_bytes:
+        raise Problem(413, "EXPORT_RESOURCE_LIMIT", "Narrow the output layers.")
+
+    x, y = paths[0][0]
+
+    def local(point, z):
+        return (point[0] - x, z, y - point[1])
+
+    # Ordinary Delaunay followed by filtering can lose narrow concavities. A
+    # constrained cap shares every boundary (including courtyards) with the walls.
+    coords = []
+    caps = orient_polygons(constrained_delaunay_triangles(poly))
+    for triangle in caps.geoms:
+        face = triangle.exterior.coords[:3]
+        coords.extend(local(p, height or 0) for p in face)
+        if height:
+            coords.extend(local(p, 0) for p in reversed(face))
+    if height:
+        for ring in rings:
+            for a, b in pairwise(ring.coords):
+                low_a, low_b = local(a, 0), local(b, 0)
+                high_a, high_b = local(a, height), local(b, height)
+                coords.extend((low_a, low_b, high_b, low_a, high_b, high_a))
+    return coords
+
+
 def glb(snap, definitions=None):
     items = entities(snap)
     x0, y0, x1, y1 = extent(items)
     ox = (x0 + x1) / 2
     oy = (y0 + y1) / 2
     doc = {
-        "asset": {"version": "2.0", "generator": "GroundCheck Studio P6"},
+        "asset": {"version": "2.0", "generator": "GroundCheck Studio"},
         "scene": 0,
         "scenes": [
             {
@@ -459,7 +502,11 @@ def glb(snap, definitions=None):
             else e["entity_id"]
         )
         asset = e.get("derived_mesh_asset_id")
-        if asset:
+        building = None
+        if not asset and e["kind"] == "building" and kind == "polygon":
+            building = resolve_building(e)
+            z, height = building["base_m"], building["height_m"]
+        if asset or building:
             key = e["entity_id"]
         if key not in cache:
             if asset:
@@ -474,6 +521,9 @@ def glb(snap, definitions=None):
                     (x, y, z or 0),
                 )
                 mode = 4
+            elif building:
+                coords = building_triangles(paths, height, 64 * 1024 * 1024 - len(blob))
+                mode = 4
             elif kind == "point":
                 coords = [(0, 0, 0)]
                 mode = 0
@@ -484,7 +534,7 @@ def glb(snap, definitions=None):
                         for line in cad_paths(
                             definitions[cad["source_version_id"]], cad["definition_id"]
                         )
-                        for pair in zip(line, line[1:])
+                        for pair in pairwise(line)
                         for px, py in pair
                     ]
                     if height:
@@ -565,7 +615,10 @@ def glb(snap, definitions=None):
                     "vertical": vertical,
                     "height_m": height,
                     "display_asset_id": asset,
-                    "render_plane_assumed": z is None,
+                    "render_plane_assumed": (
+                        building["base_state"] != "known" if building else z is None
+                    ),
+                    **({"building_height": building} if building else {}),
                     "cad_instance": e.get("cad_instance"),
                 },
             }

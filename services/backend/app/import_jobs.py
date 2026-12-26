@@ -123,11 +123,16 @@ def enqueue(db, p, body):
             from .cad_review import CAD_CLASSES
 
             if mapping.get("cad_schedule_rows") or any(
-                v.get("cad_selector") or v.get("catalog_item_id") or v["target_field"] in CAD_CLASSES
+                v.get("cad_selector") or v.get("catalog_item_id") or v["target_field"] in CAD_CLASSES | {"building"}
                 for v in mapping["entries"]
             ):
                 raise Problem(422, "INVALID_CAD_MODE", "Use the instance adapter for this CAD mapping.")
-    fingerprint = digest({"adapter_version": version, "input": body})
+    identity = {"adapter_version": version, "input": body}
+    if source["kind"] == "dxf":
+        from .cad_units import declarations
+
+        identity.update(review_version=2, conversion_units=declarations(db, p, [sid]))
+    fingerprint = digest(identity)
     existing = db.execute(
         "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)
     ).fetchone()

@@ -8,6 +8,7 @@ import unicodedata
 from psycopg.types.json import Jsonb
 
 from .cad_store import MAX_GRAPH_PATHS, READER_VERSION, source
+from .cad_units import declarations, requires_review
 from .source_spatial import project_xy
 from .store import Problem, checked, read_one
 
@@ -82,6 +83,9 @@ def _drawing(db, project, drawing):
     cal = _calibration(
         db, project, drawing.get("calibration_version_id"), sid, result["source_unit"]
     )
+    native = [u for _, _, u in declarations(db, project, [sid])]
+    if requires_review(result["source_unit"], native, cal):
+        return (None, None), result["source_unit"]
     return (result.get("metres_per_unit"), cal), result["source_unit"]
 
 
@@ -225,9 +229,16 @@ def register_bundle(db, project, actor, body):
                     cid = override["calibration_version_id"]
                     pair = (target, cid)
                     if pair not in calibration_cache:
-                        calibration_cache[pair] = _calibration(
+                        override_cal = _calibration(
                             db, project, cid, target, units[target]
                         )
+                        native = [u for _, _, u in declarations(db, project, [target])]
+                        if requires_review(units[target], native, override_cal):
+                            raise Problem(
+                                422, "CAD_SCALE_REVIEW",
+                                "Verify the scale with an independent point for this placement.",
+                            )
+                        calibration_cache[pair] = override_cal
                     cal = calibration_cache[pair]
                     parent = metrics[sid][1]
                     if (

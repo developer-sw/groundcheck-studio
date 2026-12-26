@@ -1,5 +1,57 @@
 # Windows에서 Studio 실행
 
+## GC-01 건물 반입과 GLB 회귀
+
+새 worktree의 루트에서 PowerShell, Python 3.13, Node 24, Docker Desktop, Chrome을 사용한다. 아래 절차는 합성 자료 전용이다. 기존 프로젝트·볼륨을 연결하지 않는다. 처음 실행할 때 `gc01-qa`라는 프로젝트와 같은 이름의 볼륨, 전용 이미지 태그, 루프백 포트 28103~28106이 다른 용도로 쓰이지 않는지 확인한다. 두 기반 이미지는 미리 로컬에 준비한다.
+
+```powershell
+npm.cmd ci
+py -3.13 -m venv .venv
+$env:PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+& $env:PYTHON -m pip install -r tools/requirements.txt -r services/backend/requirements.lock
+& $env:PYTHON scripts/prepare-gc01-qa.py
+docker image tag postgis/postgis:17-3.5 gc01-db:qa
+docker image tag chrislusf/seaweedfs:4.22 gc01-objects:qa
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+docker @qa build api web
+docker @qa up -d --no-build --wait
+```
+
+생성기는 인증값을 새로 만들고 로컬 설정 파일이 이미 있으면 중단한다. 같은 환경의 재실행은 아래부터 시작한다. 중지된 경우에만 위의 `up`을 다시 실행한다. 출력 전체에 인증값이 담길 수 있는 Compose 설정은 공유하지 않는다.
+
+```powershell
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+docker @qa ps
+docker @qa exec -T db psql -U groundcheck -d gc01qa -Atc 'select current_database()'
+docker @qa exec -T api python -c "import os, urllib.parse as u; print(u.urlsplit(os.environ['DATABASE_URL']).hostname, os.environ['S3_ENDPOINT'], os.environ['S3_BUCKET'])"
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:P6_TEST_OUTPUT = '.local/gc01/exports'
+Invoke-RestMethod "$env:STUDIO_TEST_URL/api/v1/health"
+```
+
+DB는 `gc01qa`, 컨테이너 내부 주소는 `db`와 `http://objects:8333`, 버킷은 `gc01-qa`, 웹의 API 상태는 `ok`여야 한다. 연결 대상이 다르면 중단한다. 별도 PowerShell에서는 위 Python 경로도 다시 지정한다.
+
+```powershell
+& $env:PYTHON tools/validate_contracts.py
+npm.cmd run generate:contracts
+git diff --exit-code -- packages/contracts/generated
+npm.cmd run test:contracts
+npm.cmd run typecheck
+npm.cmd run build
+docker @qa run --rm --no-deps -T api python -m pytest -q services/backend/tests
+node scripts/test-gc01-browser.mjs
+node scripts/test-gc01-browser.mjs --instances
+node scripts/test-cad-display.mjs
+node scripts/test-reference-points.mjs
+node scripts/test-review-exports.mjs
+node scripts/test-import-browser.mjs
+```
+
+마지막 시험은 이 URL에서만 `gc01-qa` API를 재시작한다. 각 실행은 전용 QA 안에 새 프로젝트와 이력을 남긴다. 합성 DXF와 화면, 판본 ID, 독립 판독 결과, 다운로드는 `.local/gc01/browser/<실행 ID>/`에 저장한다. 일반 반입은 자동 인스턴스 전환까지, `--instances`는 처음부터 인스턴스 모드를 검사한다.
+
+수동 검수는 자료 화면에서 외곽선·동 번호·층수 레이어를 따로 지정하고 단위 경고를 먼저 확인한다. 변환 이력은 원본 판본에 맞게 등록한다. 기준점 두 쌍에 더해 직선 밖의 검산점으로 확인한 후 대상 한 개만 승인한다. 장면 속성에서 가정 층고를 입력하고 후보와 원문을 비교한 뒤 승인한다. 출력에서 같은 장면 판본의 GLB를 내려받고, 층고 가정을 해제한 뒤 되돌려 원문과 층수 보존을 확인한다. [판정 기준](03_data_api_contracts.md) · [검증 결과](acceptance-results.md)
+
 ## P7 단일 통합 환경
 
 이번 Windows 검증 환경은 API·worker·PostGIS·S3 원본과 웹 UI를 [Studio 열기](http://127.0.0.1:19471)에서 제공한다. 프로젝트 홈의 왼쪽 메뉴에서 설계, 변경 영향, 대안, 현장·준공, 회의와 출력으로 이동한다. 작업 현황은 실시간 이벤트 연결이 끊기면 상태 조회로 전환한다. 로컬 검수용 서비스와 기존 운영 DB는 독립된 저장소를 사용한다.

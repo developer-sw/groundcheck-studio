@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg.types.json import Jsonb
 
+from .building_height import resolve_building
 from .physical_common import feature, geojson, parts
 
 
@@ -266,26 +267,35 @@ def solar(db, project, docs):
         area_refs = set(receiver_refs)
         for e in casters:
             eid = e["entity_id"]
-            height, state, refs = length_input(e, "height_m")
-            v = e["vertical"]
-            if (
-                height is None
-                and v["status"] in ("known", "assumed")
-                and v["z_min_m"] is not None
-                and v["z_max_m"] is not None
-            ):
-                height, state = v["z_max_m"] - v["z_min_m"], v["status"]
+            building = resolve_building(e) if e["kind"] == "building" else None
+            if building:
+                height, state = building["height_m"], building["height_state"]
+                refs = building["evidence_ids"]
+            else:
+                height, state, refs = length_input(e, "height_m")
+                v = e["vertical"]
+                if (
+                    height is None
+                    and v["status"] in ("known", "assumed")
+                    and v["z_min_m"] is not None
+                    and v["z_max_m"] is not None
+                ):
+                    height, state = v["z_max_m"] - v["z_min_m"], v["status"]
             radius, rs, rr = (
                 length_input(e, "canopy_radius_m") if e["kind"] == "tree" else (None, "known", [])
             )
             needs = []
-            if height is None:
+            if building and building["conflict"]:
+                needs.append("건물 높이 또는 하단 표고의 상충 근거 검토")
+            elif height is None:
                 needs.append("물체 높이 또는 확인된 상·하단 표고")
             if e["kind"] == "tree" and radius is None:
                 needs.append("수관 반경")
             basis = receiver_refs | set(e["evidence_ids"] + refs + rr)
             area_refs.update(basis)
             notes = [*base_notes, f"고도 {alt:.3f}°, 방위각 {az:.3f}°, 북쪽 회전 {north:g}°"]
+            if building and building["source"] == "floors":
+                notes.append(f"층수 × 가정 층고로 계산한 높이 {height:g} m를 사용했다.")
             if radius:
                 notes.append("수관을 불투명 수직 원기둥으로 근사했다.")
             length = None

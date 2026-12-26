@@ -5,6 +5,11 @@ import { loadStudio, type Studio } from './api'
 import * as sourceApi from './sourceApi'
 import { Brand, projectURL, roles } from './Projects'
 import { CadMappingPanel, CadSchedule } from './CadMappingPanel'
+import {
+  CadBuildingReview,
+  CandidateLabel,
+  candidateReason,
+} from './CadBuildingReview'
 import { CadBundlePanel } from './CadBundlePanel'
 import { CalibrationForm } from './CalibrationForm'
 import { GeometryPreview } from './CalibrationPreview'
@@ -786,6 +791,8 @@ function Review({
     (profile.data?.entries ?? []).map((v) => [v.source_path, v.target_field]),
   )
   const mapping = { ...savedMapping, ...mappingEdits }
+  const needsBuildingReview =
+    source.kind === 'dxf' && Object.values(mapping).includes('building')
   const mappingChanged = Object.entries(mappingEdits).some(
     ([layer, target]) => target !== (savedMapping[layer] ?? ''),
   )
@@ -934,6 +941,12 @@ function Review({
             {anchor.data.locator}
           </p>
           {anchor.data.quote && <blockquote>{anchor.data.quote}</blockquote>}
+          {selected && (
+            <CadBuildingReview
+              candidate={selected}
+              url={(id) => sourcesURL(pid, null, id)}
+            />
+          )}
           {jsonPointer && bytes.data && (
             <JsonRecord bytes={bytes.data} pointer={jsonPointer} />
           )}
@@ -955,7 +968,7 @@ function Review({
           <p>
             지원 {result.supported_count} · 미지원 {result.unsupported_count} ·
             텍스트 {result.text_count ?? 0} · 파서 v
-            {result.adapter_version ?? 1} · 원본 단위{' '}
+            {result.adapter_version ?? 1} · {source.kind === 'dxf' ? 'DXF 선언 단위' : '원본 단위'}{' '}
             {result.source_unit ?? '미상'}
           </p>
           <p>
@@ -965,10 +978,17 @@ function Review({
                 ? `검토한 보정 버전 사용 · 원본 ${cal.data.page}쪽`
                 : result.calibration_required
                   ? '좌표 보정 필요'
+                  : cal.data
+                    ? `보정 축척 ${Math.hypot(cal.data.matrix_row_major[0], cal.data.matrix_row_major[3]).toPrecision(6)} m/단위`
                   : result.metres_per_unit != null
                     ? `1 원본 단위 = ${result.metres_per_unit} m`
                     : '검토한 보정 버전 사용'}
           </p>
+          {result.warnings.some((w) => w.startsWith('CAD_SCALE_REVIEW:')) && (
+            <p role="alert">
+              단위 검토 대기 · 원문 좌표만 미리 봅니다. 보정점 두 개와 직선 밖 검산점의 오차가 0.01 m 이하인지 확인한 뒤 다시 반입하세요.
+            </p>
+          )}
           {!!result.warnings.length && (
             <details>
               <summary>처리 경고 {result.warnings.length}건</summary>
@@ -1076,6 +1096,9 @@ function Review({
                       </select>
                     </label>
                   ))}
+                  {needsBuildingReview && (
+                    <p>건물은 인스턴스 모드로 다시 반입해 외곽선 안의 동 번호와 층수를 검토합니다.</p>
+                  )}
                   <button
                     className="action"
                     disabled={busy || profile.isLoading || !mappingChanged}
@@ -1093,6 +1116,7 @@ function Review({
                             source.source_version_id,
                             result.calibration_version_id ?? null,
                             m.mapping_profile_id,
+                            needsBuildingReview,
                           ),
                         )
                       })
@@ -1200,6 +1224,12 @@ function Review({
             {shownCandidates.map((c) => (
               <div
                 key={c.candidate_id}
+                data-kind={c.entity?.kind}
+                data-building-review={
+                  c.feature?.attributes.building_review
+                    ? c.entity ? 'ready' : 'pending'
+                    : undefined
+                }
                 className={
                   selected?.candidate_id === c.candidate_id ? 'current' : ''
                 }
@@ -1212,11 +1242,15 @@ function Review({
                   onChange={() => toggle(c.candidate_id)}
                 />
                 <button onClick={() => select(c.candidate_id)}>
-                  <b>{c.feature?.label ?? c.entity?.label ?? c.candidate_id}</b>
+                  <b>
+                    <CandidateLabel candidate={c} />
+                  </b>
                   <small>
                     {c.feature?.key} ·{' '}
                     {c.entity ? kinds[c.entity.kind][0] : '원문 후보'}
-                    {c.warnings.length ? ' · ' + c.warnings.join(' · ') : ''}
+                    {c.warnings.length
+                      ? ' · ' + c.warnings.map(candidateReason).join(' · ')
+                      : ''}
                   </small>
                 </button>
               </div>

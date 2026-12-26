@@ -20,7 +20,7 @@ from .foundation_refs import now
 from .requirements_extractions import LeaseLost, keep_lease
 from .store import Problem, checked, connect, digest, insert_row, read_one
 
-VERSION = "groundcheck.fixed-export/1.2"
+VERSION = "groundcheck.fixed-export/1.3"
 TEMPLATE = "p6-v1"
 MIME = {
     "pdf": "application/pdf",
@@ -142,7 +142,7 @@ def render(snap, defs):
     elif fmt == "glb":
         data = export_geometry.glb(snap, defs)
         omissions.append(
-            "검토된 IFC 표시 메시와 CAD 평면 심벌을 포함합니다. 미확인 표고는 표시 평면을 사용하며 미정합 XREF와 미제공 제작 형상은 제외됩니다."
+            "검토된 IFC 표시 메시와 CAD 평면 심벌을 포함합니다. 건물의 미확인 높이는 평면으로, 미확인 하단 표고는 표시 원점으로 나타냅니다. 미정합 XREF와 미제공 제작 형상은 제외됩니다."
         )
     else:
         raise Problem(422, "FORMAT_UNSUPPORTED", "Unsupported output format.")

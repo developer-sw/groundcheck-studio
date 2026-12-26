@@ -11,6 +11,7 @@ import {
 } from './model'
 import { tiltedCadPlacement } from './cadDisplayPaths'
 import { parameterLabels } from './editing'
+import { BuildingMetrics } from './BuildingDetails'
 
 const fmt = (n: number) => Number(n.toFixed(3)).toString()
 const valueState = { assumed: '가정', known: '확인', unknown: '미확인' }
@@ -73,6 +74,9 @@ export function Inspector({
               </span>
             </div>
           </div>
+          {e.kind === 'building' && !e.derived_mesh_asset_id && (
+            <BuildingMetrics entity={e} />
+          )}
           <details className="object-source-detail">
             <summary>객체 식별자와 도면 정보</summary>
             <p>
@@ -115,7 +119,7 @@ export function Inspector({
                             : p.value === false
                               ? '아니요'
                               : p.value,
-                          p.unit,
+                          p.key === 'floor_count' ? '층' : p.unit,
                         ]
                           .filter((v) => v != null)
                           .join(' ')}

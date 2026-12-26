@@ -30,6 +30,7 @@ import {
   type CameraCommand,
   kinds,
   numberProperty,
+  usesCadOrigin,
   viewportBounds,
   useUI,
   vertices,
@@ -276,7 +277,7 @@ export function Plan({
         : (comparisonBounds ?? fitBounds))
   const origin = useMemo<XY>(
     () =>
-      entities.some((e) => e.cad_instance)
+      entities.some(usesCadOrigin)
         ? [fitBounds.cx, fitBounds.cy]
         : [0, 0],
     [entities, fitBounds],

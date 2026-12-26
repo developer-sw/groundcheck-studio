@@ -5,6 +5,7 @@ import { useSceneManifest } from './useSceneManifest'
 import { useUI, viewportBounds } from './model'
 import { Brand, projectURL } from './Projects'
 import { Entities, Inspector } from './Objects'
+import { evidenceLabel } from './buildingHeight'
 import { Plan } from './Plan'
 import { Model } from './ModelView'
 import { check } from './analysisApi'
@@ -176,7 +177,7 @@ export function SceneArchive({
                   })
                 }
               >
-                원문 근거 {i + 1}
+                {evidenceLabel(entity, i)}
               </a>
             ))}
             {scene.parent_revision_id && (

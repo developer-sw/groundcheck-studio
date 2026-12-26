@@ -72,13 +72,25 @@ def publish(db, job, parsed, *, seeded_anchors=None):
     ]
     factor = parsed["metres_per_unit"]
     m = [factor, 0, 0, 0, factor, 0, 0, 0, 1] if factor else None
-    sheet = None
+    sheet = cal = None
     if req["calibration_version_id"]:
         cal = read_one(db, "calibrations", "id", p, req["calibration_version_id"])["document"]
         if cal["source_unit"] != parsed["unit"] or cal["source_axis"] != parsed["axis"]:
             raise Problem(422, "UNIT_MISMATCH", "Calibration uses different source coordinates.")
         m = cal["matrix_row_major"]
         sheet = cal.get("page")
+    warnings = list(parsed["warnings"])
+    if source["kind"] == "dxf":
+        from .cad_units import HOLD, check_error, declarations, requires_review
+
+        native = {u for _, _, u in declarations(db, p, [sid])}
+        if requires_review(parsed["unit"], native, cal):
+            m = None
+            warnings.append(HOLD)
+        if native and native != {parsed["unit"]}:
+            warnings.append(f"원본 단위 {', '.join(sorted(native))} · DXF 단위 {parsed['unit']}")
+        if (error := check_error(cal)) is not None:
+            warnings.append(f"보정점 2개 제외 · 독립 검산 최대 오차 {error:.6g} m")
     mapping = {}
     profile = {}
     if req["mapping_profile_id"]:
@@ -87,15 +99,23 @@ def publish(db, job, parsed, *, seeded_anchors=None):
     instances = source["kind"] == "dxf" and inputs["adapter_version"] == 3
     invalid = {}
     if instances:
+        from . import cad_buildings
         from .cad_store import save_definitions
 
         save_definitions(db, p, sid, parsed["cad_definitions"], parsed["items"])
         rules = cad_review.index_rules(profile)
         source_items = {i["key"]: i for i in parsed["items"]}
         invalid = cad_review.topology_issues(db, parsed["items"])
+        classified = {key: cad_review.classify(item, rules) for key, item in source_items.items()}
+        buildings = cad_buildings.review(
+            parsed["items"],
+            [key for key, entry in classified.items() if entry[0] == "building"],
+            invalid,
+            lambda key: stable(jid, "anchor", key),
+            entries=profile.get("entries", ()),
+        )
         catalog = read_one(db, "catalogs", "id", p, ctx["catalog_version_id"])["document"]
         catalog_types = {entry["catalog_item_id"]: entry["kind"] for entry in catalog["items"]}
-    warnings = list(parsed["warnings"])
     candidates = []
     supported = spatial = text_count = 0
     last_beat = time.monotonic()
@@ -128,10 +148,11 @@ def publish(db, job, parsed, *, seeded_anchors=None):
         kind = mapping.get(item["layer"], "reference_proxy")
         catalog_id = None
         evidence_ids = [eid]
+        properties = []
         label = item["label"]
         semantic = None
         if instances:
-            kind, semantic, selected, issue = cad_review.classify(item, rules)
+            kind, semantic, selected, issue = classified[key]
             catalog_id = selected.get("catalog_item_id")
             for evidence_key in selected.get("cad_evidence_keys", []):
                 related = source_items.get(evidence_key)
@@ -144,6 +165,17 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                     label = related["quote"][:120]
             if issue:
                 issues.append(issue)
+            if key in buildings:
+                review = buildings[key]
+                feature["attributes"] = {**feature["attributes"], "building_review": review.details()}
+                if review.warnings:
+                    issues.extend(sorted(review.warnings))
+                    kind = None
+                else:
+                    (number,) = review.numbers
+                    label = number + "동"
+                    properties.append(review.floor_property())
+                    evidence_ids = list(dict.fromkeys([eid, *review.number_ids, *review.floor_ids, *evidence_ids]))
             if key in invalid:
                 kind = None
                 issues.append("INVALID_GEOMETRY: " + invalid[key])
@@ -175,7 +207,7 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                             "z_max_m": None,
                             "note": "현장 높이 기준 미확인",
                         },
-                        "properties": [],
+                        "properties": properties,
                         "catalog_item_id": catalog_id,
                         "locked": False,
                         "evidence_ids": evidence_ids,
@@ -217,7 +249,7 @@ def publish(db, job, parsed, *, seeded_anchors=None):
             "candidate_requirement_count": 0,
             "text_count": text_count,
             "source_unit": parsed["unit"],
-            "metres_per_unit": factor,
+            "metres_per_unit": factor if m is not None else None,
             "axis": parsed["axis"],
             "calibration_version_id": req["calibration_version_id"],
             "mapping_profile_id": req["mapping_profile_id"],

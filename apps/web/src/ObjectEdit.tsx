@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import type { Entity } from './model'
 import type { Edit } from './api'
+import { BuildingHeightEdit } from './BuildingDetails'
+import { resolveBuilding } from './buildingHeight'
 import {
   editableKeys,
   parameterLabels,
@@ -36,6 +38,11 @@ export function ObjectEdit({
   return (
     <details className="editor">
       <summary>객체 편집</summary>
+      {e.kind === 'building' &&
+        !e.derived_mesh_asset_id &&
+        resolveBuilding(e).floors !== null && (
+          <BuildingHeightEdit entity={e} disabled={disabled} commit={commit} />
+        )}
       <div className="editor-grid">
         {(e.cad_instance || e.cad_class) && (
           <form
@@ -179,7 +186,7 @@ export function ObjectEdit({
                   (resizesFootprint && Number(raw) <= 0))
               }
             >
-              속성 저장
+              {e.kind === 'building' && e.cad_class ? '속성 미리보기' : '속성 저장'}
             </button>
           </fieldset>
         </form>

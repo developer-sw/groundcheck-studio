@@ -1,13 +1,21 @@
 """Compare only geometry whose reviewed CAD placement reaches the pinned project frame."""
 
+from .cad_units import held_anchors
+
 REGISTRATION_INPUT = "도면별 공통 기준점·단위와 같은 장면 판본의 승인된 좌표 정합"
 
 
 class CadRegistration:
+    scale_pending = frozenset()
+
     def __init__(self, db, project, context, scene):
         self.basis = {}
         self.verified = set()
         self.unresolved_pairs = set()
+        held = held_anchors(db, project, {a for e in scene["entities"] for a in e["evidence_ids"]})
+        self.scale_pending = {
+            e["entity_id"] for e in scene["entities"] if held.intersection(e["evidence_ids"])
+        }
         entities = [
             e for e in scene["entities"] if "cad_class" in e or "cad_instance" in e
         ]
@@ -66,6 +74,8 @@ class CadRegistration:
                     )
 
     def needs_controls(self, ids):
+        if self.scale_pending.intersection(ids):
+            return True
         if not self.basis:
             return False
         bases = {self.basis.get(eid) for eid in ids}
@@ -78,6 +88,8 @@ class CadRegistration:
 
     def needs_document_controls(self, eid, source_id):
         """A separate surveyed document is in the project frame only after its own calibration."""
+        if eid in self.scale_pending:
+            return True
         basis = self.basis.get(eid)
         return basis is not None and (
             basis not in self.verified

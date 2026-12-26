@@ -207,6 +207,27 @@
   text-align: left;
   flex: 1;
 }
+.source-candidates [data-building-review='pending'] b {
+  color: #924e26;
+}
+.cad-building-help,
+.cad-building-review {
+  background: #e9f1e7;
+  border-inline-start: 3px solid #678368;
+  padding: 10px 12px;
+  color: #294a3a;
+  font-size: 13px;
+}
+.cad-building-review nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.cad-building-review a {
+  padding-top: 6px;
+  text-underline-offset: 3px;
+  color: #14573e;
+}
 .source-preview {
   padding: 0.75rem;
   border: 1px solid var(--line);

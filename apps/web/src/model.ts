@@ -95,11 +95,16 @@ export function objectName(e: Entity) {
   return label + ' · ' + cadLabel[1]
 }
 
+// A mapped CAD outline may be the only object, without any INSERT symbols.
+export function usesCadOrigin(e: Entity) {
+  return !!e.cad_instance || e.cad_class === 'building'
+}
+
 // Unscaled projects start with a useful viewport in local meters. These
 // display bounds do not add a site boundary or a surveyed measurement.
 export function viewportBounds(entities: Entity[]) {
   const reviewed =
-    entities.some((e) => e.cad_instance) &&
+    entities.some(usesCadOrigin) &&
     entities.filter(
       (e) => e.kind !== 'reference_proxy' && e.cad_class !== 'background',
     )

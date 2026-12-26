@@ -429,8 +429,8 @@ def test_registration_needs_verified_control_points_including_target_with_unknow
         sid = member["source_version_id"]
         cid = "cal-" + unit
         cp = [
-            {"source": [x, 0], "target": [offset + x * 0.001, 0]}
-            for x in (0, 1000, 500)
+            {"source": [x, y], "target": [offset + x * 0.001, y * 0.001]}
+            for x, y in ((0, 0), (1000, 0), (500, 500))
         ]
         cal = {
             "calibration_version_id": cid,
@@ -485,6 +485,13 @@ def test_registration_needs_verified_control_points_including_target_with_unknow
         "drawings": members,
         "registration_tolerance_m": 0.001,
     }
+    unverified = {**extra, "calibration_version_id": "two-only", "control_points": extra["control_points"][:2]}
+    assert write(client, "POST", p + "/calibrations", unverified).status_code == 201
+    held = write(
+        client, "POST", route,
+        {**request, "placement_calibrations": [{**override, "calibration_version_id": "two-only"}]},
+    )
+    assert held.status_code == 422 and "CAD_SCALE_REVIEW" in held.text
     for invalid in (
         {"insert_path": ["not-present"]},
         {"target_source_version_id": host_src["source_version_id"]},

@@ -16,6 +16,7 @@ import {
   Box3,
   DoubleSide,
   Group as ThreeGroup,
+  Matrix4,
   OrthographicCamera,
   Path,
   Shape,
@@ -31,6 +32,7 @@ import {
   type Highlight,
 } from './FindingHighlight'
 import { ModelEnvironment } from './EnvironmentOverlay'
+import { metres, resolveBuilding, stateLabel } from './buildingHeight'
 import {
   displayEntity,
   fromThree,
@@ -39,6 +41,7 @@ import {
   siteBounds,
   geometryBounds,
   objectName,
+  usesCadOrigin,
   type CameraCommand,
   viewportBounds,
   toThree,
@@ -66,7 +69,8 @@ function CameraRig({
   useLayoutEffect(() => {
     if (!(camera instanceof OrthographicCamera) || size.width < 2) return
     const controls = new OrbitControls(camera, gl.domElement)
-    controls.target.set(cx, bottom, -cy)
+    // Centring on the ground clips upper floors even when the zoom is correct.
+    controls.target.set(cx, (bottom + top) / 2, -cy)
     camera.position
       .copy(controls.target)
       .add(
@@ -76,7 +80,7 @@ function CameraRig({
       )
     camera.lookAt(controls.target)
     camera.updateMatrixWorld()
-    // Fit the four site corners plus headroom for the building roof.
+    // Fit all eight corners, including roofs and below-grade bases.
     const projected = new Box3()
     for (const x of [-width / 2, width / 2])
       for (const y of [-height / 2, height / 2])
@@ -87,8 +91,8 @@ function CameraRig({
         }
     const span = projected.getSize(new Vector3())
     camera.zoom = Math.max(
-      0.01,
-      Math.min((size.width - 42) / span.x, (size.height - 46) / span.y),
+      1e-7,
+      Math.min((size.width - 42) / span.x, (size.height - 76) / span.y),
     )
     camera.far = Math.max(4000, 6 * Math.max(width, height, top - bottom))
     camera.updateProjectionMatrix()
@@ -311,6 +315,30 @@ function Solid({
     )
   }
   if (!shape) return null
+  if (e.kind === 'building') {
+    const building = resolveBuilding(e)
+    const depth = building.heightM
+    return (
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, building.baseM ?? 0, 0]}
+      >
+        {depth !== null && depth > 0 ? (
+          <extrudeGeometry args={[shape, { depth, bevelEnabled: false }]} />
+        ) : (
+          <shapeGeometry args={[shape]} />
+        )}
+        <meshStandardMaterial
+          color={color}
+          side={DoubleSide}
+          flatShading
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
+      </mesh>
+    )
+  }
   const site = e.kind === 'site_boundary'
   const depth = site ? 2.2 : Math.max(0.15, (e.vertical.z_max_m ?? base) - base)
   return (
@@ -352,6 +380,14 @@ function captionPoint(e: Entity): XYZ {
   if (e.geometry.type === 'polyline')
     return toThree([(x + points[1][0]) / 2, (y + points[1][1]) / 2, low + 0.25])
   const box = siteBounds([e])
+  if (e.kind === 'building') {
+    const building = resolveBuilding(e)
+    return toThree([
+      box.cx,
+      box.cy,
+      (building.baseM ?? 0) + (building.heightM ?? 0),
+    ])
+  }
   return toThree([box.cx, box.cy, e.vertical.z_max_m ?? low])
 }
 function CursorCaption({
@@ -391,9 +427,9 @@ function CursorCaption({
       canonical[1] + origin[1],
       canonical[2],
     ].join(',')
-    if (e.kind === 'tree' && rendered.current) {
+    if ((e.kind === 'tree' || e.kind === 'building') && rendered.current) {
       // Include the final mesh transforms and actual geometry vertices. Bounds
-      // are reported in the project's Z-up coordinates for the selected tree.
+      // are reported in the project's Z-up coordinates for the selected body.
       rendered.current.updateWorldMatrix(true, true)
       const box = new Box3().setFromObject(rendered.current, true)
       if (!box.isEmpty()) {
@@ -407,6 +443,21 @@ function CursorCaption({
           -box.min.z + origin[1],
           box.max.y,
         ].join(',')
+        if (e.kind === 'building') {
+          // Project all eight corners of the actual mesh bounds into CSS pixels.
+          const screen = box.clone().applyMatrix4(
+            new Matrix4().multiplyMatrices(
+              camera.projectionMatrix,
+              camera.matrixWorldInverse,
+            ),
+          )
+          el.dataset.screenBounds = [
+            ((screen.min.x + 1) * size.width) / 2,
+            ((1 - screen.max.y) * size.height) / 2,
+            ((screen.max.x + 1) * size.width) / 2,
+            ((1 - screen.min.y) * size.height) / 2,
+          ].join(',')
+        }
         const center = box.getCenter(new Vector3())
         for (const [key, level] of [
           ['baseScreenXy', box.min.y],
@@ -473,7 +524,7 @@ export function Model({
   const { selected, select } = useUI()
   const fit = useMemo(() => viewportBounds(entities), [entities])
   const origin = useMemo<XY>(
-    () => (entities.some((e) => e.cad_instance) ? [fit.cx, fit.cy] : [0, 0]),
+    () => (entities.some(usesCadOrigin) ? [fit.cx, fit.cy] : [0, 0]),
     [entities, fit],
   )
   const [focusId, setFocusId] = useState<string | null>(null)
@@ -531,9 +582,21 @@ export function Model({
   }, [cameraCommand])
   const e = local.find((obj) => obj.entity_id === selected)
   const meshes = useImportedMeshes(projectId, entities)
+  const selectedBuilding =
+    e?.kind === 'building' && !e.derived_mesh_asset_id ? resolveBuilding(e) : null
   let bottom = 0,
     top = bounds.height * 0.28
-  for (const item of entities) {
+  const focusBuilding =
+    focused && focused.kind === 'building' && !focus ? focused : null
+  for (const item of focusBuilding ? [focusBuilding] : entities) {
+    if (item.kind === 'building' && !item.derived_mesh_asset_id) {
+      const building = resolveBuilding(item)
+      const low = building.baseM ?? 0
+      const high = low + (building.heightM ?? 0)
+      bottom = focusBuilding ? low : Math.min(bottom, low)
+      top = focusBuilding ? high : Math.max(top, high)
+      continue
+    }
     if (item.vertical.z_min_m != null)
       bottom = Math.min(bottom, item.vertical.z_min_m)
     if (item.vertical.z_max_m != null)
@@ -544,9 +607,10 @@ export function Model({
         (item.vertical.z_min_m ?? 0) + designTreeHeight(item)!,
       )
   }
-  for (const data of meshes.byEntity.values()) {
-    bottom = Math.min(bottom, data.bottom)
-    top = Math.max(top, data.top)
+  for (const [id, data] of meshes.byEntity) {
+    if (focusBuilding && focusBuilding.entity_id !== id) continue
+    bottom = focusBuilding ? data.bottom : Math.min(bottom, data.bottom)
+    top = focusBuilding ? data.top : Math.max(top, data.top)
   }
   const label = useRef<HTMLSpanElement>(null)
   const selectedGroup = useRef<ThreeGroup>(null)
@@ -706,7 +770,7 @@ export function Model({
             key={e.entity_id}
             ref={label}
             className="map-caption"
-            hidden={!showCaption}
+            style={{ visibility: showCaption ? 'visible' : 'hidden' }}
           >
             {objectName(e)}
           </span>
@@ -716,6 +780,20 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
+        {selectedBuilding && (
+          <span data-testid="building-height-note">
+            {selectedBuilding.conflict
+              ? '높이 근거 충돌 · 평면만 표시'
+              : selectedBuilding.heightM === null
+                ? '높이 미확인 · 평면만 표시'
+                : `높이 ${metres(selectedBuilding.heightM)} (${stateLabel[selectedBuilding.heightState]})`}
+            {' · '}
+            {selectedBuilding.baseM === null
+              ? '하단 표고 미확인 · 화면 기준면 사용'
+              : `하단 표고 ${metres(selectedBuilding.baseM)} (${stateLabel[selectedBuilding.baseState]})`}
+            {' · '}
+          </span>
+        )}
         {batches.instances.length > 0 && <span>CAD 개념 입체 · </span>}
         {selectedTree && (
           <span data-testid="tree-height-note">

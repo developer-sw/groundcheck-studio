@@ -10,7 +10,8 @@ from psycopg.types.json import Jsonb
 from . import editing
 from .store import Problem
 
-NON_SPATIAL = {"annotation", "legend", "schedule"}
+BUILDING_TEXT = {"building_number", "building_floor"}
+NON_SPATIAL = {"annotation", "legend", "schedule"} | BUILDING_TEXT
 CAD_CLASSES = {"shrub", "herbaceous", "background", "unclassified"} | NON_SPATIAL
 
 
@@ -18,6 +19,12 @@ def validate_profile(body):
     selectors = set()
     for entry in body["entries"]:
         selector = entry.get("cad_selector", {})
+        if entry["target_field"] in BUILDING_TEXT and (
+            selector or entry.get("catalog_item_id") or entry.get("cad_evidence_keys")
+        ):
+            raise Problem(
+                422, "INVALID_MAPPING", "Choose a whole text layer for building labels."
+            )
         identity = (entry["source_path"], tuple(sorted(selector.items())))
         if (
             identity in selectors

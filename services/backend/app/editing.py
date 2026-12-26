@@ -45,7 +45,7 @@ LENGTH_KEYS = {
         "thickness_m",
     },
     "lawn": {"length_m", "width_m", "soil_depth_m", "thickness_m"},
-    "building": {"height_m"},
+    "building": {"height_m", "floor_height_m", "base_elevation_m"},
     "drain": {"diameter_m", "depth_m"},
     "shrub": {"length_m", "width_m", "height_m", "canopy_radius_m", "rootball_depth_m"},
     "material": {"length_m", "width_m", "thickness_m"},
@@ -60,6 +60,8 @@ def check_evidence(ids, allowed):
 def validate_property(kind, prop, allowed_evidence):
     key = prop["key"]
     units = {k: "m" for k in LENGTH_KEYS.get(kind, ())}
+    if kind == "building":
+        units["floor_count"] = "count"
     if kind in CATALOG_KINDS or any(kind in kinds for kinds in CATALOG_KINDS.values()):
         units["unit_price"] = "KRW_per_item"
     if kind in ("tree", "facility", "shrub", "reference_proxy"):
@@ -69,8 +71,18 @@ def validate_property(kind, prop, allowed_evidence):
             422, "INVALID_PROPERTY", "Property key or unit does not match this object kind."
         )
     value = prop["value"]
-    if prop["state"] == "unknown":
+    if key == "floor_count":
+        valid = (
+            type(value) is int and 0 < value <= 2**53 - 1 and prop["state"] == "known"
+            and bool(prop["evidence_ids"])
+        )
+    elif prop["state"] == "unknown":
         valid = value is None
+    elif key in {"base_elevation_m", "floor_height_m"}:
+        valid = (
+            prop["state"] == "assumed" and type(value) in (int, float)
+            and finite(value) and (key == "base_elevation_m" or value > 0)
+        )
     else:
         valid = (
             type(value) in (int, float) and finite(value) and (key == "rotation_deg" or value >= 0)
@@ -239,6 +251,9 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
     source_evidence = []
     if change["origin"] == "import":
         source_evidence = change["evidence_ids"]
+        from .cad_units import require_import_scale
+
+        require_import_scale(db, project, source_evidence)
     elif inverse:
         source_evidence = [
             eid
@@ -280,6 +295,10 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 raise Problem(409, "ENTITY_ID_CONFLICT", "Object ID already used.")
             entity = deepcopy(command["entity"])
             reviewed_origin = change["origin"] in ("import", "merge") or inverse
+            if entity["kind"] == "building" and not reviewed_origin and any(
+                prop["key"] == "floor_count" for prop in entity["properties"]
+            ):
+                raise Problem(422, "INVALID_PROPERTY", "Review floor labels at the source outline.")
             if ("cad_instance" in entity or "cad_class" in entity) and not reviewed_origin:
                 raise Problem(422, "UNSUPPORTED_ASSET", "A CAD source reference needs a reviewed import candidate.")
             reviewed_asset = False
@@ -356,6 +375,8 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
                 entity["geometry"] = coordinates(geometry)
             elif op == "set_property":
                 prop = command["property"]
+                if prop["key"] == "floor_count" and not inverse:
+                    raise Problem(422, "INVALID_PROPERTY", "Review floor labels at the source outline.")
                 validate_property(entity["kind"], prop, evidence)
                 properties = {value["key"]: value for value in entity["properties"]}
                 properties[prop["key"]] = prop
@@ -373,6 +394,12 @@ def edit(db, project, change, *, inverse=False, validate_geometries=False):
             validate_topology(db, entity["geometry"])
         entities[target] = entity
         changed[target] = entity
+    for entity in changed.values():
+        if entity and entity["kind"] == "building":
+            from .building_height import resolve_building
+
+            if resolve_building(entity)["conflict"]:
+                raise Problem(422, "BUILDING_HEIGHT_CONFLICT", "건물 표고와 높이 근거가 일치하지 않습니다. 층고 가정과 원본을 확인하세요.")
     if not any(entity != original.get(target) for target, entity in changed.items()):
         raise Problem(422, "EMPTY_CHANGE", "The commands leave the scene unchanged.")
     return changed

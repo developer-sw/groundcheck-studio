@@ -376,6 +376,7 @@ export function DrawingSource({
                   ![
                     'cad_area_review',
                     'cad_topology_proposal',
+                    'building_review',
                     'source_boundary_handles',
                   ].includes(key),
               )

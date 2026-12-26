@@ -20,6 +20,7 @@ import { Brand, ProjectSettings, roles } from './Projects'
 import { Catalog } from './Catalog'
 import { placedEntity, placeable, type Item } from './editing'
 import { ObjectEdit } from './ObjectEdit'
+import { evidenceLabel } from './buildingHeight'
 import { Inspector, Entities } from './Objects'
 import './studio.css'
 import { Model } from './ModelView'
@@ -340,6 +341,18 @@ export function StudioScreen({
       reason: '2D 평면도에서 객체 이동',
     })
   const entity = shown?.entities.find((e) => e.entity_id === selected)
+  // Follow CAD building selections in both views. A manual fit, comparison or
+  // analysis focus remains in control until another building is selected.
+  const buildingId =
+    !focus &&
+    !comparisonBounds &&
+    entity?.kind === 'building' &&
+    entity.cad_class === 'building'
+      ? entity.entity_id
+      : undefined
+  useEffect(() => {
+    if (buildingId) setCamera({ mode: 'selection', entityId: buildingId })
+  }, [buildingId])
   const sync = query.isError
     ? '연결 확인 필요'
     : save.isPending
@@ -948,7 +961,7 @@ export function StudioScreen({
                         href={sourcesURL(projectId, null, id)}
                         key={id}
                       >
-                        원문 근거 {i + 1}
+                        {evidenceLabel(entity, i)}
                       </a>
                     ))}
                   </nav>

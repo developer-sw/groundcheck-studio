@@ -124,6 +124,61 @@
 .design-studio .view-foot {
   font-size: 11px;
 }
+.building-metrics {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.3fr;
+  border-block-start: 1px solid var(--line);
+  background: #f1f6ec;
+  color: #244838;
+  font-variant-numeric: tabular-nums;
+}
+.building-metrics > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 12px 16px;
+}
+.building-metrics small {
+  display: block;
+  margin-bottom: 5px;
+  color: #4c6654;
+  font-size: 11px;
+}
+.building-metrics strong {
+  margin-right: 6px;
+  font-size: 16px;
+}
+.building-metrics span {
+  font-size: 12px;
+}
+.building-metrics[data-source='conflict'] {
+  background: #fff3df;
+  color: #793d1e;
+}
+.building-edit {
+  margin-top: 14px;
+  padding-bottom: 6px;
+  border-block-end: 1px solid var(--line);
+}
+.building-edit fieldset > div {
+  display: flex;
+  gap: 4px 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.building-edit label {
+  flex: 1 1 115px;
+  max-width: 208px;
+  margin-bottom: 3px;
+}
+@media (max-width: 600px) {
+  .building-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .building-metrics > div:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+}
 .design-studio .object-label {
   min-width: 0;
   overflow: hidden;
