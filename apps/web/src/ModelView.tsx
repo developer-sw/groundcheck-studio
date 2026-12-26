@@ -59,6 +59,9 @@ const angles = {
   정면: [0, 0, 1],
   상부: [0, 1, 0.000001],
   단차: [1, 0.55, 0.3],
+  반대편: [-1, 0.6, -0.3],
+  북측: [0.3, 0.6, -1],
+  측면: [1, 0, 0],
 } as const
 function displayTop(e: Entity) {
   const model = e.height_zones

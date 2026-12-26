@@ -18,7 +18,7 @@ from .adapters import CURRENT_VERSIONS
 from .source_objects import get_blob
 from .store import Problem, checked, connect, digest, read_one
 
-BUILDING_REVIEW_VERSION = 4
+BUILDING_REVIEW_VERSION = 5
 
 
 def job_view(db, p, jid):

@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { CanvasTexture, SRGBColorSpace } from 'three'
 import { Group, Line, Path, Text } from 'react-konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Domain } from '@groundcheck/contracts'
@@ -67,6 +68,29 @@ export function ZonePlan({
           listening={false}
         />
       )}
+      {p.projections?.map((part, i) => (
+        <Path
+          key={i}
+          name="projection-warning"
+          data={part.rings
+            .map(
+              (r) =>
+                'M' +
+                r
+                  .map(local)
+                  .map((pt) => pt.join(' '))
+                  .join('L') +
+                'Z',
+            )
+            .join(' ')}
+          fillRule="evenodd"
+          fill="rgba(219,58,108,.48)"
+          stroke="#992b55"
+          strokeWidth={pixel * 1.8}
+          dash={[pixel * 4, pixel * 2]}
+          listening={false}
+        />
+      ))}
       {active && (
         <>
           {p.seams.flatMap((c) =>
@@ -150,15 +174,59 @@ export function ZonePlan({
   )
 }
 
+// Apply a plan-space colour mask to existing faces. No extra solids,
+// overlaid walls, hit targets or additional triangles enter the scene.
+function projectionMask(proposal: Domain['HeightZoneProposal']) {
+  if (!proposal.projections?.length) return null
+  const outer = proposal.rings[0]
+  const x = outer.map((p) => p[0]),
+    y = outer.map((p) => p[1])
+  const left = Math.min(...x),
+    low = Math.min(...y)
+  const width = Math.max(...x) - left,
+    depth = Math.max(...y) - low
+  const uv = ([x, y]: number[]) => [(x - left) / width, (y - low) / depth]
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1024
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#ff729d'
+  ctx.strokeStyle = '#fa709c'
+  ctx.lineWidth = 3
+  for (const part of proposal.projections) {
+    ctx.beginPath()
+    for (const ring of part.rings) {
+      ring.forEach((p, i) => {
+        const [u, v] = uv(p)
+        if (i === 0) ctx.moveTo(u * canvas.width, (1 - v) * canvas.height)
+        else ctx.lineTo(u * canvas.width, (1 - v) * canvas.height)
+      })
+      ctx.closePath()
+    }
+    ctx.fill('evenodd')
+    ctx.stroke()
+  }
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return { texture, uv }
+}
+
 function Surface({
   face,
   origin,
   color,
+  mask,
 }: {
   face: Face
   origin: XY
   color: string
+  mask: ReturnType<typeof projectionMask>
 }) {
+  const uv = useMemo(
+    () => (mask ? new Float32Array(face.vertices.flatMap(mask.uv)) : null),
+    [mask, face],
+  )
   const vertices = useMemo(
     () =>
       new Float32Array(
@@ -182,8 +250,14 @@ function Surface({
         }}
       >
         <bufferAttribute attach="attributes-position" args={[vertices, 3]} />
+        {uv && <bufferAttribute attach="attributes-uv" args={[uv, 2]} />}
       </bufferGeometry>
-      <meshStandardMaterial flatShading color={color} roughness={0.9} />
+      <meshStandardMaterial
+        flatShading
+        color={color}
+        roughness={0.9}
+        map={mask?.texture ?? null}
+      />
     </mesh>
   )
 }
@@ -192,6 +266,8 @@ export function ZoneBody({ entity: e, origin }: Props) {
   const { selected, zone, boundary, pickZone } = useUI()
   const m = e.height_zones!
   const anchor = m.proposal.rings[0][0]
+  const mask = useMemo(() => projectionMask(m.proposal), [m.proposal])
+  useEffect(() => () => mask?.texture.dispose(), [mask])
   return (
     <group
       position={[anchor[0] - origin[0], 0, origin[1] - anchor[1]]}
@@ -223,6 +299,7 @@ export function ZoneBody({ entity: e, origin }: Props) {
             key={m.review_hash + i}
             face={face}
             origin={anchor}
+            mask={mask}
             color={color}
           />
         )

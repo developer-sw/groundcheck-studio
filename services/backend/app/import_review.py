@@ -212,7 +212,10 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                         raw = {"type": "polygon", "rings": [review.closure["ring"]]}
                     height_zones = review.height_zones
                     if height_zones:
+                        from .cad_zone_evidence import direct_evidence
+
                         evidence_ids.append(review.zone_proposal["insert"]["evidence_id"])
+                        evidence_ids.extend(e["evidence_id"] for e in direct_evidence(review.zone_proposal))
                     else:
                         properties.append(review.floor_property())
                     evidence_ids = list(dict.fromkeys([eid, *review.number_ids, *review.floor_ids, *evidence_ids]))

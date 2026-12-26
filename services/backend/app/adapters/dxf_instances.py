@@ -4,8 +4,10 @@ import json
 import math
 from collections import Counter
 from copy import deepcopy
+from itertools import pairwise
 
 from ezdxf import DXFError
+from ezdxf.entities.boundary_paths import LineEdge, PolylinePath
 from ezdxf.math import Matrix44, Vec3
 from ezdxf.xclip import XClip
 from shapely.geometry import LineString, Polygon
@@ -104,6 +106,34 @@ def _finite(points):
         raise Unsupported("non-finite coordinates")
 
 
+def _hatch_lines(entity):
+    """Exact straight OCS edges only, including those of a rejected surface.
+
+    Reviewers may inspect a line without accepting the surface. Never synthesize
+    a closing edge on an open path, join gaps, or use a tessellated arc here.
+    """
+    z = entity.dxf.elevation.z
+    ocs = entity.ocs()
+
+    def edge(a, b):
+        points = [list(ocs.to_wcs(Vec3(p[0], p[1], z))) for p in (a, b)]
+        _finite(points)
+        return points
+
+    for boundary in entity.paths:
+        if isinstance(boundary, PolylinePath):
+            vertices = boundary.vertices
+            for a, b in pairwise(vertices):
+                if not a[2]:
+                    yield edge(a, b)
+            if boundary.is_closed and vertices and not vertices[-1][2]:
+                yield edge(vertices[-1], vertices[0])
+        else:
+            for segment in boundary.edges:
+                if isinstance(segment, LineEdge):
+                    yield edge(segment.start, segment.end)
+
+
 def _placements(entity, remaining):
     """Array offsets are in OCS, rotated but not scaled by the block scale."""
     dxf = entity.dxf
@@ -135,6 +165,8 @@ class InstanceReader:
         # Transient eligibility for line evidence. The immutable v3 display
         # assets also contain hatch paths and tessellations of curves.
         self.straight_paths = {}
+        self.hatch_lines = {}
+        self.hatch_edges = 0
         self.warnings = []
         self.count = Counter()
         self.attribute_count = 0
@@ -167,6 +199,7 @@ class InstanceReader:
             "unsupported_count": self.count["unsupported"],
             "cad_definitions": self.definitions,
             "cad_straight_paths": self.straight_paths,
+            "cad_hatch_lines": self.hatch_lines,
             "cad_stats": dict(self.count),
         }
 
@@ -259,6 +292,15 @@ class InstanceReader:
                             depth = max(depth, 1 + self.depth[ref["definition_id"]])
                         asset["placements"].append(ref)
                 elif kind == "HATCH":
+                    # Supplemental evidence stays outside the immutable v3
+                    # definition set, whose surface checks still run below.
+                    for ends in _hatch_lines(child):
+                        self.hatch_edges += 1
+                        if self.hatch_edges > MAX_DISPLAY_VERTICES:
+                            raise ValueError("DXF_RESOURCE_LIMIT")
+                        self.hatch_lines.setdefault(key, []).append(
+                            {"handle": h, "layer": layer, "points": ends}
+                        )
                     plane = {}
                     faces = hatch_surfaces(
                         child,

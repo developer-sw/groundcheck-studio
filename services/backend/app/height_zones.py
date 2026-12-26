@@ -3,6 +3,7 @@
 import math
 import struct
 from collections import Counter, defaultdict
+from decimal import Decimal
 from itertools import combinations, pairwise
 
 from shapely import (
@@ -130,6 +131,15 @@ def _validated_parts(footprint, data):
     if not coverage_is_valid(parts):
         reject("구역이 겹치거나 공유 변이 일치하지 않습니다.")
     merged = union_all(parts)
+    # Two independently closed solids on opposite sides of a hairline gap
+    # can each pass the edge count and numeric area tests. Require one shell
+    # with the original courtyards before classifying any wall as exterior.
+    if not isinstance(merged, Polygon) or len(merged.interiors) != len(
+        footprint.interiors
+    ):
+        reject(
+            "분할한 구역은 원래 내부 구멍만 있는 하나의 연속된 외곽을 이루어야 합니다."
+        )
     area_eps = INTERSECTION_EPS_M * footprint.length
     if merged.difference(footprint).area > area_eps:
         reject("층수 구역이 외곽을 벗어났습니다.")
@@ -262,6 +272,7 @@ def build_mesh(entity):
     try:
         parts, cuts = _validated_parts(_polygon(rings), data)
         tops = []
+        shared_heights = {}
         volume = 0.0
         for zone, poly in zip(data["zones"], parts, strict=True):
             count, storey = zone["floors"], zone["floor_height_m"]
@@ -279,7 +290,11 @@ def build_mesh(entity):
                 or storey <= 0
             ):
                 reject("각 구역은 양의 정수 층수와 양의 층고가 필요합니다.")
-            height = count * storey
+            # Different storey edits can express exactly the same roof level.
+            # Share that binary height, never merge distinct levels by tolerance.
+            # Keep the original product for existing, unambiguous snapshots.
+            level = Decimal(str(storey)) * count
+            height = shared_heights.setdefault(level, count * storey)
             if not finite(height) or not finite(base + height) or base + height <= base:
                 reject("구역의 높이를 확인하세요.")
             tops.append(base + height)

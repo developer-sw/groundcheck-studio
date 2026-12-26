@@ -13170,6 +13170,8 @@ components:
             maxProperties: 64
             additionalProperties:
               type: number
+          confirm_projection:
+            const: true
         required:
         - handle
         - basis_hash
@@ -13230,6 +13232,8 @@ components:
                 items:
                   type: string
                 minItems: 1
+              secondary:
+                type: boolean
             required:
             - handles
             - points
@@ -13245,6 +13249,45 @@ components:
           type: number
         offset_m:
           type: number
+        gaps:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: "#/components/schemas/Vec2"
+            minItems: 2
+          minItems: 0
+        gap_m:
+          type: number
+        primary_gaps:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: "#/components/schemas/Vec2"
+            minItems: 2
+          minItems: 0
+        primary_gap_m:
+          type: number
+        raw_m:
+          type: number
+        supported_m:
+          type: number
+        hatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneSupportLine"
+          minItems: 0
+        parallels:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneSupportLine"
+          minItems: 0
+        model_lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneSupportLine"
+          minItems: 0
       required:
       - boundary_id
       - points
@@ -13363,6 +13406,55 @@ components:
             - floors
             additionalProperties: true
           minItems: 2
+        axis:
+          enum:
+          - X
+          - Y
+        offset_direction:
+          $ref: "#/components/schemas/Vec2"
+        projections:
+          type: array
+          items:
+            type: object
+            properties:
+              rings:
+                type: array
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Vec2"
+                  minItems: 4
+                minItems: 1
+              area_m2:
+                type: number
+              depth_m:
+                type: number
+            required:
+            - rings
+            - area_m2
+            - depth_m
+            additionalProperties: true
+          minItems: 0
+        projection_lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeightZoneSupportLine"
+          minItems: 0
+        footprint_overlap_m2:
+          type: number
+        missing_m2:
+          type: number
+        mismatch_rings:
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Vec2"
+              minItems: 4
+            minItems: 1
+          minItems: 0
       required:
       - handle
       - rings
@@ -13505,6 +13597,31 @@ components:
           - volume_m3
           - faces
           additionalProperties: false
+        confirm_projection:
+          const: true
+        projection_parts:
+          type: array
+          items:
+            type: object
+            properties:
+              zone_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              rings:
+                type: array
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Vec2"
+                  minItems: 4
+                minItems: 1
+            required:
+            - zone_id
+            - rings
+            additionalProperties: false
+          minItems: 0
       required:
       - state
       - base_m
@@ -13556,6 +13673,32 @@ components:
       - floor_heights_m
       - requirement_ids
       additionalProperties: false
+    HeightZoneSupportLine:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+        index:
+          type: integer
+          minimum: 0
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 2
+        offset_m:
+          type: number
+        evidence_id:
+          type: string
+          minLength: 1
+      required:
+      - handle
+      - layer
+      - points
+      additionalProperties: true
     SceneEntity:
       type: object
       properties:

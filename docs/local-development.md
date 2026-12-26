@@ -1,5 +1,18 @@
 # Windows에서 Studio 실행
 
+## GC-04 회전 배치와 돌출부 검수
+
+[검수 원리와 합성 DXF 생성 절차](GC04-cad-evidence.md)를 참고한다. 아래 GC-03과 동일한 격리 환경에서 현재 계약과 코드를 읽는지 확인한 뒤 진행한다. API를 재시작하는 다른 브라우저 시험과 시간대를 분리한다.
+
+```powershell
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = Join-Path (Split-Path (git rev-parse --path-format=absolute --git-common-dir)) '.venv\Scripts\python.exe'
+node scripts/test-gc03-browser.mjs --projections
+```
+
+새 합성 프로젝트에서 보류와 재접속, 돌출부 별도 확인, 구역별 선택과 편집, 실행 취소·재적용 및 과거 판본을 검증한다. 산출물은 `.local/gc04/browser`에 저장한다. 검수 화면에서 종류·레이어·handle로 근거를 찾고 선택하면 원문 위치와 길이를 확인할 수 있다.
+
 ## GC-03 층수 구역 검수
 
 아래 GC-01 전용 합성 QA에서 실행한다. 루프백 주소와 전용 DB·버킷을 확인한다. 이전 이미지가 구버전 계약을 담고 있다면 생성 파일을 갱신한 뒤 해당 QA의 api와 web만 다시 빌드하고 같은 QA의 api, worker, web을 갱신한다. 기존 계약과 SDK를 읽기 전용으로 연결한 별도 Compose 파일이 있으면 동일한 파일을 함께 지정한다. 기존 DB 마이그레이션을 다시 실행할 필요는 없다.

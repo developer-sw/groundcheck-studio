@@ -20,18 +20,23 @@ def _distance(value):
     return float(value) if value else 0.0
 
 
-def _boundary(footprint, cut, offset):
+def _boundary(footprint, cut, offset, direction=None):
     a, b = cut["points"]
     length = dist(a, b)
     if length <= 1e-8:
         reject("공통선의 방향을 판독할 수 없습니다.")
     dx, dy = [(end - start) / length for start, end in zip(a, b, strict=True)]
+    # Pre-GC04 models use the right-hand normal. Preserve their signed edits.
+    if direction and direction[0] * dy - direction[1] * dx < 0:
+        shift = -offset
+    else:
+        shift = offset
     reach = footprint.length
     if abs(offset) >= reach:
         reject("수정한 선이 건물 밖에 있습니다.")
     through = LineString(
         [
-            (a[0] + offset * dy + t * dx, a[1] - offset * dx + t * dy)
+            (a[0] + shift * dy + t * dx, a[1] - shift * dx + t * dy)
             for t in (-reach, reach)
         ]
     )
@@ -58,7 +63,12 @@ def _model(proposal, base, default, offsets, heights=None):
     if not shell.is_valid:
         reject("원본 외곽의 자기교차 또는 내부 구멍을 확인하세요.")
     boundaries = [
-        _boundary(shell, c, _distance(offsets[c["boundary_id"]]))
+        _boundary(
+            shell,
+            c,
+            _distance(offsets[c["boundary_id"]]),
+            proposal.get("offset_direction"),
+        )
         for c in proposal["cuts"]
     ]
     pieces = partition(rings, [b["points"] for b in boundaries])
@@ -140,6 +150,13 @@ def _model(proposal, base, default, offsets, heights=None):
             ]
         ),
     }
+    if proposal.get("projections"):
+        from .cad_zone_evidence import projection_parts
+
+        data.update(
+            confirm_projection=True,
+            projection_parts=projection_parts(proposal["projections"], zones),
+        )
     data["mesh"] = build_mesh({"geometry": {"rings": rings}, "height_zones": data})
     return checked("HeightZoneModel", data)
 
@@ -161,6 +178,10 @@ def adopt(proposal, decision):
         or decision["basis_hash"] != proposal["basis_hash"]
     ):
         return None
+    if proposal.get("projections") and decision.get("confirm_projection") is not True:
+        reject(
+            "블록 선형 범위를 벗어난 부분의 높이는 미확인입니다. 보류하거나 전체 외곽 가정을 별도 승인하세요."
+        )
     return _checked_model(
         proposal,
         _distance(decision["base_m"]),

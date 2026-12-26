@@ -22,6 +22,10 @@ EPS_M = 1e-7
 MAX_SHARED = 512
 MAX_PROJECTED = 1_000_000
 PARALLEL_EPS = 1e-8
+# Candidate search only. Leave all corrections visible and unapproved.
+# At least one end must reach the perimeter or miss it by <=1% of the
+# supported run (capped at 2 cm). The same bound limits internal gaps.
+MAX_DRAFT_GAP_M = 0.02
 
 
 class EvidenceLimit(Exception):
@@ -157,9 +161,44 @@ def _axes(segments):
     return axes
 
 
+def _runs(group, start, direction):
+    """Compare longest adjacent pairs with the union of *all* intersections.
+
+    Staggered joints produce cross-pairs shorter than both main overlaps.
+    Preserve them even when they completely fill an apparent gap.
+    """
+    longest = defaultdict(float)
+    intervals = []
+    for segment in group:
+        ends = sorted(_project(p, start, direction) for p in segment["points"])
+        edges = list(zip(segment["handles"], segment["indices"], strict=True))
+        for edge in edges:
+            longest[edge] = max(longest[edge], ends[1] - ends[0])
+        intervals.append((ends, edges))
+    primary, all_runs = [], []
+    for segment, (ends, edges) in zip(group, intervals, strict=True):
+        segment["secondary"] = all(
+            longest[edge] > ends[1] - ends[0] + EPS_M for edge in edges
+        )
+        if not segment["secondary"]:
+            primary.append(ends)
+        all_runs.append(ends)
+
+    def merged(parts):
+        runs = []
+        for a, b in sorted(parts):
+            if not runs or a > runs[-1][1] + EPS_M:
+                runs.append([a, b])
+            else:
+                runs[-1][1] = max(runs[-1][1], b)
+        return runs
+
+    return merged(primary), merged(all_runs)
+
+
 def _boundary(face, origin, direction, group, identity):
-    # Use only a single continuous section of the footprint. Never bridge a
-    # courtyard, a second wing or an interval with missing source linework.
+    # One continuous section of the footprint. Never bridge a courtyard or
+    # a separate wing merely because the axis touches both.
     distance = math.dist(origin, face.exterior.coords[0]) + face.length
     line = LineString([_at(origin, direction, d) for d in (-distance, distance)])
     cut = line.intersection(face)
@@ -170,19 +209,22 @@ def _boundary(face, origin, direction, group, identity):
     ):
         return
     start, end = cut.coords[0], cut.coords[-1]
-    intervals = sorted(
-        sorted(_project(p, start, direction) for p in s["points"]) for s in group
-    )
-    lo, hi = intervals[0]
-    for left, right in intervals[1:]:
-        if left > hi + EPS_M:
-            return
-        hi = max(hi, right)
-    covered = min(cut.length, hi) - max(0, lo)
-    # At least one end must reach the perimeter. Both corrections are
-    # retained, with positive length for inferred extensions and negative
-    # length for trimming; neither changes a raw SourceFeature.
-    if covered <= EPS_M or (lo > EPS_M and hi < cut.length - EPS_M):
+    primary, runs = _runs(group, start, direction)
+    lo, hi = runs[0][0], runs[-1][1]
+    covered = sum(max(0, min(cut.length, b) - max(0, a)) for a, b in runs)
+    near = min(MAX_DRAFT_GAP_M, covered * 0.01)
+    if covered <= EPS_M or min(lo, cut.length - hi) > near + EPS_M:
+        return
+
+    def gaps(parts):
+        return [
+            [_at(start, direction, a[1]), _at(start, direction, b[0])]
+            for a, b in pairwise(parts)
+        ]
+
+    missing, apparent = gaps(runs), gaps(primary)
+    gap_m = sum(math.dist(a, b) for a, b in missing)
+    if gap_m > near + EPS_M:
         return
     delta = [lo, cut.length - hi]
     signature = sorted((s["handles"], s["indices"]) for s in group)
@@ -193,6 +235,11 @@ def _boundary(face, origin, direction, group, identity):
         "delta_m": delta,
         "offset_m": 0,
         "supported_m": covered,
+        "raw_m": sum(b - a for a, b in runs),
+        "gaps": missing,
+        "gap_m": gap_m,
+        "primary_gaps": apparent,
+        "primary_gap_m": sum(math.dist(a, b) for a, b in apparent),
         "extension_m": sum(max(0, d) for d in delta),
         "trim_m": sum(max(0, -d) for d in delta),
     }
@@ -214,6 +261,11 @@ def _choices(face, labels, axes, identity):
             groups.append((direction, [boundary]))
     for axis, boundaries in groups:
         n = _normal(axis)
+        # Order labels and define positive displacement along the dominant
+        # positive project axis even after a rotation or reflection.
+        dominant = 1 if abs(n[1]) > abs(n[0]) else 0
+        if n[dominant] < 0:
+            n = [-n[0], -n[1]]
         start = boundaries[0]["points"][0]
         ordered = sorted(labels, key=lambda r: _project(r["point"], start, n))
         between = defaultdict(list)
@@ -252,6 +304,8 @@ def _choices(face, labels, axes, identity):
                     "seams": seams,
                     "alternatives": alternatives,
                     "labels": ordered,
+                    "axis": "XY"[dominant],
+                    "offset_direction": n,
                 }
 
 
@@ -281,6 +335,8 @@ def _marks(result, lookup, matrix, field):
 
 
 def _proposals(parsed, reviews, matrix, evidence_id, sid, cid):
+    from .cad_zone_evidence import add_context, model_index
+
     items = parsed["items"]
     lookup = {evidence_id(i["key"]): i for i in items if i["quote"]}
     candidates = []
@@ -334,7 +390,11 @@ def _proposals(parsed, reviews, matrix, evidence_id, sid, cid):
         axes = None
         for idx in hits:
             key, rings, face, labels, numbers, marks = candidates[idx]
-            if len(matches[key]) > 1 or not hull.covers(marks):
+            if (
+                len(matches[key]) > 1
+                or not isinstance(hull, Polygon)
+                or not hull.covers(marks)
+            ):
                 continue
             if axes is None:
                 axes = _axes(_shared(paths, matrix, insert, kinds))
@@ -355,10 +415,38 @@ def _proposals(parsed, reviews, matrix, evidence_id, sid, cid):
                 )
                 if len(matches[key]) > 1:
                     break
-    return {key: group[0] for key, group in matches.items() if len(group) == 1}
+    found = {key: group[0] for key, group in matches.items() if len(group) == 1}
+    if found:
+        index = model_index(items, matrix)
+        for proposal in found.values():
+            insert = proposal["insert"]
+            did = insert["definition_id"]
+            paths, points = eligible[did]
+            hatches = parsed.get("cad_hatch_lines", {}).get(did, [])
+            checked += (len(points) + 2 * len(hatches)) * (
+                len(proposal["cuts"]) + len(proposal["seams"])
+            )
+            if checked > MAX_PROJECTED:
+                raise EvidenceLimit
+            hull = MultiPoint(
+                [_place(p, insert["transform"], matrix) for p in points]
+            ).convex_hull
+            rings = proposal["rings"]
+            add_context(
+                proposal,
+                Polygon(rings[0], rings[1:]),
+                hull,
+                paths,
+                hatches,
+                index,
+                matrix,
+            )
+    return found
 
 
 def proposals(parsed, reviews, matrix, evidence_id, sid, cid):
+    from .cad_zone_evidence import direct_evidence
+
     if (
         not matrix
         or not parsed.get("cad_straight_paths")
@@ -380,5 +468,7 @@ def proposals(parsed, reviews, matrix, evidence_id, sid, cid):
         proposal["evidence_id"] = evidence_id(key)
         proposal["insert"]["evidence_id"] = evidence_id(proposal["insert"]["key"])
         for row in [*proposal["numbers"], *proposal["labels"]]:
+            row["evidence_id"] = evidence_id(row["handle"])
+        for row in direct_evidence(proposal):
             row["evidence_id"] = evidence_id(row["handle"])
     return proposals_by_key

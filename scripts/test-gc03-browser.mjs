@@ -12,11 +12,14 @@ assert.equal(
   'Use the isolated gc01-qa web service.',
 )
 assert.equal(process.env.CHROME_CHANNEL, 'chrome')
-const dir = '.local/gc03/browser/' + randomUUID()
+const projections = process.argv.includes('--projections')
+const suite = projections ? 'gc04' : 'gc03'
+const number = projections ? '651' : '731'
+const dir = '.local/' + suite + '/browser/' + randomUUID()
 mkdirSync(dir, { recursive: true })
 const drawing = dir + '/study.dxf'
 execFileSync(process.env.PYTHON || 'python', [
-  'scripts/generate-gc03.py',
+  `scripts/generate-${suite}.py`,
   drawing,
 ])
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -87,10 +90,10 @@ async function runImport(name) {
   const rows = (
     await read('/imports/' + id + '/candidates?limit=200')
   ).items.filter(info)
-  return rows.find((row) => info(row).numbers.includes('731'))
+  return rows.find((row) => info(row).numbers.includes(number))
 }
 async function openDecision(state) {
-  await batch.getByRole('button', { name: /731동/ }).click()
+  await batch.getByRole('button', { name: new RegExp(number + '동') }).click()
   await page
     .locator('[data-testid=zone-review][data-state=' + state + ']')
     .waitFor()
@@ -133,39 +136,58 @@ async function checkPick(id) {
 }
 async function pickSurfaces(scene) {
   await page.getByLabel('입체 시점').selectOption('상부')
-  await page.waitForFunction(() => {
-    const c = document.querySelector(
-      '[data-testid=model] .map-caption',
-    )?.dataset
-    const [x, y, a, b] = c.screenBounds.split(',').map(Number)
-    return Math.abs((a - x) / (b - y) - 24 / 10) < 0.001
-  })
+  await page.waitForFunction(
+    (aspect) => {
+      const c = document.querySelector(
+        '[data-testid=model] .map-caption',
+      )?.dataset
+      const [x, y, a, b] = c.screenBounds.split(',').map(Number)
+      return Math.abs((a - x) / (b - y) - aspect) < 0.001
+    },
+    projections ? 13 / 30 : 24 / 10,
+  )
   // Interior points of the independent DXF, away from cut hit targets.
-  for (const [i, x] of [13, 25, 31].entries()) {
-    const z = zones(scene).zones[i].zone_id
-    const point = await plan.evaluate((element, x) => {
-      const r = element.querySelector('canvas').getBoundingClientRect()
-      const d = element.dataset
-      return [
-        r.left + Number(d.originX) + d.scale * x,
-        r.top + Number(d.originY) - d.scale * 24,
+  const samples = projections
+    ? [
+        [4, 6],
+        [4, 17],
+        [4, 26],
       ]
-    }, x)
+    : [
+        [13, 24],
+        [25, 24],
+        [31, 24],
+      ]
+  for (const [i, [x, y]] of samples.entries()) {
+    const z = zones(scene).zones[i].zone_id
+    await plan.scrollIntoViewIfNeeded()
+    const point = await plan.evaluate(
+      (element, [x, y]) => {
+        const r = element.querySelector('canvas').getBoundingClientRect()
+        const d = element.dataset
+        return [
+          r.left + Number(d.originX) + d.scale * x,
+          r.top + Number(d.originY) - d.scale * y,
+        ]
+      },
+      [x, y],
+    )
     await page.mouse.click(...point)
     await checkPick(z)
     await button('건물 전체').click()
     await checkPick('')
-    const roof = await model.evaluate((element, x) => {
-      const r = element.querySelector('canvas').getBoundingClientRect()
-      const [l, t, right, bottom] = element
-        .querySelector('.map-caption')
-        .dataset.screenBounds.split(',')
-        .map(Number)
-      return [
-        r.left + l + ((right - l) * (x - 10)) / 24,
-        r.top + t + (bottom - t) * 0.6,
-      ]
-    }, x)
+    await model.scrollIntoViewIfNeeded()
+    const roof = await model.evaluate(
+      (element, [u, v]) => {
+        const r = element.querySelector('canvas').getBoundingClientRect()
+        const [l, t, right, bottom] = element
+          .querySelector('.map-caption')
+          .dataset.screenBounds.split(',')
+          .map(Number)
+        return [r.left + l + (right - l) * u, r.top + t + (bottom - t) * v]
+      },
+      projections ? [x / 13, 1 - y / 30] : [(x - 10) / 24, 0.6],
+    )
     await page.mouse.click(...roof)
     await checkPick(z)
   }
@@ -192,7 +214,7 @@ async function edit(previous, field, raw, stage) {
 }
 
 try {
-  console.log('GC-03 synthetic Chrome ' + dir)
+  console.log(suite + ' synthetic Chrome ' + dir)
   const health = await context.request.get('/api/v1/health')
   assert.equal((await health.json()).status, 'ok')
   await page.goto('/')
@@ -229,11 +251,20 @@ try {
   assert.equal(proposal.seams.length, 1)
   assert.deepEqual(
     proposal.labels.map((l) => l.floors),
-    [14, 14, 11, 8],
+    projections ? [13, 13, 10, 7] : [14, 14, 11, 8],
   )
   await openDecision('pending')
   assert.ok(await button('직선 연장 가설로 후보 생성').isDisabled())
   await button('경계 2').click()
+  if (projections) {
+    await review.getByTestId('projection-note').waitFor()
+    for (const kind of ['hatch', 'offset', 'direct', 'footprint']) {
+      await review
+        .locator('[data-kind=' + kind + ']')
+        .first()
+        .click()
+    }
+  }
   await snap('01-review', review)
   const held = await runImport('경계 검토 보류')
   assert.equal(held.entity, null)
@@ -244,7 +275,15 @@ try {
   await review.getByLabel('가정 층고 (m)').fill('3')
   await review.getByLabel('임시 기준면 (m)').fill('1.5')
   assert.ok(await button('직선 연장 가설로 후보 생성').isDisabled())
-  await review.getByRole('checkbox').check()
+  await review.getByLabel(/전체 경계의 연장/).check()
+  if (projections) {
+    assert.equal(proposal.axis, 'Y')
+    assert.equal(proposal.projections.length, 2)
+    assert.equal(proposal.cuts[0].primary_gaps.length, 2)
+    assert.equal(proposal.cuts[0].gaps.length, 0)
+    assert.ok(await button('직선 연장 가설로 후보 생성').isDisabled())
+    await review.getByLabel(/돌출부 전체/).check()
+  }
   const accepted = await runImport('직선 연장 가설로 후보 생성')
   report.id = accepted.entity.entity_id
   await openDecision('assumed')
@@ -260,7 +299,7 @@ try {
   assert.ok(neighbor && !neighbor.height_zones)
   assert.deepEqual(
     zones(saved).zones.map((z) => z.area_m2),
-    [96, 54, 56],
+    projections ? [102, 100, 79] : [96, 54, 56],
   )
   assert.equal(
     zones(saved).mesh.faces.filter((f) => f.kind === 'step').length,
@@ -269,18 +308,23 @@ try {
   await page.goto('/?project=' + report.project + '&entity=' + report.id)
   await visible(saved)
   await snap('02-adopted')
+  if (projections) {
+    assert.equal(zones(saved).confirm_projection, true)
+    assert.equal(zones(saved).projection_parts.length, 3)
+    await button('이 동만').click()
+  }
   await pickSurfaces(saved)
   const moved = await edit(saved, /경계 1 이동/, '1', 'moved')
   assert.deepEqual(
     zones(moved).zones.map((z) => z.area_m2),
-    [104, 46, 56],
+    projections ? [110, 92, 79] : [104, 46, 56],
   )
   assert.deepEqual(zones(moved).zones[2], zones(saved).zones[2])
   const adjusted = await edit(moved, /2구역 .*가정 층고/, '3.25', 'adjusted')
   assert.equal(zones(adjusted).zones[1].floor_height_m, 3.25)
   assert.equal(
     zones(adjusted).mesh.volume_m3 - zones(moved).mesh.volume_m3,
-    46 * 11 * 0.25,
+    (projections ? 92 * 10 : 46 * 11) * 0.25,
   )
   assert.deepEqual(
     adjusted.entities.find((e) => e.entity_id === neighbor.entity_id),
@@ -312,7 +356,7 @@ try {
   await snap('05-archived')
   assert.deepEqual(report.errors, [])
   report.passed = true
-  console.log('GC-03 synthetic Chrome passed')
+  console.log(suite + ' synthetic Chrome passed')
 } catch (error) {
   if (report.project) await snap('failed').catch(() => {})
   console.error((await page.getByRole('alert').allTextContents()).slice(-3))

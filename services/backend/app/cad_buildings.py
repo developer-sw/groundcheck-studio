@@ -168,6 +168,9 @@ def review_zones(parsed, reviews, matrix, evidence_id, sid, cid, decisions):
         if decision["state"] == "held":
             result.warnings.add("BUILDING_ZONE_HELD")
             continue
+        if result.zone_proposal.get("projections") and decision.get("confirm_projection") is not True:
+            result.warnings.add("BUILDING_PROJECTION_CONFIRMATION_REQUIRED")
+            continue
         from .zone_decisions import adopt
 
         result.height_zones = adopt(result.zone_proposal, decision)

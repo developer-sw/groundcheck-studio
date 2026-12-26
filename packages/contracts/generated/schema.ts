@@ -2585,6 +2585,8 @@ export interface components {
             offsets_m: {
                 [key: string]: number;
             };
+            /** @constant */
+            confirm_projection?: true;
         } | {
             handle: string;
             basis_hash: string;
@@ -2599,6 +2601,7 @@ export interface components {
                 points: components["schemas"]["Vec2"][];
                 indices: number[];
                 layers: string[];
+                secondary?: boolean;
             } & {
                 [key: string]: unknown;
             })[];
@@ -2606,6 +2609,15 @@ export interface components {
             extension_m: number;
             trim_m: number;
             offset_m: number;
+            gaps?: components["schemas"]["Vec2"][][];
+            gap_m?: number;
+            primary_gaps?: components["schemas"]["Vec2"][][];
+            primary_gap_m?: number;
+            raw_m?: number;
+            supported_m?: number;
+            hatches?: components["schemas"]["HeightZoneSupportLine"][];
+            parallels?: components["schemas"]["HeightZoneSupportLine"][];
+            model_lines?: components["schemas"]["HeightZoneSupportLine"][];
         } & {
             [key: string]: unknown;
         };
@@ -2642,6 +2654,20 @@ export interface components {
             } & {
                 [key: string]: unknown;
             })[];
+            /** @enum {unknown} */
+            axis?: "X" | "Y";
+            offset_direction?: components["schemas"]["Vec2"];
+            projections?: ({
+                rings: components["schemas"]["Vec2"][][];
+                area_m2: number;
+                depth_m: number;
+            } & {
+                [key: string]: unknown;
+            })[];
+            projection_lines?: components["schemas"]["HeightZoneSupportLine"][];
+            footprint_overlap_m2?: number;
+            missing_m2?: number;
+            mismatch_rings?: components["schemas"]["Vec2"][][][];
         } & {
             [key: string]: unknown;
         };
@@ -2676,6 +2702,12 @@ export interface components {
                     vertices: components["schemas"]["Vec3"][];
                 }[];
             };
+            /** @constant */
+            confirm_projection?: true;
+            projection_parts?: {
+                zone_id: string;
+                rings: components["schemas"]["Vec2"][][];
+            }[];
         };
         SetHeightZones: {
             /** @constant */
@@ -2689,6 +2721,16 @@ export interface components {
                 [key: string]: number;
             };
             requirement_ids: string[];
+        };
+        HeightZoneSupportLine: {
+            handle: string;
+            layer: string;
+            index?: number;
+            points: components["schemas"]["Vec2"][];
+            offset_m?: number;
+            evidence_id?: string;
+        } & {
+            [key: string]: unknown;
         };
         SceneEntity: {
             entity_id: string;

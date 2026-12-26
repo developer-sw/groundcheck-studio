@@ -1,36 +1,18 @@
 import { useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
-import { useUI, type Entity, type XY } from './model'
+import { useUI, type Entity } from './model'
 import type { Edit } from './api'
+import {
+  meters,
+  length,
+  ProjectionNote,
+  BoundaryEvidence,
+} from './ZoneEvidence'
 import './zoneReview.css'
 
 type Proposal = Domain['HeightZoneProposal']
 type Decision = Domain['HeightZoneDecision']
-type Cut = Domain['HeightZoneCut']
 type Model = Domain['HeightZoneModel']
-const length = ([p, q]: XY[]) => Math.hypot(q[0] - p[0], q[1] - p[1])
-export const meters = (m: number) =>
-  Math.abs(m) < 0.001 && m !== 0
-    ? (m * 1000).toFixed(4) + ' mm'
-    : Number(m.toFixed(5)) + ' m'
-const label = (x: number) =>
-  x > 0 ? '연장 ' + meters(x) : x < 0 ? '절단 ' + meters(-x) : '일치'
-
-function CutFacts({ cut }: { cut: Cut }) {
-  return (
-    <div className="cut-facts">
-      <b>외곽 교차 길이 {meters(length(cut.points))}</b>
-      <p>
-        시점 {label(cut.delta_m[0])} · 종점 {label(cut.delta_m[1])}
-      </p>
-      {cut.segments.map((s, i) => (
-        <div key={i}>
-          <code>{s.handles.join(' / ')}</code> · {meters(length(s.points))}
-        </div>
-      ))}
-    </div>
-  )
-}
 
 function Offset({
   index,
@@ -60,108 +42,6 @@ function Offset({
   )
 }
 
-function Drawing({
-  p,
-  active,
-  choose,
-}: {
-  p: Proposal
-  active: number
-  choose: (i: number) => void
-}) {
-  const x = p.rings[0].map((a) => a[0]),
-    y = p.rings[0].map((a) => a[1])
-  const l = Math.min(...x),
-    t = Math.max(...y),
-    w = Math.max(...x) - l,
-    h = t - Math.min(...y)
-  const scale = Math.min(646 / w, 195 / h)
-  const point = ([x, y]: XY) => [27 + (x - l) * scale, 24 + (t - y) * scale]
-  const path = (pts: XY[]) =>
-    pts
-      .map(point)
-      .map((p) => p.join(','))
-      .join(' ')
-  return (
-    <svg
-      className="zone-sketch"
-      viewBox={'0 0 ' + (w * scale + 54) + ' ' + (h * scale + 48)}
-      aria-label="공통선과 직선 연장 제안"
-    >
-      <path
-        d={p.rings.map((r) => 'M' + path(r) + 'Z').join(' ')}
-        fillRule="evenodd"
-        fill="#deebe7"
-        stroke="#34585d"
-        strokeWidth={2}
-      />
-      {p.seams.flatMap((c) =>
-        c.segments.map((s, i) => (
-          <polyline
-            key={c.boundary_id + i}
-            points={path(s.points)}
-            stroke="#8195a1"
-            strokeWidth={2}
-          />
-        )),
-      )}
-      {p.cuts.map((c, i) => (
-        <g
-          key={c.boundary_id}
-          style={{ cursor: 'pointer' }}
-          onClick={() => choose(i)}
-        >
-          <polyline
-            points={path(c.points)}
-            stroke="transparent"
-            strokeWidth={18}
-          />
-          <polyline
-            points={path(c.points)}
-            stroke="#d96b23"
-            strokeDasharray="5 4"
-            strokeWidth={active === i ? 5 : 3}
-          />
-          {c.segments.map((s, j) => (
-            <polyline
-              key={j}
-              points={path(s.points)}
-              stroke="#007c78"
-              strokeWidth={active === i ? 5 : 3}
-            />
-          ))}
-          <text
-            x={point(c.points[1])[0]}
-            y={point(c.points[1])[1] - 6}
-            textAnchor="middle"
-            fontSize={14}
-            fontWeight="bold"
-            fill="#163f38"
-          >
-            {i + 1}
-          </text>
-        </g>
-      ))}
-      {p.labels.map((f) => (
-        <text
-          key={f.handle}
-          x={point(f.point)[0]}
-          y={point(f.point)[1]}
-          fontSize={14}
-          fontWeight="bold"
-          stroke="#fff"
-          strokeWidth={3}
-          paintOrder="stroke"
-          fill="#153b46"
-          pointerEvents="none"
-        >
-          {f.floors}F
-        </text>
-      ))}
-    </svg>
-  )
-}
-
 export function ZoneReview({
   proposal: p,
   decision,
@@ -180,6 +60,8 @@ export function ZoneReview({
     [base, setBase] = useState('0')
   const current = decision?.basis_hash === p.basis_hash ? decision : null
   const [consent, setConsent] = useState(false)
+  const [extend, setExtend] = useState(false)
+  const projection = !!p.projections?.length
   return (
     <section
       data-testid="zone-review"
@@ -196,60 +78,53 @@ export function ZoneReview({
               : '원본 경계 미확정'}
         </b>
       </div>
-      <div className="zone-evidence">
-        <div>
-          <Drawing p={p} active={index} choose={choose} />
-          <p>
-            <b style={{ color: '#007c78' }}>━ 원본 공통선</b>　
-            <b style={{ color: '#b14c0e' }}>┄ 추정 연장</b>　━ 같은 높이 안의 선
-          </p>
-          <nav>
-            {p.labels.map((l) => (
-              <a
-                key={l.handle}
-                target="_blank"
-                rel="noreferrer"
-                href={url(l.evidence_id)}
-              >
-                {l.floors}층 · {l.handle}
-              </a>
-            ))}
-            <a
-              target="_blank"
-              rel="noreferrer"
-              href={url(p.insert.evidence_id)}
-            >
-              블록 배치 · {p.insert.handle}
-            </a>
-          </nav>
-        </div>
-        <div>
-          <nav>
-            {p.cuts.map((c, i) => (
-              <button
-                className="action"
-                key={c.boundary_id}
-                aria-pressed={index === i}
-                onClick={() => choose(i)}
-              >
-                경계 {i + 1}
-              </button>
-            ))}
-          </nav>
-          {current?.state === 'assumed' && (
-            <p>
-              채택한 층고 {meters(current.floor_height_m)} · 임시 기준면{' '}
-              {meters(current.base_m)}
-            </p>
-          )}
-          <CutFacts cut={p.cuts[index]} />
-          <p>
-            공통선의 용도는 미확인입니다. 두 끝을 외곽까지 직선으로 보정하는
-            가설입니다. 같은 높이 사이에는 벽을 만들지 않습니다.
-          </p>
-        </div>
-      </div>
+      <BoundaryEvidence
+        key={p.cuts[index].boundary_id}
+        p={p}
+        index={index}
+        choose={choose}
+        url={url}
+      />
+      <nav>
+        {p.labels.map((l) => (
+          <a
+            key={l.handle}
+            target="_blank"
+            rel="noreferrer"
+            href={url(l.evidence_id)}
+          >
+            {l.floors}층 · {l.handle}
+          </a>
+        ))}
+        <a target="_blank" rel="noreferrer" href={url(p.insert.evidence_id)}>
+          블록 배치 · {p.insert.handle}
+        </a>
+      </nav>
+      <p>
+        공통선의 용도는 미확인입니다. 양끝과 중간 틈을 직선으로 보정하고 같은
+        높이 사이에는 벽을 두지 않는 가설입니다.
+      </p>
+      {current?.state === 'assumed' && (
+        <p>
+          채택한 층고 {meters(current.floor_height_m)} · 임시 기준면{' '}
+          {meters(current.base_m)}
+        </p>
+      )}
+      <ProjectionNote
+        p={p}
+        accepted={current?.state === 'assumed' && !!current.confirm_projection}
+      />
       <fieldset disabled={disabled}>
+        {projection && (
+          <label className="projection-consent">
+            <input
+              type="checkbox"
+              checked={extend}
+              onChange={(ev) => setExtend(ev.target.checked)}
+            />{' '}
+            돌출부 전체에 인접 구역 높이를 적용하는 비교 가설을 채택합니다
+          </label>
+        )}
         <div className="source-controls">
           <label>
             가정 층고 (m){' '}
@@ -262,6 +137,7 @@ export function ZoneReview({
               onChange={(e) => {
                 setFloor(e.target.value)
                 setConsent(false)
+                setExtend(false)
               }}
             />
           </label>
@@ -274,6 +150,7 @@ export function ZoneReview({
               onChange={(e) => {
                 setBase(e.target.value)
                 setConsent(false)
+                setExtend(false)
               }}
             />
           </label>
@@ -303,6 +180,7 @@ export function ZoneReview({
             className="action primary"
             disabled={
               !consent ||
+              (projection && !extend) ||
               !base.trim() ||
               !(Number(floor) > 0 && Number(floor) <= 100)
             }
@@ -311,6 +189,7 @@ export function ZoneReview({
                 handle: p.handle,
                 basis_hash: p.basis_hash,
                 state: 'assumed',
+                ...(projection ? { confirm_projection: true as const } : {}),
                 base_m: Number(base),
                 floor_height_m: Number(floor),
                 offsets_m: Object.fromEntries(
@@ -333,6 +212,11 @@ export function ZoneReview({
 export function ZoneInspector({ entity: e }: { entity: Entity }) {
   const { pickZone, zone, boundary, select } = useUI()
   const m = e.height_zones!
+  const project = new URLSearchParams(window.location.search).get('project')
+  const source = project
+    ? (evidence: string) =>
+        '?' + new URLSearchParams({ project, view: 'sources', evidence })
+    : undefined
   const i = m.boundaries.findIndex((b) => b.boundary_id === boundary)
   const edge = m.boundaries[i]
   return (
@@ -353,6 +237,7 @@ export function ZoneInspector({ entity: e }: { entity: Entity }) {
         </button>
       </div>
       <p>임시 기준면 {meters(m.base_m)} · 절대 표고 미확인</p>
+      <ProjectionNote p={m.proposal} accepted={!!m.confirm_projection} />
       <div className="zone-choices">
         {m.zones.map((z) => (
           <button
@@ -400,7 +285,12 @@ export function ZoneInspector({ entity: e }: { entity: Entity }) {
               ),
             )}
           </p>
-          <CutFacts cut={m.proposal.cuts[i]} />
+          <BoundaryEvidence
+            key={edge.boundary_id}
+            p={m.proposal}
+            index={i}
+            url={source}
+          />
         </>
       )}
       <p>
@@ -455,8 +345,18 @@ export function ZoneEdit({
       <fieldset disabled={disabled}>
         <legend>경계와 높이 가정</legend>
         <p>
-          원본 공통선에서 시점 → 종점 방향의 오른쪽이 양수입니다. 양쪽 구역의
-          층수 원문은 유지해야 합니다.
+          {m.proposal.offset_direction ? (
+            <>
+              양수는 +{m.proposal.axis} 방향입니다. 이동 단위벡터 (
+              {m.proposal.offset_direction
+                .map((n) => Number(n.toFixed(5)))
+                .join(', ')}
+              ).
+            </>
+          ) : (
+            '원본 공통선에서 시점 → 종점 방향의 오른쪽이 양수입니다.'
+          )}{' '}
+          양쪽 구역의 층수 원문은 유지해야 합니다.
         </p>
         {m.boundaries.map((b, i) => (
           <Offset
