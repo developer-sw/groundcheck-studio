@@ -3355,6 +3355,8 @@ export interface components {
             event_sequence: number;
         };
         Job: {
+            /** @enum {string} */
+            export_variant?: "detail_glb";
             job_id: string;
             project_id: string;
             type: string;
@@ -3888,6 +3890,16 @@ export interface components {
             reply_to?: string;
         };
         CreateExport: {
+            /** @description Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review. */
+            detail_glb?: {
+                scene_revision_id: string;
+                landscape?: {
+                    green: string;
+                    primary: string;
+                    planting: string;
+                    facility: string;
+                };
+            };
             review_context_id: string;
             /** @enum {string} */
             format: "json" | "svg" | "pdf" | "csv" | "glb" | "png" | "mp4" | "webm" | "dxf";

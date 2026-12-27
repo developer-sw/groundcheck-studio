@@ -264,6 +264,43 @@ try {
   report.glb = JSON.parse(execFileSync(python, ['scripts/verify-gc01-glb.py', path, id], { encoding: 'utf8' }))
   assert.ok(report.glb.ok)
   assert.deepEqual(report.glb.evidence_ids, entity.evidence_ids)
+  step('Detailed building-only output, failed download, retry and archived bytes')
+  await output.getByLabel('파일 형식').selectOption('detail_glb')
+  const review = output.getByTestId('detail-export')
+  const create = review.getByTestId('detail-request')
+  assert.ok(await create.isDisabled())
+  await review.getByLabel('조경을 제외한 건물 판본을 확인했습니다').check()
+  const [request] = await Promise.all([
+    output.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/exports')),
+    create.click(),
+  ])
+  assert.equal(request.status(), 202)
+  const detail = await request.json()
+  assert.equal(detail.export_variant, 'detail_glb')
+  const item = output.locator('[data-id="' + detail.job_id + '"]')
+  const link = item.getByRole('button', { name: '상세 GLB 다운로드', exact: true })
+  await link.waitFor({ timeout: 90000 })
+  await output.route('**/artifacts/' + detail.job_id + '/content*',
+    route => route.fulfill({ status: 503, body: 'unavailable' }), { times: 1 })
+  await link.click()
+  await item.getByRole('alert').waitFor()
+  const receive = async () => {
+    const [dl] = await Promise.all([output.waitForEvent('download'), link.click()])
+    assert.equal(dl.suggestedFilename(), 'groundcheck-detail-' + detail.job_id + '.glb')
+    assert.equal(await item.getByRole('alert').count(), 0)
+    return readFileSync(await dl.path())
+  }
+  const bytes = await receive()
+  assert.equal(bytes.toString('ascii', 0, 4), 'glTF')
+  const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
+  const pinned = doc.scenes[doc.scene].extras
+  assert.equal(pinned.scene_revision_id, await review.getAttribute('data-revision'))
+  assert.equal(pinned.site, null)
+  assert.deepEqual(pinned.buildings.map(b => b.entity_id), [id])
+  assert.notEqual(sha(bytes), sha(readFileSync(path)))
+  await output.reload()
+  assert.ok(bytes.equals(await receive()))
+  report.detail = { bytes: bytes.length, sha256: sha(bytes), revision: pinned.scene_revision_id }
   await output.close()
   step('Remove assumption, undo, reload and re-open first revision')
   await editForm()

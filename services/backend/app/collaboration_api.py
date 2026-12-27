@@ -232,7 +232,11 @@ def exports(
                 if e.status == 403:
                     continue
                 raise
-            visible.append(fixed_exports.job_view(db, project_id, r["id"]))
+            visible.append(
+                fixed_exports.job_view(
+                    db, project_id, r["id"], detailed="detail_manifest" in r["snapshot"]
+                )
+            )
             if len(visible) > limit:
                 break
         return page(visible, limit, "job_id")
@@ -272,11 +276,14 @@ def download(project_id: str, actor: Actor, artifact_id: str):
 def content(project_id: str, actor: Actor, artifact_id: str, ticket: UUID):
     with connect() as db:
         a, data = fixed_exports.content(db, project_id, actor, artifact_id, ticket)
+    prefix = (
+        "groundcheck-detail" if a["input_manifest"].get("detail_glb") else "groundcheck"
+    )
     return Response(
         data,
         media_type=fixed_exports.MIME[a["format"]],
         headers={
-            "Content-Disposition": f'attachment; filename="groundcheck-{a["artifact_id"]}.{a["format"]}"',
+            "Content-Disposition": f'attachment; filename="{prefix}-{a["artifact_id"]}.{a["format"]}"',
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },

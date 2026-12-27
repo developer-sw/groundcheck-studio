@@ -30,7 +30,7 @@ const defaults: Display = {
   elevation: false,
 }
 const pathKey = (project: string) => 'groundcheck/site/' + project
-function pins(project: string) {
+export function pins(project: string) {
   const src =
     new URLSearchParams(location.search).get('site') ||
     localStorage.getItem(pathKey(project))

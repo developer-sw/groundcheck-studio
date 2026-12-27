@@ -16505,6 +16505,10 @@ components:
     Job:
       type: object
       properties:
+        export_variant:
+          type: string
+          enum:
+          - detail_glb
         job_id:
           type: string
           minLength: 1
@@ -18931,6 +18935,47 @@ components:
     CreateExport:
       type: object
       properties:
+        detail_glb:
+          type: object
+          description: Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review.
+          properties:
+            scene_revision_id:
+              type: string
+              minLength: 1
+              maxLength: 120
+              pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            landscape:
+              type: object
+              properties:
+                green:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                primary:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                planting:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                facility:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              required:
+              - green
+              - primary
+              - planting
+              - facility
+              additionalProperties: false
+          required:
+          - scene_revision_id
+          additionalProperties: false
         review_context_id:
           type: string
           minLength: 1

@@ -1,0 +1,235 @@
+"""Review-only building, facade and landscape model from one pinned snapshot."""
+
+import numpy as np
+from shapely.errors import GEOSException
+
+from . import export_geometry
+from .building_height import resolve_building
+from .detail_facades import add_facades
+from .detail_ground import add_ground
+from .detail_mesh import MAX_BYTES, Document, require_budget, valid
+from .detail_objects import fixtures, trees
+from .store import Problem
+
+GENERATOR = "groundcheck-detail-v1"
+
+
+def _building(doc, entity):
+    paths = entity["geometry"]["rings"]
+    x, y = paths[0][0]
+    # Use the same first exterior vertex for every zone. Moving each zone
+    # independently would break step seams on conversion to Float32.
+    if zones := entity.get("height_zones"):
+        vertices, meta = export_geometry._zone_triangles(entity, x, y)
+        base = zones["base_m"]
+        pieces = zones["zones"]
+        groups = []
+        for face in meta["face_ranges"]:
+            i = face["start"]
+            groups.append((face, vertices[i : i + face["count"]]))
+        archive = {"height_zones": meta["height_zones"], "volume_m3": meta["volume_m3"]}
+    else:
+        resolved = resolve_building(entity)
+        height = resolved["height_m"]
+        if not height or height < 0:
+            raise Problem(
+                422, "DETAIL_HEIGHT_REQUIRED", "건물의 승인된 높이를 확인하세요."
+            )
+        base = resolved["base_m"] or 0
+        pieces = [{"zone_id": None, "evidence_ids": resolved["evidence_ids"]}]
+        vertices = export_geometry.building_triangles(paths, height, MAX_BYTES)
+        parts = {"roof": [], "floor": [], "exterior": []}
+        for i in range(0, len(vertices), 3):
+            tri = vertices[i : i + 3]
+            heights = {p[1] for p in tri}
+            kind = (
+                "roof"
+                if heights == {height}
+                else "floor"
+                if heights == {0}
+                else "exterior"
+            )
+            parts[kind].extend(tri)
+        groups = [
+            ({"kind": k, "zone_id": None, "boundary_id": None}, points)
+            for k, points in parts.items()
+        ]
+        archive = {"building_height": resolved}
+    materials = {
+        "roof": doc.material("Roof | matte", "#c7c8c4"),
+        "floor": doc.material("Slab", "#c2beb6"),
+        "exterior": doc.material("Wall | render", "#dedbd2"),
+        "step": doc.material("Wall | return", "#dedbd2"),
+    }
+    for i, piece in enumerate(pieces, 1):
+        primitives = []
+        for face, points in groups:
+            if face["zone_id"] != piece["zone_id"]:
+                continue
+            valid(points)
+            array = np.asarray(points)
+            valid(np.max(np.linalg.norm(array.astype("<f4") - array, axis=1)) <= 0.0001)
+            ids = np.arange(len(array)).reshape(-1, 3)
+            info = {k: face[k] for k in ("kind", "zone_id", "boundary_id")}
+            primitives.append(doc.primitive(array, ids, materials[face["kind"]], info))
+        name = entity["label"] + " · " + str(i)
+        doc.node(
+            name,
+            doc.mesh(name, primitives),
+            doc.position([x, y], base),
+            {
+                "kind": "zone",
+                "entity_id": entity["entity_id"],
+                "building": entity["label"],
+                "zone": i,
+                "zone_id": piece["zone_id"],
+                "evidence_ids": piece["evidence_ids"],
+                "base_m": base,
+                "height_m": piece["floors"] * piece["floor_height_m"]
+                if zones
+                else height,
+                "height_state": "assumed" if zones else resolved["height_state"],
+            },
+        )
+    return {
+        **{
+            k: entity[k]
+            for k in (
+                "entity_id",
+                "label",
+                "properties",
+                "geometry",
+                "vertical",
+                "evidence_ids",
+            )
+        },
+        **archive,
+    }
+
+
+def _anchors(snap, buildings):
+    """Copy only the building anchors. Never embed download links or storage keys."""
+    refs = {eid for entity in buildings for eid in entity["evidence_ids"]}
+    records = []
+    for row in snap.get("evidence", []):
+        if row["evidence_id"] not in refs:
+            continue
+        feature = snap.get("cad_elements", {}).get(row.get("candidate_id")) or {}
+        # The adopted geometry is stored on the building. Keep the source's
+        # original flag and proposed repair alongside it, never rewrite it.
+        review = feature.get("building_review", {})
+        records.append(
+            {
+                **{
+                    key: row[key]
+                    for key in (
+                        "evidence_id",
+                        "source_version_id",
+                        "locator",
+                        "quote",
+                        "candidate_id",
+                        "import_result_id",
+                    )
+                    if key in row
+                },
+                **{
+                    key: feature[key]
+                    for key in (
+                        "entity_type",
+                        "handle",
+                        "path",
+                        "closed",
+                        "source_anchor",
+                    )
+                    if key in feature
+                },
+                **(
+                    {
+                        "building_review": {
+                            key: review[key]
+                            for key in (
+                                "numbers",
+                                "floors",
+                                "number_evidence_ids",
+                                "floor_evidence_ids",
+                                "closure",
+                                "zone_decision",
+                                "duplicate_count",
+                            )
+                            if key in review
+                        }
+                    }
+                    if review
+                    else {}
+                ),
+            }
+        )
+    return sorted(records, key=lambda a: a["evidence_id"])
+
+
+def glb(snap, facades, site=None):
+    """Encode the approved CAD design only, independent of the transient view."""
+    scene = snap["docs"]["scene"]
+    context = snap["context"]
+    revision = context["scene_revision_id"]
+    manifest = snap["detail_manifest"]
+    if (
+        manifest["generator"] != GENERATOR
+        or manifest["scene_revision_id"] != revision
+        or scene["scene_revision_id"] != revision
+        or facades["scene_revision_id"] != revision
+        or (site is not None and site["scene_revision_id"] != revision)
+        or (site is None) != (manifest.get("site_sha256") is None)
+    ):
+        raise Problem(
+            409, "SNAPSHOT_MISMATCH", "상세 출력의 원문과 장면 판본이 다릅니다."
+        )
+    items = {
+        e["entity_id"]: e
+        for e in scene["entities"]
+        if e.get("cad_class") == "building"
+        and e["kind"] == "building"
+        and e["geometry"]["type"] == "polygon"
+        and not e.get("derived_mesh_asset_id")
+    }
+    if not items:
+        raise Problem(422, "DETAIL_BUILDING_REQUIRED", "검토한 CAD 건물이 없습니다.")
+    if not items.keys() <= {b["entity_id"] for b in facades["buildings"]}:
+        raise Problem(409, "SNAPSHOT_MISMATCH", "건물과 외관 판독의 대상이 다릅니다.")
+    x0, y0, x1, y1 = export_geometry.extent(items.values())
+    metadata = {
+        "scene_revision_id": revision,
+        "review_context_id": context["review_context_id"],
+        "frame_version_id": scene.get("frame_version_id"),
+        "detail_manifest": manifest,
+        "unit": "m",
+        "axes": "[project_x - origin_x, height, origin_y - project_y]",
+        "source_anchors": _anchors(snap, items.values()),
+        "display_assumptions": [
+            "Review model only. Use adopted storey assumptions and a relative zero datum when no surveyed elevation is known.",
+            "Architectural finishes, glazing, railings, growth forms and facility silhouettes are illustrative.",
+            "Ground labels are not a terrain survey. No lighting, tree comparisons or temporary view controls are baked.",
+        ],
+        "site": None,
+    }
+    doc = Document(GENERATOR, [(x0 + x1) / 2, (y0 + y1) / 2], metadata)
+    try:
+        doc.scene["extras"]["buildings"] = [_building(doc, e) for e in items.values()]
+        add_facades(doc, facades["buildings"], items)
+        if site is not None:
+            layers = site["layers"]
+            require_budget(len(layers["trees"]) + len(layers["fixtures"]) <= 15000)
+            doc.scene["extras"]["site"] = {
+                **{k: site[k] for k in ("calibration_id", "matrix", "drawings")},
+                "layers": {k: v for k, v in layers.items() if k != "trees"},
+                "held_trees": trees(doc, layers),
+                **add_ground(doc, layers),
+            }
+            fixtures(doc, layers)
+        return doc.encode()
+    except (GEOSException, OverflowError, ValueError) as exc:
+        raise Problem(
+            422,
+            "INVALID_GEOMETRY",
+            "상세 출력에서 저장 정밀도와 원문 경계를 확인하세요.",
+        ) from exc

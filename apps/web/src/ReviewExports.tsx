@@ -1,3 +1,4 @@
+import { DetailExport } from './DetailExport'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
@@ -60,6 +61,8 @@ export function ReviewExports({
 }) {
   const path = { project_id: project },
     params = { path, query: { branch_id: branch } }
+  const [detail, detailed] = useState(false)
+  const [requested, requestedId] = useState('')
   const [input, set] = useState<Request>({
     ...data.request,
     report_type: 'design',
@@ -85,6 +88,45 @@ export function ReviewExports({
   })
   function patch(v: Partial<Request>) {
     set((a) => ({ ...a, ...v }))
+  }
+  async function request(detail_glb?: Request['detail_glb']) {
+    busy(true)
+    report('')
+    requestedId('')
+    try {
+      const body: Request = detail_glb
+        ? {
+            branch_id: branch,
+            review_context_id: input.review_context_id,
+            format: 'glb',
+            template_version: 'p6-v1',
+            check_run_ids: [],
+            analysis_run_ids: [],
+            quantity_run_id: null,
+            include_sections: [],
+            detail_glb,
+          }
+        : {
+            ...input,
+            view: {
+              ...input.view,
+              selected_entity_ids: selected ? [selected] : [],
+            },
+          }
+      const job = read(
+        await api.POST('/projects/{project_id}/exports', {
+          params: { path, header: uniqueHeader() },
+          body,
+        }),
+      )
+      requestedId(job.job_id)
+      page(undefined)
+      await jobs.refetch()
+    } catch (e) {
+      report((e as Error).message)
+    } finally {
+      busy(false)
+    }
   }
   const comp = data.available.comparisons || []
   const selectedBounds = viewportBounds(
@@ -144,281 +186,321 @@ export function ReviewExports({
       )}
       <fieldset disabled={!canWrite || pending}>
         <label>
-          차이 보고서 기준 판본{' '}
-          <select
-            value={input.baseline_context_id || ''}
-            onChange={(e) =>
-              patch({ baseline_context_id: e.target.value || undefined })
-            }
-          >
-            <option value="">선택 없음</option>
-            {data.history
-              .filter((h) => h.context_id !== input.review_context_id)
-              .map((h) => (
-                <option key={h.context_id}>{h.context_id}</option>
-              ))}
-          </select>
-        </label>
-        <label>
-          보고서 유형{' '}
-          <select
-            value={input.report_type}
-            onChange={(e) =>
-              patch({ report_type: e.target.value as Request['report_type'] })
-            }
-          >
-            {Object.entries(templates).map(([v, t]) => (
-              <option value={v} key={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
           파일 형식{' '}
           <select
-            value={input.format}
-            onChange={(e) =>
-              patch({ format: e.target.value as Request['format'] })
-            }
+            value={detail ? 'detail_glb' : input.format}
+            onChange={(e) => {
+              const value = e.target.value
+              detailed(value === 'detail_glb')
+              if (value !== 'detail_glb')
+                patch({ format: value as Request['format'] })
+              report('')
+              requestedId('')
+            }}
           >
             {['pdf', 'csv', 'json', 'svg', 'glb', 'dxf'].map((f) => (
               <option value={f} key={f}>
-                {f.toUpperCase()}
+                {f === 'glb' ? '기존 건물 높이 GLB' : f.toUpperCase()}
               </option>
             ))}
+            <option value="detail_glb">검토용 상세 GLB</option>
           </select>
         </label>
-        <details>
-          <summary>포함할 기록·레이어·항목 선택</summary>
-          {Object.entries(groups).map(([name, title]) => (
-            <fieldset key={name}>
-              <legend>{title}</legend>
-              {data.available[name as keyof typeof groups].map((id) => {
-                const k = name as keyof typeof groups,
-                  sel = input.selection || {}
-                const values =
-                  k === 'quantity_run_ids'
-                    ? [input.quantity_run_id || '']
-                    : k === 'check_run_ids' || k === 'analysis_run_ids'
-                      ? input[k]
-                      : sel[k] || []
-                return (
-                  <label key={id}>
-                    <input
-                      type="checkbox"
-                      checked={values.includes(id)}
-                      onChange={() => {
-                        if (k === 'quantity_run_ids')
-                          patch({
-                            quantity_run_id: values.includes(id) ? null : id,
-                          })
-                        else if (
-                          k === 'check_run_ids' ||
-                          k === 'analysis_run_ids'
-                        )
-                          patch({ [k]: flip(values, id) })
-                        else
-                          patch({
-                            selection: { ...sel, [k]: flip(values, id) },
-                          })
-                      }}
-                    />
-                    {id}
-                  </label>
-                )
-              })}
-            </fieldset>
-          ))}
-          <label>
-            비교 실행{' '}
-            <select
-              value={input.selection?.comparison_id || ''}
-              onChange={(e) => {
-                const c = comp.find((x) => x.comparison_id === e.target.value)
-                patch({
-                  selection: {
-                    ...input.selection,
-                    generation_run_id: c?.generation_run_id,
-                    comparison_id: c?.comparison_id,
-                    alternative_id: c?.alternative_ids[0],
-                  },
-                })
-              }}
-            >
-              <option value="">미포함</option>
-              {comp.map((c) => (
-                <option key={c.comparison_id}>{c.comparison_id}</option>
-              ))}
-            </select>
-          </label>
-          {input.selection?.comparison_id && (
+        {detail ? (
+          <DetailExport
+            project={project}
+            scene={data.docs.scene}
+            submit={request}
+          />
+        ) : (
+          <>
             <label>
-              선택 대안{' '}
+              차이 보고서 기준 판본{' '}
               <select
-                value={input.selection.alternative_id || ''}
+                value={input.baseline_context_id || ''}
+                onChange={(e) =>
+                  patch({ baseline_context_id: e.target.value || undefined })
+                }
+              >
+                <option value="">선택 없음</option>
+                {data.history
+                  .filter((h) => h.context_id !== input.review_context_id)
+                  .map((h) => (
+                    <option key={h.context_id}>{h.context_id}</option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              보고서 유형{' '}
+              <select
+                value={input.report_type}
                 onChange={(e) =>
                   patch({
-                    selection: {
-                      ...input.selection,
-                      alternative_id: e.target.value,
+                    report_type: e.target.value as Request['report_type'],
+                  })
+                }
+              >
+                {Object.entries(templates).map(([v, t]) => (
+                  <option value={v} key={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <details>
+              <summary>포함할 기록·레이어·항목 선택</summary>
+              {Object.entries(groups).map(([name, title]) => (
+                <fieldset key={name}>
+                  <legend>{title}</legend>
+                  {data.available[name as keyof typeof groups].map((id) => {
+                    const k = name as keyof typeof groups,
+                      sel = input.selection || {}
+                    const values =
+                      k === 'quantity_run_ids'
+                        ? [input.quantity_run_id || '']
+                        : k === 'check_run_ids' || k === 'analysis_run_ids'
+                          ? input[k]
+                          : sel[k] || []
+                    return (
+                      <label key={id}>
+                        <input
+                          type="checkbox"
+                          checked={values.includes(id)}
+                          onChange={() => {
+                            if (k === 'quantity_run_ids')
+                              patch({
+                                quantity_run_id: values.includes(id)
+                                  ? null
+                                  : id,
+                              })
+                            else if (
+                              k === 'check_run_ids' ||
+                              k === 'analysis_run_ids'
+                            )
+                              patch({ [k]: flip(values, id) })
+                            else
+                              patch({
+                                selection: { ...sel, [k]: flip(values, id) },
+                              })
+                          }}
+                        />
+                        {id}
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              ))}
+              <label>
+                비교 실행{' '}
+                <select
+                  value={input.selection?.comparison_id || ''}
+                  onChange={(e) => {
+                    const c = comp.find(
+                      (x) => x.comparison_id === e.target.value,
+                    )
+                    patch({
+                      selection: {
+                        ...input.selection,
+                        generation_run_id: c?.generation_run_id,
+                        comparison_id: c?.comparison_id,
+                        alternative_id: c?.alternative_ids[0],
+                      },
+                    })
+                  }}
+                >
+                  <option value="">미포함</option>
+                  {comp.map((c) => (
+                    <option key={c.comparison_id}>{c.comparison_id}</option>
+                  ))}
+                </select>
+              </label>
+              {input.selection?.comparison_id && (
+                <label>
+                  선택 대안{' '}
+                  <select
+                    value={input.selection.alternative_id || ''}
+                    onChange={(e) =>
+                      patch({
+                        selection: {
+                          ...input.selection,
+                          alternative_id: e.target.value,
+                        },
+                      })
+                    }
+                  >
+                    {comp
+                      .find(
+                        (c) =>
+                          c.comparison_id === input.selection?.comparison_id,
+                      )
+                      ?.alternative_ids.map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <fieldset>
+                <legend>포함 항목 · 미선택 시 템플릿 기본값</legend>
+                {Object.entries(sections).map(([v, t]) => (
+                  <label key={v}>
+                    <input
+                      type="checkbox"
+                      checked={input.include_sections.includes(v)}
+                      onChange={() =>
+                        patch({
+                          include_sections: flip(input.include_sections, v),
+                        })
+                      }
+                    />
+                    {t}
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset>
+                <legend>도면 레이어 · 미선택 시 전체</legend>
+                {[
+                  ...new Set(data.docs.scene.entities.map((e) => e.layer_id)),
+                ].map((v) => (
+                  <label key={v}>
+                    <input
+                      type="checkbox"
+                      checked={!!input.view?.layer_ids?.includes(v)}
+                      onChange={() =>
+                        patch({
+                          view: {
+                            ...input.view,
+                            layer_ids: flip(input.view?.layer_ids || [], v),
+                          },
+                        })
+                      }
+                    />
+                    {v}
+                  </label>
+                ))}
+              </fieldset>
+            </details>
+            <label>
+              발표 화면{' '}
+              <select
+                value={input.view?.view || 'both'}
+                onChange={(e) =>
+                  patch({
+                    view: {
+                      ...input.view,
+                      view: e.target.value as Domain['ReportView']['view'],
                     },
                   })
                 }
               >
-                {comp
-                  .find(
-                    (c) => c.comparison_id === input.selection?.comparison_id,
-                  )
-                  ?.alternative_ids.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
+                <option value="both">2D·3D</option>
+                <option value="plan">2D</option>
+                <option value="model">3D</option>
               </select>
             </label>
-          )}
-          <fieldset>
-            <legend>포함 항목 · 미선택 시 템플릿 기본값</legend>
-            {Object.entries(sections).map(([v, t]) => (
-              <label key={v}>
-                <input
-                  type="checkbox"
-                  checked={input.include_sections.includes(v)}
-                  onChange={() =>
-                    patch({ include_sections: flip(input.include_sections, v) })
-                  }
-                />
-                {t}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>도면 레이어 · 미선택 시 전체</legend>
-            {[...new Set(data.docs.scene.entities.map((e) => e.layer_id))].map(
-              (v) => (
-                <label key={v}>
-                  <input
-                    type="checkbox"
-                    checked={!!input.view?.layer_ids?.includes(v)}
-                    onChange={() =>
-                      patch({
-                        view: {
-                          ...input.view,
-                          layer_ids: flip(input.view?.layer_ids || [], v),
-                        },
-                      })
-                    }
-                  />
-                  {v}
-                </label>
-              ),
-            )}
-          </fieldset>
-        </details>
-        <label>
-          발표 화면{' '}
-          <select
-            value={input.view?.view || 'both'}
-            onChange={(e) =>
-              patch({
-                view: {
-                  ...input.view,
-                  view: e.target.value as Domain['ReportView']['view'],
-                },
-              })
-            }
-          >
-            <option value="both">2D·3D</option>
-            <option value="plan">2D</option>
-            <option value="model">3D</option>
-          </select>
-        </label>
-        <label>
-          발표 중심{' '}
-          <select
-            value={input.view?.center ? 'object' : 'site'}
-            onChange={(e) =>
-              patch({
-                view: {
-                  ...input.view,
-                  center:
-                    e.target.value === 'object'
-                      ? [selectedBounds.cx, selectedBounds.cy]
-                      : undefined,
-                },
-              })
-            }
-          >
-            <option value="site">전체 장면 중심</option>
-            <option value="object" disabled={!selected}>
-              선택 객체 중심
-            </option>
-          </select>
-        </label>
-        <label>
-          발표 확대 배율{' '}
-          <input
-            type="number"
-            min=".1"
-            max="100"
-            step=".1"
-            value={input.view?.zoom ?? 1}
-            onChange={(e) => {
-              const zoom = e.target.valueAsNumber
-              if (zoom >= 0.1 && zoom <= 100)
-                patch({ view: { ...input.view, zoom } })
-            }}
-          />
-        </label>
-        <button
-          onClick={async () => {
-            busy(true)
-            report('')
-            try {
-              read(
-                await api.POST('/projects/{project_id}/exports', {
-                  params: { path, header: uniqueHeader() },
-                  body: {
-                    ...input,
+            <label>
+              발표 중심{' '}
+              <select
+                value={input.view?.center ? 'object' : 'site'}
+                onChange={(e) =>
+                  patch({
                     view: {
                       ...input.view,
-                      selected_entity_ids: selected ? [selected] : [],
+                      center:
+                        e.target.value === 'object'
+                          ? [selectedBounds.cx, selectedBounds.cy]
+                          : undefined,
                     },
-                  },
-                }),
-              )
-              page(undefined)
-              await jobs.refetch()
-            } catch (e) {
-              report((e as Error).message)
-            } finally {
-              busy(false)
-            }
-          }}
-        >
-          고정 판본 출력 요청
-        </button>
+                  })
+                }
+              >
+                <option value="site">전체 장면 중심</option>
+                <option value="object" disabled={!selected}>
+                  선택 객체 중심
+                </option>
+              </select>
+            </label>
+            <label>
+              발표 확대 배율{' '}
+              <input
+                type="number"
+                min=".1"
+                max="100"
+                step=".1"
+                value={input.view?.zoom ?? 1}
+                onChange={(e) => {
+                  const zoom = e.target.valueAsNumber
+                  if (zoom >= 0.1 && zoom <= 100)
+                    patch({ view: { ...input.view, zoom } })
+                }}
+              />
+            </label>
+            <button onClick={() => request()}>고정 판본 출력 요청</button>
+          </>
+        )}
       </fieldset>
       {(error || jobs.error) && (
         <p role="alert">{error || jobs.error?.message}</p>
       )}
+      {pending && <p role="status">판본을 고정하고 있습니다.</p>}
+      {requested && <p role="status">선택한 출력 작업 · {requested}</p>}
       <h3>출력 이력</h3>
-      {jobs.data?.items.map((j) => (
-        <ExportItem
-          key={j.job_id}
-          job={j}
+      {requested && (
+        <RequestedExport
+          id={requested}
           project={project}
           current={input.review_context_id}
-          liveVersion={liveVersion}
           canWrite={canWrite}
-          refresh={() => void jobs.refetch()}
+          liveVersion={liveVersion}
         />
-      ))}
+      )}
+      {jobs.data?.items
+        .filter((j) => j.job_id !== requested)
+        .map((j) => (
+          <ExportItem
+            key={j.job_id}
+            job={j}
+            project={project}
+            current={input.review_context_id}
+            liveVersion={liveVersion}
+            canWrite={canWrite}
+            refresh={() => void jobs.refetch()}
+          />
+        ))}
       {cursor && <button onClick={() => page(undefined)}>최신 출력</button>}
       {jobs.data?.next_cursor && (
         <button onClick={() => page(jobs.data!.next_cursor!)}>이전 출력</button>
       )}
     </section>
   )
+}
+function RequestedExport({
+  id,
+  ...props
+}: Pick<
+  Parameters<typeof ExportItem>[0],
+  'project' | 'current' | 'canWrite' | 'liveVersion'
+> & { id: string }) {
+  const result = useQuery({
+    queryKey: ['export-request', props.project, id],
+    queryFn: async () =>
+      read(
+        await api.GET('/projects/{project_id}/jobs/{job_id}', {
+          params: { path: { project_id: props.project, job_id: id } },
+        }),
+      ),
+    refetchInterval: (q) =>
+      q.state.data && ['queued', 'running'].includes(q.state.data.status)
+        ? 1200
+        : false,
+  })
+  if (result.error) return <p role="alert">{result.error.message}</p>
+  return result.data ? (
+    <ExportItem
+      {...props}
+      job={result.data}
+      refresh={() => void result.refetch()}
+    />
+  ) : null
 }
 function ExportItem({
   job,
@@ -449,8 +531,11 @@ function ExportItem({
   })
   const a = artifact.data,
     [error, set] = useState('')
+  const detailed =
+    job.export_variant === 'detail_glb' || !!a?.input_manifest?.detail_glb
   const camera = (a?.input_manifest?.view || {}) as Domain['ReportView']
   async function download() {
+    set('')
     try {
       const link = read(
         await api.GET(
@@ -463,7 +548,11 @@ function ExportItem({
       const url = URL.createObjectURL(await r.blob())
       const el = document.createElement('a')
       el.href = url
-      el.download = 'groundcheck-' + a!.artifact_id + '.' + a!.format
+      el.download =
+        (detailed ? 'groundcheck-detail-' : 'groundcheck-') +
+        a!.artifact_id +
+        '.' +
+        a!.format
       el.click()
       setTimeout(() => URL.revokeObjectURL(url), 3000)
     } catch (e) {
@@ -471,10 +560,28 @@ function ExportItem({
     }
   }
   return (
-    <article data-testid="export-job" data-status={job.status}>
+    <article
+      data-testid="export-job"
+      data-status={job.status}
+      data-id={job.job_id}
+    >
       <p>
-        {a?.format.toUpperCase() || '출력'} · {{queued:'대기',running:'생성 중',succeeded:'생성 완료',failed:'실패',cancelled:'취소'}[job.status]} ·{' '}
-        {job.review_context_id === current ? '선택 판본' : '다른 판본'} ·{' '}
+        {detailed
+          ? '검토용 상세 GLB'
+          : a?.format === 'glb'
+            ? '기존 건물 높이 GLB'
+            : a?.format.toUpperCase() || '출력'}{' '}
+        ·{' '}
+        {
+          {
+            queued: '대기',
+            running: '생성 중',
+            succeeded: '생성 완료',
+            failed: '실패',
+            cancelled: '취소',
+          }[job.status]
+        }{' '}
+        · {job.review_context_id === current ? '선택 판본' : '다른 판본'} ·{' '}
         {a &&
           liveVersion !== undefined &&
           (a.input_manifest?.branch_version === liveVersion
@@ -484,7 +591,9 @@ function ExportItem({
       </p>
       {a && (
         <>
-          <button onClick={download}>{a.format.toUpperCase()} 다운로드</button>{' '}
+          <button onClick={download}>
+            {detailed ? '상세 GLB' : a.format.toUpperCase()} 다운로드
+          </button>{' '}
           <a
             href={
               sceneURL(

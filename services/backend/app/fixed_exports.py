@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 
 from . import (
     cad_store,
+    export_detail,
     export_geometry,
     export_reports,
     review_snapshot,
@@ -50,7 +51,17 @@ def enqueue(db, p, actor, body):
         raise Problem(422, "UNKNOWN_TEMPLATE", "Choose the installed p6-v1 template.")
     if set(body["include_sections"]) - export_reports.NAMES.keys():
         raise Problem(422, "UNKNOWN_SECTION", "Choose documented report sections.")
+    detail = body.get("detail_glb")
+    if detail and fmt != "glb":
+        raise Problem(422, "DETAIL_FORMAT", "상세 검토 모델의 파일 형식은 GLB입니다.")
+    if detail and (body.get("view") or body["include_sections"]):
+        raise Problem(422, "DETAIL_SCOPE", "상세 모델은 판본 전체를 출력합니다.")
     snap = review_snapshot.capture(db, p, actor, body)
+    if detail:
+        reuse = export_detail.pin(db, p, actor, snap, detail)
+        if reuse:
+            run_access(db, p, actor, reuse)
+            return job_view(db, p, reuse, detailed=True)
     snap.update(
         format=fmt,
         report_type=body.get("report_type", "design"),
@@ -95,17 +106,23 @@ def enqueue(db, p, actor, body):
             fingerprint=Jsonb(fingerprint),
         ),
     )
-    return job_view(db, p, rid)
+    return job_view(db, p, rid, detailed=bool(detail))
 
 
-def job_view(db, p, rid):
+def job_view(db, p, rid, *, detailed=None):
     j = read_one(db, "jobs", "job_id", p, rid)
+    if detailed is None:
+        detailed = db.execute(
+            "SELECT snapshot ? 'detail_manifest' AS detailed FROM export_runs WHERE project_id=%s AND id=%s",
+            (p, rid),
+        ).fetchone()["detailed"]
     return checked(
         "Job",
         dict(
             project_id=p,
             job_id=rid,
             type="fixed_export",
+            **({"export_variant": "detail_glb"} if detailed else {}),
             status=j["status"],
             review_context_id=j["review_context_id"],
             attempt=max(1, j["attempt"]),
@@ -179,7 +196,8 @@ def run_job(job):
                         "Request an output with the installed engine.",
                     )
                 defs = {}
-                if snap["format"] in ("dxf", "svg", "glb"):
+                detailed = "detail_manifest" in snap
+                if not detailed and snap["format"] in ("dxf", "svg", "glb"):
                     for pin in snap["cad"]["cad_sources"]:
                         data, sha = cad_store.load_definitions(
                             db, p, pin["source_version_id"], pin["reader_version"]
@@ -199,7 +217,7 @@ def run_job(job):
                                 "Select one reviewed symbol definition version.",
                             )
                         defs[sid] = parsed
-                if snap["format"] == "glb":
+                if not detailed and snap["format"] == "glb":
                     for pin in snap["display_assets"]:
                         asset = read_one(db, "geometry_assets", "id", p, pin["id"])
                         data = source_objects.get_blob(asset["storage_key"])
@@ -217,7 +235,16 @@ def run_job(job):
                 raise Problem(
                     409, "SNAPSHOT_MISMATCH", "The stored input fingerprint differs."
                 )
-            data, mapping, omissions = render(snap, defs)
+            if detailed:
+                data, mapping, omissions = export_detail.render(snap, row["actor"])
+                if len(data) > MAX_BYTES:
+                    raise Problem(
+                        413,
+                        "EXPORT_RESOURCE_LIMIT",
+                        "상세 파일 용량 한도를 초과했습니다.",
+                    )
+            else:
+                data, mapping, omissions = render(snap, defs)
             key, sha = source_objects.put_blob(p, "outputs", data)
             with connect() as db:
                 db.execute("SELECT 1 FROM projects WHERE project_id=%s FOR SHARE", (p,))
@@ -244,6 +271,8 @@ def run_job(job):
                         "branch_version",
                     )
                 }
+                if detailed:
+                    manifest["detail_glb"] = snap["detail_manifest"]
                 basis = snap["business_basis"] or {}
                 manifest.update(
                     impact_basis_version_id=basis.get("impact_basis_version_id"),

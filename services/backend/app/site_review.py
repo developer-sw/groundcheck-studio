@@ -130,6 +130,24 @@ def outline_checks(trees, buildings):
     return result
 
 
+def _drawings(records):
+    return [
+        {"role": role, **{k: r[k] for k in ("source_version_id", "sha256", "name")}}
+        for role, r in zip(ROLES, records, strict=True)
+    ]
+
+
+def pins(db, project, revision, actor, binding):
+    """Validate the immutable drawing set without running a parser under a write lock."""
+    other = tuple(binding[role] for role in ROLES[1:])
+    records, cid, matrix, _ = _context(db, project, actor, revision, other)
+    return {
+        "calibration_id": cid,
+        "matrix": list(matrix),
+        "drawings": _drawings(records),
+    }
+
+
 def review(project, revision, actor, other):
     with connect() as db:
         records, cid, matrix, buildings = _context(db, project, actor, revision, other)
@@ -145,10 +163,7 @@ def review(project, revision, actor, other):
         "scene_revision_id": revision,
         "calibration_id": cid,
         "matrix": list(matrix),
-        "drawings": [
-            {"role": role, **{k: r[k] for k in ("source_version_id", "sha256", "name")}}
-            for role, r in zip(ROLES, records, strict=True)
-        ],
+        "drawings": _drawings(records),
         "layers": layers,
         "checks": outline_checks(layers["trees"], buildings),
     }
