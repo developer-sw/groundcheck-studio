@@ -13,6 +13,19 @@ from .store import connect, read_one
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 
 
+@router.get("/scenes/{revision_id}/facades", operation_id="get_scene_facades")
+def get_scene_facades(
+    project_id: str, revision_id: str, actor: Actor, response: Response
+):
+    from . import facade_review, generation_inputs
+
+    with connect() as db:
+        authorize(db, project_id, actor)
+        generation_inputs.authorize_resource(db, project_id, "scene", revision_id)
+        response.headers["Cache-Control"] = "private, no-store"
+        return facade_review.review(db, project_id, revision_id)
+
+
 @router.post("/cad/conversions", status_code=201)
 def register_conversion(project_id: str, actor: Actor, key: Key, doc: Document):
     return mutate(

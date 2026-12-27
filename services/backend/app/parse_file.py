@@ -16,26 +16,29 @@ def main(kind, source, output, version):
             resource.setrlimit(resource.RLIMIT_CPU, (180, 190))
             resource.setrlimit(resource.RLIMIT_AS, (3 * 1024**3, 3 * 1024**3))
             resource.setrlimit(resource.RLIMIT_FSIZE, (96 * 1024**2, 96 * 1024**2))
-        data = Path(source).read_bytes()
         version = int(version)
-        if kind == "dxf":
+        if kind == "facade_index" and version == 3:
+            from .adapters.dxf_instances import facade_index
+
+            result = facade_index(source)
+        elif kind == "dxf":
             from .adapters.dxf import parse
 
-            result = parse(data, version=version)
+            result = parse(Path(source).read_bytes(), version=version)
         elif version != CURRENT_VERSIONS.get(kind):
             raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
         elif kind == "csv":
             from .adapters.tabular import parse
 
-            result = parse(data)
+            result = parse(Path(source).read_bytes())
         elif kind == "ifc":
             from .adapters.ifc import parse
 
-            result = parse(data)
+            result = parse(Path(source).read_bytes())
         else:
             from .adapters.documents import parse
 
-            result = parse(data, kind)
+            result = parse(Path(source).read_bytes(), kind)
         Path(output).write_text(json.dumps(result, allow_nan=False), "utf8")
     except Exception as exc:  # noqa: BLE001 -- keep third-party parser diagnostics inside the child
         msg = str(exc)

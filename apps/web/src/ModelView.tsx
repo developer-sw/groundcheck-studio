@@ -1,3 +1,5 @@
+import { Facades, ContactShadows } from './Facades'
+import { useFacade, type FacadeSegment } from './FacadeWorkspace'
 import { ZoneBody } from './ZoneViews'
 import {
   AlternativeModelOverlay,
@@ -73,14 +75,37 @@ function displayTop(e: Entity) {
   const b = resolveBuilding(e)
   return (b.baseM ?? 0) + (b.heightM ?? 0)
 }
+type StudyView = {
+  direction: XYZ
+  close?: { center: XY; elevation: number; width: number }
+}
+function studyView(name: string, s: FacadeSegment): StudyView {
+  const [x, y] = s.piece.normal
+  const t = name === '외관 후면' ? -1 : 1
+  const turn = name === '외관 사선' || name === '구간 사선' ? 0.58 : 0
+  const direction: XYZ = [t * x - turn * y, turn * 0.56, -t * y - turn * x]
+  if (!name.startsWith('구간')) return { direction }
+  const p = s.piece,
+    [a, b] = p.wall
+  return {
+    direction,
+    close: {
+      center: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      elevation: p.base_m + (p.floors * p.floor_height_m) / 2,
+      width: Math.max(4, p.end_m - p.start_m),
+    },
+  }
+}
 function CameraRig({
   bounds,
+  study,
   angle,
   reset,
   bottom,
   top,
 }: {
   bounds: Bounds
+  study?: StudyView
   angle: keyof typeof angles
   reset: number
   bottom: number
@@ -96,7 +121,7 @@ function CameraRig({
     camera.position
       .copy(controls.target)
       .add(
-        new Vector3(...angles[angle]).multiplyScalar(
+        new Vector3(...(study?.direction ?? angles[angle])).multiplyScalar(
           Math.max(width, height, top - bottom) * 1.5,
         ),
       )
@@ -136,6 +161,7 @@ function CameraRig({
     size.height,
     invalidate,
     angle,
+    study,
     cx,
     cy,
     width,
@@ -553,6 +579,28 @@ export function Model({
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { selected, select, zone, boundary } = useUI()
+  const facade = useFacade()
+  const dressing = !!facade?.active
+  const [cameraStudy, focusStudy] = useState<{
+    name: string
+    entity: string
+    revision: string
+    target: StudyView
+  }>()
+  const strip = facade?.current
+  const study = useMemo(() => {
+    if (
+      !cameraStudy ||
+      cameraStudy.revision !== revisionId ||
+      cameraStudy.entity !== selected
+    )
+      return undefined
+    return strip && cameraStudy.target.close
+      ? { ...cameraStudy, target: studyView(cameraStudy.name, strip) }
+      : cameraStudy
+  }, [cameraStudy, strip, revisionId, selected])
+  const section =
+    facade?.current ?? facade?.segments.find((s) => s.entity === selected)
   const [angle, setAngle] = useState<keyof typeof angles>('사선')
   const [isolate, setIsolate] = useState(false)
   const fit = useMemo(() => viewportBounds(entities), [entities])
@@ -579,7 +627,7 @@ export function Model({
       : allExtent
         ? allBounds
         : (comparisonBounds ?? fit))
-  const bounds = {
+  let bounds = {
     ...worldBounds,
     cx: worldBounds.cx - origin[0],
     cy: worldBounds.cy - origin[1],
@@ -605,6 +653,7 @@ export function Model({
   const [reset, setReset] = useState(0)
   useLayoutEffect(() => {
     if (!cameraCommand) return
+    focusStudy(undefined)
     setIsolate(false)
     setAllExtent(cameraCommand.mode === 'scene')
     setFocusId(
@@ -615,7 +664,7 @@ export function Model({
     setReset((n) => n + 1)
   }, [cameraCommand])
   const e = local.find((obj) => obj.entity_id === selected)
-  const isolated = isolate && !!e?.height_zones && e.entity_id === focusId
+  const isolated = isolate && e?.kind === 'building' && e.entity_id === focusId
   const region = e?.height_zones?.zones.find((z) => z.zone_id === zone)
   const edge =
     e?.height_zones?.boundaries.findIndex((b) => b.boundary_id === boundary) ??
@@ -653,21 +702,33 @@ export function Model({
     bottom = focusBuilding ? data.bottom : Math.min(bottom, data.bottom)
     top = focusBuilding ? data.top : Math.max(top, data.top)
   }
+  if (study?.target.close) {
+    const { width, center, elevation } = study.target.close
+    bounds = {
+      cx: center[0] - origin[0],
+      cy: center[1] - origin[1],
+      width,
+      height: width,
+    }
+    top = elevation + width * 0.34
+    bottom = elevation - width * 0.34
+  }
   const label = useRef<HTMLSpanElement>(null)
   const selectedGroup = useRef<ThreeGroup>(null)
   const selectedTree =
     e?.kind === 'tree' && e.geometry.type === 'point' ? e : null
   return (
-    <section className="view-card">
+    <section className={dressing ? 'view-card facade-on' : 'view-card'}>
       <div className="view-head">
         <h2>
           <span className="view-tag dark">3D</span>입체 모델
         </h2>
         <div className="mini-tools">
-          {e?.height_zones && (
+          {e?.cad_class === 'building' && (
             <button
               aria-pressed={isolated}
               onClick={() => {
+                focusStudy(undefined)
                 setIsolate(!isolated)
                 setFocusId(e.entity_id)
               }}
@@ -675,14 +736,55 @@ export function Model({
               이 동만
             </button>
           )}
-          {entities.some((item) => item.height_zones) && (
+          {dressing && section && (
+            <select
+              aria-label="외관 시점"
+              value={study?.name ?? ''}
+              onChange={(ev) => {
+                const name = ev.target.value
+                if (!name) {
+                  focusStudy(undefined)
+                  return
+                }
+                setIsolate(true)
+                setFocusId(section.entity)
+                focusStudy({
+                  name,
+                  entity: section.entity,
+                  revision: revisionId,
+                  target: studyView(name, section),
+                })
+                setReset((n) => n + 1)
+              }}
+            >
+              <option value="">외관 시점</option>
+              {[
+                '외관 정면',
+                '외관 사선',
+                '외관 후면',
+                '구간 확대',
+                '구간 사선',
+              ].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          )}
+          {entities.some(
+            (item) => item.cad_class === 'building' || item.height_zones,
+          ) && (
             <select
               aria-label="입체 시점"
-              value={angle}
-              onChange={(ev) =>
+              value={study ? '' : angle}
+              onChange={(ev) => (
+                focusStudy(undefined),
                 setAngle(ev.target.value as keyof typeof angles)
-              }
+              )}
             >
+              {study && (
+                <option value="" disabled>
+                  기본 시점
+                </option>
+              )}
               {Object.keys(angles).map((a) => (
                 <option key={a}>{a}</option>
               ))}
@@ -697,6 +799,7 @@ export function Model({
           {e && (
             <button
               onClick={() => {
+                focusStudy(undefined)
                 setFocusId(e.entity_id)
                 setReset((n) => n + 1)
               }}
@@ -708,6 +811,7 @@ export function Model({
             className="text-tool"
             onClick={() => {
               setAllExtent(false)
+              focusStudy(undefined)
               setAngle('사선')
               setIsolate(false)
               setFocusId(null)
@@ -721,6 +825,8 @@ export function Model({
       <div
         className="model viewport"
         data-testid="model"
+        data-band={facade?.focus ?? ''}
+        data-mode={dressing ? 'facade' : 'height'}
         data-origin-x={origin[0]}
         data-origin-y={origin[1]}
         data-instance-count={batches.instances.length}
@@ -741,7 +847,7 @@ export function Model({
             orthographic
             frameloop="demand"
             dpr={[1, 2]}
-            gl={{ antialias: true }}
+            gl={{ antialias: true, alpha: true }}
             camera={{ position: [130, 130, 140], near: 0.1, far: 4000 }}
             fallback={
               <p className="webgl-fail">
@@ -749,13 +855,39 @@ export function Model({
               </p>
             }
           >
-            <color attach="background" args={['#263d35']} />
-            <hemisphereLight args={['#fbfff4', '#b9ab93', 2.35]} />
-            <directionalLight position={[-60, 100, 70]} intensity={2.7} />
-            <gridHelper
-              args={[600, 60, '#496558', '#355045']}
-              position={[bounds.cx, -2.25, -bounds.cy]}
-            />
+            {dressing ? (
+              <>
+                {!isolated && (
+                  <ContactShadows entities={entities} origin={origin} />
+                )}
+                <hemisphereLight args={['#fafdff', '#c6cdcf', 1.78]} />
+                <directionalLight
+                  position={[-60, 79, 45]}
+                  intensity={2.16}
+                  color="#fff3db"
+                />
+                <directionalLight
+                  position={[60, 23, -65]}
+                  intensity={0.78}
+                  color="#d6edff"
+                />
+                <Facades
+                  inspection={facade}
+                  origin={origin}
+                  solo={isolated ? (selected ?? undefined) : undefined}
+                />
+              </>
+            ) : (
+              <>
+                <color attach="background" args={['#263d35']} />
+                <hemisphereLight args={['#fbfff4', '#b9ab93', 2.35]} />
+                <directionalLight position={[-60, 100, 70]} intensity={2.7} />
+                <gridHelper
+                  args={[600, 60, '#496558', '#355045']}
+                  position={[bounds.cx, -2.25, -bounds.cy]}
+                />
+              </>
+            )}
             {!isolated && background && !!bundleIds?.length && (
               <ModelCadBackground
                 projectId={projectId}
@@ -797,7 +929,11 @@ export function Model({
                   }}
                 >
                   {item.height_zones ? (
-                    <ZoneBody entity={item} origin={origin} />
+                    <ZoneBody
+                      cladding={dressing}
+                      entity={item}
+                      origin={origin}
+                    />
                   ) : mesh ? (
                     <group position={[-origin[0], 0, origin[1]]}>
                       <ImportedMesh data={mesh} color={color} />
@@ -805,7 +941,13 @@ export function Model({
                   ) : (
                     <Solid
                       e={item}
-                      color={color}
+                      color={
+                        dressing && item.cad_class === 'building'
+                          ? item.entity_id === selected
+                            ? '#e4d7ba'
+                            : '#dedbd2'
+                          : color
+                      }
                       active={item.entity_id === selected}
                     />
                   )}
@@ -823,6 +965,7 @@ export function Model({
               <AlternativeModelOverlay diff={differences} origin={origin} />
             )}
             <CameraRig
+              study={study?.target}
               bounds={bounds}
               angle={angle}
               reset={reset}
@@ -846,7 +989,9 @@ export function Model({
             key={e.entity_id}
             ref={label}
             className="map-caption"
-            style={{ visibility: showCaption ? 'visible' : 'hidden' }}
+            style={{
+              visibility: showCaption && !dressing ? 'visible' : 'hidden',
+            }}
           >
             {objectName(e)}
             {region &&

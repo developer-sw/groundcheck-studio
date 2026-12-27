@@ -537,3 +537,36 @@ class InstanceReader:
 
 def read_instances(doc):
     return InstanceReader(doc).read()
+
+
+def facade_index(source):
+    """Recover source flags not present in immutable v3 display paths.
+
+    A closed display path alone may originate from a hatch or a tessellated
+    curve. Only closed, zero-width polylines containing straight edges qualify.
+    This runs in the isolated reader, including for historical drawing versions.
+    """
+    import ezdxf
+
+    doc = ezdxf.readfile(source, errors="strict")
+    result = {}
+    for block in doc.blocks:
+        if block.is_any_layout:
+            continue
+        handles = [
+            item.dxf.handle
+            for item in block
+            if (
+                item.dxftype() == "LWPOLYLINE"
+                or (item.dxftype() == "POLYLINE" and item.is_2d_polyline)
+            )
+            and item.is_closed
+            and not item.has_arc
+            and not item.has_width
+        ]
+        if handles:
+            result[block.block_record_handle] = {
+                "block_handle": block.block.dxf.handle,
+                "closed": handles,
+            }
+    return {"blocks": result}

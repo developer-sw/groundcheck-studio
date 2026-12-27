@@ -3950,6 +3950,88 @@ paths:
         in: path
         required: true
         schema: *id001
+  /projects/{project_id}/scenes/{revision_id}/facades:
+    get:
+      operationId: get_scene_facades
+      tags:
+      - scene
+      summary: Read provisional facade bands for an immutable scene
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacadeReview'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: *id001
+      - name: revision_id
+        in: path
+        required: true
+        schema: *id001
   /projects/{project_id}/contexts/{review_context_id}:
     get:
       operationId: get_context
@@ -13699,6 +13781,181 @@ components:
       - layer
       - points
       additionalProperties: true
+    FacadePiece:
+      type: object
+      properties:
+        piece_id:
+          type: string
+          minLength: 1
+        zone_id:
+          type:
+          - string
+          - "null"
+        wall:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 2
+          maxItems: 2
+        normal:
+          $ref: "#/components/schemas/Vec2"
+        start_m:
+          type: number
+        end_m:
+          type: number
+        gap_m:
+          type: number
+        base_m:
+          type: number
+        floors:
+          type: integer
+          minimum: 1
+        floor_height_m:
+          type: number
+          exclusiveMinimum: 0
+      required:
+      - piece_id
+      - zone_id
+      - wall
+      - normal
+      - start_m
+      - end_m
+      - gap_m
+      - base_m
+      - floors
+      - floor_height_m
+      additionalProperties: false
+    FacadeBand:
+      type: object
+      properties:
+        band_id:
+          type: string
+          minLength: 1
+        insert_handle:
+          type: string
+          minLength: 1
+        definition_id:
+          type: string
+          minLength: 1
+        block_handle:
+          type: string
+          minLength: 1
+        handle:
+          type: string
+          minLength: 1
+        evidence_id:
+          type: string
+          minLength: 1
+        axis:
+          type: string
+          enum:
+          - X
+          - Y
+        source_width_m:
+          type: number
+          exclusiveMinimum: 0
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 2
+        breaks_m:
+          type: array
+          items:
+            type: number
+          minItems: 0
+        floor_handle:
+          type: string
+        floors:
+          type: integer
+          minimum: 0
+        pieces:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacadePiece"
+          minItems: 0
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+      required:
+      - band_id
+      - insert_handle
+      - definition_id
+      - block_handle
+      - handle
+      - evidence_id
+      - axis
+      - source_width_m
+      - points
+      - breaks_m
+      - floor_handle
+      - floors
+      - pieces
+      - warnings
+      additionalProperties: true
+    FacadeBuilding:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+        bands:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacadeBand"
+          minItems: 0
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+        pilotis:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+                minLength: 1
+              evidence_id:
+                type: string
+                minLength: 1
+              point:
+                $ref: "#/components/schemas/Vec2"
+              withheld_floors:
+                type: integer
+                minimum: 0
+            required:
+            - handle
+            - evidence_id
+            - point
+            - withheld_floors
+            additionalProperties: false
+          minItems: 0
+      required:
+      - entity_id
+      - bands
+      - warnings
+      additionalProperties: false
+    FacadeReview:
+      type: object
+      properties:
+        scene_revision_id:
+          type: string
+          minLength: 1
+        buildings:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacadeBuilding"
+          minItems: 0
+      required:
+      - scene_revision_id
+      - buildings
+      additionalProperties: false
     SceneEntity:
       type: object
       properties:

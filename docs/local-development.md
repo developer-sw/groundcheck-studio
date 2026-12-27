@@ -1,5 +1,20 @@
 # Windows에서 Studio 실행
 
+## GC-05 외관 근거 검토
+
+GC-01 격리 합성 환경에서 DB와 버킷, 웹 주소를 확인하고 GC-03과 같이 현재 코드·계약·생성 SDK를 사용한다. API 재시작 시험과 동시에 실행하지 않는다.
+
+```powershell
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = Join-Path (Split-Path (git rev-parse --path-format=absolute --git-common-dir)) '.venv\Scripts\python.exe'
+node scripts/test-gc03-browser.mjs --facade
+```
+
+실행마다 새 합성 프로젝트와 `.local/gc05/browser` 하위 폴더가 생긴다. DXF만 만들려면 `& $env:PYTHON scripts/generate-gc05.py .local/gc05/study.dxf`를 사용한다. 출력 경로가 비어 있어야 한다.
+
+검수한 건물을 선택하고 **외관 예시**에서 평면의 외벽 선을 누른다. 입체 시점을 정면·사선·후면 또는 구간 확대로 바꾸고 유리나 난간을 누르면 원본과 해당 구역으로 연결된다. **이 구간 표시**와 유리·난간·마감 옵션을 개별 전환한다. **높이 모델**은 장식이 빠진 기본 검토 상태다. 보류된 후보는 구간 목록에서 선택해 평면 원본과 보류 사유를 확인한다. 실제 도면과 검토 화면은 합성 시험 폴더나 저장소에 복사하지 않는다.
+
 ## GC-04 회전 배치와 돌출부 검수
 
 [검수 원리와 합성 DXF 생성 절차](GC04-cad-evidence.md)를 참고한다. 아래 GC-03과 동일한 격리 환경에서 현재 계약과 코드를 읽는지 확인한 뒤 진행한다. API를 재시작하는 다른 브라우저 시험과 시간대를 분리한다.

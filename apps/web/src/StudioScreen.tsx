@@ -1,3 +1,4 @@
+import { FacadeWorkspace } from './FacadeWorkspace'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
@@ -754,47 +755,54 @@ export function StudioScreen({
                   선택 이름표
                 </label>
               </div>
-              <div className={'views ' + view} ref={views}>
-                {view !== 'model' && (
-                  <Plan
-                    differences={alternative?.differences}
-                    comparisonBounds={comparisonBounds}
-                    bundleIds={bundleIds}
-                    projectId={projectId}
-                    focus={focus}
-                    revisionId={shown.scene_revision_id}
-                    entities={renderedEntities}
-                    cameraCommand={camera}
-                    backgroundEntities={shown.entities}
-                    backgroundVisible={background}
-                    onBackground={setBackground}
-                    showCaption={caption}
-                    move={move}
-                    disabled={busy || !editable || candidateVisible}
-                    placing={canPlace}
-                    ghost={ghost}
-                    pick={(xy) =>
-                      setPlacement((prev) => (prev ? { ...prev, xy } : null))
-                    }
-                  />
-                )}
-                {view !== 'plan' && (
-                  <Model
-                    differences={alternative?.differences}
-                    comparisonBounds={comparisonBounds}
-                    bundleIds={bundleIds}
-                    focus={focus}
-                    revisionId={shown.scene_revision_id}
-                    projectId={projectId}
-                    entities={renderedEntities}
-                    cameraCommand={camera}
-                    backgroundEntities={shown.entities}
-                    backgroundVisible={background}
-                    onBackground={setBackground}
-                    showCaption={caption}
-                  />
-                )}
-              </div>
+              <FacadeWorkspace
+                project={projectId}
+                revision={shown.scene_revision_id}
+                entities={renderedEntities}
+                disabled={!!focus || !!alternative || canPlace}
+              >
+                <div className={'views ' + view} ref={views}>
+                  {view !== 'model' && (
+                    <Plan
+                      differences={alternative?.differences}
+                      comparisonBounds={comparisonBounds}
+                      bundleIds={bundleIds}
+                      projectId={projectId}
+                      focus={focus}
+                      revisionId={shown.scene_revision_id}
+                      entities={renderedEntities}
+                      cameraCommand={camera}
+                      backgroundEntities={shown.entities}
+                      backgroundVisible={background}
+                      onBackground={setBackground}
+                      showCaption={caption}
+                      move={move}
+                      disabled={busy || !editable || candidateVisible}
+                      placing={canPlace}
+                      ghost={ghost}
+                      pick={(xy) =>
+                        setPlacement((prev) => (prev ? { ...prev, xy } : null))
+                      }
+                    />
+                  )}
+                  {view !== 'plan' && (
+                    <Model
+                      differences={alternative?.differences}
+                      comparisonBounds={comparisonBounds}
+                      bundleIds={bundleIds}
+                      focus={focus}
+                      revisionId={shown.scene_revision_id}
+                      projectId={projectId}
+                      entities={renderedEntities}
+                      cameraCommand={camera}
+                      backgroundEntities={shown.entities}
+                      backgroundVisible={background}
+                      onBackground={setBackground}
+                      showCaption={caption}
+                    />
+                  )}
+                </div>
+              </FacadeWorkspace>
               {!!alternative?.differences.length && (
                 <p className="gen-legend">
                   <span>변경 전</span>

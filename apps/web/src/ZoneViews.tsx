@@ -262,7 +262,11 @@ function Surface({
   )
 }
 
-export function ZoneBody({ entity: e, origin }: Props) {
+export function ZoneBody({
+  entity: e,
+  origin,
+  cladding,
+}: Props & { cladding?: boolean }) {
   const { selected, zone, boundary, pickZone } = useUI()
   const m = e.height_zones!
   const anchor = m.proposal.rings[0][0]
@@ -284,8 +288,19 @@ export function ZoneBody({ entity: e, origin }: Props) {
           selected === e.entity_id &&
           (zone === face.zone_id || (!zone && !boundary))
         const step = face.kind === 'step'
-        const color =
-          step && boundary === face.boundary_id
+        const color = cladding
+          ? step
+            ? boundary === face.boundary_id
+              ? '#ef993e'
+              : '#ad9d88'
+            : face.kind === 'roof'
+              ? highlight
+                ? '#bbd5c8'
+                : '#bbbfbd'
+              : highlight && zone
+                ? '#edd2a1'
+                : '#dedbd2'
+          : step && boundary === face.boundary_id
             ? '#ffb440'
             : highlight && zone
               ? '#b5e363'

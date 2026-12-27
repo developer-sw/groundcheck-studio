@@ -165,7 +165,22 @@ export const kinds: Record<Entity['kind'], [string, string]> = {
 }
 
 type View = 'split' | 'plan' | 'model'
+export type FacadePart = 'glass' | 'frame' | 'rail' | 'trim'
 type UI = {
+  facade: {
+    revision: string
+    band: string
+    piece: string | null
+    part?: FacadePart
+  } | null
+  pickFacade: (
+    selected: string,
+    zone: string | null,
+    revision: string,
+    band: string,
+    piece: string | null,
+    part?: FacadePart,
+  ) => void
   selected: string | null
   zone: string | null
   boundary: string | null
@@ -182,9 +197,18 @@ export const useUI = create<UI>((set) => ({
   selected: null,
   zone: null,
   boundary: null,
-  select: (selected) => set({ selected, zone: null, boundary: null }),
+  facade: null,
+  pickFacade: (selected, zone, revision, band, piece, part) =>
+    set({
+      selected,
+      zone,
+      boundary: null,
+      facade: { revision, band, piece, part },
+    }),
+  select: (selected) =>
+    set({ selected, zone: null, boundary: null, facade: null }),
   pickZone: (selected, zone, boundary = null) =>
-    set({ selected, zone, boundary }),
+    set({ selected, zone, boundary, facade: null }),
   view: 'split',
   setView: (view) => set({ view }),
 }))

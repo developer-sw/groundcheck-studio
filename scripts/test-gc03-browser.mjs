@@ -13,7 +13,8 @@ assert.equal(
 )
 assert.equal(process.env.CHROME_CHANNEL, 'chrome')
 const projections = process.argv.includes('--projections')
-const suite = projections ? 'gc04' : 'gc03'
+const facade = process.argv.includes('--facade')
+const suite = facade ? 'gc05' : projections ? 'gc04' : 'gc03'
 const number = projections ? '651' : '731'
 const dir = '.local/' + suite + '/browser/' + randomUUID()
 mkdirSync(dir, { recursive: true })
@@ -133,6 +134,82 @@ async function checkPick(id) {
       ),
     id,
   )
+}
+async function inspectFacade(saved) {
+  const tools = page.getByTestId('facade-tools')
+  const response = page.waitForResponse((r) => r.url().endsWith('/facades'))
+  await button('외관 예시').click()
+  const data = await (await response).json()
+  assert.equal(data.scene_revision_id, saved.scene_revision_id)
+  const target = data.buildings.find((b) => b.entity_id === report.id)
+  const bands = target.bands.filter((b) => b.pieces.length)
+  assert.equal(bands.length, 4)
+  await page.getByLabel('외관 시점').selectOption('외관 정면')
+  await model.scrollIntoViewIfNeeded()
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(r)),
+          ),
+        ),
+    )
+  await settle()
+  await page.waitForTimeout(420)
+  await snap('06-facade', model)
+  for (const b of bands) {
+    const piece = b.pieces[0]
+    const [[x, y], [u, v]] = piece.wall
+    await plan.scrollIntoViewIfNeeded()
+    const point = await plan.evaluate(
+      (el, [x, y]) => {
+        const d = el.dataset
+        return { x: +d.originX + x * d.scale, y: +d.originY - y * d.scale }
+      },
+      [(x + u) / 2, (y + v) / 2],
+    )
+    await plan.locator('canvas').first().click({ force: true, position: point })
+    await checkPick(piece.zone_id)
+    assert.equal(await tools.getAttribute('data-band'), b.band_id)
+    await button('건물 전체').click()
+    await model.scrollIntoViewIfNeeded()
+    const point3 = await model.evaluate(
+      (el, s) => {
+        const [l, t, r, b] = el
+          .querySelector('.map-caption')
+          .dataset.screenBounds.split(',')
+          .map(Number)
+        return { x: l + (r - l) * s, y: b - (b - t) * 0.32 }
+      },
+      ((x + u) / 2 - 10) / 24,
+    )
+    await model.locator('canvas').click({ force: true, position: point3 })
+    await checkPick(piece.zone_id)
+    assert.equal(await tools.getAttribute('data-band'), b.band_id)
+  }
+  await page.getByLabel('외관 시점').selectOption('구간 사선')
+  await settle()
+  await page.waitForTimeout(440)
+  await snap('07-detail', model)
+  for (const label of ['유리·창틀', '난간', '외벽 마감']) {
+    const toggle = tools.getByLabel(label)
+    await toggle.uncheck()
+    await settle()
+    assert.equal(await tools.getAttribute('data-band'), bands.at(-1).band_id)
+    await toggle.check()
+  }
+  await page.getByLabel('이 구간 표시').uncheck()
+  await page.getByLabel('이 구간 표시').check()
+  await button('높이 모델').click()
+  assert.equal(await tools.getAttribute('data-ready'), 'false')
+  await button('외관 예시').click()
+  assert.equal(await tools.getAttribute('data-band'), bands.at(-1).band_id)
+  await button('높이 모델').click()
+  assert.deepEqual((await scene()).entities, saved.entities)
+  await page.goto('/?project=' + report.project + '&entity=' + report.id)
+  await visible(saved)
+  report.facade = { plan: bands.length, model: bands.length }
 }
 async function pickSurfaces(scene) {
   await page.getByLabel('입체 시점').selectOption('상부')
@@ -313,6 +390,7 @@ try {
     assert.equal(zones(saved).projection_parts.length, 3)
     await button('이 동만').click()
   }
+  if (facade) await inspectFacade(saved)
   await pickSurfaces(saved)
   const moved = await edit(saved, /경계 1 이동/, '1', 'moved')
   assert.deepEqual(

@@ -328,7 +328,8 @@ def parse_isolated(job, kind, data, version):
                     proc.wait(timeout=2)
                     break
                 except subprocess.TimeoutExpired:
-                    heartbeat(job, "parsing")
+                    if job is not None:
+                        heartbeat(job, "parsing")
                     if time.monotonic() - started > 240:
                         raise ValueError("PARSER_TIMEOUT")
             if not out.exists() or out.stat().st_size > 96 * 1024 * 1024:

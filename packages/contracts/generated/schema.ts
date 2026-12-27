@@ -685,6 +685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/facades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read provisional facade bands for an immutable scene */
+        get: operations["get_scene_facades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/contexts/{review_context_id}": {
         parameters: {
             query?: never;
@@ -2731,6 +2748,52 @@ export interface components {
             evidence_id?: string;
         } & {
             [key: string]: unknown;
+        };
+        FacadePiece: {
+            piece_id: string;
+            zone_id: string | null;
+            wall: components["schemas"]["Vec2"][];
+            normal: components["schemas"]["Vec2"];
+            start_m: number;
+            end_m: number;
+            gap_m: number;
+            base_m: number;
+            floors: number;
+            floor_height_m: number;
+        };
+        FacadeBand: {
+            band_id: string;
+            insert_handle: string;
+            definition_id: string;
+            block_handle: string;
+            handle: string;
+            evidence_id: string;
+            /** @enum {string} */
+            axis: "X" | "Y";
+            source_width_m: number;
+            points: components["schemas"]["Vec2"][];
+            breaks_m: number[];
+            floor_handle: string;
+            floors: number;
+            pieces: components["schemas"]["FacadePiece"][];
+            warnings: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        FacadeBuilding: {
+            entity_id: string;
+            bands: components["schemas"]["FacadeBand"][];
+            warnings: string[];
+            pilotis?: {
+                handle: string;
+                evidence_id: string;
+                point: components["schemas"]["Vec2"];
+                withheld_floors: number;
+            }[];
+        };
+        FacadeReview: {
+            scene_revision_id: string;
+            buildings: components["schemas"]["FacadeBuilding"][];
         };
         SceneEntity: {
             entity_id: string;
@@ -10456,6 +10519,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SceneRevision"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_facades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacadeReview"];
                 };
             };
             /** @description Structured error */

@@ -1,3 +1,4 @@
+import { useFacade } from './FacadeWorkspace'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ZonePlan } from './ZoneViews'
 import {
@@ -241,9 +242,10 @@ export function Plan({
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { ref, width, height } = usePanelSize()
-  const { selected, select,zone,boundary } = useUI()
+  const { selected, select, zone, boundary } = useUI()
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
+  const facade = useFacade()
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
@@ -278,9 +280,7 @@ export function Plan({
         : (comparisonBounds ?? fitBounds))
   const origin = useMemo<XY>(
     () =>
-      entities.some(usesCadOrigin)
-        ? [fitBounds.cx, fitBounds.cy]
-        : [0, 0],
+      entities.some(usesCadOrigin) ? [fitBounds.cx, fitBounds.cy] : [0, 0],
     [entities, fitBounds],
   )
   const localObjects = useMemo(
@@ -414,6 +414,7 @@ export function Plan({
         ref={ref}
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
+        data-band={facade?.focus ?? ''}
         data-visible-objects={visible.length}
         data-scene-revision-id={revisionId}
         data-finding-id={focus?.finding_id}
@@ -425,8 +426,8 @@ export function Plan({
         data-origin-x={ox}
         data-origin-y={oy}
         data-selected={selected ?? ''}
-        data-zone={zone??''}
-        data-boundary={boundary??''}
+        data-zone={zone ?? ''}
+        data-boundary={boundary ?? ''}
         data-alternative-diffs={differences?.length}
         style={{
           backgroundSize: `${scale * 5}px ${scale * 5}px`,
@@ -481,7 +482,11 @@ export function Plan({
                   key={e.entity_id}
                   id={e.entity_id}
                   draggable={
-                    !e.height_zones && !placing && tool === 'select' && !disabled && !e.locked
+                    !e.height_zones &&
+                    !placing &&
+                    tool === 'select' &&
+                    !disabled &&
+                    !e.locked
                   }
                   listening={!placing && tool === 'select'}
                   onClick={() => select(e.entity_id)}
@@ -503,7 +508,9 @@ export function Plan({
                     drag.current = null
                   }}
                 >
-                  {e.height_zones ? <ZonePlan entity={e} origin={origin} scale={scale}/> : e.cad_instance && e.geometry.type === 'point' ? (
+                  {e.height_zones ? (
+                    <ZonePlan entity={e} origin={origin} scale={scale} />
+                  ) : e.cad_instance && e.geometry.type === 'point' ? (
                     <CadSymbol
                       entity={e}
                       outline={symbols.bySource
@@ -527,6 +534,57 @@ export function Plan({
                   )}
                 </Group>
               ))}
+              {facade?.active && facade.source && (
+                <Line
+                  name="facade-source"
+                  points={facade.source.points.flatMap(([x, y]) => [
+                    x - origin[0],
+                    origin[1] - y,
+                  ])}
+                  closed
+                  fill={facade.current ? '#ffa34077' : '#ab72bd55'}
+                  stroke={facade.current ? '#ec6600' : '#73337e'}
+                  dash={facade.current ? undefined : [5 / scale, 3 / scale]}
+                  strokeWidth={(facade.current ? 1.2 : 2.5) / scale}
+                  listening={false}
+                />
+              )}
+              {facade?.active &&
+                facade.segments.map((s) => {
+                  const { piece, band } = s
+                  const active = facade.focus === band.band_id
+                  const hide = facade.hidden.includes(band.band_id)
+                  const point = ([x, y]: XY) => [x - origin[0], origin[1] - y]
+                  const color = active
+                    ? '#ec6600'
+                    : hide
+                      ? '#7e7976'
+                      : '#006ea1'
+                  return (
+                    <Group
+                      key={piece.piece_id}
+                      listening={tool === 'select' && !placing}
+                    >
+                      <Line
+                        name="facade-band"
+                        id={piece.piece_id}
+                        points={piece.wall.flatMap(point)}
+                        stroke={color}
+                        dash={hide ? [4 / scale, 3 / scale] : undefined}
+                        strokeWidth={(active ? 5 : 3) / scale}
+                        hitStrokeWidth={10 / scale}
+                        onClick={(ev) => {
+                          ev.cancelBubble = true
+                          facade.select(s)
+                        }}
+                        onTap={(ev) => {
+                          ev.cancelBubble = true
+                          facade.select(s)
+                        }}
+                      />
+                    </Group>
+                  )
+                })}
               {localGhost && (
                 <Group opacity={0.65} listening={false}>
                   <PlanShape entity={localGhost} active scale={scale} />
@@ -600,9 +658,9 @@ export function Plan({
           ? '평면도를 클릭해 배치할 위치 선택'
           : guide?.height_zones
             ? '구역·경계 선택 · 청록 실선은 공통선, 주황 점선은 추정 연장, 보라색은 수정선'
-          : disabled
-            ? '객체를 눌러 선택 · 휠로 확대 및 축소'
-            : '드래그로 객체 이동 · 휠로 확대 및 축소'}
+            : disabled
+              ? '객체를 눌러 선택 · 휠로 확대 및 축소'
+              : '드래그로 객체 이동 · 휠로 확대 및 축소'}
       </footer>
     </section>
   )

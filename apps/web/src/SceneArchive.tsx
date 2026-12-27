@@ -1,3 +1,4 @@
+import { FacadeWorkspace } from './FacadeWorkspace'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { archivedScene } from './api'
@@ -125,43 +126,50 @@ export function SceneArchive({
         {scene && (
           <>
             {feature && focus && <OverlayLegend focus={focus} />}
-            <div
-              className={
-                'views ' +
-                (params.get('display') === 'model'
-                  ? 'model'
-                  : params.get('display') === 'plan'
-                    ? 'plan'
-                    : 'split') +
-                ' archive-views'
-              }
+            <FacadeWorkspace
+              project={project}
+              revision={revision}
+              entities={entities}
+              disabled={!!focus}
             >
-              {params.get('display') !== 'model' && (
-                <Plan
-                  bundleIds={manifest.data?.cad_bundle_ids}
-                  projectId={project}
-                  focus={focus}
-                  revisionId={revision}
-                  comparisonBounds={presentation}
-                  entities={entities}
-                  disabled
-                  placing={false}
-                  ghost={null}
-                  move={() => {}}
-                  pick={() => {}}
-                />
-              )}
-              {params.get('display') !== 'plan' && (
-                <Model
-                  bundleIds={manifest.data?.cad_bundle_ids}
-                  focus={focus}
-                  revisionId={revision}
-                  comparisonBounds={presentation}
-                  entities={entities}
-                  projectId={project}
-                />
-              )}
-            </div>
+              <div
+                className={
+                  'views ' +
+                  (params.get('display') === 'model'
+                    ? 'model'
+                    : params.get('display') === 'plan'
+                      ? 'plan'
+                      : 'split') +
+                  ' archive-views'
+                }
+              >
+                {params.get('display') !== 'model' && (
+                  <Plan
+                    bundleIds={manifest.data?.cad_bundle_ids}
+                    projectId={project}
+                    focus={focus}
+                    revisionId={revision}
+                    comparisonBounds={presentation}
+                    entities={entities}
+                    disabled
+                    placing={false}
+                    ghost={null}
+                    move={() => {}}
+                    pick={() => {}}
+                  />
+                )}
+                {params.get('display') !== 'plan' && (
+                  <Model
+                    bundleIds={manifest.data?.cad_bundle_ids}
+                    focus={focus}
+                    revisionId={revision}
+                    comparisonBounds={presentation}
+                    entities={entities}
+                    projectId={project}
+                  />
+                )}
+              </div>
+            </FacadeWorkspace>
             <Entities entities={scene.entities} />
             <Inspector entity={entity} readOnly />
             {entity?.evidence_ids.map((id, i) => (
