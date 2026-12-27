@@ -13,17 +13,16 @@ export function SitePlan({
   scale: number
   enabled: boolean
 }) {
-  const { site, items, display, active, pick } = state
-  const { canvas, span, left, top } = useSurface(
-    site,
+  const { items, display, active, pick } = state
+  const { canvas, span, left, top, annotated } = useSurface(
+    state.ground,
     display.raw,
     display.elevation,
   )
   const tile = useSurface(
-    site,
+    state.tile ?? state.ground,
     display.raw,
     display.elevation,
-    state.near ? state.focus : undefined,
   )
   const points = useMemo(() => targets(items, display), [items, display])
   const line = ([x, y]: XY) => [x, -y]
@@ -33,6 +32,7 @@ export function SitePlan({
     <Group listening={enabled}>
       <Image
         image={canvas}
+        name={annotated ? 'ground-levels' : 'ground'}
         x={left}
         y={-top}
         width={span}
@@ -42,6 +42,7 @@ export function SitePlan({
       {state.near && (
         <Image
           image={tile.canvas}
+          name={tile.annotated ? 'tile-levels' : 'tile'}
           x={tile.left}
           y={-tile.top}
           width={tile.span}

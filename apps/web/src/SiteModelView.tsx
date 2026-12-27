@@ -342,19 +342,49 @@ function compose(items: Item[], level: number, origin: XY) {
   }
   return groups
 }
-function Tile({ state, origin }: { state: Landscape; origin: XY }) {
-  const { canvas, span, left, top } = useSurface(
-    state.site,
-    state.display.raw,
-    state.display.elevation,
-    state.focus,
+// Preserve GPU uploads as well as the shared canvas. Each viewport owns
+// two base styles and at most one labelled snapshot. A style change with
+// labels replaces that snapshot; moving the tile retires its entire pool.
+function useGroundTexture(
+  view: Landscape['ground'],
+  canvas: HTMLCanvasElement,
+  annotated: boolean,
+) {
+  const pool = useMemo(
+    () => new Map<HTMLCanvasElement | 'labels', CanvasTexture>(),
+    [view],
   )
+  const key = annotated ? 'labels' : canvas
   const texture = useMemo(() => {
+    const cached = pool.get(key)
+    if (cached?.image === canvas) return cached
     const t = new CanvasTexture(canvas)
     t.colorSpace = SRGBColorSpace
     return t
-  }, [canvas])
-  useLayoutEffect(() => () => texture.dispose(), [texture])
+  }, [pool, key, canvas])
+  useLayoutEffect(
+    () => () => {
+      pool.forEach((item) => item.dispose())
+      pool.clear()
+    },
+    [pool],
+  )
+  useLayoutEffect(() => {
+    const old = pool.get(key)
+    if (old !== texture) {
+      old?.dispose()
+      pool.set(key, texture)
+    }
+  }, [pool, key, texture])
+  return texture
+}
+function Tile({ state, origin }: { state: Landscape; origin: XY }) {
+  const { canvas, span, left, top, annotated } = useSurface(
+    state.tile!,
+    state.display.raw,
+    state.display.elevation,
+  )
+  const texture = useGroundTexture(state.tile!, canvas, annotated)
   return (
     <mesh
       rotation-x={-Math.PI / 2}
@@ -377,7 +407,7 @@ export function Landscape3D({
   state: Landscape
   origin: XY
 }) {
-  const { site, items, display, active, pick } = state
+  const { items, display, active, pick } = state
   const [level, set] = useState(0),
     previous = useRef(0)
   const detail = level === 2
@@ -412,17 +442,12 @@ export function Landscape3D({
       previous.current = next
     }
   })
-  const { canvas, span, left, top } = useSurface(
-    site,
+  const { canvas, span, left, top, annotated } = useSurface(
+    state.ground,
     display.raw,
     display.elevation,
   )
-  const texture = useMemo(() => {
-    const t = new CanvasTexture(canvas)
-    t.colorSpace = SRGBColorSpace
-    return t
-  }, [canvas])
-  useLayoutEffect(() => () => texture.dispose(), [texture])
+  const texture = useGroundTexture(state.ground, canvas, annotated)
   const visible = display.compare,
     solo = display.solo
   const shown = useMemo(

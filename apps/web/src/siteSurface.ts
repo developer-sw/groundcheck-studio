@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useLayoutEffect } from 'react'
 import {
   keyOf,
   limits,
@@ -19,31 +19,130 @@ const order = [
   'groundcover',
   'detail',
 ]
-const cache = new WeakMap<Site, Map<string, ReturnType<typeof paint>>>()
+
+// Hold the two genuinely different drawings per viewport, scoped to the
+// mounted workspace (not the lifetime of a Site in the query cache).
+export function surfaceView(site: Site, focus?: Focus) {
+  const drawings = new Map<boolean, ReturnType<typeof paint>>()
+  return (raw: boolean) => {
+    let drawing = drawings.get(raw)
+    if (!drawing) {
+      drawing = paint(site, raw, focus)
+      drawings.set(raw, drawing)
+    }
+    return drawing
+  }
+}
+
 export function useSurface(
-  site: Site,
+  view: ReturnType<typeof surfaceView>,
   raw: boolean,
   levels: boolean,
-  focus?: Focus,
 ) {
-  return useMemo(() => {
-    const key = String(raw) + levels + (focus ? JSON.stringify(focus) : '')
-    const surfaces = cache.get(site) ?? new Map()
-    if (!surfaces.has(key)) {
-      // Avoid retaining an atlas for every possible layer combination.
-      if (surfaces.size >= 2) surfaces.delete(surfaces.keys().next().value!)
-      surfaces.set(key, paint(site, raw, levels, focus))
-      cache.set(site, surfaces)
+  const surface = view(raw)
+  const annotated = levels && surface.hasLabels
+  // React may discard a render. Do not mutate the committed image until
+  // layout, and apply a change only once across the two renderer roots.
+  useLayoutEffect(() => surface.annotate(annotated), [surface, annotated])
+  return { ...surface, annotated }
+}
+
+type Label = Site['layers']['levels'][number]
+function labels(ctx: CanvasRenderingContext2D, values: Label[]) {
+  const font = 'bold 2.15px sans-serif'
+  const stroke = 0.48
+  const { a: scale, e, f } = ctx.getTransform()
+  let restore: (() => void)[] | undefined
+  let enabled = false
+  // Work in integer texels, including the outline and the rasterizer fringe.
+  // Save every patch before drawing any text, even for overlapping labels.
+  function patches() {
+    const source = ctx.canvas
+    ctx.font = font
+    const result: (() => void)[] = []
+    let bytes = 0
+    for (const { xy, label } of values) {
+      const m = ctx.measureText(label)
+      // Small CAD fonts can report rounded ink metrics in unscaled units.
+      // Reserve one full source pixel on either side before magnification.
+      const pad = scale * (stroke / 2 + 1) + 3
+      const x = e + scale * xy[0],
+        y = f - scale * xy[1]
+      const left = Math.max(
+        0,
+        Math.floor(x - scale * m.actualBoundingBoxLeft - pad),
+      )
+      const top = Math.max(
+        0,
+        Math.floor(y - scale * m.actualBoundingBoxAscent - pad),
+      )
+      const width =
+        Math.min(
+          source.width,
+          Math.ceil(
+            x + scale * Math.max(m.width, m.actualBoundingBoxRight) + pad,
+          ),
+        ) - left
+      const height =
+        Math.min(
+          source.height,
+          Math.ceil(y + scale * m.actualBoundingBoxDescent + pad),
+        ) - top
+      if (width <= 0 || height <= 0) continue
+      bytes += width * height * 4
+      if (result.length >= 128 || bytes > 2 * 1024 * 1024) return
+      const patch = document.createElement('canvas')
+      patch.width = width
+      patch.height = height
+      patch
+        .getContext('2d')!
+        .drawImage(source, left, top, width, height, 0, 0, width, height)
+      result.push(() => {
+        ctx.clearRect(left, top, width, height)
+        ctx.drawImage(patch, left, top)
+      })
     }
-    return surfaces.get(key)!
-  }, [site, raw, levels, focus])
+    return result
+  }
+  return {
+    hasLabels: values.length > 0,
+    annotate(show: boolean, redraw: () => void) {
+      if (enabled === show) return
+      enabled = show
+      ctx.save()
+      if (show) {
+        restore ??= patches()
+        for (const v of values) {
+          ctx.save()
+          ctx.translate(...v.xy)
+          ctx.scale(1, -1)
+          ctx.font = font
+          ctx.lineWidth = stroke
+          ctx.strokeStyle = 'white'
+          ctx.strokeText(v.label, 0, 0)
+          ctx.fillStyle = v.inside ? '#9e4815' : '#576b76'
+          ctx.fillText(v.label, 0, 0)
+          ctx.restore()
+        }
+      } else if (restore) {
+        ctx.resetTransform()
+        for (const undo of restore) undo()
+      } else {
+        // Very dense annotation sheets: keep memory bounded and fall back to
+        // the original vector paint on removal instead of saving the atlas.
+        redraw()
+      }
+      ctx.restore()
+    },
+  }
 }
 function paint(
-  { layers: l }: Site,
+  site: Site,
   raw: boolean,
-  levels: boolean,
   focus?: Focus,
+  target?: HTMLCanvasElement,
 ) {
+  const l = site.layers
   const outer = l.areas.find((a) => a.kind === 'site')
   const points = [
     ...(outer?.polygons.flat(2) ?? []),
@@ -56,7 +155,7 @@ function paint(
   const span = focus
     ? Math.max(focus.width, focus.height) * 2.8
     : Math.max(32, extent.width, extent.height) + 12
-  const canvas = document.createElement('canvas')
+  const canvas = target ?? document.createElement('canvas')
   canvas.width = canvas.height = focus ? 2048 : 3072
   const ctx = canvas.getContext('2d')!
   const scale = canvas.width / span
@@ -223,18 +322,17 @@ function paint(
       ctx.fillStyle = g
       ctx.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3)
     }
-  if (levels)
-    for (const v of l.levels) {
-      ctx.save()
-      ctx.translate(...v.xy)
-      ctx.scale(1, -1)
-      ctx.font = 'bold 2.15px sans-serif'
-      ctx.lineWidth = 0.48
-      ctx.strokeStyle = 'white'
-      ctx.strokeText(v.label, 0, 0)
-      ctx.fillStyle = v.inside ? '#9e4815' : '#576b76'
-      ctx.fillText(v.label, 0, 0)
-      ctx.restore()
-    }
-  return { canvas, span, left, top }
+  const labelLayer = labels(ctx, l.levels)
+  return {
+    canvas,
+    span,
+    left,
+    top,
+    hasLabels: labelLayer.hasLabels,
+    annotate(on: boolean) {
+      labelLayer.annotate(on, () => {
+        paint(site, raw, focus, canvas)
+      })
+    },
+  }
 }

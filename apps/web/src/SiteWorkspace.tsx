@@ -16,6 +16,7 @@ import {
   type Focus,
   type Landscape,
 } from './siteModel'
+import { surfaceView } from './siteSurface'
 import './site.css'
 import { SunWorkspace } from './SunWorkspace'
 
@@ -138,6 +139,7 @@ type Props = {
   project: string
   revision: string
   entities: Entity[]
+  archiveFallback?: string
   disabled?: boolean
   contextId?: string
   branchId?: string
@@ -153,6 +155,7 @@ function SiteSession({
   entities,
   project,
   revision,
+  archiveFallback,
   children,
   contextId,
   branchId,
@@ -194,18 +197,25 @@ function SiteSession({
     !query.isError && data?.scene_revision_id === revision ? data : undefined
   const items = useMemo(() => (site ? siteItems(site) : []), [site])
   useEffect(() => {
-    if (!site) return
+    if (!site && !(archiveFallback && query.isError && pending)) return
     if (pending) {
       const item = items.find((i) => i.id === pending)
-      if (item && !selected) locate(item)
+      // While the drawing was loading, the user may already have selected a
+      // building. Never replace it with the URL's older landscape selection.
+      if (!selected) {
+        if (item) locate(item)
+        else if (archiveFallback) select(archiveFallback)
+      }
       restore(null)
       return
     }
     const url = new URL(location.href)
-    if (chosen) url.searchParams.set('sitePick', chosen)
-    else url.searchParams.delete('sitePick')
+    if (chosen) {
+      url.searchParams.set('sitePick', chosen)
+      if (archiveFallback) url.searchParams.delete('entity')
+    } else url.searchParams.delete('sitePick')
     history.replaceState(history.state, '', url)
-  }, [site, chosen, pending])
+  }, [site, chosen, pending, archiveFallback, query.isError])
   const active = items.find((x) => x.id === chosen)
   const filename = site?.drawings.find((d) => d.role === 'primary')?.name
   function link(b: Binding) {
@@ -278,18 +288,26 @@ function SiteSession({
     if (pts.length) return limits(pts)
   }, [site])
   const display = rayView && searchHide ? { ...opts, hide: false } : opts
-  const state = site
-    ? {
-        site,
-        items,
-        display,
-        active,
-        focus: focus ?? (!selected ? campus : undefined),
-        near: !!focus,
-        on,
-        pick,
-      }
-    : null
+  const ground = useMemo(() => site && surfaceView(site), [site])
+  const tile = useMemo(
+    () => site && focus && surfaceView(site, focus),
+    [site, focus],
+  )
+  const state =
+    site && ground
+      ? {
+          ground,
+          tile,
+          site,
+          items,
+          display,
+          active,
+          focus: focus ?? (!selected ? campus : undefined),
+          near: !!focus,
+          on,
+          pick,
+        }
+      : null
   return (
     <LandscapeContext.Provider value={state}>
       <section
@@ -346,15 +364,20 @@ function SiteSession({
                           active?.side === 'right')
                       )
                         choose('')
-                      show({
-                        ...opts,
-                        [k]: !display[k],
-                        ...(k === 'solo' && !opts.solo
+                      // Multiple controls may change before the next frame.
+                      // Compose their updates without restoring older flags.
+                      show((prev) => ({
+                        ...prev,
+                        [k]:
+                          k === 'hide' && rayView && searchHide
+                            ? true
+                            : !prev[k],
+                        ...(k === 'solo' && !prev.solo
                           ? { compare: true }
-                          : k === 'compare' && opts.compare
+                          : k === 'compare' && prev.compare
                             ? { solo: false }
                             : {}),
-                      })
+                      }))
                     }}
                   >
                     {

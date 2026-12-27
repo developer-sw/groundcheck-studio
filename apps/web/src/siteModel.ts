@@ -26,7 +26,10 @@ export type Display = {
   raw: boolean
   elevation: boolean
 }
+type SurfaceView = ReturnType<typeof import('./siteSurface').surfaceView>
 export type Landscape = {
+  ground: SurfaceView
+  tile?: SurfaceView
   site: Site
   items: Item[]
   active?: Item
