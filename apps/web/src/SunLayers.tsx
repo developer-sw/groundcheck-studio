@@ -22,6 +22,7 @@ import {
 } from 'three'
 import type { SunOverlay } from './sunContext'
 import type { XY, XYZ } from './model'
+import { shadowMesh } from './sunGroundMesh'
 
 type Zone = SunOverlay['model']['zones'][number]
 type Ray = SunOverlay['model']['rays'][number]
@@ -284,11 +285,8 @@ function Ground({
   origin: XY
   tint: string
 }) {
-  const shapes = useMemo(
-    () => polygons.map((p) => outline(p, origin)),
-    [polygons, origin],
-  )
-  if (!shapes.length) return null
+  const mesh = useMemo(() => shadowMesh(polygons, origin), [polygons, origin])
+  if (!mesh.indices.length) return null
   return (
     <mesh
       name="sun-ground"
@@ -296,7 +294,13 @@ function Ground({
       position-y={0.025}
       raycast={() => {}}
     >
-      <shapeGeometry args={[shapes]} />
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          args={[mesh.positions, 3]}
+        />
+        <bufferAttribute attach="index" args={[mesh.indices, 1]} />
+      </bufferGeometry>
       <meshBasicMaterial
         color={tint}
         transparent
@@ -491,11 +495,13 @@ export function SunModel({ sun, origin }: { sun: SunOverlay; origin: XY }) {
   return (
     <group name="sun-overlay">
       <Ground
+        key={'shadow/' + study.input_hash + model.mode}
         polygons={model.areas.shadow_polygons}
         origin={origin}
         tint={shade}
       />
       <Ground
+        key={'comparison/' + study.input_hash + model.mode}
         polygons={model.areas.only_ground_polygons}
         origin={origin}
         tint="#764491"

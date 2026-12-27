@@ -1,7 +1,7 @@
 import { useLandscape } from './siteModel'
 import { Landscape3D } from './SiteModelView'
 import { SunModel } from './SunLayers'
-import { useSun } from './sunContext'
+import { useSun, useSunCamera } from './sunContext'
 import { Facades, ContactShadows } from './Facades'
 import { useFacade, type FacadeSegment } from './FacadeWorkspace'
 import { ZoneBody } from './ZoneViews'
@@ -593,6 +593,7 @@ export function Model({
   const { selected, select, zone, boundary } = useUI()
   const landscape = useLandscape()
   const sun = useSun()
+  const solarFocus = useSunCamera()
   const hideBuildings =
     (sun && sun.model.mode !== 'zones') ||
     (landscape?.on && landscape.display.hide)
@@ -638,7 +639,7 @@ export function Model({
   )
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const worldBounds =
-    sun?.focus ??
+    solarFocus ??
     landscape?.focus ??
     highlightedBounds(focus, entities) ??
     (focused
@@ -683,13 +684,13 @@ export function Model({
     setReset((n) => n + 1)
   }, [cameraCommand])
   useLayoutEffect(() => {
-    if (!landscape?.focus && !sun?.focus) return
+    if (!landscape?.focus && !solarFocus) return
     setFocusId(null)
     focusStudy(undefined)
     setIsolate(false)
-    setAngle(sun?.focus ? '광선' : landscape?.near ? '식재' : '단지')
+    setAngle(solarFocus ? '광선' : landscape?.near ? '식재' : '단지')
     setReset((n) => n + 1)
-  }, [landscape?.focus, sun?.focus])
+  }, [landscape?.focus, solarFocus])
   const e = local.find((obj) => obj.entity_id === selected)
   const isolated = isolate && e?.kind === 'building' && e.entity_id === focusId
   const region = e?.height_zones?.zones.find((z) => z.zone_id === zone)
@@ -729,7 +730,7 @@ export function Model({
     bottom = focusBuilding ? data.bottom : Math.min(bottom, data.bottom)
     top = focusBuilding ? data.top : Math.max(top, data.top)
   }
-  if (landscape?.near && !sun?.focus) {
+  if (landscape?.near && !solarFocus) {
     bottom = 0
     top = 7
   } else if (study?.target.close) {
@@ -817,7 +818,7 @@ export function Model({
                 </option>
               )}
               {Object.keys(angles)
-                .filter((a) => a !== '광선' || sun)
+                .filter((a) => a !== '광선' || sun || solarFocus)
                 .map((a) => (
                   <option key={a}>{a}</option>
                 ))}
@@ -893,7 +894,7 @@ export function Model({
             {sun && <SunModel sun={sun} origin={origin} />}
             {dressing ? (
               <>
-                {!sun && !hideBuildings && !isolated && (
+                {!sun && !solarFocus && !hideBuildings && !isolated && (
                   <ContactShadows
                     entities={entities}
                     origin={origin}

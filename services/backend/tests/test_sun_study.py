@@ -1,15 +1,20 @@
 """Synthetic HTTP tests. No database, object store or project drawings are used."""
 
-from collections import OrderedDict
+import gc
+import weakref
+from collections import Counter, OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from copy import deepcopy
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from services.backend.app import site_review, solar_clock, sun_study
+from services.backend.app import site_review, solar_clock, store, sun_study
 from services.backend.app.api import app
+from services.backend.app.height_zones import build_mesh
 from services.backend.app.store import Problem, checked
 from services.backend.tests.test_solar_geometry import SITE, plain, rectangle, terraces
 
@@ -90,6 +95,8 @@ def synthetic(monkeypatch):
     monkeypatch.setenv("DEV_AUTH_ENABLED", "true")
     monkeypatch.setattr(sun_study, "connect", lambda: nullcontext(storage))
     monkeypatch.setattr(sun_study, "_cache", OrderedDict())
+    monkeypatch.setattr(sun_study, "_models", OrderedDict())
+    monkeypatch.setattr(sun_study, "_days", OrderedDict())
     monkeypatch.setattr(site_review, "_context", context)
     monkeypatch.setattr(site_review, "_layers", parse)
     with TestClient(
@@ -216,6 +223,7 @@ def test_no_return_or_cache_when_permission_or_snapshot_changes_during_analysis(
     else:
         held(synthetic, request_doc(), "SOLAR_FRAME")
     assert synthetic.parsed == 1 and not sun_study._cache
+    assert not sun_study._models and not sun_study._days
 
 
 @pytest.mark.parametrize("change", ["base", "calibration", "hash", "transform"])
@@ -293,3 +301,195 @@ def test_reject_wrong_revision_and_untrusted_payload_before_loading(synthetic):
         response = synthetic.client.post(URL, json=request_doc() | patch)
         assert response.status_code == status
     assert not synthetic.calls
+
+
+def test_new_minute_reuses_only_geometry_and_day_not_point_light(
+    synthetic, monkeypatch
+):
+    calls = Counter()
+    cls = sun_study.SolarModel
+    init, trace, timeline, shade = cls.__init__, cls.trace, cls.timeline, cls._shade
+
+    def track(name, method):
+        def wrapped(*args, **kwargs):
+            calls["trees" if name == "timeline" and len(args[2]) == 1 else name] += 1
+            return method(*args, **kwargs)
+
+        return wrapped
+
+    for method, key in [
+        (init, "model"),
+        (trace, "trace"),
+        (timeline, "timeline"),
+        (shade, "shade"),
+    ]:
+        monkeypatch.setattr(cls, method.__name__, track(key, method))
+
+    request = request_doc() | {"light": date_light()}
+    first = analyze(synthetic, request)
+    assert calls == {"model": 3, "timeline": 3, "shade": 3, "trees": 3, "trace": 3}
+    calls.clear()
+    request["light"]["minute"] += 1
+    second = analyze(synthetic, request)
+    assert first["input_hash"] != second["input_hash"]
+    assert first["azimuth_deg"] != second["azimuth_deg"]
+    assert calls == {"shade": 3, "trees": 3, "trace": 3}
+    assert len(synthetic.calls) == 8
+    for a, b in zip(first["models"], second["models"], strict=True):
+        assert a["timeline"] == b["timeline"]
+        assert a["areas"] != b["areas"]
+    # Cold reconstruction must produce the same complete document.
+    for cache in (sun_study._models, sun_study._days, sun_study._cache):
+        cache.clear()
+    assert analyze(synthetic, request) == second
+
+
+def test_day_and_model_keys_follow_actual_inputs(synthetic):
+    request = request_doc() | {"light": date_light()}
+    original = analyze(synthetic, request)
+    models = tuple(sun_study._models.values())
+    for patch in [
+        {"day": "2027-04-23"},
+        {"latitude": 31},
+        {"north_deg": 25, "basis": "custom"},
+    ]:
+        changed = analyze(synthetic, request | {"light": date_light(**patch)})
+        assert changed["input_hash"] != original["input_hash"]
+        assert set(sun_study._models.values()) == set(models)
+    assert len(sun_study._days) == 12
+    first_keys = tuple(sun_study._days)[:3]
+    analyze(synthetic, request | {"locations": request["locations"][::-1]})
+    assert len(sun_study._days) == 12 and not set(first_keys).intersection(
+        sun_study._days
+    )
+    assert set(sun_study._models.values()) == set(models)
+    # Even with unchanged IDs, a change to the evidence invalidates both models
+    # of that revision. The other pinned revision is still reusable.
+    synthetic.snapshots["new"][3][0]["evidence_ids"] = ["new-outline"]
+    updated = analyze(synthetic, request)
+    assert updated["input_hash"] != original["input_hash"]
+    assert updated["models"][0]["zones"][0]["evidence_ids"][0] == "new-outline"
+    assert len(sun_study._models) == 5
+
+
+def test_model_and_result_eviction_releases_geometry(synthetic):
+    payload = request_doc() | {"reference_revision_id": None}
+    analyze(synthetic, payload)
+    model = weakref.ref(next(iter(sun_study._models.values())))
+    for i in range(14):
+        synthetic.snapshots["new"][3][0]["label"] = f"variant-{i}"
+        analyze(synthetic, payload)
+    gc.collect()
+    assert model() is None
+    assert len(sun_study._models) == len(sun_study._cache) == 12
+
+
+def test_scene_memo_returns_fresh_document_and_never_remembers_a_rejection(monkeypatch):
+    calls = []
+
+    def validate(name, doc):
+        assert name == "SceneRevision"
+        calls.append(doc)
+        if not doc["entities"]:
+            raise Problem(422, "INVALID_INPUT", "Unapproved example")
+
+    monkeypatch.setattr(store, "checked", validate)
+    monkeypatch.setattr(store, "_validated_scenes", OrderedDict())
+    original = {"project_id": "sample", "entities": [terraces()]}
+    store._verify_scene(original)
+    copy = deepcopy(original)
+    assert store._verify_scene(copy) is copy and len(calls) == 1
+    copy["entities"][0]["geometry"]["rings"][0][0][0] += 0.25
+    store._verify_scene(copy)
+    for _ in range(2):
+        with pytest.raises(Problem):
+            store._verify_scene(original | {"entities": []})
+    assert len(calls) == 4 and len(store._validated_scenes) == 2
+    for i in range(35):
+        store._verify_scene(original | {"scene_revision_id": str(i)})
+    assert len(store._validated_scenes) == 32
+
+
+def test_overlapping_minutes_publish_to_separate_keys_after_reauthorization(
+    synthetic, monkeypatch
+):
+    # Hold a complete A inside the CPU section until B has actually returned.
+    # No artificial ordering is assumed between workers outside this barrier.
+    started, release = Event(), Event()
+    calculate = sun_study.calculate
+
+    def slow_first(*args):
+        result = calculate(*args)
+        if args[0]["light"]["minute"] == 717:
+            started.set()
+            assert release.wait(timeout=10)
+        return result
+
+    monkeypatch.setattr(sun_study, "calculate", slow_first)
+    a = request_doc() | {"light": date_light(minute=717)}
+    b = request_doc() | {"light": date_light(minute=719)}
+
+    def review(payload):
+        return sun_study.review("example", "new", "local-viewer", payload)
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first = workers.submit(review, a)
+        try:
+            assert started.wait(timeout=10)
+            assert not sun_study._cache and not sun_study._days and not sun_study._models
+            second_doc = workers.submit(review, b).result(timeout=10)
+            assert not first.done()
+        finally:
+            release.set()
+        first_doc = first.result(timeout=10)
+    assert first_doc["input_hash"] != second_doc["input_hash"]
+    assert len(sun_study._cache) == 2
+    assert len(sun_study._models) == len(sun_study._days) == 3
+    assert analyze(synthetic, b) == second_doc
+    assert analyze(synthetic, a) == first_doc
+
+
+def test_failed_calculation_keeps_previous_entries_and_retry_builds_fresh(
+    synthetic, monkeypatch
+):
+    prior = request_doc() | {"light": date_light()}
+    retry = request_doc() | {"light": date_light(day="2027-04-23")}
+    old = analyze(synthetic, prior)
+    cls = sun_study.SolarModel
+    original = cls.areas
+    caches = [sun_study._cache, sun_study._days, sun_study._models]
+    before = [set(c) for c in caches]
+
+    def fail(*args, **kwargs):
+        raise ValueError("SOLAR_GEOMETRY_FAILED")
+
+    monkeypatch.setattr(cls, "areas", fail)
+    assert synthetic.client.post(URL, json=retry).status_code == 422
+    assert [set(c) for c in caches] == before
+    assert analyze(synthetic, prior) == old
+    monkeypatch.setattr(cls, "areas", original)
+    new = analyze(synthetic, retry)
+    assert old["input_hash"] != new["input_hash"]
+    assert analyze(synthetic, retry) == new
+
+
+def test_change_height_source_and_restore_preserves_original_result(synthetic):
+    query = request_doc()
+    baseline = analyze(synthetic, query)
+    saved = deepcopy(synthetic.snapshots)
+    changed = synthetic.snapshots["new"][3][0]
+    changed["height_zones"]["zones"][1]["floors"] = 2
+    changed["height_zones"]["mesh"] = build_mesh(changed)
+    lowered = analyze(synthetic, query)
+    assert baseline["models"][0]["rays"][0]["state"] == "blocked"
+    assert lowered["models"][0]["rays"][0]["state"] == "clear"
+    assert lowered["models"][0]["rays"][0]["hit"] is None
+    for files, *_ in synthetic.snapshots.values():
+        files[1]["sha256"] = "e" * 64
+    before = len(sun_study._models)
+    fresh_source = analyze(synthetic, query)
+    assert fresh_source["input_hash"] != lowered["input_hash"]
+    assert len(sun_study._models) == before + 3
+    synthetic.snapshots.clear()
+    synthetic.snapshots.update(saved)
+    assert analyze(synthetic, query) == baseline

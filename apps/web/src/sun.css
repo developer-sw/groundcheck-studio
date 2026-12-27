@@ -143,6 +143,7 @@
 }
 .sun-bottom {
   padding: 6px;
+  font-size: 14px;
 }
 .sun-summary {
   display: flex;
@@ -174,6 +175,14 @@
   flex-direction: column;
   gap: 2px;
   margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+  padding: 7px 10px;
+  border-left: 3px solid #77ac9e;
+  background: #f5faf8;
+}
+.sun-contact summary {
+  color: var(--pine);
+  padding-left: 0;
 }
 .sun-section {
   max-width: 100%;

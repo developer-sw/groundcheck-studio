@@ -1,9 +1,15 @@
-import { useState, useEffect, useMemo, type ReactNode } from 'react'
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  type ReactNode,
+} from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read, archivedScene, uniqueHeader } from './api'
 import { type Landscape, limits } from './siteModel'
-import { SunContext } from './sunContext'
+import { SunContext, SunCamera } from './sunContext'
 import { SunDetails, resultTitle, raySummary } from './SunDetails'
 import { SunTimeline } from './SunTimeline'
 import './sun.css'
@@ -56,15 +62,19 @@ function useStudy(project: string, body?: Request) {
   const key = JSON.stringify(body)
   const [settled, set] = useState('')
   useEffect(() => {
-    const timer = setTimeout(() => set(key), 120)
-    return () => clearTimeout(timer)
+    // Coalesce scrubbing within a single display frame. The full query key
+    // isolates late completions even when the transport ignores cancellation.
+    if (!key) return
+    const frame = requestAnimationFrame(() => set(key))
+    return () => cancelAnimationFrame(frame)
   }, [key])
   return useQuery({
     queryKey: ['sunlight', project, body],
     enabled: !!body && key === settled,
     retry: false,
     staleTime: 0,
-    gcTime: 12000,
+    // Do not present an inactive query as current before access is rechecked.
+    gcTime: 0,
     refetchOnWindowFocus: true,
     queryFn: ({ signal }) =>
       api
@@ -229,9 +239,33 @@ export function SunWorkspace({
     return { ...b, width: span, height: span }
   }, [study, model, index, follow])
   const sun = study && model ? { study, model, pick, index, focus } : null
-  useEffect(() => {
-    onFit(!!focus)
-  }, [onFit, focus])
+  // Retain only the framing of the same point during a time change. Without
+  // it the landscape switches to close-up and remounts the building layers.
+  // The result, contacts, inventory and receipt always require a fresh study.
+  const cameraKey =
+    body && follow && index >= 0 && !query.isError
+      ? JSON.stringify([
+          project,
+          revision,
+          body.calibration_id,
+          body.drawing_ids,
+          ref,
+          locations,
+          index,
+          mode,
+        ])
+      : ''
+  const [lastFit, remember] = useState<{ key: string; bounds: typeof focus }>()
+  const camera =
+    focus ??
+    (cameraKey && lastFit?.key === cameraKey ? lastFit.bounds : undefined)
+  useLayoutEffect(() => {
+    if (focus) remember({ key: cameraKey, bounds: focus })
+    else if (!cameraKey) remember(undefined)
+  }, [cameraKey, focus])
+  useLayoutEffect(() => {
+    onFit(!!camera)
+  }, [onFit, camera])
   const rows =
     model?.timeline.map((states, i) => ({
       key: locations[i].key,
@@ -530,7 +564,7 @@ export function SunWorkspace({
           )}
         </section>
       )}
-      {children}
+      <SunCamera.Provider value={camera}>{children}</SunCamera.Provider>
       {sun && body && landscape && (
         <section className="sunbox sun-bottom" data-testid="sun-results">
           {calendar && rows.length > 0 && (

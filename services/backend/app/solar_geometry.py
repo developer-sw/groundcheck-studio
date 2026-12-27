@@ -294,10 +294,21 @@ class SolarModel:
         ]
         return shp.union_all(swept).intersection(self.ground)
 
-    def areas(self, azimuth_deg, altitude_deg, other=None):
+    def areas(self, azimuth_deg, altitude_deg, other=None, *, projections=None):
         """Per-scene exterior totals and, separately, common exterior comparison."""
         direction = _direction(azimuth_deg, altitude_deg)
-        shade = self._shade(*direction)
+
+        def projected(model):
+            # Both directions of a revision comparison use exactly the same
+            # projections. This mapping belongs to one request, not the model.
+            if projections is None:
+                return model._shade(*direction)
+            key = model, direction
+            if key not in projections:
+                projections[key] = model._shade(*direction)
+            return projections[key]
+
+        shade = projected(self)
         night = altitude_deg <= 0
         result = {
             "site_m2": self.site.area,
@@ -324,7 +335,7 @@ class SolarModel:
             mine = self.ground.difference(other.ground)
             theirs = other.ground.difference(self.ground)
             a = common.intersection(shade)
-            b = common.intersection(other._shade(*direction))
+            b = common.intersection(projected(other))
             result.update(
                 common_m2=common.area,
                 common_shadow_m2=a.area,

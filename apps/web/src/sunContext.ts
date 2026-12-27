@@ -10,3 +10,5 @@ export type SunOverlay = {
 }
 export const SunContext = createContext<SunOverlay | null>(null)
 export const useSun = () => useContext(SunContext)
+export const SunCamera = createContext<Focus | undefined>(undefined)
+export const useSunCamera = () => useContext(SunCamera)

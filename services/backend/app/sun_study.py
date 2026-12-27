@@ -13,7 +13,29 @@ from .store import Problem, checked, connect, digest
 
 VERSION = "building-sun/1.0"
 _cache = OrderedDict()
+_models = OrderedDict()
+_days = OrderedDict()
 _lock = Lock()
+
+
+def _reuse(cache, key, compute, pending):
+    """Misses stay request-local until both snapshots have been reauthorized."""
+    with _lock:
+        if key in cache:
+            cache.move_to_end(key)
+            return cache[key]
+    result = compute()
+    pending.append((cache, key, result))
+    return result
+
+
+def _publish(pending):
+    with _lock:
+        for cache, key, result in pending:
+            cache[key] = result
+            cache.move_to_end(key)
+            if len(cache) > 12:
+                cache.popitem(last=False)
 
 
 def locations(layers, requested):
@@ -145,7 +167,9 @@ def _zones(model, entities):
     return result
 
 
-def calculate(request, layers, matrix, entities, other, fingerprint):
+def calculate(
+    request, layers, matrix, entities, other, fingerprint, scope=None, pending=None
+):
     trees, points = locations(layers, request["locations"])
     site = [p for a in layers["areas"] if a["kind"] == "site" for p in a["polygons"]]
     az, el, true_az, samples = angles(request["light"], layers, matrix)
@@ -159,26 +183,57 @@ def calculate(request, layers, matrix, entities, other, fingerprint):
         for group in [entities, other or []]
     ):
         raise ValueError("SOLAR_LIMIT")
-    current = SolarModel(entities, site)
-    reference = SolarModel(other, site) if other is not None else None
+    if pending is None:
+        pending = []
+    # Site and scene payloads are re-read before any lookup. Geometry does not
+    # depend on the light, selected plants or which other revision is displayed.
+    frame = [VERSION, scope, request["calibration_id"], matrix, site]
+    rev = request["scene_revision_id"]
+    ref = request["reference_revision_id"]
+    current_key = digest([frame, rev, entities])
+    reference_key = digest([frame, ref, other]) if other is not None else None
+
+    def prepare(key, source, flat=False):
+        return _reuse(
+            _models, (key, flat), lambda: SolarModel(source, site, flat=flat), pending
+        )
+
+    current = prepare(current_key, entities)
+    reference = prepare(reference_key, other) if other is not None else None
+    projections = {}
+    xy = list(points.values())
+    # Exact ordered samples include the calibrated bearing and sampling rule.
+    # Do not reuse a point-in-time light result when only the minute changes.
+    day_key = None
+    if samples and xy:
+        light = {k: v for k, v in request["light"].items() if k != "minute"}
+        day_key = digest([light, request["locations"], xy, samples])
 
     def report(model, mode, revision, source, compare):
-        xy = list(points.values())
-        timeline = model.timeline(xy, samples) if samples and xy else []
+        timeline = []
+        if day_key is not None:
+            key = reference_key if mode == "reference" else current_key
+            timeline = _reuse(
+                _days,
+                (key, mode, day_key),
+                lambda: model.timeline(xy, samples),
+                pending,
+            )
         return {
             "mode": mode,
             "revision_id": revision,
             "zones": _zones(model, source),
             "rays": model.trace(xy, az, el),
-            "areas": model.areas(az, el, compare),
+            "areas": model.areas(az, el, compare, projections=projections),
             "tree_states": model.timeline(list(trees.values()), [(az, el)])[0],
             "timeline": [list(r) for r in zip(*timeline, strict=True)],
         }
 
-    rev = request["scene_revision_id"]
     results = [
         report(current, "zones", rev, entities, reference),
-        report(SolarModel(entities, site, flat=True), "maximum", rev, entities, None),
+        report(
+            prepare(current_key, entities, flat=True), "maximum", rev, entities, None
+        ),
     ]
     if reference is not None:
         results.append(
@@ -230,15 +285,15 @@ def review(project, revision, actor, request):
                 return _cache[key]
         with site_review.slots:
             layers = site_review._layers(project, files, matrix)
-            result = calculate(request, layers, matrix, entities, other, key)
+            pending = []
+            result = calculate(
+                request, layers, matrix, entities, other, key, (project, files), pending
+            )
         # Re-authorize both revisions and the calibration after CPU work.
         with connect() as db:
             if inputs != _inputs(db, project, actor, request):
                 raise ValueError("SOLAR_FRAME")
-        with _lock:
-            _cache[key] = result
-            if len(_cache) > 12:
-                _cache.popitem(last=False)
+        _publish([*pending, (_cache, key, result)])
         return result
     except (GEOSException, ValueError, ArithmeticError) as exc:
         code = str(exc)

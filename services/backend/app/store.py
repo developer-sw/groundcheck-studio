@@ -4,8 +4,10 @@ import hashlib
 import json
 import math
 import os
+from collections import OrderedDict
 from functools import cache
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
 import psycopg
@@ -136,7 +138,31 @@ def branch_document(row):
     return checked("Branch", {field: row[field] for field in fields if field in row})
 
 
-def scene(db, project, revision):
+_validated_scenes = OrderedDict()
+_scene_lock = Lock()
+
+
+def _verify_scene(document):
+    """Memoize only a successful schema check, never a DB or permission result.
+
+    This process loads one fixed schema. A new worker starts empty. Hash the
+    entire reconstructed revision including metadata and PostGIS coordinates,
+    not just the revision id. Always return this read's fresh document.
+    """
+    key = digest(document)
+    with _scene_lock:
+        if key in _validated_scenes:
+            _validated_scenes.move_to_end(key)
+            return document
+    checked("SceneRevision", document)
+    with _scene_lock:
+        _validated_scenes[key] = None
+        if len(_validated_scenes) > 32:
+            _validated_scenes.popitem(last=False)
+    return document
+
+
+def scene(db, project, revision, *, reuse_validation=False):
     document = read_one(db, "scenes", "scene_revision_id", project, revision)
     rows = db.execute(
         """
@@ -157,7 +183,8 @@ def scene(db, project, revision):
         entities.append(
             {**row["attributes"], "geometry": {"type": kind, field: geo["coordinates"]}}
         )
-    return checked("SceneRevision", {**document, "entities": entities})
+    result = {**document, "entities": entities}
+    return _verify_scene(result) if reuse_validation else checked("SceneRevision", result)
 
 
 def seed_bundle(db, bundle, *, members=(("local-editor", "editor"), ("local-viewer", "viewer"))):

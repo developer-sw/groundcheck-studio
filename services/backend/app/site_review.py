@@ -27,7 +27,7 @@ slots = BoundedSemaphore(2)
 def _context(db, project, actor, revision, other, *, include_scene=False):
     authorize(db, project, actor)
     generation_inputs.authorize_resource(db, project, "scene", revision)
-    layout = scene(db, project, revision)
+    layout = scene(db, project, revision, reuse_validation=include_scene)
     buildings = [
         e
         for e in layout["entities"]

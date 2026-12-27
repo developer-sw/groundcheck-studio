@@ -1,7 +1,7 @@
 import { useLandscape } from './siteModel'
 import { SitePlan } from './SitePlan'
 import { SunPlan } from './SunLayers'
-import { useSun } from './sunContext'
+import { useSun, useSunCamera } from './sunContext'
 import { useFacade } from './FacadeWorkspace'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ZonePlan } from './ZoneViews'
@@ -251,6 +251,7 @@ export function Plan({
   const [pan, setPan] = useState<XY>([0, 0])
   const landscape = useLandscape()
   const sun = useSun()
+  const solarFocus = useSunCamera()
   const hideBuildings =
     (sun && sun.model.mode !== 'zones') ||
     (landscape?.on && landscape.display.hide)
@@ -275,11 +276,11 @@ export function Plan({
     setZoom(1)
   }, [cameraCommand])
   useLayoutEffect(() => {
-    if (!landscape?.focus && !sun?.focus) return
+    if (!landscape?.focus && !solarFocus) return
     setFocusId(null)
     setPan([0, 0])
     setZoom(1)
-  }, [landscape?.focus, sun?.focus])
+  }, [landscape?.focus, solarFocus])
   const [backgroundStatus, setBackgroundStatus] = useState('')
   const symbols = useCadSymbols(projectId, entities)
   const fitBounds = useMemo(() => viewportBounds(entities), [entities])
@@ -287,7 +288,7 @@ export function Plan({
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const allBounds = useMemo(() => geometryBounds(entities), [entities])
   const bounds =
-    sun?.focus ??
+    solarFocus ??
     landscape?.focus ??
     highlightedBounds(focus, entities) ??
     (focused
