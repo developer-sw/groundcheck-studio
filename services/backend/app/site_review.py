@@ -1,4 +1,4 @@
-"""Read-only site layers tied to a calibrated building source and four pinned DXFs."""
+"""Immutable CAD layers plus reviewed positions for one scene lineage."""
 
 import hashlib
 import io
@@ -137,11 +137,69 @@ def _drawings(records):
     ]
 
 
+def history(db, project, revision, primary, calibration, *, adopted_only=False):
+    # A proposal on another branch can share the same parent. Only the actual
+    # published candidate belongs to this ancestry, never a sibling's preview.
+    rows = db.execute(
+        """WITH RECURSIVE lineage AS (
+            SELECT scene_revision_id,parent_revision_id FROM scenes
+              WHERE project_id=%s AND scene_revision_id=%s
+            UNION ALL
+            SELECT s.scene_revision_id,s.parent_revision_id FROM scenes s
+              JOIN lineage l ON s.scene_revision_id=l.parent_revision_id
+              WHERE s.project_id=%s
+        )
+        SELECT c.document->'tree_move' AS decision FROM change_sets c
+        LEFT JOIN events e USING(project_id,change_set_id)
+        LEFT JOIN contexts k USING(project_id,review_context_id)
+        JOIN lineage l ON l.scene_revision_id=CASE
+            WHEN c.document->'tree_move'->>'action'='apply' THEN k.scene_revision_id
+            ELSE c.base_scene_revision_id END
+        WHERE c.project_id=%s AND c.document->>'origin'='tree_review'
+          AND c.document#>>'{tree_move,review,move,drawing_ids,2}'=%s
+          AND c.document#>>'{tree_move,review,move,calibration_id}'=%s
+          AND (NOT %s OR e.change_set_id IS NOT NULL)
+        ORDER BY c.document#>>'{tree_move,created_at}', c.change_set_id""",
+        (project, revision, project, project, primary, calibration, adopted_only),
+    )
+    return [row["decision"] for row in rows]
+
+
+def positions(decisions):
+    return {
+        d["review"]["move"]["path"]: {
+            "target_xy": d["review"]["target_xy"],
+            "id": d["id"],
+        }
+        for d in decisions
+        if d["action"] == "apply"
+    }
+
+
+def positioned(layers, moves):
+    if not moves:
+        return layers
+    trees = []
+    for tree in layers["trees"]:
+        edit = moves.get(tree["path"])
+        if edit:
+            tree = {
+                **tree,
+                "source_xy": tree["xy"],
+                "move_id": edit["id"],
+                "xy": edit["target_xy"],
+            }
+        trees.append(tree)
+    return {**layers, "trees": trees}
+
+
 def pins(db, project, revision, actor, binding):
     """Validate the immutable drawing set without running a parser under a write lock."""
     other = tuple(binding[role] for role in ROLES[1:])
     records, cid, matrix, _ = _context(db, project, actor, revision, other)
+    edits = positions(history(db, project, revision, other[1], cid, adopted_only=True))
     return {
+        **({"positions": edits} if edits else {}),
         "calibration_id": cid,
         "matrix": list(matrix),
         "drawings": _drawings(records),
@@ -159,7 +217,10 @@ def review(project, revision, actor, other):
     # Re-authorize after the potentially long parse without holding a DB connection.
     with connect() as db:
         _context(db, project, actor, revision, other)
+        trail = history(db, project, revision, other[1], cid)
+    layers = positioned(layers, positions(trail))
     return {
+        **({"tree_moves": trail} if trail else {}),
         "scene_revision_id": revision,
         "calibration_id": cid,
         "matrix": list(matrix),

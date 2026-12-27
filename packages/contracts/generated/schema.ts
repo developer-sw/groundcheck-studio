@@ -685,6 +685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/tree-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare a single planting position or record a reviewed decision */
+        post: operations["review_tree_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/scenes/{revision_id}/sunlight": {
         parameters: {
             query?: never;
@@ -2847,6 +2864,8 @@ export interface components {
             match_xy: components["schemas"]["Vec2"] | null;
             /** @enum {string} */
             match: "exact" | "tolerance" | "unmatched" | "ambiguous";
+            source_xy?: components["schemas"]["Vec2"];
+            move_id?: string;
         };
         SiteDifference: {
             key: string;
@@ -2944,6 +2963,7 @@ export interface components {
                 center_inside: boolean;
                 symbol_overlap_m: number;
             }[];
+            tree_moves?: components["schemas"]["TreeDecision"][];
         };
         SolarBearing: {
             /** @enum {string} */
@@ -3025,6 +3045,7 @@ export interface components {
             other_only_ground_polygons: components["schemas"]["Vec2"][][][];
         };
         SunResult: {
+            sample_xy?: components["schemas"]["Vec2"][];
             /** @enum {string} */
             mode: "zones" | "maximum" | "reference";
             revision_id: string;
@@ -3319,10 +3340,11 @@ export interface components {
             base_scene_revision_id: string;
             base_review_context_id: string;
             /** @enum {string} */
-            origin: "manual" | "ai_proposal" | "import" | "merge" | "undo" | "generation";
+            origin: "manual" | "ai_proposal" | "import" | "merge" | "undo" | "generation" | "tree_review";
             reason: string;
             commands: components["schemas"]["Command"][];
             evidence_ids: string[];
+            tree_move?: components["schemas"]["TreeDecision"];
         };
         ChangePreview: {
             preview_id: string;
@@ -5648,6 +5670,118 @@ export interface components {
                 discontinued: number;
                 median_completed_ms: number | null;
             }[];
+        };
+        TreeWall: {
+            entity_id: string;
+            label: string;
+            xy: components["schemas"]["Vec2"];
+            distance_m: number;
+        };
+        TreePlot: {
+            drawing: string;
+            path: string;
+            kind: string;
+            label: string;
+            distance_m: number;
+            overlap_m2: number | null;
+        };
+        TreeNeighbor: {
+            path: string;
+            species: string;
+            distance_m: number;
+            crown_gap_m: number | null;
+        };
+        TreePassage: {
+            width_m: number | null;
+            xy: components["schemas"]["Vec2"] | null;
+            missing: string[];
+        };
+        TreeDay: {
+            /** Format: date */
+            day: string;
+            clear: number;
+            blocked: number;
+            night: number;
+            unknown: number;
+            opened: number[];
+            closed: number[];
+        };
+        TreeReading: {
+            xy: components["schemas"]["Vec2"];
+            walls: components["schemas"]["TreeWall"][];
+            crown_gap_m: number | null;
+            symbol_gap_m: number | null;
+            plots: components["schemas"]["TreePlot"][];
+            neighbors: components["schemas"]["TreeNeighbor"][];
+            passage: components["schemas"]["TreePassage"];
+            ray: components["schemas"]["SunRay"];
+            daily: components["schemas"]["TreeDay"][];
+            blocked_reasons: string[];
+        };
+        TreeComparison: {
+            before: components["schemas"]["TreeReading"];
+            after: components["schemas"]["TreeReading"];
+        };
+        TreeMove: {
+            branch_id: string;
+            base_review_context_id: string;
+            base_scene_revision_id: string;
+            calibration_id: string;
+            drawing_ids: string[];
+            path: string;
+            label: string;
+            delta_m: components["schemas"]["Vec2"];
+            light: {
+                /** @enum {string} */
+                mode: "fixed";
+                azimuth_deg: number;
+                elevation_deg: number;
+            } | {
+                /** @enum {string} */
+                mode: "date";
+                /** Format: date */
+                day: string;
+                minute: number;
+                latitude: number;
+                longitude: number;
+                timezone: string;
+                north_deg: number;
+                /** @enum {string} */
+                basis: "drawing" | "custom" | "axis";
+            };
+            days: string[];
+            inverse_of: string | null;
+        };
+        TreeMoveRequest: {
+            move: components["schemas"]["TreeMove"];
+            /** @enum {string} */
+            action: "preview" | "apply" | "hold" | "discard";
+            reason: string;
+            preview_sha256: string | null;
+        };
+        TreeReview: {
+            move: components["schemas"]["TreeMove"];
+            source_xy: components["schemas"]["Vec2"];
+            start_xy: components["schemas"]["Vec2"];
+            target_xy: components["schemas"]["Vec2"];
+            previous_id: string | null;
+            comparison: components["schemas"]["TreeComparison"];
+            basis_sha256: string;
+            preview_sha256: string;
+        };
+        TreeDecision: {
+            id: string;
+            review: components["schemas"]["TreeReview"];
+            /** @enum {string} */
+            action: "apply" | "hold" | "discard";
+            reason: string;
+            actor: string;
+            created_at: string;
+        };
+        TreeResult: {
+            review: components["schemas"]["TreeReview"];
+            decision: components["schemas"]["TreeDecision"] | null;
+            receipt: components["schemas"]["CommandReceipt"] | null;
         };
     };
     responses: {
@@ -10794,6 +10928,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SceneRevision"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    review_tree_move: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Branch ETag required for every decision */
+                "If-Match"?: string;
+            };
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreeMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeResult"];
                 };
             };
             /** @description Structured error */

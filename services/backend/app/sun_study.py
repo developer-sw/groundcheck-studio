@@ -133,16 +133,18 @@ def _inputs(db, project, actor, request):
         )
         if [x[0] for x in files] != ids or cid != request["calibration_id"]:
             raise ValueError("SOLAR_FRAME")
-        return files, matrix, entities
+        moves = site_review.history(db, project, rev, ids[2], cid, adopted_only=True)
+        return files, matrix, entities, site_review.positions(moves)
 
-    files, matrix, entities = load(request["scene_revision_id"])
+    files, matrix, entities, positions = load(request["scene_revision_id"])
     ref = request["reference_revision_id"]
     other = None
+    prior = {}
     if ref:
-        other_files, other_matrix, other = load(ref)
+        other_files, other_matrix, other, prior = load(ref)
         if files != other_files or matrix != other_matrix:
             raise ValueError("SOLAR_FRAME")
-    return files, matrix, entities, other
+    return files, matrix, entities, other, positions, prior
 
 
 def _zones(model, entities):
@@ -168,7 +170,15 @@ def _zones(model, entities):
 
 
 def calculate(
-    request, layers, matrix, entities, other, fingerprint, scope=None, pending=None
+    request,
+    layers,
+    matrix,
+    entities,
+    other,
+    fingerprint,
+    scope=None,
+    pending=None,
+    reference_layers=None,
 ):
     trees, points = locations(layers, request["locations"])
     site = [p for a in layers["areas"] if a["kind"] == "site" for p in a["polygons"]]
@@ -211,21 +221,27 @@ def calculate(
 
     def report(model, mode, revision, source, compare):
         timeline = []
+        coords, probes, day = trees, xy, day_key
+        if mode == "reference" and reference_layers is not None:
+            coords, old = locations(reference_layers, request["locations"])
+            probes = list(old.values())
+            day = digest([day_key, probes])
         if day_key is not None:
             key = reference_key if mode == "reference" else current_key
             timeline = _reuse(
                 _days,
-                (key, mode, day_key),
-                lambda: model.timeline(xy, samples),
+                (key, mode, day),
+                lambda: model.timeline(probes, samples),
                 pending,
             )
         return {
             "mode": mode,
             "revision_id": revision,
             "zones": _zones(model, source),
-            "rays": model.trace(xy, az, el),
+            **({"sample_xy": probes} if probes != xy else {}),
+            "rays": model.trace(probes, az, el),
             "areas": model.areas(az, el, compare, projections=projections),
-            "tree_states": model.timeline(list(trees.values()), [(az, el)])[0],
+            "tree_states": model.timeline(list(coords.values()), [(az, el)])[0],
             "timeline": [list(r) for r in zip(*timeline, strict=True)],
         }
 
@@ -275,9 +291,19 @@ def review(project, revision, actor, request):
     try:
         with connect() as db:
             inputs = _inputs(db, project, actor, request)
-        files, matrix, entities, other = inputs
+        files, matrix, entities, other, positions, prior = inputs
         key = digest(
-            [VERSION, project, request, [f[:2] for f in files], matrix, entities, other]
+            [
+                VERSION,
+                project,
+                request,
+                [f[:2] for f in files],
+                matrix,
+                entities,
+                other,
+                positions,
+                prior,
+            ]
         )
         with _lock:
             if key in _cache:
@@ -287,7 +313,17 @@ def review(project, revision, actor, request):
             layers = site_review._layers(project, files, matrix)
             pending = []
             result = calculate(
-                request, layers, matrix, entities, other, key, (project, files), pending
+                request,
+                site_review.positioned(layers, positions),
+                matrix,
+                entities,
+                other,
+                key,
+                (project, files),
+                pending,
+                site_review.positioned(layers, prior)
+                if other and positions != prior
+                else None,
             )
         # Re-authorize both revisions and the calibration after CPU work.
         with connect() as db:

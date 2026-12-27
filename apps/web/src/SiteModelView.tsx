@@ -29,6 +29,7 @@ import {
 } from './siteModel'
 import { useSurface } from './siteSurface'
 import { DistantTrees } from './DistantTrees'
+import { TreeMoveModel } from './TreeGraphics'
 import type { XY } from './model'
 function Leader({ points }: { points: number[][] }) {
   const line = useMemo(
@@ -486,6 +487,7 @@ export function Landscape3D({
   }
   return (
     <group name="site-study" userData={{ detail }}>
+      <TreeMoveModel point={point}/>
       {!detail && <DistantTrees items={shown} origin={origin} pick={pick} />}
       {state.near && <Tile state={state} origin={origin} />}
       <mesh

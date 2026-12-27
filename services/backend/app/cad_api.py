@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Header, Query, Response
 
 from . import cad_bundles, cad_store
 from .access import Actor, Document, Key, authorize, mutate
@@ -13,6 +13,22 @@ from .store import connect, read_one
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 
 DrawingID = Annotated[str, Query(min_length=1, max_length=120)]
+
+
+@router.post("/scenes/{revision_id}/tree-moves", operation_id="review_tree_move")
+def review_tree_move(
+    project_id: str,
+    revision_id: str,
+    actor: Actor,
+    key: Key,
+    doc: Document,
+    response: Response,
+    if_match: Annotated[str | None, Header()] = None,
+):
+    from .tree_moves import review
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return review(project_id, revision_id, actor, key, if_match, doc.root)
 
 
 @router.post("/scenes/{revision_id}/sunlight", operation_id="analyze_scene_sunlight")

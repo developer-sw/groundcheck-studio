@@ -105,6 +105,9 @@ def render(snap, actor):
         ids = tuple(r["source_version_id"] for r in sources[1:])
         site = site_review.review(project, revision, actor, ids)
         basis = {k: site[k] for k in ("calibration_id", "matrix", "drawings")}
+        edits = site_review.positions(site.get("tree_moves", []))
+        if edits:
+            basis["positions"] = edits
         if (
             site["scene_revision_id"] != revision
             or digest([GENERATOR, basis]) != pin["site_sha256"]

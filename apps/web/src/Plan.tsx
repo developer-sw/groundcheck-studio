@@ -1,5 +1,6 @@
 import { useLandscape } from './siteModel'
 import { SitePlan } from './SitePlan'
+import { TreeMovePlan } from './TreeGraphics'
 import { SunPlan } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
 import { useFacade } from './FacadeWorkspace'
@@ -640,6 +641,21 @@ export function Plan({
               </Group>
             </Group>
           </Layer>
+          {landscape?.on && landscape.moving && (
+            <Layer>
+              <Group
+                x={width / 2 - (sceneX + origin[0]) * scale}
+                y={height / 2 + (sceneY + origin[1]) * scale}
+                scaleX={scale}
+                scaleY={scale}
+              >
+                <TreeMovePlan
+                  scale={scale}
+                  enabled={tool === 'select' && !placing}
+                />
+              </Group>
+            </Layer>
+          )}
         </Stage>
         {showCaption && !placing && anchor && guide && (
           <span

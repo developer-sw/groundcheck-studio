@@ -2325,7 +2325,8 @@
             "import",
             "merge",
             "undo",
-            "generation"
+            "generation",
+            "tree_review"
           ]
         },
         "reason": {
@@ -2336,8 +2337,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Command"
-          },
-          "minItems": 1
+          }
         },
         "evidence_ids": {
           "type": "array",
@@ -2348,6 +2348,9 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
           },
           "uniqueItems": true
+        },
+        "tree_move": {
+          "$ref": "#/$defs/TreeDecision"
         }
       },
       "required": [
@@ -2361,7 +2364,38 @@
         "commands",
         "evidence_ids"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "origin": {
+            "const": "tree_review"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tree_move"
+        ],
+        "properties": {
+          "commands": {
+            "type": "array",
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "tree_move"
+          ]
+        },
+        "properties": {
+          "commands": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
     },
     "ChangePreview": {
       "type": "object",
@@ -18798,6 +18832,15 @@
             "unmatched",
             "ambiguous"
           ]
+        },
+        "source_xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "move_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
         }
       },
       "required": [
@@ -19376,6 +19419,12 @@
             "additionalProperties": false
           },
           "minItems": 0
+        },
+        "tree_moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TreeDecision"
+          }
         }
       },
       "required": [
@@ -19865,6 +19914,12 @@
     "SunResult": {
       "type": "object",
       "properties": {
+        "sample_xy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          }
+        },
         "mode": {
           "type": "string",
           "enum": [
@@ -20074,6 +20129,613 @@
         "locations",
         "trees",
         "models"
+      ],
+      "additionalProperties": false
+    },
+    "TreeWall": {
+      "type": "object",
+      "properties": {
+        "entity_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "distance_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "entity_id",
+        "label",
+        "xy",
+        "distance_m"
+      ],
+      "additionalProperties": false
+    },
+    "TreePlot": {
+      "type": "object",
+      "properties": {
+        "drawing": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "distance_m": {
+          "type": "number"
+        },
+        "overlap_m2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "drawing",
+        "path",
+        "kind",
+        "label",
+        "distance_m",
+        "overlap_m2"
+      ],
+      "additionalProperties": false
+    },
+    "TreeNeighbor": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "species": {
+          "type": "string"
+        },
+        "distance_m": {
+          "type": "number"
+        },
+        "crown_gap_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "species",
+        "distance_m",
+        "crown_gap_m"
+      ],
+      "additionalProperties": false
+    },
+    "TreePassage": {
+      "type": "object",
+      "properties": {
+        "width_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "xy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Vec2"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "width_m",
+        "xy",
+        "missing"
+      ],
+      "additionalProperties": false
+    },
+    "TreeDay": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "string",
+          "format": "date"
+        },
+        "clear": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "blocked": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "night": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "opened": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 480,
+            "maximum": 1079
+          }
+        },
+        "closed": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 480,
+            "maximum": 1079
+          }
+        }
+      },
+      "required": [
+        "day",
+        "clear",
+        "blocked",
+        "night",
+        "unknown",
+        "opened",
+        "closed"
+      ],
+      "additionalProperties": false
+    },
+    "TreeReading": {
+      "type": "object",
+      "properties": {
+        "xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TreeWall"
+          }
+        },
+        "crown_gap_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "symbol_gap_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "plots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TreePlot"
+          }
+        },
+        "neighbors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TreeNeighbor"
+          }
+        },
+        "passage": {
+          "$ref": "#/$defs/TreePassage"
+        },
+        "ray": {
+          "$ref": "#/$defs/SunRay"
+        },
+        "daily": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TreeDay"
+          }
+        },
+        "blocked_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "xy",
+        "walls",
+        "crown_gap_m",
+        "symbol_gap_m",
+        "plots",
+        "neighbors",
+        "passage",
+        "ray",
+        "daily",
+        "blocked_reasons"
+      ],
+      "additionalProperties": false
+    },
+    "TreeComparison": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/TreeReading"
+        },
+        "after": {
+          "$ref": "#/$defs/TreeReading"
+        }
+      },
+      "required": [
+        "before",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "TreeMove": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "base_scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "calibration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "drawing_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 5,
+          "maxItems": 5
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "delta_m": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "light": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "fixed"
+                  ]
+                },
+                "azimuth_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "elevation_deg": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              },
+              "required": [
+                "mode",
+                "azimuth_deg",
+                "elevation_deg"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "date"
+                  ]
+                },
+                "day": {
+                  "type": "string",
+                  "minLength": 1,
+                  "format": "date"
+                },
+                "minute": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1439
+                },
+                "latitude": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "longitude": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "timezone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96
+                },
+                "north_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "drawing",
+                    "custom",
+                    "axis"
+                  ]
+                }
+              },
+              "required": [
+                "mode",
+                "day",
+                "minute",
+                "latitude",
+                "longitude",
+                "timezone",
+                "north_deg",
+                "basis"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "inverse_of": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "branch_id",
+        "base_review_context_id",
+        "base_scene_revision_id",
+        "calibration_id",
+        "drawing_ids",
+        "path",
+        "label",
+        "delta_m",
+        "light",
+        "days",
+        "inverse_of"
+      ],
+      "additionalProperties": false
+    },
+    "TreeMoveRequest": {
+      "type": "object",
+      "properties": {
+        "move": {
+          "$ref": "#/$defs/TreeMove"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "preview",
+            "apply",
+            "hold",
+            "discard"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "preview_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "move",
+        "action",
+        "reason",
+        "preview_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "TreeReview": {
+      "type": "object",
+      "properties": {
+        "move": {
+          "$ref": "#/$defs/TreeMove"
+        },
+        "source_xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "start_xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "target_xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "previous_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "comparison": {
+          "$ref": "#/$defs/TreeComparison"
+        },
+        "basis_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "preview_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "move",
+        "source_xy",
+        "start_xy",
+        "target_xy",
+        "previous_id",
+        "comparison",
+        "basis_sha256",
+        "preview_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "TreeDecision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review": {
+          "$ref": "#/$defs/TreeReview"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply",
+            "hold",
+            "discard"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "review",
+        "action",
+        "reason",
+        "actor",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "TreeResult": {
+      "type": "object",
+      "properties": {
+        "review": {
+          "$ref": "#/$defs/TreeReview"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TreeDecision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "review",
+        "decision",
+        "receipt"
       ],
       "additionalProperties": false
     }

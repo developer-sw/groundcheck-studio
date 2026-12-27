@@ -758,6 +758,7 @@ export function StudioScreen({
               </div>
               <SiteWorkspace
                 project={projectId}
+                etag={data.etag}
                 branchId={branchId}
                 camera={camera}
                 revision={shown.scene_revision_id}

@@ -19,6 +19,8 @@ import {
 import { surfaceView } from './siteSurface'
 import './site.css'
 import { SunWorkspace } from './SunWorkspace'
+import { TreeDesk } from './TreeReview'
+import { TreeHistory } from './TreeComparison'
 
 const roles = ['green', 'primary', 'planting', 'facility'] as const
 type Binding = Record<(typeof roles)[number], string>
@@ -140,6 +142,7 @@ type Props = {
   revision: string
   entities: Entity[]
   archiveFallback?: string
+  etag?: string
   disabled?: boolean
   contextId?: string
   branchId?: string
@@ -156,6 +159,7 @@ function SiteSession({
   project,
   revision,
   archiveFallback,
+  etag,
   children,
   contextId,
   branchId,
@@ -170,6 +174,7 @@ function SiteSession({
   const [focus, zoom] = useState<Focus>()
   const [search, find] = useState('')
   const [chosen, choose] = useState('')
+  const [editing, edit] = useState(false)
   const [pending, restore] = useState(() =>
     new URL(location.href).searchParams.get('sitePick'),
   )
@@ -242,6 +247,7 @@ function SiteSession({
     zoom(undefined)
   }, [camera])
   function reset() {
+    edit(false)
     choose('')
     find('')
     zoom(undefined)
@@ -302,6 +308,7 @@ function SiteSession({
           items,
           display,
           active,
+          moving: editing && !!active?.tree && !!etag && !!contextId,
           focus: focus ?? (!selected ? campus : undefined),
           near: !!focus,
           on,
@@ -461,6 +468,22 @@ function SiteSession({
             )}
             {active && (
               <>
+                {active.tree && contextId && branchId && etag && (
+                  <button
+                    data-testid="tree-move"
+                    aria-pressed={editing}
+                    onClick={() => {
+                      edit(!editing)
+                      if (!editing) {
+                        show((v) => ({ ...v, solo: false, hide: false }))
+                        autoHide(false)
+                        zoom({ ...limits([active.xy]), width: 8, height: 8 })
+                      }
+                    }}
+                  >
+                    {editing ? '이동 취소' : '교목 이동 검토'}
+                  </button>
+                )}
                 <button onClick={() => locate(active)}>선택 확대</button>
                 <button onClick={() => choose('')}>조경 선택 해제</button>
               </>
@@ -473,11 +496,21 @@ function SiteSession({
         onFit={setRayView}
         {...{ project, contextId, branchId, entities }}
       >
-        {children}
+        <TreeDesk
+          {...{ state, project, entities, contextId, branchId, etag }}
+          open={editing}
+          close={() => edit(false)}
+          zoom={() => {
+            if (active) zoom({ ...limits([active.xy]), width: 6, height: 6 })
+          }}
+        >
+          {children}
+        </TreeDesk>
       </SunWorkspace>
       {state && on && (
         <Panel
           state={state}
+          entities={entities}
           project={project}
           branchId={branchId}
           contextId={contextId}
@@ -491,11 +524,13 @@ const m = (n: number | null | undefined) =>
   n == null ? '미확인' : Number(n.toFixed(4)) + ' m'
 function Panel({
   state,
+  entities,
   project,
   branchId,
   contextId,
 }: {
   state: Landscape
+  entities: Entity[]
   project: string
   branchId?: string
   contextId?: string
@@ -522,6 +557,20 @@ function Panel({
             <strong>{x.label}</strong>
             <b>{x.path}</b> · {source?.name} · {source?.sha256.slice(0, 12)}
           </div>
+          {t?.source_xy && (
+            <div>
+              승인 위치 · 최초 도면 {t.source_xy.join(' / ')} m · 대응은 원문
+              기준
+            </div>
+          )}
+          {t && (
+            <TreeHistory
+              decisions={(site.tree_moves ?? []).filter(
+                (d) => d.review.move.path === t.path,
+              )}
+              entities={entities}
+            />
+          )}
           <span>
             {a ? '구역 내 표시점' : f ? '표시 중심' : '배치점'}　XY{' '}
             {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}

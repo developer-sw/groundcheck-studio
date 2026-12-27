@@ -1,0 +1,529 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import type { Domain } from '@groundcheck/contracts'
+import { api, read, uniqueHeader } from './api'
+import type { Entity, XY } from './model'
+import { type Site, type Tree, type Landscape } from './siteModel'
+import { Comparison, TreeHistory } from './TreeComparison'
+import './treeReview.css'
+
+type Review = Domain['TreeReview']
+type Move = Domain['TreeMove']
+type Action = Domain['TreeDecision']['action']
+type Overlay = {
+  tree: Tree
+  target: XY
+  review?: Review
+  locked: boolean
+  drag: (p: XY, done: boolean) => void
+}
+const Draft = createContext<Overlay | null>(null)
+export const useTreePreview = () => useContext(Draft)
+
+function cad(m: number[], [x, y]: XY, reverse = false): XY {
+  const s = Math.hypot(m[0], m[1]),
+    a = m[0] / s,
+    b = ((reverse ? -1 : 1) * m[1]) / s
+  return [a * x + b * y, -b * x + a * y]
+}
+type FormProps = {
+  project: string
+  entities: Entity[]
+  site: Site
+  tree: Tree
+  branchId: string
+  contextId: string
+  etag: string
+  close: () => void
+  zoom: () => void
+}
+type DeskProps = Partial<Pick<FormProps, 'contextId' | 'branchId' | 'etag'>> &
+  Pick<FormProps, 'project' | 'entities' | 'close' | 'zoom'> & {
+    state: Landscape | null
+    open: boolean
+    children: ReactNode
+  }
+export function TreeDesk({
+  children,
+  open,
+  state,
+  etag,
+  branchId,
+  contextId,
+  ...rest
+}: DeskProps) {
+  const [draft, set] = useState<Overlay | null>(null)
+  const t = state?.active?.tree
+  const enabled = open && state?.on && t && etag && branchId && contextId
+  return (
+    <Draft.Provider value={enabled && draft?.tree === t ? draft : null}>
+      <div className={enabled ? 'tree-desk' : 'tree-pass'}>
+        <div className="tree-views">{children}</div>
+        {open && state?.on && t && etag && branchId && contextId && (
+          <Editor
+            key={[
+              t.path,
+              state.site.scene_revision_id,
+              contextId,
+              etag,
+              ...state.site.drawings.map((s) => s.source_version_id),
+            ].join('|')}
+            {...rest}
+            {...{ tree: t, site: state.site, contextId, branchId, etag, set }}
+          />
+        )}
+      </div>
+    </Draft.Provider>
+  )
+}
+
+const slots = ['A', 'B', 'C']
+const empty = () => ({ dx: '0', dy: '0', reason: '' })
+const brief = (p: XY) => p.map((n) => n.toFixed(4)).join(' / ')
+function Editor({
+  site,
+  tree,
+  project,
+  contextId,
+  branchId,
+  etag,
+  close,
+  zoom,
+  entities,
+  set,
+}: FormProps & { set: (d: Overlay | null) => void }) {
+  const history = (site.tree_moves ?? []).filter(
+    (d) => d.review.move.path === tree.path,
+  )
+  const last = history.find((d) => d.id === tree.move_id)
+  const inverseLabel =
+    last?.review.move.inverse_of && last.review.move.label === '실행 취소'
+      ? '재적용'
+      : '실행 취소'
+  const [values, update] = useState(() => slots.map(empty))
+  const [slot, choose] = useState(0)
+  const [inverse, undo] = useState(false)
+  const [moving, dragging] = useState(false)
+  const [fixed, mode] = useState(true)
+  const [az, azimuth] = useState('0'),
+    [el, elevation] = useState('45')
+  const [date, setDate] = useState(''),
+    [clock, tick] = useState('12:00')
+  const [lat, latitude] = useState(''),
+    [lon, longitude] = useState('')
+  const [more1, set1] = useState(''),
+    [more2, set2] = useState('')
+  const bearings = (site.layers.bearings ?? []).filter(
+    (v) => v.role === 'base' && v.space === 'model',
+  )
+  const bearing = bearings.length === 1 ? bearings[0].cad_azimuth_deg : null
+  const [angle, rotate] = useState(bearing?.toString() ?? '')
+  const [pending, busy] = useState(false),
+    [error, fail] = useState(''),
+    [notice, say] = useState('')
+  const [retry, bump] = useState(0)
+  const lock = useRef(false),
+    keys = useRef(new Map<string, string>()),
+    client = useQueryClient()
+  const [answer, response] = useState<{
+    key: string
+    review?: Review
+    message?: string
+  }>()
+  const { dx, dy, reason } = values[slot]
+  function patch(value: Partial<ReturnType<typeof empty>>) {
+    if (lock.current) return
+    if ('dx' in value || 'dy' in value) undo(false)
+    update((list) =>
+      list.map((old, i) => (slot === i ? { ...old, ...value } : old)),
+    )
+    fail('')
+    say('')
+  }
+  const [h, m] = clock.split(':').map(Number)
+  const light: Move['light'] = fixed
+    ? { mode: 'fixed', azimuth_deg: +az, elevation_deg: +el }
+    : {
+        mode: 'date',
+        day: date,
+        minute: h * 60 + m,
+        latitude: +lat,
+        longitude: +lon,
+        timezone: 'Asia/Seoul',
+        basis: bearing === +angle ? 'drawing' : 'custom',
+        north_deg: +angle,
+      }
+  const valid =
+    !!(dx && dy && (fixed ? az && el : date && clock && lat && lon && angle)) &&
+    [dx, dy].every((v) => Number.isFinite(+v))
+  const change: Move = {
+    branch_id: branchId,
+    base_review_context_id: contextId,
+    base_scene_revision_id: site.scene_revision_id,
+    drawing_ids: site.drawings.map((d) => d.source_version_id),
+    calibration_id: site.calibration_id,
+    path: tree.path,
+    label: inverse ? inverseLabel : slots[slot],
+    delta_m: [+dx, +dy],
+    light,
+    days: fixed
+      ? []
+      : Array.from(new Set([date, more1, more2].filter(Boolean))),
+    inverse_of: inverse ? (tree.move_id ?? null) : null,
+  }
+  const key = JSON.stringify(change)
+  const current = valid && !moving && answer?.key === key ? answer : undefined
+  const review = current?.review
+  const path = { project_id: project, revision_id: site.scene_revision_id }
+  useEffect(() => {
+    if (!valid || moving) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      api
+        .POST('/projects/{project_id}/scenes/{revision_id}/tree-moves', {
+          params: { path, header: uniqueHeader() },
+          body: {
+            move: change,
+            action: 'preview',
+            reason: '',
+            preview_sha256: null,
+          },
+          signal: controller.signal,
+        })
+        .then(read)
+        .then(
+          (r) => {
+            if (!controller.signal.aborted) response({ key, review: r.review })
+          },
+          (e) => {
+            if (!controller.signal.aborted)
+              response({ key, message: String(e.message) })
+          },
+        )
+    }, 180)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [key, valid, moving, retry])
+  useLayoutEffect(() => {
+    const [x, y] = cad(site.matrix, [Number(dx) || 0, Number(dy) || 0])
+    set({
+      tree,
+      target: review?.target_xy ?? [tree.xy[0] + x, tree.xy[1] + y],
+      review,
+      locked: pending,
+      drag: ([px, py], end) => {
+        const [a, b] = cad(
+          site.matrix,
+          [px - tree.xy[0], py - tree.xy[1]],
+          true,
+        )
+        dragging(!end)
+        patch({ dx: a.toFixed(5), dy: b.toFixed(5) })
+      },
+    })
+    return () => set(null)
+  }, [tree, dx, dy, review, pending, slot])
+  async function decide(action: Action) {
+    if (lock.current || !review || !reason.trim()) return
+    lock.current = true
+    busy(true)
+    fail('')
+    const body = {
+      move: change,
+      action,
+      reason,
+      preview_sha256: review.preview_sha256,
+    }
+    const token = JSON.stringify(body)
+    if (!keys.current.has(token)) keys.current.set(token, crypto.randomUUID())
+    try {
+      const result = read(
+        await api.POST(
+          '/projects/{project_id}/scenes/{revision_id}/tree-moves',
+          {
+            params: {
+              path,
+              header: {
+                'Idempotency-Key': keys.current.get(token)!,
+                'If-Match': etag,
+              },
+            },
+            body,
+          },
+        ),
+      )
+      if (result.receipt) {
+        await client.invalidateQueries({
+          queryKey: ['studio', project, branchId],
+        })
+      } else {
+        await client.invalidateQueries({
+          queryKey: ['site', project, site.scene_revision_id],
+        })
+        say(
+          (action === 'hold' ? '보류' : '폐기') + ' 기록 저장 · 현재 배치 유지',
+        )
+      }
+    } catch (e) {
+      fail(
+        e instanceof Error
+          ? e.message
+          : '저장되지 않았습니다. 다시 시도하세요.',
+      )
+    } finally {
+      busy(false)
+      lock.current = false
+    }
+  }
+  const canSave = review && !pending && reason.trim()
+  return (
+    <aside
+      className="tree-editor"
+      data-testid="tree-editor"
+      data-slot={slots[slot]}
+    >
+      <header>
+        <b>{tree.species}</b> {tree.spec} · {tree.path}
+        <button disabled={pending} onClick={close}>
+          닫기
+        </button>
+      </header>
+      <fieldset disabled={pending}>
+        <div className="tr-row">
+          {slots.map((v, i) => (
+            <button
+              key={v}
+              aria-pressed={slot === i && !inverse}
+              onClick={() => {
+                choose(i)
+                undo(false)
+                fail('')
+                say('')
+              }}
+            >
+              후보 {v}
+            </button>
+          ))}
+          <button onClick={() => patch(empty())}>초기화</button>
+          <button onClick={zoom}>기준점 확대</button>
+        </div>
+        <div className="tr-row">
+          {(['dx', 'dy'] as const).map((v, i) => (
+            <label key={v}>
+              CAD Δ{'XY'[i]} m
+              <input
+                aria-label={'CAD Δ' + 'XY'[i]}
+                type="number"
+                value={values[slot][v]}
+                step="0.01"
+                onChange={(e) => patch({ [v]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="tr-key">
+          ● 시작　<b>◎ 후보 · 평면에서 드래그</b>　외벽점 ┼
+        </div>
+        <small>
+          원문 {brief(tree.source_xy ?? tree.xy)} m · 표{' '}
+          {tree.schedule ?? '미확인'}
+          {tree.match_path && ' · 비교 ' + tree.match_path}
+          {tree.source_xy && (
+            <>
+              <br />
+              직전 승인 {brief(tree.xy)} m
+            </>
+          )}
+        </small>
+        <details className="tr-light">
+          <summary>
+            {fixed
+              ? '고정 광선 · CAD ' + az + '° / 고도 ' + el + '°'
+              : date + ' ' + clock + ':30 KST'}{' '}
+            · 가정 편집
+          </summary>
+          <div className="tr-row">
+            <button aria-pressed={fixed} onClick={() => mode(true)}>
+              고정각
+            </button>
+            <button aria-pressed={!fixed} onClick={() => mode(false)}>
+              날짜별
+            </button>
+          </div>
+          {fixed ? (
+            <div className="tr-row">
+              <label>
+                방위각
+                <input
+                  type="number"
+                  value={az}
+                  onChange={(e) => azimuth(e.target.value)}
+                />
+              </label>
+              <label>
+                고도
+                <input
+                  type="number"
+                  value={el}
+                  onChange={(e) => elevation(e.target.value)}
+                />
+              </label>
+            </div>
+          ) : (
+            <>
+              <div className="tr-row">
+                <label>
+                  기준일
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </label>
+                <label>
+                  시각
+                  <input
+                    type="time"
+                    value={clock}
+                    onChange={(e) => tick(e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="tr-row">
+                <label>
+                  위도
+                  <input
+                    type="number"
+                    value={lat}
+                    onChange={(e) => latitude(e.target.value)}
+                  />
+                </label>
+                <label>
+                  경도
+                  <input
+                    type="number"
+                    value={lon}
+                    onChange={(e) => longitude(e.target.value)}
+                  />
+                </label>
+                <label>
+                  진북°
+                  <input
+                    type="number"
+                    value={angle}
+                    onChange={(e) => rotate(e.target.value)}
+                  />
+                </label>
+              </div>
+              <small>
+                {bearing === +angle ? '기준 도면 방위표' : '사용자 가정'} · 매분
+                30초 기준
+              </small>
+              <div className="tr-row">
+                <label>
+                  추가 표본일 1
+                  <input
+                    type="date"
+                    value={more1}
+                    onChange={(e) => set1(e.target.value)}
+                  />
+                </label>
+                <label>
+                  추가 표본일 2
+                  <input
+                    type="date"
+                    value={more2}
+                    onChange={(e) => set2(e.target.value)}
+                  />
+                </label>
+              </div>
+            </>
+          )}
+        </details>
+        {review ? (
+          <Comparison review={review} entities={entities} />
+        ) : current?.message ? (
+          <p role="alert">
+            {current.message}{' '}
+            <button
+              onClick={() => {
+                response(undefined)
+                bump((n) => n + 1)
+              }}
+            >
+              계산 재시도
+            </button>
+          </p>
+        ) : (
+          <p role="status">
+            {!valid
+              ? '변위와 광원 가정을 입력하세요.'
+              : moving
+                ? '드래그 중 · 예상 위치'
+                : '예상 위치 · 서버 계산 중…'}
+          </p>
+        )}
+        {last && (
+          <button
+            data-testid="inverse-move"
+            onClick={() => {
+              const [u, v] = last.review.move.delta_m
+              patch({ dx: String(-u), dy: String(-v), reason: '' })
+              undo(true)
+            }}
+          >
+            직전 이동 {inverseLabel} 검토
+          </button>
+        )}
+        {inverse && (
+          <p>직전 승인 전 위치로 복원합니다. 역이동 검토 후 채택하세요.</p>
+        )}
+        <input
+          className="tree-reason"
+          maxLength={1000}
+          aria-label="교목 검토 사유"
+          value={reason}
+          placeholder="검토 사유를 입력하세요"
+          onChange={(e) => patch({ reason: e.target.value })}
+        />
+        <div className="tr-row">
+          <button disabled={!canSave} onClick={() => decide('hold')}>
+            보류
+          </button>
+          <button disabled={!canSave} onClick={() => decide('discard')}>
+            폐기
+          </button>
+          <button
+            className="tree-apply"
+            disabled={
+              !canSave || !!review?.comparison.after.blocked_reasons.length
+            }
+            onClick={() => decide('apply')}
+          >
+            {pending ? '저장 중' : '채택 · 새 판본 저장'}
+          </button>
+        </div>
+        {notice && <p role="status">{notice}</p>}
+        {error && (
+          <p role="alert">
+            {error}{' '}
+            <button onClick={() => location.reload()}>
+              최신 판본 다시 열기
+            </button>
+          </p>
+        )}
+        <TreeHistory decisions={history} entities={entities} />
+      </fieldset>
+    </aside>
+  )
+}

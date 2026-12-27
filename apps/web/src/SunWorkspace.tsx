@@ -200,14 +200,25 @@ export function SunWorkspace({
         }
       : undefined
   const query = useStudy(project, body)
-  const study =
+  const measured =
     body &&
     !query.isError &&
     query.data?.scene_revision_id === revision &&
     query.data.calibration_id === body.calibration_id
       ? query.data
       : undefined
-  const model = study?.models.find((r) => r.mode === mode) ?? study?.models[0]
+  const model =
+    measured?.models.find((r) => r.mode === mode) ?? measured?.models[0]
+  const study =
+    measured && model?.sample_xy
+      ? {
+          ...measured,
+          locations: measured.locations.map((l, i) => ({
+            ...l,
+            xy: model.sample_xy![i],
+          })),
+        }
+      : measured
   const index = locations.length
     ? Math.max(
         0,

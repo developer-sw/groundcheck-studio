@@ -37,6 +37,7 @@ export type Landscape = {
   focus?: Focus
   display: Display
   on: boolean
+  moving?: boolean
   pick: (item: Item) => void
 }
 export const LandscapeContext = createContext<Landscape | null>(null)

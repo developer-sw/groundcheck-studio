@@ -98,6 +98,7 @@ def synthetic(monkeypatch):
     monkeypatch.setattr(sun_study, "_models", OrderedDict())
     monkeypatch.setattr(sun_study, "_days", OrderedDict())
     monkeypatch.setattr(site_review, "_context", context)
+    monkeypatch.setattr(site_review, "history", lambda *args, **kwargs: [])
     monkeypatch.setattr(site_review, "_layers", parse)
     with TestClient(
         app,
@@ -115,6 +116,29 @@ def analyze(state, payload):
     assert response.status_code == 200, response.text
     assert response.headers["cache-control"] == "private, no-store"
     return checked("SunStudy", response.json())
+
+
+def test_tree_position_in_reference_does_not_follow_active_revision(
+    synthetic, monkeypatch
+):
+    def history(db, project, rev, *args, **kwargs):
+        if rev == "prior":
+            return []
+        return [
+            {
+                "action": "apply",
+                "id": "accepted",
+                "review": {"move": {"path": "A"}, "target_xy": [3, 0]},
+            }
+        ]
+
+    monkeypatch.setattr(site_review, "history", history)
+    result = analyze(synthetic, request_doc())
+    assert result["locations"][0]["xy"] == [3, 0]
+    reference = next(m for m in result["models"] if m["mode"] == "reference")
+    assert reference["sample_xy"][0] == [2, 0]
+    assert reference["sample_xy"][1] == [2, 0.2]
+    assert synthetic.layers["trees"][0]["xy"] == [2, 0]
 
 
 def held(state, payload, code):
@@ -436,7 +460,9 @@ def test_overlapping_minutes_publish_to_separate_keys_after_reauthorization(
         first = workers.submit(review, a)
         try:
             assert started.wait(timeout=10)
-            assert not sun_study._cache and not sun_study._days and not sun_study._models
+            assert (
+                not sun_study._cache and not sun_study._days and not sun_study._models
+            )
             second_doc = workers.submit(review, b).result(timeout=10)
             assert not first.done()
         finally:
