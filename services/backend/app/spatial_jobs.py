@@ -24,7 +24,9 @@ ENGINE = {
 def engine_version(db, analyzer, *, cad=False):
     version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
     revision = "1.1" if analyzer in (None, "shadow_screening") else "1.0"
-    return ("1.2" if cad else revision) + "+postgis." + version
+    if cad:
+        revision = "1.3" if analyzer == "shadow_screening" else "1.2"
+    return revision + "+postgis." + version
 
 
 def preview_origin(db, p, bid, cid):
@@ -333,8 +335,16 @@ def run_job(job):
         with keep_lease(job):
             with connect() as db:
                 run = read_one(db, "spatial_runs", "id", p, jid)
-                if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"], cad=run["fingerprint"]["schema_version"] == "1.1"):
-                    raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new calculation with the installed engine.")
+                if run["fingerprint"]["engine_version"] != engine_version(
+                    db,
+                    run["analyzer_key"],
+                    cad=run["fingerprint"]["schema_version"] == "1.1",
+                ):
+                    raise Problem(
+                        409,
+                        "ENGINE_VERSION_CHANGED",
+                        "Start a new calculation with the installed engine.",
+                    )
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]
                 )
@@ -352,8 +362,12 @@ def run_job(job):
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]
                 )
-                if conversion_basis(db, p, run["context_id"], run["baseline_id"]) != docs.get("cad_unit_declarations", []):
-                    raise Problem(409, "SNAPSHOT_MISMATCH", "CAD conversion evidence changed.")
+                if conversion_basis(
+                    db, p, run["context_id"], run["baseline_id"]
+                ) != docs.get("cad_unit_declarations", []):
+                    raise Problem(
+                        409, "SNAPSHOT_MISMATCH", "CAD conversion evidence changed."
+                    )
                 if not finish(db, job, "succeeded"):
                     raise LeaseLost()
                 insert_row(
@@ -424,7 +438,10 @@ def history(db, p, kind, bid, cursor, limit):
     ).fetchall()
     snapshot_hashes = {}
     return {
-        "items": [result_view(db, p, kind, r["id"], branch, snapshot_hashes) for r in rows[:limit]],
+        "items": [
+            result_view(db, p, kind, r["id"], branch, snapshot_hashes)
+            for r in rows[:limit]
+        ],
         "next_cursor": rows[limit - 1]["id"] if len(rows) > limit else None,
     }
 

@@ -685,6 +685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/sunlight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trace direct sunlight against pinned building zones and planting drawings */
+        post: operations["analyze_scene_sunlight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/scenes/{revision_id}/landscape": {
         parameters: {
             query?: never;
@@ -2906,6 +2923,7 @@ export interface components {
                 inside: boolean;
             }[];
             ground_notes: string[];
+            bearings?: components["schemas"]["SolarBearing"][];
         };
         SiteDrawing: {
             /** @enum {string} */
@@ -2926,6 +2944,119 @@ export interface components {
                 center_inside: boolean;
                 symbol_overlap_m: number;
             }[];
+        };
+        SolarBearing: {
+            /** @enum {string} */
+            role: "base" | "green" | "primary" | "planting" | "facility";
+            /** @enum {string} */
+            space: "model" | "paper";
+            path: string;
+            definition: string;
+            rotations_deg: number[];
+            viewport: string | null;
+            twist_deg: number | null;
+            cad_azimuth_deg: number;
+            azimuth_deg: number;
+            /** @enum {string} */
+            basis: "geometry" | "symbol";
+        };
+        SunRequest: {
+            scene_revision_id: string;
+            calibration_id: string;
+            drawing_ids: string[];
+            reference_revision_id: string | null;
+            locations: {
+                key: string;
+                xy: components["schemas"]["Vec2"] | null;
+            }[];
+            light: {
+                /** @enum {string} */
+                mode: "fixed";
+                azimuth_deg: number;
+                elevation_deg: number;
+            } | {
+                /** @enum {string} */
+                mode: "date";
+                /** Format: date */
+                day: string;
+                minute: number;
+                latitude: number;
+                longitude: number;
+                timezone: string;
+                north_deg: number;
+                /** @enum {string} */
+                basis: "drawing" | "custom" | "axis";
+            };
+        };
+        SunContact: {
+            entity_id: string;
+            zone_id: string | null;
+            xy: components["schemas"]["Vec2"];
+            distance_m: number;
+            ray_m: number;
+            roof_m: number;
+        };
+        SunRay: {
+            /** @enum {string} */
+            state: "clear" | "blocked" | "night" | "unknown";
+            hit: components["schemas"]["SunContact"] | null;
+            passed: components["schemas"]["SunContact"][];
+            ties: components["schemas"]["SunContact"][];
+            reason: string | null;
+        };
+        SunAreas: {
+            site_m2: number;
+            excluded_m2: number;
+            ground_m2: number;
+            shadow_m2: number;
+            clear_m2: number;
+            night_m2: number;
+            shadow_polygons: components["schemas"]["Vec2"][][][];
+            common_m2: number | null;
+            common_shadow_m2: number | null;
+            other_shadow_m2: number | null;
+            both_shadow_m2: number | null;
+            neither_shadow_m2: number | null;
+            only_shadow_m2: number | null;
+            other_only_shadow_m2: number | null;
+            only_ground_m2: number | null;
+            other_only_ground_m2: number | null;
+            only_ground_polygons: components["schemas"]["Vec2"][][][];
+            other_only_ground_polygons: components["schemas"]["Vec2"][][][];
+        };
+        SunResult: {
+            /** @enum {string} */
+            mode: "zones" | "maximum" | "reference";
+            revision_id: string;
+            zones: {
+                entity_id: string;
+                zone_id: string | null;
+                label: string;
+                roof_m: number;
+                rings: components["schemas"]["Vec2"][][];
+                evidence_ids: string[];
+            }[];
+            rays: components["schemas"]["SunRay"][];
+            areas: components["schemas"]["SunAreas"];
+            tree_states: string[];
+            timeline: string[][];
+        };
+        SunStudy: {
+            scene_revision_id: string;
+            calibration_id: string;
+            input_hash: string;
+            algorithm: string;
+            assumptions: string[];
+            azimuth_deg: number;
+            cad_azimuth_deg: number;
+            elevation_deg: number;
+            true_azimuth_deg: number | null;
+            locations: {
+                key: string;
+                xy: components["schemas"]["Vec2"];
+            }[];
+            trees: string[];
+            models: components["schemas"]["SunResult"][];
         };
         SceneEntity: {
             entity_id: string;
@@ -10651,6 +10782,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SceneRevision"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    analyze_scene_sunlight: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SunRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SunStudy"];
                 };
             };
             /** @description Structured error */

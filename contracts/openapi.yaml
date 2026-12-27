@@ -3950,6 +3950,101 @@ paths:
         in: path
         required: true
         schema: *id001
+  /projects/{project_id}/scenes/{revision_id}/sunlight:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SunRequest'
+      operationId: analyze_scene_sunlight
+      tags:
+      - scene
+      summary: Trace direct sunlight against pinned building zones and planting drawings
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SunStudy'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: *id001
+      - name: revision_id
+        in: path
+        required: true
+        schema: *id001
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
   /projects/{project_id}/scenes/{revision_id}/landscape:
     get:
       operationId: get_scene_landscape
@@ -14466,6 +14561,11 @@ components:
             type: string
             minLength: 1
           minItems: 0
+        bearings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SolarBearing"
+          minItems: 0
       required:
       - trees
       - differences
@@ -14562,6 +14662,514 @@ components:
       - drawings
       - layers
       - checks
+      additionalProperties: false
+    SolarBearing:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - base
+          - green
+          - primary
+          - planting
+          - facility
+        space:
+          type: string
+          enum:
+          - model
+          - paper
+        path:
+          type: string
+          minLength: 1
+        definition:
+          type: string
+          minLength: 1
+        rotations_deg:
+          type: array
+          items:
+            type: number
+          minItems: 1
+        viewport:
+          type:
+          - string
+          - "null"
+        twist_deg:
+          type:
+          - number
+          - "null"
+        cad_azimuth_deg:
+          type: number
+        azimuth_deg:
+          type: number
+        basis:
+          type: string
+          enum:
+          - geometry
+          - symbol
+      required:
+      - role
+      - space
+      - path
+      - definition
+      - rotations_deg
+      - viewport
+      - twist_deg
+      - cad_azimuth_deg
+      - azimuth_deg
+      - basis
+      additionalProperties: false
+    SunRequest:
+      type: object
+      properties:
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        calibration_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        drawing_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          minItems: 5
+          maxItems: 5
+        reference_revision_id:
+          type:
+          - string
+          - "null"
+          minLength: 1
+          maxLength: 120
+        locations:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                minLength: 1
+                maxLength: 240
+              xy:
+                anyOf:
+                - $ref: "#/components/schemas/Vec2"
+                - type: "null"
+            required:
+            - key
+            - xy
+            additionalProperties: false
+          minItems: 0
+          maxItems: 24
+        light:
+          oneOf:
+          - type: object
+            properties:
+              mode:
+                type: string
+                enum:
+                - fixed
+              azimuth_deg:
+                type: number
+                minimum: 0
+                maximum: 360
+              elevation_deg:
+                type: number
+                minimum: -90
+                maximum: 90
+            required:
+            - mode
+            - azimuth_deg
+            - elevation_deg
+            additionalProperties: false
+          - type: object
+            properties:
+              mode:
+                type: string
+                enum:
+                - date
+              day:
+                type: string
+                minLength: 1
+                format: date
+              minute:
+                type: integer
+                minimum: 0
+                maximum: 1439
+              latitude:
+                type: number
+                minimum: -90
+                maximum: 90
+              longitude:
+                type: number
+                minimum: -180
+                maximum: 180
+              timezone:
+                type: string
+                minLength: 1
+                maxLength: 96
+              north_deg:
+                type: number
+                minimum: 0
+                maximum: 360
+              basis:
+                type: string
+                enum:
+                - drawing
+                - custom
+                - axis
+            required:
+            - mode
+            - day
+            - minute
+            - latitude
+            - longitude
+            - timezone
+            - north_deg
+            - basis
+            additionalProperties: false
+      required:
+      - scene_revision_id
+      - calibration_id
+      - drawing_ids
+      - reference_revision_id
+      - locations
+      - light
+      additionalProperties: false
+    SunContact:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        zone_id:
+          type:
+          - string
+          - "null"
+        xy:
+          $ref: "#/components/schemas/Vec2"
+        distance_m:
+          type: number
+        ray_m:
+          type: number
+        roof_m:
+          type: number
+      required:
+      - entity_id
+      - zone_id
+      - xy
+      - distance_m
+      - ray_m
+      - roof_m
+      additionalProperties: false
+    SunRay:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - clear
+          - blocked
+          - night
+          - unknown
+        hit:
+          anyOf:
+          - $ref: "#/components/schemas/SunContact"
+          - type: "null"
+        passed:
+          type: array
+          items:
+            $ref: "#/components/schemas/SunContact"
+          minItems: 0
+        ties:
+          type: array
+          items:
+            $ref: "#/components/schemas/SunContact"
+          minItems: 0
+        reason:
+          type:
+          - string
+          - "null"
+      required:
+      - state
+      - hit
+      - passed
+      - ties
+      - reason
+      additionalProperties: false
+    SunAreas:
+      type: object
+      properties:
+        site_m2:
+          type: number
+        excluded_m2:
+          type: number
+        ground_m2:
+          type: number
+        shadow_m2:
+          type: number
+        clear_m2:
+          type: number
+        night_m2:
+          type: number
+        shadow_polygons:
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Vec2"
+              minItems: 4
+            minItems: 1
+          minItems: 0
+        common_m2:
+          type:
+          - number
+          - "null"
+        common_shadow_m2:
+          type:
+          - number
+          - "null"
+        other_shadow_m2:
+          type:
+          - number
+          - "null"
+        both_shadow_m2:
+          type:
+          - number
+          - "null"
+        neither_shadow_m2:
+          type:
+          - number
+          - "null"
+        only_shadow_m2:
+          type:
+          - number
+          - "null"
+        other_only_shadow_m2:
+          type:
+          - number
+          - "null"
+        only_ground_m2:
+          type:
+          - number
+          - "null"
+        other_only_ground_m2:
+          type:
+          - number
+          - "null"
+        only_ground_polygons:
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Vec2"
+              minItems: 4
+            minItems: 1
+          minItems: 0
+        other_only_ground_polygons:
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Vec2"
+              minItems: 4
+            minItems: 1
+          minItems: 0
+      required:
+      - site_m2
+      - excluded_m2
+      - ground_m2
+      - shadow_m2
+      - clear_m2
+      - night_m2
+      - shadow_polygons
+      - common_m2
+      - common_shadow_m2
+      - other_shadow_m2
+      - both_shadow_m2
+      - neither_shadow_m2
+      - only_shadow_m2
+      - other_only_shadow_m2
+      - only_ground_m2
+      - other_only_ground_m2
+      - only_ground_polygons
+      - other_only_ground_polygons
+      additionalProperties: false
+    SunResult:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - zones
+          - maximum
+          - reference
+        revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        zones:
+          type: array
+          items:
+            type: object
+            properties:
+              entity_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              zone_id:
+                type:
+                - string
+                - "null"
+              label:
+                type: string
+                minLength: 1
+              roof_m:
+                type: number
+              rings:
+                type: array
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Vec2"
+                  minItems: 4
+                minItems: 1
+              evidence_ids:
+                type: array
+                items:
+                  type: string
+                  minLength: 1
+                minItems: 0
+            required:
+            - entity_id
+            - zone_id
+            - label
+            - roof_m
+            - rings
+            - evidence_ids
+            additionalProperties: false
+          minItems: 1
+        rays:
+          type: array
+          items:
+            $ref: "#/components/schemas/SunRay"
+          minItems: 0
+        areas:
+          $ref: "#/components/schemas/SunAreas"
+        tree_states:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+        timeline:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+              minLength: 1
+            minItems: 0
+          minItems: 0
+      required:
+      - mode
+      - revision_id
+      - zones
+      - rays
+      - areas
+      - tree_states
+      - timeline
+      additionalProperties: false
+    SunStudy:
+      type: object
+      properties:
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        calibration_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        input_hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        algorithm:
+          type: string
+          minLength: 1
+        assumptions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+        azimuth_deg:
+          type: number
+        cad_azimuth_deg:
+          type: number
+        elevation_deg:
+          type: number
+        true_azimuth_deg:
+          type:
+          - number
+          - "null"
+        locations:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                minLength: 1
+                maxLength: 240
+              xy:
+                $ref: "#/components/schemas/Vec2"
+            required:
+            - key
+            - xy
+            additionalProperties: false
+          minItems: 0
+        trees:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/SunResult"
+          minItems: 2
+      required:
+      - scene_revision_id
+      - calibration_id
+      - input_hash
+      - algorithm
+      - assumptions
+      - azimuth_deg
+      - cad_azimuth_deg
+      - elevation_deg
+      - true_azimuth_deg
+      - locations
+      - trees
+      - models
       additionalProperties: false
     SceneEntity:
       type: object

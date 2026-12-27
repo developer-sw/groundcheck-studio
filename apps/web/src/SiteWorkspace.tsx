@@ -17,6 +17,7 @@ import {
   type Landscape,
 } from './siteModel'
 import './site.css'
+import { SunWorkspace } from './SunWorkspace'
 
 const roles = ['green', 'primary', 'planting', 'facility'] as const
 type Binding = Record<(typeof roles)[number], string>
@@ -149,6 +150,7 @@ export function SiteWorkspace(props: Props) {
   return <SiteSession {...props} key={props.project} />
 }
 function SiteSession({
+  entities,
   project,
   revision,
   children,
@@ -160,6 +162,8 @@ function SiteSession({
   const [config, setConfig] = useState(false)
   const [on, toggle] = useState(!!binding)
   const [opts, show] = useState<Display>(defaults)
+  const [rayView, setRayView] = useState(false)
+  const [searchHide, autoHide] = useState(false)
   const [focus, zoom] = useState<Focus>()
   const [search, find] = useState('')
   const [chosen, choose] = useState('')
@@ -240,6 +244,7 @@ function SiteSession({
     if (x.diff) show((s) => ({ ...s, compare: true }))
   }
   function locate(x: Item) {
+    autoHide(true)
     pick(x)
     const pts = x.diff
       ? items.filter((t) => t.diff === x.diff).map((t) => t.xy)
@@ -272,11 +277,12 @@ function SiteSession({
       .flatMap((a) => a.polygons.flat(2))
     if (pts.length) return limits(pts)
   }, [site])
+  const display = rayView && searchHide ? { ...opts, hide: false } : opts
   const state = site
     ? {
         site,
         items,
-        display: opts,
+        display,
         active,
         focus: focus ?? (!selected ? campus : undefined),
         near: !!focus,
@@ -330,8 +336,9 @@ function SiteSession({
                   <button
                     disabled={!on}
                     key={k}
-                    aria-pressed={opts[k]}
+                    aria-pressed={display[k]}
                     onClick={() => {
+                      if (k === 'hide') autoHide(false)
                       if (
                         (k === 'solo' && !opts.solo && !active?.diff) ||
                         (k === 'compare' &&
@@ -341,7 +348,7 @@ function SiteSession({
                         choose('')
                       show({
                         ...opts,
-                        [k]: !opts[k],
+                        [k]: !display[k],
                         ...(k === 'solo' && !opts.solo
                           ? { compare: true }
                           : k === 'compare' && opts.compare
@@ -438,7 +445,13 @@ function SiteSession({
           </div>
         )}
       </section>
-      {children}
+      <SunWorkspace
+        landscape={state}
+        onFit={setRayView}
+        {...{ project, contextId, branchId, entities }}
+      >
+        {children}
+      </SunWorkspace>
       {state && on && (
         <Panel
           state={state}

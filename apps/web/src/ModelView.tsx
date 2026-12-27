@@ -1,5 +1,7 @@
 import { useLandscape } from './siteModel'
 import { Landscape3D } from './SiteModelView'
+import { SunModel } from './SunLayers'
+import { useSun } from './sunContext'
 import { Facades, ContactShadows } from './Facades'
 import { useFacade, type FacadeSegment } from './FacadeWorkspace'
 import { ZoneBody } from './ZoneViews'
@@ -61,6 +63,7 @@ type Bounds = ReturnType<typeof siteBounds>
 const angles = {
   단지: [0.38, 2.4, 1],
   식재: [0.48, 1.5, 1],
+  광선: [-1, 0.78, -0.38],
   사선: [0.64, 0.93, 1],
   정면: [0, 0, 1],
   상부: [0, 1, 0.000001],
@@ -589,7 +592,10 @@ export function Model({
 }) {
   const { selected, select, zone, boundary } = useUI()
   const landscape = useLandscape()
-  const hideBuildings = landscape?.on && landscape.display.hide
+  const sun = useSun()
+  const hideBuildings =
+    (sun && sun.model.mode !== 'zones') ||
+    (landscape?.on && landscape.display.hide)
   const facade = useFacade()
   const dressing = !!facade?.active
   const [cameraStudy, focusStudy] = useState<{
@@ -632,6 +638,7 @@ export function Model({
   )
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const worldBounds =
+    sun?.focus ??
     landscape?.focus ??
     highlightedBounds(focus, entities) ??
     (focused
@@ -676,13 +683,13 @@ export function Model({
     setReset((n) => n + 1)
   }, [cameraCommand])
   useLayoutEffect(() => {
-    if (!landscape?.focus) return
+    if (!landscape?.focus && !sun?.focus) return
     setFocusId(null)
     focusStudy(undefined)
     setIsolate(false)
-    setAngle(landscape.near ? '식재' : '단지')
+    setAngle(sun?.focus ? '광선' : landscape?.near ? '식재' : '단지')
     setReset((n) => n + 1)
-  }, [landscape?.focus])
+  }, [landscape?.focus, sun?.focus])
   const e = local.find((obj) => obj.entity_id === selected)
   const isolated = isolate && e?.kind === 'building' && e.entity_id === focusId
   const region = e?.height_zones?.zones.find((z) => z.zone_id === zone)
@@ -722,7 +729,7 @@ export function Model({
     bottom = focusBuilding ? data.bottom : Math.min(bottom, data.bottom)
     top = focusBuilding ? data.top : Math.max(top, data.top)
   }
-  if (landscape?.near) {
+  if (landscape?.near && !sun?.focus) {
     bottom = 0
     top = 7
   } else if (study?.target.close) {
@@ -809,9 +816,11 @@ export function Model({
                   기본 시점
                 </option>
               )}
-              {Object.keys(angles).map((a) => (
-                <option key={a}>{a}</option>
-              ))}
+              {Object.keys(angles)
+                .filter((a) => a !== '광선' || sun)
+                .map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
             </select>
           )}
           {(!!bundleIds?.length ||
@@ -881,9 +890,10 @@ export function Model({
             }
           >
             {landscape?.on && <Landscape3D state={landscape} origin={origin} />}
+            {sun && <SunModel sun={sun} origin={origin} />}
             {dressing ? (
               <>
-                {!hideBuildings && !isolated && (
+                {!sun && !hideBuildings && !isolated && (
                   <ContactShadows
                     entities={entities}
                     origin={origin}

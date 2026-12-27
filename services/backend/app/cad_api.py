@@ -15,6 +15,22 @@ router = APIRouter(prefix="/api/v1/projects/{project_id}")
 DrawingID = Annotated[str, Query(min_length=1, max_length=120)]
 
 
+@router.post("/scenes/{revision_id}/sunlight", operation_id="analyze_scene_sunlight")
+def analyze_scene_sunlight(
+    project_id: str,
+    revision_id: str,
+    actor: Actor,
+    response: Response,
+    doc: Document,
+    _key: Key,
+):
+    # Pure query. Repeated POSTs share immutable inputs, never an edit receipt.
+    from .sun_study import review
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return review(project_id, revision_id, actor, doc.root)
+
+
 @router.get("/scenes/{revision_id}/landscape", operation_id="get_scene_landscape")
 def get_scene_landscape(
     project_id: str,

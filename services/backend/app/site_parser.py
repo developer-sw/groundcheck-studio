@@ -30,10 +30,11 @@ def registration(doc, scale):
 
 
 def read_study(source: Path):
+    from .site_bearings import read_bearings
     from .site_ground import read_ground
     from .site_trees import read_trees
 
-    files = []
+    files, bearings = [], []
     with ZipFile(source) as z:
         matrix = json.loads(z.read("matrix"))
         scale = math.hypot(matrix[0], matrix[3])
@@ -42,11 +43,14 @@ def read_study(source: Path):
             path = source.parent / (name + ".dxf")
             path.write_bytes(z.read(name))
             files.append(path)
+            doc = ezdxf.readfile(path)
             if name != "base":
-                refs.add(registration(ezdxf.readfile(path), scale))
+                refs.add(registration(doc, scale))
+            bearings.extend(read_bearings(doc, name, matrix))
+            del doc
     if len(refs) != 1:
         raise ValueError("CAD_XREF_MISMATCH")
     base, green, primary, planting, facility = files
     trees = read_trees(primary, planting, matrix)
     ground = read_ground(base, green, planting, facility, matrix)
-    return {**trees, **ground}
+    return {**trees, **ground, "bearings": bearings}

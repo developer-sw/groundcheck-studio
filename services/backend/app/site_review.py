@@ -24,7 +24,7 @@ ROLES = ("base", "green", "primary", "planting", "facility")
 slots = BoundedSemaphore(2)
 
 
-def _context(db, project, actor, revision, other):
+def _context(db, project, actor, revision, other, *, include_scene=False):
     authorize(db, project, actor)
     generation_inputs.authorize_resource(db, project, "scene", revision)
     layout = scene(db, project, revision)
@@ -71,7 +71,12 @@ def _context(db, project, actor, revision, other):
         )
     if sum(r["size_bytes"] for r in records) > 120 * 1024 * 1024:
         raise Problem(422, "DXF_RESOURCE_LIMIT", "도면 묶음이 처리 한도를 초과합니다.")
-    return records, cid, tuple(cal["matrix_row_major"]), buildings
+    return (
+        records,
+        cid,
+        tuple(cal["matrix_row_major"]),
+        (layout["entities"] if include_scene else buildings),
+    )
 
 
 @lru_cache(maxsize=2)
