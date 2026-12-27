@@ -18654,6 +18654,674 @@
         "buildings"
       ],
       "additionalProperties": false
+    },
+    "SiteTree": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "block": {
+          "type": "string",
+          "minLength": 1
+        },
+        "species": {
+          "type": "string"
+        },
+        "raw_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spec": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "habit": {
+          "type": "string",
+          "enum": [
+            "evergreen",
+            "deciduous",
+            "unknown"
+          ]
+        },
+        "height_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "symbol_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "schedule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "match_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "match_xy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Vec2"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "match": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "tolerance",
+            "unmatched",
+            "ambiguous"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "xy",
+        "block",
+        "species",
+        "raw_name",
+        "spec",
+        "group",
+        "habit",
+        "height_m",
+        "width_m",
+        "symbol_m",
+        "schedule",
+        "match_path",
+        "match_xy",
+        "match"
+      ],
+      "additionalProperties": false
+    },
+    "SiteDifference": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "species": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec": {
+          "type": "string"
+        },
+        "left": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "right": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "xy": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "raw_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "xy",
+              "raw_name"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "distance_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "leaders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Vec2"
+                },
+                "minItems": 2
+              }
+            },
+            "required": [
+              "path",
+              "type",
+              "points"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "key",
+        "species",
+        "spec",
+        "left",
+        "right",
+        "distance_m",
+        "leaders"
+      ],
+      "additionalProperties": false
+    },
+    "SiteSchedule": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "species": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec": {
+          "type": "string"
+        },
+        "placed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "listed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "credited": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "species",
+        "spec",
+        "placed",
+        "listed",
+        "credited"
+      ],
+      "additionalProperties": false
+    },
+    "SiteArea": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "drawing": {
+          "type": "string",
+          "enum": [
+            "green",
+            "planting",
+            "base",
+            "facility"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "natural",
+            "artificial",
+            "shrub",
+            "groundcover",
+            "water",
+            "paving",
+            "detail",
+            "site"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "polygons": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "minItems": 3
+            },
+            "minItems": 1
+          },
+          "minItems": 0
+        },
+        "area_m2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "display_m2": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "height_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "repaired": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "drawing",
+        "kind",
+        "label",
+        "polygons",
+        "area_m2",
+        "display_m2",
+        "quantity",
+        "unit",
+        "spec",
+        "height_m",
+        "refs",
+        "repaired"
+      ],
+      "additionalProperties": false
+    },
+    "SiteFixture": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "table",
+            "bench",
+            "pergola",
+            "recycle",
+            "parking",
+            "other"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "xy": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "origin": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "angle_deg": {
+          "type": "number"
+        },
+        "width_m": {
+          "type": "number"
+        },
+        "depth_m": {
+          "type": "number"
+        },
+        "reflected": {
+          "type": "boolean"
+        },
+        "inside_detail": {
+          "type": "boolean"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "minItems": 2
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "label",
+        "xy",
+        "origin",
+        "angle_deg",
+        "width_m",
+        "depth_m",
+        "reflected",
+        "inside_detail",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "SiteLayers": {
+      "type": "object",
+      "properties": {
+        "trees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteTree"
+          },
+          "minItems": 0
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteDifference"
+          },
+          "minItems": 0
+        },
+        "schedule": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteSchedule"
+          },
+          "minItems": 0
+        },
+        "tree_notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteArea"
+          },
+          "minItems": 0
+        },
+        "fixtures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteFixture"
+          },
+          "minItems": 0
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Vec2"
+                },
+                "minItems": 2
+              }
+            },
+            "required": [
+              "path",
+              "kind",
+              "points"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "xy": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "inside": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "xy",
+              "label",
+              "inside"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "ground_notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "trees",
+        "differences",
+        "schedule",
+        "tree_notes",
+        "areas",
+        "fixtures",
+        "lines",
+        "levels",
+        "ground_notes"
+      ],
+      "additionalProperties": false
+    },
+    "SiteDrawing": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "base",
+            "green",
+            "primary",
+            "planting",
+            "facility"
+          ]
+        },
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "source_version_id",
+        "sha256",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "SiteStudy": {
+      "type": "object",
+      "properties": {
+        "scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "calibration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 9,
+          "maxItems": 9
+        },
+        "drawings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteDrawing"
+          },
+          "minItems": 5
+        },
+        "layers": {
+          "$ref": "#/$defs/SiteLayers"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "entity_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "center_inside": {
+                "type": "boolean"
+              },
+              "symbol_overlap_m": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "path",
+              "entity_id",
+              "center_inside",
+              "symbol_overlap_m"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "scene_revision_id",
+        "calibration_id",
+        "matrix",
+        "drawings",
+        "layers",
+        "checks"
+      ],
+      "additionalProperties": false
     }
   }
 }

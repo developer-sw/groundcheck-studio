@@ -1,0 +1,759 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQuery, useMutation } from '@tanstack/react-query'
+import { api, read } from './api'
+import { issues, createIssue } from './analysisApi'
+import { sources, upload } from './sourceApi'
+import { useUI, type Entity, type CameraCommand } from './model'
+import {
+  LandscapeContext,
+  siteItems,
+  limits,
+  roleNames,
+  rawXY,
+  type Site,
+  type Item,
+  type Display,
+  type Focus,
+  type Landscape,
+} from './siteModel'
+import './site.css'
+
+const roles = ['green', 'primary', 'planting', 'facility'] as const
+type Binding = Record<(typeof roles)[number], string>
+const defaults: Display = {
+  raw: false,
+  compare: false,
+  solo: false,
+  hide: false,
+  elevation: false,
+}
+const pathKey = (project: string) => 'groundcheck/site/' + project
+function pins(project: string) {
+  const src =
+    new URLSearchParams(location.search).get('site') ||
+    localStorage.getItem(pathKey(project))
+  const ids = src?.split(',')
+  return ids?.length === roles.length &&
+    ids.every((x) => /^[A-Za-z0-9_.:-]{1,120}$/.test(x))
+    ? (Object.fromEntries(roles.map((r, i) => [r, ids[i]])) as Binding)
+    : undefined
+}
+export function hasSite(project: string) {
+  return !!pins(project)
+}
+function sourceField(v: Binding) {
+  return roles.map((k) => v[k]).join(',')
+}
+
+function Bindings({
+  project,
+  binding,
+  change,
+  editable,
+}: {
+  project: string
+  binding?: Binding
+  change: (v: Binding) => void
+  editable: boolean
+}) {
+  const files = useQuery({
+    queryKey: ['site-files', project],
+    queryFn: () => sources({ project_id: project }),
+  })
+  const [form, set] = useState<Binding>(
+    binding ?? { green: '', primary: '', planting: '', facility: '' },
+  )
+  const save = useMutation({
+    mutationFn: async ({
+      role,
+      file,
+    }: {
+      role: keyof Binding
+      file: File
+    }) => ({ role, file: await upload(project, file, false, false) }),
+    onSuccess: async (res) => {
+      await files.refetch()
+      set((f) => ({ ...f, [res.role]: res.file.source_version_id }))
+    },
+  })
+  return (
+    <div className="site-bind">
+      <p>
+        기준은 이 장면 건물의 보정된 원본입니다. 같은 좌표와 외부참조를 쓰는 DXF
+        판본을 고르세요. 이 브라우저에 연결만 기억합니다.
+      </p>
+      {roles.map((k) => (
+        <div key={k}>
+          <strong>{roleNames[k]}</strong>
+          <select
+            aria-label={roleNames[k] + ' 판본'}
+            value={form[k]}
+            onChange={(ev) => set({ ...form, [k]: ev.target.value })}
+          >
+            <option value="">자료 선택</option>
+            {files.data
+              ?.filter(
+                (f) =>
+                  f.kind === 'dxf' && f.data_policy !== 'external_ai_allowed',
+              )
+              .map((f) => (
+                <option key={f.source_version_id} value={f.source_version_id}>
+                  {f.name} · {f.sha256.slice(0, 9)}
+                </option>
+              ))}
+          </select>
+          {editable && (
+            <label>
+              DXF 등록
+              <input
+                type="file"
+                accept=".dxf"
+                disabled={save.isPending}
+                onChange={(ev) => {
+                  const file = ev.target.files?.[0]
+                  if (file) save.mutate({ role: k, file })
+                }}
+              />
+            </label>
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        disabled={
+          save.isPending ||
+          roles.some((k) => !form[k]) ||
+          new Set(Object.values(form)).size !== 4
+        }
+        onClick={() => change(form)}
+      >
+        같은 기준으로 대조
+      </button>
+      {(files.error || save.error)?.message}
+    </div>
+  )
+}
+type Props = {
+  project: string
+  revision: string
+  entities: Entity[]
+  disabled?: boolean
+  contextId?: string
+  branchId?: string
+  camera?: CameraCommand
+  children: ReactNode
+}
+export function SiteWorkspace(props: Props) {
+  if (props.disabled || !props.entities.some((e) => e.cad_class === 'building'))
+    return props.children
+  return <SiteSession {...props} key={props.project} />
+}
+function SiteSession({
+  project,
+  revision,
+  children,
+  contextId,
+  branchId,
+  camera,
+}: Props) {
+  const [binding, bind] = useState(() => pins(project))
+  const [config, setConfig] = useState(false)
+  const [on, toggle] = useState(!!binding)
+  const [opts, show] = useState<Display>(defaults)
+  const [focus, zoom] = useState<Focus>()
+  const [search, find] = useState('')
+  const [chosen, choose] = useState('')
+  const [pending, restore] = useState(() =>
+    new URL(location.href).searchParams.get('sitePick'),
+  )
+  const { selected, select } = useUI()
+  const query = useQuery({
+    queryKey: ['site', project, revision, binding],
+    enabled: !!binding,
+    retry: false,
+    staleTime: 60000,
+    refetchOnWindowFocus: 'always',
+    gcTime: 60000,
+    queryFn: ({ signal }) =>
+      api
+        .GET('/projects/{project_id}/scenes/{revision_id}/landscape', {
+          params: {
+            path: { project_id: project, revision_id: revision },
+            query: binding!,
+          },
+          signal,
+        })
+        .then(read),
+  })
+  const data = query.data
+  const site =
+    !query.isError && data?.scene_revision_id === revision ? data : undefined
+  const items = useMemo(() => (site ? siteItems(site) : []), [site])
+  useEffect(() => {
+    if (!site) return
+    if (pending) {
+      const item = items.find((i) => i.id === pending)
+      if (item && !selected) locate(item)
+      restore(null)
+      return
+    }
+    const url = new URL(location.href)
+    if (chosen) url.searchParams.set('sitePick', chosen)
+    else url.searchParams.delete('sitePick')
+    history.replaceState(history.state, '', url)
+  }, [site, chosen, pending])
+  const active = items.find((x) => x.id === chosen)
+  const filename = site?.drawings.find((d) => d.role === 'primary')?.name
+  function link(b: Binding) {
+    const url = new URL(location.href)
+    url.searchParams.set('site', sourceField(b))
+    history.replaceState(history.state, '', url)
+    bind(b)
+    setConfig(false)
+    toggle(true)
+    reset()
+  }
+  useEffect(() => {
+    if (site && binding)
+      localStorage.setItem(pathKey(project), sourceField(binding))
+  }, [site, binding, project])
+  useEffect(() => {
+    if (selected) {
+      choose('')
+      zoom(undefined)
+      show((x) => ({ ...x, hide: false }))
+    }
+  }, [selected])
+  useEffect(() => {
+    zoom(undefined)
+  }, [camera])
+  function reset() {
+    choose('')
+    find('')
+    zoom(undefined)
+    show(defaults)
+    select(null)
+  }
+  function pick(x: Item) {
+    choose(x.id)
+    select(null)
+    if (x.diff) show((s) => ({ ...s, compare: true }))
+  }
+  function locate(x: Item) {
+    pick(x)
+    const pts = x.diff
+      ? items.filter((t) => t.diff === x.diff).map((t) => t.xy)
+      : x.area
+        ? x.area.polygons.flat(2)
+        : [x.xy]
+    const b = limits(pts),
+      span = Math.max(13, b.width * 1.55, b.height * 1.55)
+    zoom({ ...b, width: span, height: span })
+    show((s) => ({ ...s, hide: true, solo: !!x.diff && s.solo }))
+  }
+  const layers = site?.layers
+  const results = useMemo(
+    () =>
+      search.trim()
+        ? items
+            .filter((i) =>
+              [i.label, i.path, i.tree?.spec, i.tree?.block].some((t) =>
+                t?.toLowerCase().includes(search.trim().toLowerCase()),
+              ),
+            )
+            .slice(0, 14)
+        : [],
+    [items, search],
+  )
+  const campus = useMemo(() => {
+    if (!site) return
+    const pts = site.layers.areas
+      .filter((a) => a.kind === 'site')
+      .flatMap((a) => a.polygons.flat(2))
+    if (pts.length) return limits(pts)
+  }, [site])
+  const state = site
+    ? {
+        site,
+        items,
+        display: opts,
+        active,
+        focus: focus ?? (!selected ? campus : undefined),
+        near: !!focus,
+        on,
+        pick,
+      }
+    : null
+  return (
+    <LandscapeContext.Provider value={state}>
+      <section
+        className="site-box"
+        data-testid="site-tools"
+        data-site-id={active?.id || ''}
+        data-status={site ? 'ready' : query.isFetching ? 'reading' : 'empty'}
+      >
+        <div className="site-actions">
+          <button
+            type="button"
+            aria-pressed={!!site && on}
+            onClick={() => (binding ? toggle(!on) : setConfig(!config))}
+          >
+            {binding ? '조경' : '조경 도면 연결'}
+          </button>
+          {query.isFetching && (
+            <span role="status">외부참조와 식재 원문을 대조하고 있습니다…</span>
+          )}
+          {query.error && (
+            <span role="alert">
+              {query.error.message}{' '}
+              <button onClick={() => query.refetch()}>재시도</button>
+            </span>
+          )}
+          {site && layers && (
+            <>
+              <b title={filename}>
+                교목{' '}
+                {layers.trees.length
+                  ? layers.trees.length.toLocaleString() + '주'
+                  : '자료 없음'}
+              </b>
+              <button
+                onClick={() => {
+                  reset()
+                  toggle(true)
+                }}
+              >
+                단지 복귀
+              </button>
+              {(['raw', 'compare', 'solo', 'hide', 'elevation'] as const).map(
+                (k, i) => (
+                  <button
+                    disabled={!on}
+                    key={k}
+                    aria-pressed={opts[k]}
+                    onClick={() => {
+                      if (
+                        (k === 'solo' && !opts.solo && !active?.diff) ||
+                        (k === 'compare' &&
+                          opts.compare &&
+                          active?.side === 'right')
+                      )
+                        choose('')
+                      show({
+                        ...opts,
+                        [k]: !opts[k],
+                        ...(k === 'solo' && !opts.solo
+                          ? { compare: true }
+                          : k === 'compare' && opts.compare
+                            ? { solo: false }
+                            : {}),
+                      })
+                    }}
+                  >
+                    {
+                      [
+                        '원기호',
+                        '도면 비교',
+                        '차이만',
+                        '건물 숨김',
+                        '표고 주석',
+                      ][i]
+                    }
+                  </button>
+                ),
+              )}
+              <input
+                aria-label="조경 검색"
+                placeholder="수종 · 시설 · 원문 검색"
+                value={search}
+                onChange={(ev) => find(ev.target.value)}
+              />
+            </>
+          )}
+          {binding && (
+            <button type="button" onClick={() => setConfig(!config)}>
+              연결 판본
+            </button>
+          )}
+        </div>
+        {config && (
+          <Bindings
+            project={project}
+            editable={!!contextId}
+            binding={binding}
+            change={link}
+          />
+        )}
+        {search && (
+          <div className="site-actions">
+            {results.map((x) => (
+              <button
+                key={x.id}
+                data-item={x.id}
+                onClick={() => {
+                  toggle(true)
+                  find('')
+                  locate(x)
+                }}
+              >
+                {x.label} · {x.path}
+              </button>
+            ))}
+            {!results.length && '해당 원문이 없습니다.'}
+          </div>
+        )}
+        {site && on && layers && (
+          <div className="site-actions site-diff">
+            {(!layers.schedule.length ||
+              !layers.areas.some((a) => a.drawing === 'green') ||
+              !layers.areas.some((a) => a.drawing === 'planting') ||
+              !layers.areas.some((a) => a.drawing === 'facility')) && (
+              <strong role="status">
+                미확인 도면 항목이 있습니다. 연결 판본과 산정 범위를 확인하세요.
+              </strong>
+            )}
+            <span>위치 차이</span>
+            {layers.differences.map((d) => (
+              <button
+                key={d.key}
+                aria-pressed={active?.diff === d}
+                onClick={() => locate(items.find((v) => v.diff === d)!)}
+              >
+                {d.species} {d.left.length} ↔ {d.right.length} ·{' '}
+                {d.distance_m?.toFixed(3) ?? '—'} m
+              </button>
+            ))}
+            {opts.compare && (
+              <span>
+                <em>● 교목도</em>　<i>◇ 비교도</i>　그룹 중심 간 거리 · 선후
+                미확정
+              </span>
+            )}
+            {active && (
+              <>
+                <button onClick={() => locate(active)}>선택 확대</button>
+                <button onClick={() => choose('')}>조경 선택 해제</button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+      {children}
+      {state && on && (
+        <Panel
+          state={state}
+          project={project}
+          branchId={branchId}
+          contextId={contextId}
+        />
+      )}
+    </LandscapeContext.Provider>
+  )
+}
+
+const m = (n: number | null | undefined) =>
+  n == null ? '미확인' : Number(n.toFixed(4)) + ' m'
+function Panel({
+  state,
+  project,
+  branchId,
+  contextId,
+}: {
+  state: Landscape
+  project: string
+  branchId?: string
+  contextId?: string
+}) {
+  const { site, active: x, pick } = state,
+    { layers: l } = site,
+    t = x?.tree,
+    a = x?.area,
+    f = x?.fixture,
+    d = x?.diff
+  const schedule =
+    t?.schedule ?? (d && l.trees.find((q) => d.left.includes(q.path))?.schedule)
+  const row = schedule ? l.schedule.find((r) => r.path === schedule) : undefined
+  const source = site.drawings.find((s) => s.role === x?.id.split('/')[0])
+  return (
+    <aside
+      className="site-box site-proof"
+      data-testid="site-info"
+      data-site-id={x?.id || ''}
+    >
+      {x ? (
+        <>
+          <div className="site-key">
+            <strong>{x.label}</strong>
+            <b>{x.path}</b> · {source?.name} · {source?.sha256.slice(0, 12)}
+          </div>
+          <span>
+            {a ? '구역 내 표시점' : f ? '표시 중심' : '배치점'}　XY{' '}
+            {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}
+            {rawXY(site.matrix, x.xy)
+              .map((v) => v.toFixed(4))
+              .join(' / ')}
+          </span>
+          {t && (
+            <div className="site-facts">
+              <div>
+                <b>{t.spec}</b>　
+                {t.habit === 'evergreen'
+                  ? '상록'
+                  : t.habit === 'deciduous'
+                    ? '낙엽'
+                    : '형태 미확인'}
+                <br />
+                {t.block} · 연결 {t.group}
+                {t.raw_name !== t.species && (
+                  <> · 원문명 {t.raw_name || '미상'}</>
+                )}
+              </div>
+              <div>
+                수고 {m(t.height_m)} · 수관폭 {m(t.width_m)}
+                <br />
+                기호 지름 {m(t.symbol_m)}
+                {!t.width_m && ' · 기호 대체 표시, 간섭 제외'}
+              </div>
+              <div>
+                표 {t.schedule || '미확인'} · 배치 {row?.placed ?? '—'} / 실수량{' '}
+                {row?.listed ?? '—'} / 인정 {row?.credited ?? '—'}
+                <br />
+                {
+                  {
+                    exact: '원시 좌표 일치',
+                    tolerance: '수치 오차 이내 일치',
+                    unmatched: '비교도 미대응',
+                    ambiguous: '대응 보류',
+                  }[t.match]
+                }{' '}
+                {t.match_path}
+              </div>
+            </div>
+          )}
+          {t &&
+            site.checks
+              .filter((c) => c.path === t.path)
+              .map((c) => (
+                <p key={c.entity_id}>
+                  건물 {c.center_inside ? '중심점 내부' : '기호 겹침'} ·{' '}
+                  {(c.symbol_overlap_m * 1000).toFixed(3)} mm · 시공 간섭 미확정
+                </p>
+              ))}
+          {a && (
+            <p>
+              {a.spec} · {a.quantity ?? '수량 미확인'}
+              {a.unit} · 원문 {a.area_m2?.toFixed(3) ?? '—'} m² / 표시{' '}
+              {a.display_m2.toFixed(3)} m² ·{' '}
+              {a.repaired ? '표시 전용 보정' : '원문 경계'} ·{' '}
+              {a.refs.join(' · ')}
+            </p>
+          )}
+          {f && (
+            <p>
+              원본 삽입{' '}
+              {rawXY(site.matrix, f.origin)
+                .map((v) => v.toFixed(3))
+                .join(' / ')}{' '}
+              · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''} ·{' '}
+              {m(f.width_m)} × {m(f.depth_m)} ·{' '}
+              {f.inside_detail ? '상세 구역 안' : '상세 구역 밖'} · 높이 가정
+            </p>
+          )}
+          {d && (
+            <>
+              {!t && (
+                <p>
+                  비교 표식 · 교목도 표 {schedule} · 규격별 배치{' '}
+                  {row?.placed ?? '—'} / 인정 {row?.credited ?? '—'} · 추가 수량
+                  제외
+                </p>
+              )}
+              <div className="site-actions">
+                {state.items
+                  .filter((i) => i.diff === d)
+                  .map((i) => (
+                    <button
+                      key={i.id}
+                      data-point={i.id}
+                      aria-pressed={x === i}
+                      onClick={() => pick(i)}
+                    >
+                      {i.side === 'left' ? '● 교목' : '◇ 비교'} {i.path}
+                    </button>
+                  ))}
+              </div>
+              <p>
+                {d.spec} · 그룹 간 거리 {m(d.distance_m)} ·{' '}
+                {d.leaders.map((y) => y.type + ' ' + y.path).join(' / ')} · 도면
+                발행 순서와 개별 이동은 미확정입니다.
+              </p>
+              {branchId && contextId && (
+                <Hold
+                  key={d.key + contextId}
+                  {...{ state, project, branchId, contextId }}
+                />
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <span>
+          평면이나 입체에서 나무와 식재 구역, 시설을 선택하세요. 기준면은 상대 0
+          m이며 수형·색·마감은 표시 가정입니다.
+        </span>
+      )}
+      <Quantities site={site} />
+    </aside>
+  )
+}
+
+function Hold({
+  project,
+  contextId,
+  branchId,
+  state,
+}: {
+  project: string
+  contextId: string
+  branchId: string
+  state: Landscape
+}) {
+  const d = state.active!.diff!
+  const mark =
+    state.site.drawings.map((s) => s.source_version_id).join('/') + '#' + d.key
+  const [reason, set] = useState('')
+  const history = useQuery({
+    queryKey: ['site-issues', project, branchId],
+    queryFn: () => issues(project, branchId),
+  })
+  const existing = history.data?.filter(
+    (i) => i.description.endsWith(mark) && i.review_context_id === contextId,
+  )
+  const earlier = history.data?.filter(
+    (i) => i.description.endsWith(mark) && i.review_context_id !== contextId,
+  )
+  const save = useMutation({
+    mutationFn: () =>
+      createIssue(project, {
+        review_context_id: contextId,
+        branch_id: branchId,
+        entity_ids: [],
+        finding_ids: [],
+        assignee_user_id: null,
+        title: '[배치 보류] ' + d.species,
+        description: reason.trim() + '\n' + mark,
+        position: state.active!.xy,
+      }),
+    onSuccess: () => history.refetch(),
+  })
+  return (
+    <div className="site-actions">
+      {earlier?.map((i) => (
+        <span key={i.issue_id} title={i.review_context_id}>
+          이전 판본 기록 · {i.description.split('\n')[0]}
+        </span>
+      ))}
+      {existing?.length ? (
+        existing.map((i) => (
+          <b key={i.issue_id}>보류 기록 · {i.description.split('\n')[0]}</b>
+        ))
+      ) : (
+        <>
+          <input
+            aria-label="배치 보류 사유"
+            placeholder="확인할 사항"
+            value={reason}
+            onChange={(ev) => set(ev.target.value)}
+          />
+          <button
+            disabled={!reason.trim() || save.isPending || history.isFetching}
+            onClick={() => save.mutate()}
+          >
+            보류 기록 저장
+          </button>
+        </>
+      )}
+      {(save.error || history.error)?.message}
+    </div>
+  )
+}
+
+function Quantities({ site }: { site: Site }) {
+  const { layers: l } = site
+  const sum = (k: 'listed' | 'credited') =>
+    l.schedule.length && l.schedule.every((r) => r[k] != null)
+      ? l.schedule.reduce((s, r) => s + r[k]!, 0)
+      : '미확인'
+  return (
+    <details>
+      <summary>
+        도면별 수량과 산정 범위　·　실수량 {sum('listed')}주　인정{' '}
+        {sum('credited')}주
+      </summary>
+      <p>
+        일치 {l.trees.filter((t) => t.match === 'exact').length} · 0.0000001 m
+        이내 {l.trees.filter((t) => t.match === 'tolerance').length} · 미대응
+        표식은 집계 제외
+      </p>
+      {(['natural', 'artificial', 'shrub', 'groundcover'] as const).map(
+        (k, i) => {
+          const a = l.areas.filter((a) => a.kind === k)
+          const measured = a
+            .map((v) => (i < 2 ? v.area_m2 : v.quantity))
+            .filter((v) => v != null)
+          const total = measured.reduce((s, v) => s + v, 0)
+          const label = !measured.length
+            ? '자료 없음'
+            : measured.length !== a.length
+              ? '일부 미확인'
+              : i < 2
+                ? total.toFixed(2) + ' m²'
+                : a[0]?.unit && a.every((v) => v.unit === a[0].unit)
+                  ? total + a[0].unit
+                  : '단위 확인 필요'
+          return (
+            <b key={k}>
+              {['자연지반', '인공지반', '관목', '지피'][i]}{' '}
+              {a.length ? a.length + '개 확인 · ' : ''}
+              {label}　
+            </b>
+          )
+        },
+      )}
+      {[...l.tree_notes, ...l.ground_notes].map((v, i) => (
+        <p key={i}>{v}</p>
+      ))}
+      <table>
+        <thead>
+          <tr>
+            <th>표</th>
+            <th>수종</th>
+            <th>규격</th>
+            <th>배치</th>
+            <th>표 수량</th>
+            <th>차이</th>
+            <th>인정</th>
+          </tr>
+        </thead>
+        <tbody>
+          {l.schedule.map((r) => (
+            <tr key={r.path}>
+              <td>{r.path}</td>
+              <td>{r.species}</td>
+              <td>{r.spec}</td>
+              <td>{r.placed}</td>
+              <td>{r.listed ?? '—'}</td>
+              <td>{r.listed == null ? '—' : r.placed - r.listed}</td>
+              <td>{r.credited ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {site.drawings.map((d) => (
+        <p key={d.role}>
+          {roleNames[d.role]} · {d.name} · {d.source_version_id} · {d.sha256}
+        </p>
+      ))}
+    </details>
+  )
+}

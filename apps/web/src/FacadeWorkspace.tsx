@@ -1,3 +1,4 @@
+import { useLandscape } from './siteModel'
 import {
   createContext,
   useContext,
@@ -67,7 +68,8 @@ export function FacadeWorkspace({
   const available =
     !disabled &&
     entities.some((e) => e.cad_class === 'building' && !e.derived_mesh_asset_id)
-  const [show, setShow] = useState(false)
+  const landscape = useLandscape()
+  const [show, setShow] = useState<boolean>()
   // Session-only display options. A change of scene never inherits omissions.
   const [prefs, change] = useState<{
     key: string
@@ -78,7 +80,7 @@ export function FacadeWorkspace({
   const settings =
     prefs?.key === key ? prefs : { key, hidden: omissions, options: defaults }
   const { hidden, options } = settings
-  const enabled = available && show
+  const enabled = available && (show ?? !!landscape)
   const result = useQuery({
     queryKey: ['facades', project, revision],
     enabled,

@@ -1,0 +1,131 @@
+.site-box {
+  color: #223f3d;
+  background: #fff;
+  border: 1px solid #cbded9;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.site-actions,
+.site-key,
+.site-bind > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+}
+.site-actions button,
+.site-bind button,
+.site-actions input,
+.site-bind select {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 9px;
+  min-height: 29px;
+  border: 1px solid #c4d5cf;
+  border-radius: 6px;
+  background: #fff;
+  color: #275650;
+}
+.site-box button[aria-pressed='true'],
+.site-box button:hover:not(:disabled),
+.site-bind button:enabled {
+  color: white;
+  background: #176456;
+  border-color: #176456;
+}
+.site-box button:disabled {
+  opacity: 0.52;
+}
+.site-actions b {
+  color: #296d53;
+  padding-right: 4px;
+}
+.site-actions input {
+  flex: 1 1 9rem;
+  max-width: 22rem;
+  min-width: 8rem;
+  font-weight: 400;
+}
+.site-diff {
+  background: #eaf4ef;
+  border-top: 1px solid #d2e2db;
+  border-radius: 0 0 10px 10px;
+}
+.site-diff span {
+  font-size: 12px;
+  font-weight: 650;
+}
+.site-diff em {
+  color: #145bb1;
+  font-style: normal;
+}
+.site-diff i {
+  color: #b74910;
+  font-style: normal;
+}
+.site-bind,
+.site-proof {
+  padding: 10px 14px;
+}
+.site-bind select {
+  flex: 1;
+  min-width: 100px;
+  max-width: 100%;
+}
+.site-proof .site-actions {
+  padding-left: 0;
+}
+.site-proof .site-key {
+  padding: 0 0 4px;
+}
+.site-key strong {
+  font-size: 17px;
+  color: #135342;
+}
+.site-key b {
+  color: #175572;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #e6f0f0;
+}
+.site-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
+  gap: 8px;
+  margin: 7px 0;
+}
+.site-facts > div {
+  padding: 9px;
+  background: #eef5f1;
+  border-radius: 6px;
+}
+.site-proof summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: #18675d;
+  padding: 6px 0;
+}
+.site-proof details {
+  overflow: auto;
+  margin-top: 5px;
+  border-top: 1px solid #d2e2db;
+}
+.site-proof table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.site-proof td,
+.site-proof th {
+  border-bottom: 1px solid #d2e2db;
+  text-align: left;
+  padding: 5px;
+}
+.site-proof p {
+  margin: 4px 0;
+}

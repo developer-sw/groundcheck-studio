@@ -1,3 +1,5 @@
+import { useLandscape } from './siteModel'
+import { Landscape3D } from './SiteModelView'
 import { Facades, ContactShadows } from './Facades'
 import { useFacade, type FacadeSegment } from './FacadeWorkspace'
 import { ZoneBody } from './ZoneViews'
@@ -57,6 +59,8 @@ import {
 
 type Bounds = ReturnType<typeof siteBounds>
 const angles = {
+  단지: [0.38, 2.4, 1],
+  식재: [0.48, 1.5, 1],
   사선: [0.64, 0.93, 1],
   정면: [0, 0, 1],
   상부: [0, 1, 0.000001],
@@ -82,16 +86,19 @@ type StudyView = {
 function studyView(name: string, s: FacadeSegment): StudyView {
   const [x, y] = s.piece.normal
   const t = name === '외관 후면' ? -1 : 1
-  const turn = name === '외관 사선' || name === '구간 사선' ? 0.58 : 0
+  const low = name === '저층 사선'
+  const turn = name === '외관 사선' || name === '구간 사선' || low ? 0.58 : 0
   const direction: XYZ = [t * x - turn * y, turn * 0.56, -t * y - turn * x]
-  if (!name.startsWith('구간')) return { direction }
+  if (!name.startsWith('구간') && !low) return { direction }
   const p = s.piece,
     [a, b] = p.wall
   return {
     direction,
     close: {
       center: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-      elevation: p.base_m + (p.floors * p.floor_height_m) / 2,
+      elevation:
+        p.base_m +
+        (low ? Math.min(2, p.floors / 2) : p.floors / 2) * p.floor_height_m,
       width: Math.max(4, p.end_m - p.start_m),
     },
   }
@@ -392,8 +399,10 @@ function Solid({
           color={color}
           side={DoubleSide}
           flatShading
+          // A slope-dependent depth offset pulls walls through shallow glazing
+          // at oblique viewing angles. Keep only the constant base bias.
           polygonOffset
-          polygonOffsetFactor={-1}
+          polygonOffsetFactor={0}
           polygonOffsetUnits={-1}
         />
       </mesh>
@@ -579,6 +588,8 @@ export function Model({
   comparisonBounds?: ReturnType<typeof viewportBounds>
 }) {
   const { selected, select, zone, boundary } = useUI()
+  const landscape = useLandscape()
+  const hideBuildings = landscape?.on && landscape.display.hide
   const facade = useFacade()
   const dressing = !!facade?.active
   const [cameraStudy, focusStudy] = useState<{
@@ -621,6 +632,7 @@ export function Model({
   )
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const worldBounds =
+    landscape?.focus ??
     highlightedBounds(focus, entities) ??
     (focused
       ? viewportBounds([focused])
@@ -663,6 +675,14 @@ export function Model({
     )
     setReset((n) => n + 1)
   }, [cameraCommand])
+  useLayoutEffect(() => {
+    if (!landscape?.focus) return
+    setFocusId(null)
+    focusStudy(undefined)
+    setIsolate(false)
+    setAngle(landscape.near ? '식재' : '단지')
+    setReset((n) => n + 1)
+  }, [landscape?.focus])
   const e = local.find((obj) => obj.entity_id === selected)
   const isolated = isolate && e?.kind === 'building' && e.entity_id === focusId
   const region = e?.height_zones?.zones.find((z) => z.zone_id === zone)
@@ -702,7 +722,10 @@ export function Model({
     bottom = focusBuilding ? data.bottom : Math.min(bottom, data.bottom)
     top = focusBuilding ? data.top : Math.max(top, data.top)
   }
-  if (study?.target.close) {
+  if (landscape?.near) {
+    bottom = 0
+    top = 7
+  } else if (study?.target.close) {
     const { width, center, elevation } = study.target.close
     bounds = {
       cx: center[0] - origin[0],
@@ -764,6 +787,7 @@ export function Model({
                 '외관 후면',
                 '구간 확대',
                 '구간 사선',
+                '저층 사선',
               ].map((k) => (
                 <option key={k}>{k}</option>
               ))}
@@ -825,6 +849,7 @@ export function Model({
       <div
         className="model viewport"
         data-testid="model"
+        data-site-id={landscape?.active?.id ?? ''}
         data-band={facade?.focus ?? ''}
         data-mode={dressing ? 'facade' : 'height'}
         data-origin-x={origin[0]}
@@ -855,10 +880,15 @@ export function Model({
               </p>
             }
           >
+            {landscape?.on && <Landscape3D state={landscape} origin={origin} />}
             {dressing ? (
               <>
-                {!isolated && (
-                  <ContactShadows entities={entities} origin={origin} />
+                {!hideBuildings && !isolated && (
+                  <ContactShadows
+                    entities={entities}
+                    origin={origin}
+                    landscaped={landscape?.on}
+                  />
                 )}
                 <hemisphereLight args={['#fafdff', '#c6cdcf', 1.78]} />
                 <directionalLight
@@ -871,11 +901,13 @@ export function Model({
                   intensity={0.78}
                   color="#d6edff"
                 />
-                <Facades
-                  inspection={facade}
-                  origin={origin}
-                  solo={isolated ? (selected ?? undefined) : undefined}
-                />
+                {!hideBuildings && (
+                  <Facades
+                    inspection={facade}
+                    origin={origin}
+                    solo={isolated ? (selected ?? undefined) : undefined}
+                  />
+                )}
               </>
             ) : (
               <>
@@ -911,6 +943,7 @@ export function Model({
               />
             )}
             {batches.ordinary.map((item) => {
+              if (hideBuildings && item.kind === 'building') return null
               if (isolated && item.entity_id !== selected) return null
               const mesh = meshes.byEntity.get(item.entity_id)
               const color = focus?.entity_ids.includes(item.entity_id)

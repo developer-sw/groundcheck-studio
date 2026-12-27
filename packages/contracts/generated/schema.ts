@@ -685,6 +685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/landscape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect coordinated CAD landscape drawings */
+        get: operations["get_scene_landscape"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/scenes/{revision_id}/facades": {
         parameters: {
             query?: never;
@@ -2794,6 +2811,121 @@ export interface components {
         FacadeReview: {
             scene_revision_id: string;
             buildings: components["schemas"]["FacadeBuilding"][];
+        };
+        SiteTree: {
+            path: string;
+            xy: components["schemas"]["Vec2"];
+            block: string;
+            species: string;
+            raw_name: string | null;
+            spec: string;
+            group: string;
+            /** @enum {string} */
+            habit: "evergreen" | "deciduous" | "unknown";
+            height_m: number | null;
+            width_m: number | null;
+            symbol_m: number | null;
+            schedule: string | null;
+            match_path: string | null;
+            match_xy: components["schemas"]["Vec2"] | null;
+            /** @enum {string} */
+            match: "exact" | "tolerance" | "unmatched" | "ambiguous";
+        };
+        SiteDifference: {
+            key: string;
+            species: string;
+            spec: string;
+            left: string[];
+            right: {
+                path: string;
+                xy: components["schemas"]["Vec2"];
+                raw_name: string | null;
+            }[];
+            distance_m: number | null;
+            leaders: {
+                path: string;
+                type: string;
+                points: components["schemas"]["Vec2"][];
+            }[];
+        };
+        SiteSchedule: {
+            path: string;
+            species: string;
+            spec: string;
+            placed: number;
+            listed: number | null;
+            credited: number | null;
+        };
+        SiteArea: {
+            path: string;
+            /** @enum {string} */
+            drawing: "green" | "planting" | "base" | "facility";
+            /** @enum {string} */
+            kind: "natural" | "artificial" | "shrub" | "groundcover" | "water" | "paving" | "detail" | "site";
+            label: string;
+            polygons: components["schemas"]["Vec2"][][][];
+            area_m2: number | null;
+            display_m2: number;
+            quantity: number | null;
+            unit: string | null;
+            spec: string | null;
+            height_m: number | null;
+            refs: string[];
+            repaired: boolean;
+        };
+        SiteFixture: {
+            path: string;
+            /** @enum {string} */
+            kind: "table" | "bench" | "pergola" | "recycle" | "parking" | "other";
+            label: string;
+            xy: components["schemas"]["Vec2"];
+            origin: components["schemas"]["Vec2"];
+            angle_deg: number;
+            width_m: number;
+            depth_m: number;
+            reflected: boolean;
+            inside_detail: boolean;
+            lines: components["schemas"]["Vec2"][][];
+        };
+        SiteLayers: {
+            trees: components["schemas"]["SiteTree"][];
+            differences: components["schemas"]["SiteDifference"][];
+            schedule: components["schemas"]["SiteSchedule"][];
+            tree_notes: string[];
+            areas: components["schemas"]["SiteArea"][];
+            fixtures: components["schemas"]["SiteFixture"][];
+            lines: {
+                path: string;
+                kind: string;
+                points: components["schemas"]["Vec2"][];
+            }[];
+            levels: {
+                path: string;
+                xy: components["schemas"]["Vec2"];
+                label: string;
+                inside: boolean;
+            }[];
+            ground_notes: string[];
+        };
+        SiteDrawing: {
+            /** @enum {string} */
+            role: "base" | "green" | "primary" | "planting" | "facility";
+            source_version_id: string;
+            sha256: string;
+            name: string;
+        };
+        SiteStudy: {
+            scene_revision_id: string;
+            calibration_id: string;
+            matrix: number[];
+            drawings: components["schemas"]["SiteDrawing"][];
+            layers: components["schemas"]["SiteLayers"];
+            checks: {
+                path: string;
+                entity_id: string;
+                center_inside: boolean;
+                symbol_overlap_m: number;
+            }[];
         };
         SceneEntity: {
             entity_id: string;
@@ -10519,6 +10651,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SceneRevision"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_landscape: {
+        parameters: {
+            query: {
+                green: string;
+                primary: string;
+                planting: string;
+                facility: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteStudy"];
                 };
             };
             /** @description Structured error */

@@ -17,7 +17,11 @@ def main(kind, source, output, version):
             resource.setrlimit(resource.RLIMIT_AS, (3 * 1024**3, 3 * 1024**3))
             resource.setrlimit(resource.RLIMIT_FSIZE, (96 * 1024**2, 96 * 1024**2))
         version = int(version)
-        if kind == "facade_index" and version == 3:
+        if kind == "site_study" and version == 1:
+            from .site_parser import read_study
+
+            result = read_study(Path(source))
+        elif kind == "facade_index" and version == 3:
             from .adapters.dxf_instances import facade_index
 
             result = facade_index(source)

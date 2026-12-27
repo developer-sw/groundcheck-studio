@@ -496,9 +496,11 @@ export function Facades({
 export function ContactShadows({
   entities,
   origin,
+  landscaped,
 }: {
   entities: Entity[]
   origin: XY
+  landscaped?: boolean
 }) {
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -534,7 +536,7 @@ export function ContactShadows({
   return (
     <mesh
       rotation-x={-Math.PI / 2}
-      position={[0, -0.025, 0]}
+      position={[0, landscaped ? -0.003 : -0.025, 0]}
       raycast={() => {}}
     >
       <planeGeometry args={[560, 560]} />

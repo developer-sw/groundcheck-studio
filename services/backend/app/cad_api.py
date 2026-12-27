@@ -12,6 +12,25 @@ from .store import connect, read_one
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 
+DrawingID = Annotated[str, Query(min_length=1, max_length=120)]
+
+
+@router.get("/scenes/{revision_id}/landscape", operation_id="get_scene_landscape")
+def get_scene_landscape(
+    project_id: str,
+    revision_id: str,
+    actor: Actor,
+    response: Response,
+    green: DrawingID,
+    primary: DrawingID,
+    planting: DrawingID,
+    facility: DrawingID,
+):
+    from .site_review import review
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return review(project_id, revision_id, actor, (green, primary, planting, facility))
+
 
 @router.get("/scenes/{revision_id}/facades", operation_id="get_scene_facades")
 def get_scene_facades(

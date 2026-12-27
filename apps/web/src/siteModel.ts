@@ -1,0 +1,180 @@
+import { createContext, useContext } from 'react'
+import type { Domain } from '@groundcheck/contracts'
+import type { XY } from './model'
+
+export type Site = Domain['SiteStudy']
+export type Area = Domain['SiteArea']
+export type Tree = Domain['SiteTree']
+export type Fixture = Domain['SiteFixture']
+export type Difference = Domain['SiteDifference']
+export type Item = {
+  id: string
+  label: string
+  xy: XY
+  path: string
+  tree?: Tree
+  area?: Area
+  fixture?: Fixture
+  diff?: Difference
+  side?: 'left' | 'right'
+}
+export type Focus = { cx: number; cy: number; width: number; height: number }
+export type Display = {
+  compare: boolean
+  solo: boolean
+  hide: boolean
+  raw: boolean
+  elevation: boolean
+}
+export type Landscape = {
+  site: Site
+  items: Item[]
+  active?: Item
+  near: boolean
+  focus?: Focus
+  display: Display
+  on: boolean
+  pick: (item: Item) => void
+}
+export const LandscapeContext = createContext<Landscape | null>(null)
+export const useLandscape = () => useContext(LandscapeContext)
+export const roleNames = {
+  base: '건축 기준',
+  green: '구적',
+  primary: '교목',
+  planting: '관목·초화',
+  facility: '시설',
+}
+export const palette = {
+  site: '#d7d3c6',
+  natural: '#9dbd78',
+  artificial: '#b2ca8f',
+  shrub: '#63894a',
+  groundcover: '#bbab75',
+  water: '#68babe',
+  paving: '#d6c4a8',
+  detail: '#9c7856',
+}
+export const keyOf = (s: string) => {
+  let h = 7
+  for (const c of s) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0
+  return h
+}
+export const radius = (t: Tree, raw = false) =>
+  ((!raw && t.width_m) || t.symbol_m || 0) / 2
+
+export function contains([x, y]: XY, r: XY[]) {
+  let hit = false
+  for (let k = 0, j = r.length - 1; k < r.length; j = k++) {
+    const a = r[j],
+      b = r[k]
+    if (
+      a[1] > y !== b[1] > y &&
+      x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]
+    )
+      hit = !hit
+  }
+  return hit
+}
+export function limits(points: XY[]) {
+  let x = Infinity,
+    y = Infinity,
+    u = -Infinity,
+    v = -Infinity
+  for (const [a, b] of points) {
+    x = Math.min(x, a)
+    u = Math.max(u, a)
+    y = Math.min(y, b)
+    v = Math.max(v, b)
+  }
+  return { cx: (x + u) / 2, cy: (y + v) / 2, width: u - x, height: v - y }
+}
+// A screen target lies inside a display fragment, even for a concave bed.
+export function interior(poly: XY[][]): XY {
+  const b = limits(poly[0])
+  let best = poly[0][0],
+    span = 0
+  for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
+    const y = b.cy + b.height * (t - 0.5),
+      xs: number[] = []
+    for (const r of poly)
+      for (let k = 0, j = r.length - 1; k < r.length; j = k++) {
+        const a = r[j],
+          c = r[k]
+        if (a[1] > y !== c[1] > y)
+          xs.push(a[0] + ((c[0] - a[0]) * (y - a[1])) / (c[1] - a[1]))
+      }
+    xs.sort((a, b) => a - b)
+    for (let i = 1; i < xs.length; i += 2)
+      if (xs[i] - xs[i - 1] > span) {
+        best = [(xs[i] + xs[i - 1]) / 2, y]
+        span = xs[i] - xs[i - 1]
+      }
+  }
+  return best
+}
+export function siteItems({ layers: l }: Site) {
+  const diffs = new Map(
+    l.differences.flatMap((d) => d.left.map((p) => [p, d] as const)),
+  )
+  const items: Item[] = l.trees.map((t) => ({
+    id: 'primary/' + t.path,
+    label: t.species,
+    xy: t.xy,
+    path: t.path,
+    tree: t,
+    diff: diffs.get(t.path),
+    side: 'left',
+  }))
+  for (const diff of l.differences)
+    for (const other of diff.right)
+      items.push({
+        id: 'planting/' + other.path,
+        label: diff.species,
+        xy: other.xy,
+        path: other.path,
+        diff,
+        side: 'right',
+      })
+  for (const f of l.fixtures)
+    items.push({
+      id: 'base/' + f.path,
+      label: f.label,
+      xy: f.xy,
+      path: f.path,
+      fixture: f,
+    })
+  for (const a of l.areas) {
+    const p = a.polygons
+      .filter((p) => p[0]?.length)
+      .sort((x, y) => {
+        const a = limits(x[0]),
+          b = limits(y[0])
+        return b.width * b.height - a.width * a.height
+      })[0]
+    if (p && a.kind !== 'site')
+      items.push({
+        id: a.drawing + '/' + a.path,
+        label: a.label,
+        xy: interior(p),
+        path: a.path,
+        area: a,
+      })
+  }
+  return items
+}
+export function rawXY(m: number[], p: XY): XY {
+  const [a, b, c, d, e, f] = m,
+    x = p[0] - c,
+    y = p[1] - f,
+    det = a * e - b * d
+  return [(x * e - y * b) / det, (a * y - d * x) / det]
+}
+export function targets(
+  items: Item[],
+  display: Pick<Display, 'compare' | 'solo'>,
+) {
+  return items.filter(
+    (v) => (display.compare || v.side !== 'right') && (!display.solo || v.diff),
+  )
+}

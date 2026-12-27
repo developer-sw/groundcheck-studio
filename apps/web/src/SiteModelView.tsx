@@ -1,0 +1,542 @@
+import { useMemo, useLayoutEffect, useState, useRef } from 'react'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { Line as Segment, LineBasicMaterial } from 'three'
+import {
+  CanvasTexture,
+  Frustum,
+  Group,
+  Color,
+  Matrix4,
+  InstancedMesh,
+  Object3D,
+  SRGBColorSpace,
+  MeshLambertMaterial,
+  CylinderGeometry,
+  BoxGeometry,
+  IcosahedronGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  DoubleSide,
+} from 'three'
+import {
+  keyOf,
+  contains,
+  limits,
+  targets,
+  radius,
+  type Item,
+  type Landscape,
+} from './siteModel'
+import { useSurface } from './siteSurface'
+import { DistantTrees } from './DistantTrees'
+import type { XY } from './model'
+function Leader({ points }: { points: number[][] }) {
+  const line = useMemo(
+    () =>
+      new Segment(
+        new BufferGeometry().setAttribute(
+          'position',
+          new Float32BufferAttribute(points.flat(), 3),
+        ),
+        new LineBasicMaterial({ color: '#731348' }),
+      ),
+    [points],
+  )
+  useLayoutEffect(
+    () => () => {
+      line.geometry.dispose()
+      line.material.dispose()
+    },
+    [line],
+  )
+  return <primitive object={line} raycast={() => {}} />
+}
+type Shape = 'crown' | 'pine' | 'stump' | 'timber' | 'round'
+type Part = { item: Item; matrix: Matrix4; color: string }
+function geometry(shape: Shape, detail: boolean): BufferGeometry {
+  if (shape === 'timber') return new BoxGeometry()
+  if (shape === 'stump' || shape === 'round')
+    return new CylinderGeometry(
+      shape === 'round' ? 0.5 : 0.3,
+      0.5,
+      1,
+      shape === 'round' ? 14 : 6,
+    )
+  const g =
+    shape === 'pine'
+      ? new CylinderGeometry(0.012, 0.5, 1, detail ? 10 : 6, detail ? 2 : 1)
+      : new IcosahedronGeometry(0.5, detail ? 1 : 0)
+  const pos = g.attributes.position,
+    colors = []
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const noise = Math.sin(17 * x + 7 * y) * Math.sin(15 * z - 2 * y)
+    const f = 1 + noise * (detail ? 0.16 : 0.07)
+    pos.setXYZ(i, x * f, y, z * f)
+    const v = 0.89 + 0.3 * y + 0.1 * noise
+    colors.push(v, v, v * 0.93)
+  }
+  g.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  return g
+}
+function Batch({
+  kind,
+  parts,
+  detail,
+  pick,
+}: {
+  kind: Shape
+  parts: Part[]
+  detail: boolean
+  pick: Landscape['pick']
+}) {
+  const mesh = useMemo(() => {
+    const g = geometry(kind, detail)
+    const mat = new MeshLambertMaterial({
+      vertexColors: !!g.attributes.color,
+      flatShading: true,
+    })
+    const mesh = new InstancedMesh(g, mat, parts.length)
+    const shade = new Color()
+    parts.forEach((q, i) => {
+      mesh.setMatrixAt(i, q.matrix)
+      mesh.setColorAt(i, shade.set(q.color))
+    })
+    mesh.computeBoundingSphere()
+    mesh.computeBoundingBox()
+    mesh.userData.siteIds = parts.map((q) => q.item.id)
+    mesh.name = 'landscape-' + kind
+    return mesh
+  }, [kind, parts, detail])
+  useLayoutEffect(
+    () => () => {
+      mesh.dispose()
+      mesh.geometry.dispose()
+      ;(mesh.material as MeshLambertMaterial).dispose()
+    },
+    [mesh],
+  )
+  return (
+    <primitive
+      object={mesh}
+      onClick={(ev: ThreeEvent<MouseEvent>) => {
+        if (ev.delta < 5 && ev.instanceId !== undefined) {
+          ev.stopPropagation()
+          pick(parts[ev.instanceId].item)
+        }
+      }}
+    />
+  )
+}
+function compose(items: Item[], level: number, origin: XY) {
+  const detail = level === 2
+  const obj = new Object3D(),
+    groups = new Map<string, { kind: Shape; parts: Part[] }>()
+  for (const it of items) {
+    const [x, y] = it.xy,
+      seed = keyOf(it.id)
+    const add = (
+      kind: Shape,
+      u: number,
+      v: number,
+      mid: number,
+      w: number,
+      h: number,
+      d: number,
+      color: string,
+      rot = 0,
+    ) => {
+      if (!(w > 0 && h > 0 && d > 0)) return
+      obj.position.set(u - origin[0], mid, origin[1] - v)
+      obj.rotation.y = rot
+      obj.scale.set(w, h, d)
+      obj.updateMatrix()
+      const name =
+        kind +
+        (detail ? ':' + Math.floor(u / 26) + ':' + Math.floor(v / 26) : '')
+      if (!groups.has(name)) groups.set(name, { kind, parts: [] })
+      groups
+        .get(name)!
+        .parts.push({ item: it, matrix: obj.matrix.clone(), color })
+    }
+    const t = it.tree
+    if (t) {
+      if (!detail) continue
+      const h = t.height_m,
+        w = 2 * radius(t)
+      if (!h || !w) continue
+      const pine = t.habit === 'evergreen'
+      const bark = ['#846d53', '#70583d', '#584c39'][seed % 3]
+      add(
+        'stump',
+        x,
+        y,
+        h * 0.24,
+        Math.min(0.24, w * 0.125),
+        h * 0.48,
+        Math.min(0.24, w * 0.125),
+        bark,
+      )
+      const tone = (
+        pine
+          ? ['#28624c', '#346843', '#25584d', '#426f44']
+          : ['#62944b', '#63944f', '#739844', '#8aab56', '#487c40', '#95ad56']
+      )[seed % (pine ? 4 : 6)]
+      if (pine) {
+        for (let k = 0; k < 3; k++) {
+          const width = w * (1 - k * 0.22)
+          add(
+            'pine',
+            x,
+            y,
+            h * (0.42 + 0.195 * k),
+            width,
+            h * (k === 2 ? 0.38 : 0.45),
+            width,
+            [tone, '#386844', '#4c7851'][k],
+            seed + k,
+          )
+        }
+      } else {
+        const ratio = 0.83
+        add('crown', x, y, h * 0.68, w * ratio, h * 0.64, w * ratio, tone, seed)
+        for (let j = 0; j < 5; j++) {
+          const a = seed + (2 * Math.PI * j) / 5,
+            u = x + Math.sin(a) * w * 0.245,
+            v = y + Math.cos(a) * w * 0.245
+          add(
+            'crown',
+            u,
+            v,
+            h * (0.59 + ((seed + j) % 4) * 0.049),
+            w * 0.5,
+            h * 0.39,
+            w * 0.5,
+            j % 2 ? tone : '#88a953',
+            a,
+          )
+        }
+      }
+    } else if (it.fixture) {
+      const f = it.fixture,
+        { width_m: w, depth_m: d } = f,
+        rot = (f.angle_deg * Math.PI) / 180
+      if (f.kind === 'parking' || f.kind === 'other' || level === 0) continue
+      const block = (
+        u: number,
+        v: number,
+        z: number,
+        width: number,
+        height: number,
+        depth: number,
+        color: string,
+        shape: Shape = 'timber',
+      ) => {
+        const r = f.reflected ? -v : v
+        add(
+          shape,
+          x + Math.cos(rot) * u - Math.sin(rot) * r,
+          y + Math.sin(rot) * u + Math.cos(rot) * r,
+          z,
+          width,
+          height,
+          depth,
+          color,
+          rot,
+        )
+      }
+      const wood = '#ba8153',
+        metal = '#424f50'
+      if (f.kind === 'table') {
+        block(0, 0, 0.4, 0.18, 0.8, 0.18, metal, 'round')
+        block(0, 0, 0.82, w * 0.52, 0.1, d * 0.52, wood, 'round')
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2
+          block(
+            w * 0.4 * Math.sin(a),
+            d * 0.4 * Math.cos(a),
+            0.41,
+            w * 0.19,
+            0.12,
+            d * 0.19,
+            wood,
+            'round',
+          )
+          if (detail)
+            block(
+              w * 0.4 * Math.sin(a),
+              d * 0.4 * Math.cos(a),
+              0.19,
+              0.1,
+              0.38,
+              0.1,
+              metal,
+            )
+        }
+      } else if (f.kind === 'bench') {
+        block(0, 0, 0.46, w, 0.11, d, wood)
+        block(0, d * 0.43, 0.68, w, 0.41, 0.08, wood)
+        for (const i of [-1, 1])
+          block(i * w * 0.37, 0, 0.21, 0.09, 0.42, d * 0.8, metal)
+      } else {
+        const pergola = f.kind === 'pergola'
+        for (const i of [-1, 1])
+          for (const j of [-1, 1])
+            block(i * w * 0.41, j * d * 0.41, 1.22, 0.13, 2.44, 0.13, metal)
+        if (pergola && detail)
+          for (let k = 0; k < 10; k++)
+            block(((k - 4.5) * w) / 10, 0, 2.51, w * 0.075, 0.14, d, wood)
+        else block(0, 0, 2.5, w, 0.12, d, pergola ? wood : '#78878a')
+        if (!pergola) block(0, 0, 0.6, w * 0.82, 1.2, d * 0.7, '#9da5a2')
+      }
+    } else if (detail && it.area?.kind === 'shrub' && it.area.height_m) {
+      const h = it.area.height_m
+      for (const [index, poly] of it.area.polygons.entries()) {
+        const b = limits(poly[0]),
+          step = Math.max(
+            0.56,
+            b.width / 256,
+            b.height / 256,
+            Math.sqrt((b.width * b.height) / 1350),
+          )
+        let count = 0
+        // A clipped, deterministic foliage texture, never a count of individual shrubs.
+        for (
+          let u = b.cx - b.width / 2 + step * 0.35;
+          u < b.cx + b.width / 2 && count < 1300;
+          u += step
+        ) {
+          for (
+            let v = b.cy - b.height / 2 + step * 0.4;
+            v < b.cy + b.height / 2 && count < 1300;
+            v += step
+          ) {
+            const q: XY = [
+              u + 0.11 * Math.sin(v * 2 + seed),
+              v + 0.13 * Math.cos(u * 4 + seed),
+            ]
+            if (
+              !contains(q, poly[0]) ||
+              poly.slice(1).some((r) => contains(q, r))
+            )
+              continue
+            const w = step * 1.21
+            add(
+              'crown',
+              q[0],
+              q[1],
+              h * 0.47,
+              w,
+              h * 0.94,
+              w,
+              (count + index) % 3 ? '#60853a' : '#86a34c',
+              count++,
+            )
+          }
+        }
+      }
+    }
+  }
+  return groups
+}
+function Tile({ state, origin }: { state: Landscape; origin: XY }) {
+  const { canvas, span, left, top } = useSurface(
+    state.site,
+    state.display.raw,
+    state.display.elevation,
+    state.focus,
+  )
+  const texture = useMemo(() => {
+    const t = new CanvasTexture(canvas)
+    t.colorSpace = SRGBColorSpace
+    return t
+  }, [canvas])
+  useLayoutEffect(() => () => texture.dispose(), [texture])
+  return (
+    <mesh
+      rotation-x={-Math.PI / 2}
+      position={[
+        left + span / 2 - origin[0],
+        -0.008,
+        origin[1] - top + span / 2,
+      ]}
+      raycast={() => {}}
+    >
+      <planeGeometry args={[span, span]} />
+      <meshBasicMaterial map={texture} alphaTest={0.12} />
+    </mesh>
+  )
+}
+export function Landscape3D({
+  state,
+  origin,
+}: {
+  state: Landscape
+  origin: XY
+}) {
+  const { site, items, display, active, pick } = state
+  const [level, set] = useState(0),
+    previous = useRef(0)
+  const detail = level === 2
+  const vegetation = useRef<Group>(null)
+  const clip = useMemo(() => new Frustum(), [])
+  const projection = useMemo(() => new Matrix4(), [])
+  useFrame(({ camera }) => {
+    // Three's sphere includes empty space above each wide, low ground tile.
+    // Use its actual bounds for elevated facade views. The parent transforms
+    // are identity and instance matrices already use the shared render origin.
+    if (detail && vegetation.current) {
+      camera.updateMatrixWorld()
+      clip.setFromProjectionMatrix(
+        projection.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+      )
+      for (const tile of vegetation.current.children) {
+        if (tile instanceof InstancedMesh && tile.boundingBox)
+          tile.visible = clip.intersectsBox(tile.boundingBox)
+      }
+    }
+    const next =
+      camera.zoom > (previous.current === 2 ? 8 : 10)
+        ? 2
+        : camera.zoom > (previous.current > 0 ? 3.8 : 4.5)
+          ? 1
+          : 0
+    if (next !== previous.current) {
+      set(next)
+      previous.current = next
+    }
+  })
+  const { canvas, span, left, top } = useSurface(
+    site,
+    display.raw,
+    display.elevation,
+  )
+  const texture = useMemo(() => {
+    const t = new CanvasTexture(canvas)
+    t.colorSpace = SRGBColorSpace
+    return t
+  }, [canvas])
+  useLayoutEffect(() => () => texture.dispose(), [texture])
+  const visible = display.compare,
+    solo = display.solo
+  const shown = useMemo(
+    () => targets(items, { compare: visible, solo }),
+    [items, visible, solo],
+  )
+  const batches = useMemo(
+    () => compose(shown, level, origin),
+    [shown, level, origin],
+  )
+  const point = ([x, y]: XY, z: number): [number, number, number] => [
+    x - origin[0],
+    z,
+    origin[1] - y,
+  ]
+  function surfaceHit(ev: ThreeEvent<MouseEvent>) {
+    if (ev.delta >= 5) return
+    const xy: XY = [ev.point.x + origin[0], origin[1] - ev.point.z]
+    const item =
+      shown.find(
+        (i) => i.fixture && Math.hypot(i.xy[0] - xy[0], i.xy[1] - xy[1]) < 0.34,
+      ) ??
+      shown
+        .filter((i) => i.area)
+        .reverse()
+        .find((i) =>
+          i.area?.polygons.some(
+            (p) =>
+              contains(xy, p[0]) && !p.slice(1).some((r) => contains(xy, r)),
+          ),
+        )
+    if (item) {
+      ev.stopPropagation()
+      pick(item)
+    }
+  }
+  return (
+    <group name="site-study" userData={{ detail }}>
+      {!detail && <DistantTrees items={shown} origin={origin} pick={pick} />}
+      {state.near && <Tile state={state} origin={origin} />}
+      <mesh
+        name="site-plan"
+        rotation-x={-Math.PI / 2}
+        position={point([left + span / 2, top - span / 2], -0.018)}
+        onClick={surfaceHit}
+      >
+        <planeGeometry args={[span, span]} />
+        <meshBasicMaterial map={texture} alphaTest={0.12} side={DoubleSide} />
+      </mesh>
+      <group ref={vegetation}>
+        {Array.from(batches, ([name, g]) => (
+          <Batch key={name} {...g} detail={detail} pick={pick} />
+        ))}
+      </group>
+      {display.compare &&
+        active?.diff?.leaders.map((l) => (
+          <Leader key={l.path} points={l.points.map((p) => point(p, 0.1))} />
+        ))}
+      {active?.area?.polygons.flat().map((r, i) => (
+        <Leader
+          key={i}
+          points={r.map((p) => point(p, (active.area?.height_m ?? 0) + 0.07))}
+        />
+      ))}
+      {shown
+        .filter((i) => i === active || (i.diff && display.compare))
+        .map((i) => {
+          const right = i.side === 'right',
+            chosen = active === i,
+            h = i.tree?.height_m ?? 0
+          return (
+            <group
+              key={i.id}
+              name={'site-mark/' + i.id}
+              position={point(i.xy, 0)}
+              onClick={(ev) => {
+                if (ev.delta < 5) {
+                  ev.stopPropagation()
+                  pick(i)
+                }
+              }}
+            >
+              <mesh rotation-x={-Math.PI / 2} position-y={0.13}>
+                <ringGeometry args={[0.64, 0.75, 36]} />
+                <meshBasicMaterial
+                  color={right ? '#ec5519' : '#005dcd'}
+                  side={DoubleSide}
+                />
+              </mesh>
+              {right && (
+                <>
+                  <mesh position-y={1.1}>
+                    <cylinderGeometry args={[0.035, 0.035, 2.2, 6]} />
+                    <meshBasicMaterial color="#cb5216" />
+                  </mesh>
+                  <mesh position-y={2.3}>
+                    <octahedronGeometry args={[0.4]} />
+                    <meshBasicMaterial color="#fe651f" />
+                  </mesh>
+                </>
+              )}
+              {chosen && (
+                <mesh
+                  position-y={h + 0.72}
+                  rotation-x={Math.PI}
+                  raycast={() => {}}
+                >
+                  <coneGeometry args={[0.33, 0.63, 6]} />
+                  <meshBasicMaterial color={right ? '#ff7519' : '#0363b3'} />
+                </mesh>
+              )}
+            </group>
+          )
+        })}
+    </group>
+  )
+}

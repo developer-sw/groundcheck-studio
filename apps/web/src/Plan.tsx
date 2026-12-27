@@ -1,3 +1,5 @@
+import { useLandscape } from './siteModel'
+import { SitePlan } from './SitePlan'
 import { useFacade } from './FacadeWorkspace'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ZonePlan } from './ZoneViews'
@@ -245,6 +247,8 @@ export function Plan({
   const { selected, select, zone, boundary } = useUI()
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
+  const landscape = useLandscape()
+  const hideBuildings = landscape?.on && landscape.display.hide
   const facade = useFacade()
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
@@ -265,6 +269,12 @@ export function Plan({
     setPan([0, 0])
     setZoom(1)
   }, [cameraCommand])
+  useLayoutEffect(() => {
+    if (!landscape?.focus) return
+    setFocusId(null)
+    setPan([0, 0])
+    setZoom(1)
+  }, [landscape?.focus])
   const [backgroundStatus, setBackgroundStatus] = useState('')
   const symbols = useCadSymbols(projectId, entities)
   const fitBounds = useMemo(() => viewportBounds(entities), [entities])
@@ -272,6 +282,7 @@ export function Plan({
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const allBounds = useMemo(() => geometryBounds(entities), [entities])
   const bounds =
+    landscape?.focus ??
     highlightedBounds(focus, entities) ??
     (focused
       ? viewportBounds([focused])
@@ -414,6 +425,7 @@ export function Plan({
         ref={ref}
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
+        data-site-id={landscape?.active?.id ?? ''}
         data-band={facade?.focus ?? ''}
         data-visible-objects={visible.length}
         data-scene-revision-id={revisionId}
@@ -477,64 +489,75 @@ export function Plan({
               scaleX={scale}
               scaleY={scale}
             >
-              {visible.map(({ e }) => (
-                <Group
-                  key={e.entity_id}
-                  id={e.entity_id}
-                  draggable={
-                    !e.height_zones &&
-                    !placing &&
-                    tool === 'select' &&
-                    !disabled &&
-                    !e.locked
-                  }
-                  listening={!placing && tool === 'select'}
-                  onClick={() => select(e.entity_id)}
-                  onTap={() => select(e.entity_id)}
-                  onDragStart={() => {
-                    select(e.entity_id)
-                    // Retain the scene and ETag visible when this edit started.
-                    drag.current = { id: e.entity_id, commit: move }
-                  }}
-                  onDragEnd={(event) => {
-                    const node = event.currentTarget
-                    const delta: XY = [node.x(), -node.y()]
-                    node.position({ x: 0, y: 0 })
-                    if (
-                      drag.current?.id === e.entity_id &&
-                      Math.hypot(...delta) > 0.0001
-                    )
-                      drag.current.commit(e.entity_id, delta)
-                    drag.current = null
-                  }}
-                >
-                  {e.height_zones ? (
-                    <ZonePlan entity={e} origin={origin} scale={scale} />
-                  ) : e.cad_instance && e.geometry.type === 'point' ? (
-                    <CadSymbol
-                      entity={e}
-                      outline={symbols.bySource
-                        .get(e.cad_instance.source_version_id)
-                        ?.get(e.cad_instance.definition_id)}
-                      active={
-                        selected === e.entity_id ||
-                        !!focus?.entity_ids.includes(e.entity_id)
-                      }
-                      scale={scale}
-                    />
-                  ) : (
-                    <PlanShape
-                      entity={e}
-                      active={
-                        selected === e.entity_id ||
-                        !!focus?.entity_ids.includes(e.entity_id)
-                      }
-                      scale={scale}
-                    />
-                  )}
+              {landscape?.on && (
+                <Group x={-origin[0]} y={origin[1]}>
+                  <SitePlan
+                    state={landscape}
+                    scale={scale}
+                    enabled={tool === 'select' && !placing}
+                  />
                 </Group>
-              ))}
-              {facade?.active && facade.source && (
+              )}
+              {visible.map(({ e }) =>
+                hideBuildings && e.kind === 'building' ? null : (
+                  <Group
+                    key={e.entity_id}
+                    id={e.entity_id}
+                    draggable={
+                      !e.height_zones &&
+                      !placing &&
+                      tool === 'select' &&
+                      !disabled &&
+                      !e.locked
+                    }
+                    listening={!placing && tool === 'select'}
+                    onClick={() => select(e.entity_id)}
+                    onTap={() => select(e.entity_id)}
+                    onDragStart={() => {
+                      select(e.entity_id)
+                      // Retain the scene and ETag visible when this edit started.
+                      drag.current = { id: e.entity_id, commit: move }
+                    }}
+                    onDragEnd={(event) => {
+                      const node = event.currentTarget
+                      const delta: XY = [node.x(), -node.y()]
+                      node.position({ x: 0, y: 0 })
+                      if (
+                        drag.current?.id === e.entity_id &&
+                        Math.hypot(...delta) > 0.0001
+                      )
+                        drag.current.commit(e.entity_id, delta)
+                      drag.current = null
+                    }}
+                  >
+                    {e.height_zones ? (
+                      <ZonePlan entity={e} origin={origin} scale={scale} />
+                    ) : e.cad_instance && e.geometry.type === 'point' ? (
+                      <CadSymbol
+                        entity={e}
+                        outline={symbols.bySource
+                          .get(e.cad_instance.source_version_id)
+                          ?.get(e.cad_instance.definition_id)}
+                        active={
+                          selected === e.entity_id ||
+                          !!focus?.entity_ids.includes(e.entity_id)
+                        }
+                        scale={scale}
+                      />
+                    ) : (
+                      <PlanShape
+                        entity={e}
+                        active={
+                          selected === e.entity_id ||
+                          !!focus?.entity_ids.includes(e.entity_id)
+                        }
+                        scale={scale}
+                      />
+                    )}
+                  </Group>
+                ),
+              )}
+              {!hideBuildings && facade?.active && facade.source && (
                 <Line
                   name="facade-source"
                   points={facade.source.points.flatMap(([x, y]) => [
@@ -549,7 +572,8 @@ export function Plan({
                   listening={false}
                 />
               )}
-              {facade?.active &&
+              {!hideBuildings &&
+                facade?.active &&
                 facade.segments.map((s) => {
                   const { piece, band } = s
                   const active = facade.focus === band.band_id
