@@ -2908,6 +2908,8 @@ export interface components {
             height_m: number | null;
             refs: string[];
             repaired: boolean;
+            /** @description Parser-only circular HATCH chain for a repaired area. Each entry is [center X, center Y, start radial X, start radial Y, signed sweep], in project metres and radians. */
+            source_arcs?: number[][];
         };
         SiteFixture: {
             path: string;
@@ -5684,6 +5686,11 @@ export interface components {
             label: string;
             distance_m: number;
             overlap_m2: number | null;
+            /** @description Repaired plot. The adopted polygon governs distance and overlap. Original circular chain even-odd signed distance is diagnostic only. Null means no reliable comparison. */
+            boundary_review?: {
+                source_arc_count: number;
+                source_distance_m: number | null;
+            };
         };
         TreeNeighbor: {
             path: string;

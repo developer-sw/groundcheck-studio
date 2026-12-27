@@ -27,7 +27,15 @@ export type Display = {
   elevation: boolean
 }
 type SurfaceView = ReturnType<typeof import('./siteSurface').surfaceView>
+// Per mounted drawing session. Pose data contains numbers only. In
+// particular, no canvas, OrbitControls or Three scene outlives its view.
+type PlanPose = { x: number; y: number; scale: number }
+type OrbitPose = { position: number[]; target: number[]; zoom: number }
+type Lens<P> = { read: () => P; write: (pose: P) => void }
+export type ViewLenses = { plan?: Lens<PlanPose>; orbit?: Lens<OrbitPose> }
 export type Landscape = {
+  lenses?: ViewLenses
+  remember?: () => void
   ground: SurfaceView
   tile?: SurfaceView
   site: Site

@@ -1,7 +1,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,6 +12,7 @@ import { api, read, uniqueHeader } from './api'
 import type { Entity, XY } from './model'
 import { type Site, type Tree, type Landscape } from './siteModel'
 import { Comparison, TreeHistory } from './TreeComparison'
+import { primeSite } from './siteQueries'
 import './treeReview.css'
 
 type Review = Domain['TreeReview']
@@ -183,7 +183,9 @@ function Editor({
   const current = valid && !moving && answer?.key === key ? answer : undefined
   const review = current?.review
   const path = { project_id: project, revision_id: site.scene_revision_id }
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // A → B → A, drag abort and retry all need a fresh confirmation.
+    response(undefined)
     if (!valid || moving) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
@@ -208,7 +210,7 @@ function Editor({
               response({ key, message: String(e.message) })
           },
         )
-    }, 180)
+    }, 85)
     return () => {
       clearTimeout(timer)
       controller.abort()
@@ -244,6 +246,7 @@ function Editor({
       reason,
       preview_sha256: review.preview_sha256,
     }
+    let committed = false
     const token = JSON.stringify(body)
     if (!keys.current.has(token)) keys.current.set(token, crypto.randomUUID())
     try {
@@ -263,9 +266,15 @@ function Editor({
         ),
       )
       if (result.receipt) {
-        await client.invalidateQueries({
-          queryKey: ['studio', project, branchId],
-        })
+        committed = true
+        say('서버에 저장됨 · 승인 판본과 표시 자료를 불러오고 있습니다.')
+        await primeSite(client, project, site, result.receipt.scene_revision_id)
+        await client.invalidateQueries(
+          {
+            queryKey: ['studio', project, branchId],
+          },
+          { throwOnError: true },
+        )
       } else {
         await client.invalidateQueries({
           queryKey: ['site', project, site.scene_revision_id],
@@ -275,14 +284,21 @@ function Editor({
         )
       }
     } catch (e) {
+      say('')
       fail(
-        e instanceof Error
-          ? e.message
-          : '저장되지 않았습니다. 다시 시도하세요.',
+        committed
+          ? '승인은 저장됐지만 최신 장면을 읽지 못했습니다. 판본을 다시 여세요.'
+          : e instanceof Error
+            ? e.message
+            : '저장되지 않았습니다. 다시 시도하세요.',
       )
     } finally {
-      busy(false)
-      lock.current = false
+      // An approved editor is retired by its revision key. Never unlock
+      // a stale editor after a successful write but failed reload.
+      if (!committed) {
+        busy(false)
+        lock.current = false
+      }
     }
   }
   const canSave = review && !pending && reason.trim()
@@ -294,6 +310,9 @@ function Editor({
     >
       <header>
         <b>{tree.species}</b> {tree.spec} · {tree.path}
+        {pending && (
+          <span role="status">{error || notice || '검토 결과 저장 중…'}</span>
+        )}
         <button disabled={pending} onClick={close}>
           닫기
         </button>
@@ -325,7 +344,8 @@ function Editor({
                 aria-label={'CAD Δ' + 'XY'[i]}
                 type="number"
                 value={values[slot][v]}
-                step="0.01"
+                step="0.001"
+                title="도면 축 기준 변위 · 0.001 m = 1 mm"
                 onChange={(e) => patch({ [v]: e.target.value })}
               />
             </label>
@@ -513,17 +533,15 @@ function Editor({
             {pending ? '저장 중' : '채택 · 새 판본 저장'}
           </button>
         </div>
-        {notice && <p role="status">{notice}</p>}
-        {error && (
-          <p role="alert">
-            {error}{' '}
-            <button onClick={() => location.reload()}>
-              최신 판본 다시 열기
-            </button>
-          </p>
-        )}
-        <TreeHistory decisions={history} entities={entities} />
+        {!pending && notice && <p role="status">{notice}</p>}
       </fieldset>
+      {error && (
+        <p role="alert">
+          {error}{' '}
+          <button onClick={() => location.reload()}>최신 판본 다시 열기</button>
+        </p>
+      )}
+      <TreeHistory decisions={history} entities={entities} />
     </aside>
   )
 }

@@ -19095,6 +19095,20 @@
         },
         "repaired": {
           "type": "boolean"
+        },
+        "source_arcs": {
+          "description": "Parser-only circular HATCH chain for a repaired area. Each entry is [center X, center Y, start radial X, start radial Y, signed sweep], in project metres and radians.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 512,
+          "items": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+              "type": "number"
+            }
+          }
         }
       },
       "required": [
@@ -20179,6 +20193,28 @@
             "number",
             "null"
           ]
+        },
+        "boundary_review": {
+          "description": "Repaired plot. The adopted polygon governs distance and overlap. Original circular chain even-odd signed distance is diagnostic only. Null means no reliable comparison.",
+          "type": "object",
+          "properties": {
+            "source_arc_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            },
+            "source_distance_m": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "source_arc_count",
+            "source_distance_m"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

@@ -1,16 +1,18 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Group, Image, Line, Shape, Circle } from 'react-konva'
 import type { XY } from './model'
-import { keyOf, radius, targets, type Landscape } from './siteModel'
+import { keyOf, radius, targets, type Focus, type Landscape } from './siteModel'
 import { useSurface } from './siteSurface'
 
 export function SitePlan({
   state,
   scale,
+  viewport,
   enabled,
 }: {
   state: Landscape
   scale: number
+  viewport: Focus
   enabled: boolean
 }) {
   const { items, display, active, pick } = state
@@ -24,7 +26,57 @@ export function SitePlan({
     display.raw,
     display.elevation,
   )
-  const points = useMemo(() => targets(items, display), [items, display])
+  const { cx, cy, width, height } = viewport
+  const { compare, solo, raw } = display
+  const points = useMemo(
+    () => targets(items, { compare, solo }),
+    [items, compare, solo],
+  )
+  // Cull only the symbols and their hit regions, never the analysis inputs
+  // or the selected marker. A canopy can straddle the edge of the viewport.
+  const symbols = useMemo(
+    () =>
+      points.filter((i) => {
+        if (i.area) return false
+        const extent = i.tree
+          ? radius(i.tree, raw)
+          : (i.fixture?.width_m ?? 0.8) / 2
+        const margin = extent + 5 / scale
+        return (
+          Math.abs(i.xy[0] - cx) <= width / 2 + margin &&
+          Math.abs(i.xy[1] - cy) <= height / 2 + margin
+        )
+      }),
+    [points, raw, scale, cx, cy, width, height],
+  )
+  const latestPick = useRef(pick)
+  useLayoutEffect(() => {
+    latestPick.current = pick
+  }, [pick])
+  // Selection changes should not rebind thousands of Konva listeners.
+  const hitTargets = useMemo(
+    () =>
+      symbols
+        .filter((i) => i.tree || i.side === 'right')
+        .sort((a, b) => Number(!!a.diff) - Number(!!b.diff))
+        .map((i) => (
+          <Circle
+            key={i.id}
+            name="landscape-point"
+            id={i.id}
+            x={i.xy[0]}
+            y={-i.xy[1]}
+            radius={Math.max(2.2 / scale, i.tree ? radius(i.tree, raw) : 0.4)}
+            fill="#00000000"
+            onClick={(ev) => {
+              ev.cancelBubble = true
+              latestPick.current(i)
+            }}
+            onTap={() => latestPick.current(i)}
+          />
+        )),
+    [symbols, scale, raw],
+  )
   const line = ([x, y]: XY) => [x, -y]
   const contrast = display.compare
   const picked = active?.diff
@@ -82,7 +134,7 @@ export function SitePlan({
             onTap={() => pick(t)}
           />
         ))}
-      {points
+      {symbols
         .filter((i) => i.fixture && i.fixture.kind !== 'parking')
         .map((i) => (
           <Circle
@@ -109,7 +161,7 @@ export function SitePlan({
         sceneFunc={(context) => {
           const c = context._context
           c.save()
-          for (const it of points) {
+          for (const it of symbols) {
             const t = it.tree
             if (!t) continue
             const x = t.xy[0],
@@ -163,32 +215,7 @@ export function SitePlan({
             listening={false}
           />
         ))}
-      {points
-        .filter((i) => i.tree || i.side === 'right')
-        .sort((a, b) => Number(!!a.diff) - Number(!!b.diff))
-        .map((i) => {
-          const [x, y] = i.xy,
-            r = Math.max(
-              2.2 / scale,
-              i.tree ? radius(i.tree, display.raw) : 0.4,
-            )
-          return (
-            <Circle
-              key={i.id}
-              name="landscape-point"
-              id={i.id}
-              x={x}
-              y={-y}
-              radius={r}
-              fill="#00000000"
-              onClick={(ev) => {
-                ev.cancelBubble = true
-                pick(i)
-              }}
-              onTap={() => pick(i)}
-            />
-          )
-        })}
+      {hitTargets}
       {points
         .filter((i) => i === active || (i.diff && contrast))
         .map((i) => {

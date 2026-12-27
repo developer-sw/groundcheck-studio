@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Response
+from fastapi.responses import JSONResponse
 
 from . import cad_bundles, cad_store
 from .access import Actor, Document, Key, authorize, mutate
@@ -52,7 +53,6 @@ def get_scene_landscape(
     project_id: str,
     revision_id: str,
     actor: Actor,
-    response: Response,
     green: DrawingID,
     primary: DrawingID,
     planting: DrawingID,
@@ -60,8 +60,12 @@ def get_scene_landscape(
 ):
     from .site_review import review
 
-    response.headers["Cache-Control"] = "private, no-store"
-    return review(project_id, revision_id, actor, (green, primary, planting, facility))
+    # Layers are already JSON from the isolated parser. Encode in the
+    # endpoint thread; do not walk every vertex on the ASGI event loop.
+    return JSONResponse(
+        review(project_id, revision_id, actor, (green, primary, planting, facility)),
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @router.get("/scenes/{revision_id}/facades", operation_id="get_scene_facades")

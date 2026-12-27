@@ -100,6 +100,16 @@ const after: Domain["TreeReading"] = {
   symbol_gap_m: 2, daily: [{ ...day, opened: [480], closed: [1079] }],
   plots: [{ drawing: "beds", path: "bed/1", kind: "groundcover", label: "지피", distance_m: -0.1, overlap_m2: null }],
 };
+const repairedPlot: Domain["TreePlot"] = {
+  ...after.plots[0],
+  boundary_review: { source_arc_count: 2, source_distance_m: 0.0001 },
+};
+const arcArea: Domain["SiteArea"] = {
+  path: "bed/1", drawing: "planting", kind: "groundcover", label: "지피",
+  polygons: [], area_m2: null, display_m2: 0, quantity: null, unit: null,
+  spec: null, height_m: null, refs: [], repaired: true,
+  source_arcs: [[0, 0, 1, 0, Math.PI], [0, 0, -1, 0, Math.PI]],
+};
 const review: Domain["TreeReview"] = {
   move: treeMove, source_xy: [1, 3], start_xy: before.xy, target_xy: after.xy, previous_id: "move_1",
   comparison: { before, after }, basis_sha256: "c".repeat(64), preview_sha256: "d".repeat(64),
@@ -155,6 +165,12 @@ const cases: { name: keyof Domain; value: unknown; valid: boolean }[] = [
   { name: "TreeResult", value: { ...result, review: { ...review, source_xy: null } }, valid: false },
   { name: "TreeResult", value: { ...result, review: { ...review, comparison: { before } } }, valid: false },
   { name: "TreeReading", value: { ...after, crown_gap_m: "unknown" }, valid: false },
+  { name: "TreeReading", value: { ...after, plots: [repairedPlot] }, valid: true },
+  { name: "TreePlot", value: { ...repairedPlot, boundary_review: { source_arc_count: 0, source_distance_m: null } }, valid: true },
+  { name: "TreePlot", value: { ...repairedPlot, boundary_review: { source_arc_count: 5 } }, valid: false },
+  { name: "TreePlot", value: { ...repairedPlot, source_arcs: arcArea.source_arcs }, valid: false },
+  { name: "SiteArea", value: arcArea, valid: true },
+  { name: "SiteArea", value: { ...arcArea, source_arcs: [[0, 0, 1, 0]] }, valid: false },
   { name: "TreeDay", value: { ...day, opened: [479] }, valid: false },
   { name: "TreeDay", value: { ...day, closed: [1080] }, valid: false },
   { name: "Error", value: conflict, valid: true },

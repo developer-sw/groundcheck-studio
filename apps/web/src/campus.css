@@ -1,0 +1,106 @@
+/* Keep the two viewports together on a linked campus. No change to the
+   drawing buffers, card widths, legacy single view, or other design tools. */
+.gc-content main.design-studio.campus {
+  padding-top: 6px;
+}
+.gc-content .campus .project-heading {
+  margin: 0;
+  padding: 2px 0 8px;
+}
+.gc-content .campus .project-heading h1 {
+  margin: 0;
+  font-size: 21px;
+}
+.campus .layout {
+  margin-top: 10px;
+}
+.campus .workspace,
+.campus .tree-desk > .tree-views {
+  display: flex;
+  flex-direction: column;
+}
+.campus .workspace-tools {
+  order: -6;
+  min-height: 32px;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.campus .workspace-name h2 {
+  font-size: 15px;
+}
+.campus-id {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #145d4e;
+  border-left: 1px solid #c2d6c8;
+  padding-inline-start: 9px;
+}
+.campus [data-testid='site-tools'] {
+  order: -5;
+  margin-bottom: 8px;
+  border-radius: 7px;
+}
+.campus .site-actions {
+  gap: 5px;
+  padding: 5px 7px;
+}
+.campus .site-actions :is(button, input) {
+  padding: 4px 7px;
+  min-height: 29px;
+}
+.campus [aria-label='조경 검색'] {
+  order: -1;
+  background-color: #f7faf8;
+  border-color: #8fb6a8;
+  color: #152f2e;
+}
+.campus .site-actions input:focus-visible {
+  background-color: white;
+}
+.campus .site-diff {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0 0 7px 7px;
+}
+.campus .site-selection {
+  padding-left: 8px;
+  border-left: 2px solid #287364;
+  margin-inline-start: 4px;
+}
+.campus .site-actions [data-testid='tree-move'] {
+  background: #175e50;
+  color: white;
+}
+.campus [data-testid='sun-tools']:not([data-status='off']) {
+  order: -4;
+}
+.campus :is(.tree-desk, .views) {
+  order: -3;
+}
+.campus :is(.facade-tools, .site-proof) {
+  order: -2;
+  margin: 7px 0;
+}
+.campus .spatial-navigation {
+  order: -1;
+}
+.campus .view-head {
+  min-height: 43px;
+  padding: 4px 10px;
+}
+.campus .scale-bar {
+  background: #fffefae6;
+  color: #24463a;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.campus .tree-editor header [role='status'] {
+  display: block;
+  color: #e4fbd0;
+}
+@media (max-height: 820px) {
+  .campus .site-diff button {
+    min-height: 26px;
+    padding-block: 2px;
+  }
+}

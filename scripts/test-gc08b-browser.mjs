@@ -192,6 +192,18 @@ export function selection(page) {
     assert.fail('No projected model hit resolved to the requested CAD element')
   }
   async function pair(id, drawing) {
+    const ruler = await plan.evaluate((root) => {
+      const marker = root.querySelector('.scale-bar')
+      const bar = marker.querySelector('i').getBoundingClientRect()
+      const area = root.getBoundingClientRect()
+      return {
+        expected: parseFloat(marker.textContent) * Number(root.dataset.scale),
+        actual: bar.width,
+        inside: bar.left >= area.left && bar.right <= area.right,
+      }
+    })
+    assert.ok(ruler.inside && ruler.actual > 0)
+    assert.ok(Math.abs(ruler.expected - ruler.actual) < 0.02)
     const two = await fromPlan(id, drawing)
     const three = await fromModel(id, drawing, two.pt)
     assert.equal(two.text, three.text)
@@ -475,6 +487,86 @@ function demo() {
   return { docs, drawings, url, prior, current, defaultId: building.entity_id }
 }
 
+// The mock tree has a 2 m crown but a 4 m drawing symbol. Put its centre
+// 1.5 m outside the viewport so a single style toggle changes hit coverage.
+async function verifyCroppedSymbol(page, test, id, drawing) {
+  await test.clear()
+  await test.plan.scrollIntoViewIfNeeded()
+  const tool = (name) =>
+    test.plan.locator('..').getByRole('button', { name, exact: true })
+  const probe = () =>
+    test.plan.evaluate((node, id) => {
+      const stage = window.Konva.stages.find((s) =>
+        node.contains(s.container()),
+      )
+      const shape = stage.findOne('#' + id)
+      if (!shape) return null
+      const { x, y } = shape.getAbsolutePosition()
+      return {
+        x,
+        y,
+        scale: Number(node.dataset.scale),
+        edge: stage.getIntersection({ x: 4, y })?.id(),
+      }
+    }, id)
+  const initial = await probe()
+  assert.ok(initial && initial.scale > 12)
+  await tool('이동').click()
+  const box = await test.plan.boundingBox()
+  const start = box.x + box.width - 16
+  const middle = box.y + box.height / 2
+  await page.mouse.move(start, middle)
+  await page.mouse.down()
+  await page.mouse.move(start - initial.x - 1.5 * initial.scale, middle, {
+    steps: 8,
+  })
+  await page.mouse.up()
+  await tool('선택').click()
+  await test.settle()
+  const partial = await probe()
+  assert.ok(partial && partial.x < 0 && partial.edge === id)
+  await test.pointer(test.plan, [4, partial.y])
+  await test.verify(id, drawing)
+  await test.clear()
+  await test.options(['원기호'])
+  assert.equal(await probe(), null, 'culled tree retained a stale hit target')
+  await test.options(['원기호'])
+  assert.equal((await probe())?.edge, id)
+  await test.search(id, drawing)
+  assert.ok((await probe()).x > 0)
+}
+
+async function verifyFixtureMarker(page, id) {
+  const clearance = await page.evaluate((id) => {
+    const { scene } = window.rendered
+    const group = scene.getObjectByName('site-mark/' + id)
+    const pointer = group.children.find(
+      (m) => m.geometry?.type === 'ConeGeometry',
+    )
+    pointer.geometry.computeBoundingBox()
+    const bottom = pointer.geometry.boundingBox
+      .clone()
+      .applyMatrix4(pointer.matrixWorld).min.y
+    let top = -Infinity
+    scene.traverseVisible((m) => {
+      if (!m.isInstancedMesh || !m.userData.siteIds) return
+      const matrix = m.matrixWorld.clone()
+      for (const [i, path] of m.userData.siteIds.entries()) {
+        if (path !== id) continue
+        m.geometry.computeBoundingBox()
+        m.getMatrixAt(i, matrix)
+        const bounds = m.geometry.boundingBox
+          .clone()
+          .applyMatrix4(matrix)
+          .applyMatrix4(m.matrixWorld)
+        top = Math.max(top, bounds.max.y)
+      }
+    })
+    return bottom - top
+  }, id)
+  assert.ok(Number.isFinite(clearance) && clearance > 0)
+}
+
 async function run() {
   const baseURL = process.env.STUDIO_TEST_URL
   assert.equal(baseURL, 'http://127.0.0.1:28106')
@@ -590,12 +682,14 @@ async function run() {
     const pair = await test.pair(id, draw(id))
     assert.match(pair.proof, /수고 3.5 m/)
     assert.match(pair.proof, /기호 지름 4 m/)
+    await verifyCroppedSymbol(page, test, id, draw(id))
     await test.offOn(id, draw(id))
     const right = 'planting/mock-alternate'
     await test.pair(right, draw(right))
     for (const key of ['base/mock-table', 'facility/mock-water']) {
       await test.search(key, draw(key))
       const hit = await test.pair(key, draw(key))
+      if (key.startsWith('base/')) await verifyFixtureMarker(page, key)
       assert.match(
         hit.proof,
         key.startsWith('base/') ? /원본 삽입/ : /88\.000 m²/,

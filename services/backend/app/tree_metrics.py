@@ -36,6 +36,58 @@ def _signed(point, shape):
     return _gap(-d if shape.contains(point) else d)
 
 
+def _arc_distance(point, arcs):
+    """Local even/odd diagnostic for one unrepaired chain of circular edges.
+
+    Coordinates are translated to the query point. Try other ray directions
+    at shared ends or tangencies. Never guess a side from an ambiguous ray.
+    """
+    if not arcs:
+        return None
+    x, y = point.coords[0]
+    edges = []
+    nearest = math.inf
+    for cx, cy, u, v, sweep in arcs:
+        dx, dy = cx - x, cy - y
+        radius, start = math.hypot(u, v), math.atan2(v, u)
+        if radius <= EPS_M:
+            return None
+        if sweep < 0:
+            start += sweep
+        sweep = abs(sweep)
+        a = math.atan2(-dy, -dx)
+        if (a - start) % math.tau <= sweep:
+            nearest = min(nearest, abs(math.hypot(dx, dy) - radius))
+        for t in (start, start + sweep):
+            nearest = min(
+                nearest,
+                math.hypot(dx + radius * math.cos(t), dy + radius * math.sin(t)),
+            )
+        edges.append((dx, dy, radius, start, sweep))
+    if nearest <= EPS_M:
+        return 0.0
+
+    for angle in (0, math.pi / 2, math.pi / 5, math.pi / 7):
+        c, s = math.cos(angle), math.sin(angle)
+        inside = False
+        for dx, dy, radius, start, sweep in edges:
+            x0, y0 = c * dx + s * dy, c * dy - s * dx
+            if x0 + radius < 0 or abs(y0) > radius + EPS_M:
+                continue
+            start -= angle
+            if abs(abs(y0) - radius) <= EPS_M or any(
+                abs(y0 + radius * math.sin(t)) <= EPS_M for t in (start, start + sweep)
+            ):
+                break
+            axis = math.asin(-y0 / radius)
+            for t in (axis, math.pi - axis):
+                if (t - start) % math.tau < sweep and x0 + radius * math.cos(t) > 0:
+                    inside = not inside
+        else:
+            return -nearest if inside else nearest
+    return None
+
+
 def _disk_edge(a, b, radius):
     """Signed area swept out along one edge clipped to a concentric disk.
 
@@ -319,13 +371,18 @@ class TreeStudy:
             if area["kind"] in seen and distance > (radius or 0) + EPS_M:
                 continue
             seen.add(area["kind"])
-            rows.append(
-                {
-                    **{key: area[key] for key in ("drawing", "path", "kind", "label")},
-                    "distance_m": distance,
-                    "overlap_m2": _overlap(point, shape, distance, radius),
+            row = {
+                **{key: area[key] for key in ("drawing", "path", "kind", "label")},
+                "distance_m": distance,
+                "overlap_m2": _overlap(point, shape, distance, radius),
+            }
+            if area.get("repaired"):
+                arcs = area.get("source_arcs", [])
+                row["boundary_review"] = {
+                    "source_arc_count": len(arcs),
+                    "source_distance_m": _arc_distance(point, arcs),
                 }
-            )
+            rows.append(row)
         return rows
 
     def _reading(self, tree, xy, passage):

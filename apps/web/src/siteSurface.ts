@@ -22,12 +22,17 @@ const order = [
 
 // Hold the two genuinely different drawings per viewport, scoped to the
 // mounted workspace (not the lifetime of a Site in the query cache).
-export function surfaceView(site: Site, focus?: Focus) {
+type Backdrop = { raster?: HTMLCanvasElement; extent?: string }
+
+// The full and close views each own at most one unlabelled base. Never draw
+// tree shadows or toggle labels on that base. Each revision composites a
+// separate image, so changing the camera cannot alter an archived drawing.
+export function surfaceView(site: Site, focus?: Focus, base?: Backdrop) {
   const drawings = new Map<boolean, ReturnType<typeof paint>>()
   return (raw: boolean) => {
     let drawing = drawings.get(raw)
     if (!drawing) {
-      drawing = paint(site, raw, focus)
+      drawing = paint(site, raw, focus, undefined, base)
       drawings.set(raw, drawing)
     }
     return drawing
@@ -141,6 +146,7 @@ function paint(
   raw: boolean,
   focus?: Focus,
   target?: HTMLCanvasElement,
+  base?: Backdrop,
 ) {
   const l = site.layers
   const outer = l.areas.find((a) => a.kind === 'site')
@@ -161,6 +167,60 @@ function paint(
   const scale = canvas.width / span
   const left = (focus ?? extent).cx - span / 2,
     top = (focus ?? extent).cy + span / 2
+  const frame = JSON.stringify([canvas.width, span, left, top])
+  const reusable = !raw && base
+  const existing = reusable && base.extent === frame && base.raster
+  if (existing) {
+    ctx.drawImage(existing, 0, 0)
+  } else {
+    paintGround(ctx, l, raw, scale, left, top, span)
+    if (reusable) {
+      const raster = document.createElement('canvas')
+      raster.width = raster.height = canvas.width
+      raster.getContext('2d')!.drawImage(canvas, 0, 0)
+      base.raster = raster
+      base.extent = frame
+    }
+  }
+  ctx.setTransform(scale, 0, 0, -scale, -left * scale, top * scale)
+  if (!raw)
+    for (const t of l.trees) {
+      const r = radius(t)
+      if (!r) continue
+      const x = t.xy[0] + r * 0.43,
+        y = t.xy[1] + r * 0.3
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.45)
+      g.addColorStop(0, '#1a380aa3')
+      g.addColorStop(0.72, '#152f1a55')
+      g.addColorStop(1, '#16291d00')
+      ctx.fillStyle = g
+      ctx.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3)
+    }
+  const labelLayer = labels(ctx, l.levels)
+  return {
+    canvas,
+    span,
+    left,
+    top,
+    hasLabels: labelLayer.hasLabels,
+    annotate(on: boolean) {
+      labelLayer.annotate(on, () => {
+        paint(site, raw, focus, canvas, base)
+      })
+    },
+  }
+}
+
+function paintGround(
+  ctx: CanvasRenderingContext2D,
+  l: Site['layers'],
+  raw: boolean,
+  scale: number,
+  left: number,
+  top: number,
+  span: number,
+) {
+  const outer = l.areas.find((a) => a.kind === 'site')
   ctx.setTransform(scale, 0, 0, -scale, -left * scale, top * scale)
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
@@ -309,30 +369,4 @@ function paint(
         raw ? '#426275' : f.kind === 'parking' ? '#fff9eb' : '#6e5239',
         f.kind === 'parking' ? 0.115 : 0.095,
       )
-  if (!raw)
-    for (const t of l.trees) {
-      const r = radius(t)
-      if (!r) continue
-      const x = t.xy[0] + r * 0.43,
-        y = t.xy[1] + r * 0.3
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.45)
-      g.addColorStop(0, '#1a380aa3')
-      g.addColorStop(0.72, '#152f1a55')
-      g.addColorStop(1, '#16291d00')
-      ctx.fillStyle = g
-      ctx.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3)
-    }
-  const labelLayer = labels(ctx, l.levels)
-  return {
-    canvas,
-    span,
-    left,
-    top,
-    hasLabels: labelLayer.hasLabels,
-    annotate(on: boolean) {
-      labelLayer.annotate(on, () => {
-        paint(site, raw, focus, canvas)
-      })
-    },
-  }
 }

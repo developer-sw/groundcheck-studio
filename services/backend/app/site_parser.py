@@ -34,23 +34,42 @@ def read_study(source: Path):
     from .site_ground import read_ground
     from .site_trees import read_trees
 
-    files, bearings = [], []
+    roles = ("base", "green", "primary", "planting", "facility")
+    paths = {role: source.parent / (role + ".dxf") for role in roles}
     with ZipFile(source) as z:
         matrix = json.loads(z.read("matrix"))
-        scale = math.hypot(matrix[0], matrix[3])
-        refs = set()
-        for name in ("base", "green", "primary", "planting", "facility"):
-            path = source.parent / (name + ".dxf")
-            path.write_bytes(z.read(name))
-            files.append(path)
-            doc = ezdxf.readfile(path)
-            if name != "base":
-                refs.add(registration(doc, scale))
-            bearings.extend(read_bearings(doc, name, matrix))
-            del doc
-    if len(refs) != 1:
-        raise ValueError("CAD_XREF_MISMATCH")
-    base, green, primary, planting, facility = files
-    trees = read_trees(primary, planting, matrix)
-    ground = read_ground(base, green, planting, facility, matrix)
-    return {**trees, **ground, "bearings": bearings}
+        for role, path in paths.items():
+            path.write_bytes(z.read(role))
+    scale = math.hypot(matrix[0], matrix[3])
+    refs = set()
+    bearings = {}
+
+    def registered(path):
+        # Inspect the very same document consumed by the ground reader.
+        # Never retain all five decoded drawings or follow an XREF path.
+        doc = ezdxf.readfile(path)
+        role = path.stem
+        if role != "base":
+            refs.add(registration(doc, scale))
+            if len(refs) > 1:
+                raise ValueError("CAD_XREF_MISMATCH")
+        bearings[role] = read_bearings(doc, role, matrix)
+        return doc
+
+    # The two tree inputs have an explicit replacement policy for malformed
+    # legacy names. Keep that decode separate from the survey evidence.
+    registered(paths["primary"])
+    ground = read_ground(
+        paths["base"],
+        paths["green"],
+        paths["planting"],
+        paths["facility"],
+        matrix,
+        reader=registered,
+    )
+    trees = read_trees(paths["primary"], paths["planting"], matrix)
+    return {
+        **trees,
+        **ground,
+        "bearings": [item for role in roles for item in bearings[role]],
+    }

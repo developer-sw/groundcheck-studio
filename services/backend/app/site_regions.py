@@ -27,6 +27,7 @@ class Region:
     shape: Geometry
     area: float | None
     repaired: bool
+    source_arcs: list[list[float]] | None = None
 
 
 def _cross(a, b):
@@ -62,7 +63,7 @@ def _bulge(a, b, value):
     return points, correction
 
 
-def _edges(path, point, sign):
+def _edges(path, point, sign, source_arcs=None):
     for edge in path.edges:
         a, b = point(edge.real_start_point), point(edge.real_end_point)
         if isinstance(edge, LineEdge):
@@ -71,9 +72,10 @@ def _edges(path, point, sign):
             center = point(edge.center)
             u = _delta(a, center)
             arc = ((edge.end_angle - edge.start_angle) % 360 or 360) * pi / 180
-            pts, corr = _curve(
-                center, u, (-u[1], u[0]), 0, sign * (arc if edge.ccw else -arc)
-            )
+            sweep = sign * (arc if edge.ccw else -arc)
+            if source_arcs is not None:
+                source_arcs.append([*center, *u, sweep])
+            pts, corr = _curve(center, u, (-u[1], u[0]), 0, sweep)
             pts[0], pts[-1] = a, b
             yield pts, corr
         else:
@@ -182,15 +184,33 @@ def read_region(entity, matrix):
         return _combine([(Polygon(ring), pi * abs(_cross(major, minor)))])
     if typ == "HATCH":
         rings = []
+        # A local parity check is defined only for a single circular chain.
+        # Bound the side data per shape. Non-uniform calibration turns circles
+        # into ellipses, for which a point/radius check would be misleading.
+        arcs = None
         for path in entity.paths:
             if isinstance(path, PolylinePath):
                 if not path.is_closed:
                     raise Unsupported("열린 HATCH 경계")
                 seq = _segments(list(path.vertices), point, sign)
             else:
-                seq = _edges(path, point, sign)
+                if (
+                    len(entity.paths) == 1
+                    and 0 < len(path.edges) <= 512
+                    and all(isinstance(edge, ArcEdge) for edge in path.edges)
+                    and isclose(
+                        hypot(matrix[0], matrix[3]), hypot(matrix[1], matrix[4])
+                    )
+                    and abs(matrix[0] * matrix[1] + matrix[3] * matrix[4])
+                    <= abs(det) * 1e-10
+                ):
+                    arcs = []
+                seq = _edges(path, point, sign, arcs)
             rings.append(_contour(seq))
-        return _combine(rings, entity.dxf.hatch_style)
+        result = _combine(rings, entity.dxf.hatch_style)
+        if result.repaired:
+            result.source_arcs = arcs
+        return result
     if typ == "LWPOLYLINE":
         vertices = list(entity.get_points("xyb"))
         closed = entity.closed
@@ -241,4 +261,16 @@ def area(
         "height_m": height,
         "refs": list(dict.fromkeys(refs)),
         "repaired": shape.repaired,
+        **({"source_arcs": shape.source_arcs} if shape.source_arcs else {}),
+    }
+
+
+def strip_curves(layers):
+    """Keep diagnostic arcs in the parser cache, out of site and GLB payloads."""
+    return {
+        **layers,
+        "areas": [
+            {k: v for k, v in area.items() if k != "source_arcs"}
+            for area in layers["areas"]
+        ],
     }

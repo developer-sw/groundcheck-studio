@@ -135,9 +135,7 @@
     padding: 6px;
   }
   .views.archive-views.split:has(.facade-on) {
-    height: auto;
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 400px;
   }
   .views.split:has(.facade-on) .view-head {
     height: auto;

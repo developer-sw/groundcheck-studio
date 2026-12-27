@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { api, read } from './api'
+
 import { issues, createIssue } from './analysisApi'
 import { sources, upload } from './sourceApi'
 import { useUI, type Entity, type CameraCommand } from './model'
@@ -15,15 +15,16 @@ import {
   type Display,
   type Focus,
   type Landscape,
+  type ViewLenses,
 } from './siteModel'
 import { surfaceView } from './siteSurface'
+import { surroundings } from './siteSight'
 import './site.css'
 import { SunWorkspace } from './SunWorkspace'
 import { TreeDesk } from './TreeReview'
 import { TreeHistory } from './TreeComparison'
 
-const roles = ['green', 'primary', 'planting', 'facility'] as const
-type Binding = Record<(typeof roles)[number], string>
+import { roles, type Binding, siteQuery } from './siteQueries'
 const defaults: Display = {
   raw: false,
   compare: false,
@@ -179,28 +180,77 @@ function SiteSession({
     new URL(location.href).searchParams.get('sitePick'),
   )
   const { selected, select } = useUI()
-  const query = useQuery({
-    queryKey: ['site', project, revision, binding],
-    enabled: !!binding,
-    retry: false,
-    staleTime: 60000,
-    refetchOnWindowFocus: 'always',
-    gcTime: 60000,
-    queryFn: ({ signal }) =>
-      api
-        .GET('/projects/{project_id}/scenes/{revision_id}/landscape', {
-          params: {
-            path: { project_id: project, revision_id: revision },
-            query: binding!,
-          },
-          signal,
-        })
-        .then(read),
-  })
+  const [home, fitHome] = useState(0)
+  const lenses = useRef<ViewLenses>({}).current
+  const [previous, bookmark] = useState<{
+    selection: Pick<
+      ReturnType<typeof useUI.getState>,
+      'selected' | 'zone' | 'boundary' | 'facade'
+    >
+    revision: string
+    chosen: string
+    focus?: Focus
+    opts: Display
+    searchHide: boolean
+    on: boolean
+    plan?: ReturnType<NonNullable<ViewLenses['plan']>['read']>
+    orbit?: ReturnType<NonNullable<ViewLenses['orbit']>['read']>
+  }>()
+  const returning = useRef(0)
+  function remember(ui = useUI.getState()) {
+    if (returning.current || !site || rayView) return
+    const { selected, zone, boundary, facade } = ui
+    bookmark({
+      selection: { selected, zone, boundary, facade },
+      revision,
+      chosen,
+      focus,
+      opts,
+      searchHide,
+      on,
+      plan: lenses.plan?.read(),
+      orbit: lenses.orbit?.read(),
+    })
+  }
+  function back() {
+    if (!previous || previous.revision !== revision) return
+    // Let the two canvas roots finish fitting the restored selection before
+    // reapplying manual pan, zoom and orbit. A newer navigation supersedes it.
+    const pose = previous
+    returning.current = requestAnimationFrame(() => {
+      returning.current = requestAnimationFrame(() => {
+        if (pose.plan) lenses.plan?.write(pose.plan)
+        if (pose.orbit) lenses.orbit?.write(pose.orbit)
+        returning.current = 0
+      })
+    })
+    edit(false)
+    bookmark(undefined)
+    toggle(pose.on)
+    show(pose.opts)
+    autoHide(pose.searchHide)
+    choose(pose.chosen)
+    find('')
+    zoom(pose.focus)
+    useUI.setState(pose.selection)
+  }
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(returning.current)
+      returning.current = 0
+    },
+    [revision, binding],
+  )
+  useEffect(() =>
+    useUI.subscribe((next, was) => {
+      if (next.selected && next.selected !== was.selected) remember(was)
+    }),
+  )
+  const query = useQuery(siteQuery(project, revision, binding))
   const data = query.data
   const site =
     !query.isError && data?.scene_revision_id === revision ? data : undefined
-  const items = useMemo(() => (site ? siteItems(site) : []), [site])
+  const items = useMemo(() => (site ? siteItems(site) : []), [site?.layers])
   useEffect(() => {
     if (!site && !(archiveFallback && query.isError && pending)) return
     if (pending) {
@@ -222,6 +272,11 @@ function SiteSession({
     history.replaceState(history.state, '', url)
   }, [site, chosen, pending, archiveFallback, query.isError])
   const active = items.find((x) => x.id === chosen)
+  const near = useMemo(
+    () =>
+      active?.tree ? surroundings(active.xy, entities).nearest : undefined,
+    [active, entities],
+  )
   const filename = site?.drawings.find((d) => d.role === 'primary')?.name
   function link(b: Binding) {
     const url = new URL(location.href)
@@ -247,6 +302,10 @@ function SiteSession({
     zoom(undefined)
   }, [camera])
   function reset() {
+    cancelAnimationFrame(returning.current)
+    returning.current = 0
+    bookmark(undefined)
+    fitHome((n) => n + 1)
     edit(false)
     choose('')
     find('')
@@ -255,12 +314,18 @@ function SiteSession({
     select(null)
   }
   function pick(x: Item) {
+    if (returning.current) {
+      cancelAnimationFrame(returning.current)
+      returning.current = 0
+    }
     choose(x.id)
     select(null)
     if (x.diff) show((s) => ({ ...s, compare: true }))
   }
   function locate(x: Item) {
-    autoHide(true)
+    remember()
+    const hide = x.diff != null || surroundings(x.xy, entities).obscured
+    autoHide(hide)
     pick(x)
     const pts = x.diff
       ? items.filter((t) => t.diff === x.diff).map((t) => t.xy)
@@ -270,7 +335,11 @@ function SiteSession({
     const b = limits(pts),
       span = Math.max(13, b.width * 1.55, b.height * 1.55)
     zoom({ ...b, width: span, height: span })
-    show((s) => ({ ...s, hide: true, solo: !!x.diff && s.solo }))
+    show((s) => ({
+      ...s,
+      hide: hide || (s.hide && !searchHide),
+      solo: !!x.diff && s.solo,
+    }))
   }
   const layers = site?.layers
   const results = useMemo(
@@ -292,16 +361,38 @@ function SiteSession({
       .filter((a) => a.kind === 'site')
       .flatMap((a) => a.polygons.flat(2))
     if (pts.length) return limits(pts)
-  }, [site])
+  }, [layers?.areas, home])
   const display = rayView && searchHide ? { ...opts, hide: false } : opts
-  const ground = useMemo(() => site && surfaceView(site), [site])
+  // The calibrated drawing set pins all static geometry. A newly
+  // committed tree does not invalidate paving, beds, symbols or fixtures.
+  const sourceKey = useMemo(
+    () =>
+      site &&
+      JSON.stringify([
+        project,
+        site.calibration_id,
+        site.drawings,
+        site.matrix,
+        site.layers.areas,
+        site.layers.lines,
+        site.layers.fixtures,
+      ]),
+    [project, site],
+  )
+  const bases = useMemo(() => ({ whole: {}, close: {} }), [sourceKey])
+  const ground = useMemo(
+    () => site && surfaceView(site, undefined, bases.whole),
+    [layers, bases],
+  )
   const tile = useMemo(
-    () => site && focus && surfaceView(site, focus),
-    [site, focus],
+    () => site && focus && surfaceView(site, focus, bases.close),
+    [layers, focus, bases],
   )
   const state =
     site && ground
       ? {
+          lenses,
+          remember,
           ground,
           tile,
           site,
@@ -321,7 +412,15 @@ function SiteSession({
         className="site-box"
         data-testid="site-tools"
         data-site-id={active?.id || ''}
-        data-status={site ? 'ready' : query.isFetching ? 'reading' : 'empty'}
+        data-status={
+          site
+            ? 'ready'
+            : query.isError
+              ? 'error'
+              : query.isFetching
+                ? 'reading'
+                : 'empty'
+        }
       >
         <div className="site-actions">
           <button
@@ -331,6 +430,14 @@ function SiteSession({
           >
             {binding ? '조경' : '조경 도면 연결'}
           </button>
+          {!binding && !config && (
+            <span>조경 미연결 · 원본 판본을 선택하세요.</span>
+          )}
+          {site && !on && (
+            <span role="status">
+              조경 숨김 · 조경을 누르면 다시 표시됩니다.
+            </span>
+          )}
           {query.isFetching && (
             <span role="status">외부참조와 식재 원문을 대조하고 있습니다…</span>
           )}
@@ -355,6 +462,15 @@ function SiteSession({
                 }}
               >
                 단지 복귀
+              </button>
+              <button
+                disabled={
+                  !previous || previous.revision !== revision || rayView
+                }
+                onClick={back}
+                title="이전 선택과 평면 확대, 입체 회전 복원"
+              >
+                직전 구도
               </button>
               {(['raw', 'compare', 'solo', 'hide', 'elevation'] as const).map(
                 (k, i) => (
@@ -401,7 +517,18 @@ function SiteSession({
               )}
               <input
                 aria-label="조경 검색"
+                type="search"
                 placeholder="수종 · 시설 · 원문 검색"
+                onKeyDown={(ev) => {
+                  if (ev.nativeEvent.isComposing) return
+                  if (ev.key === 'Escape') find('')
+                  if (ev.key === 'Enter' && results.length) {
+                    ev.preventDefault()
+                    toggle(true)
+                    find('')
+                    locate(results[0])
+                  }
+                }}
                 value={search}
                 onChange={(ev) => find(ev.target.value)}
               />
@@ -468,6 +595,14 @@ function SiteSession({
             )}
             {active && (
               <>
+                <strong className="site-selection" title={active.id}>
+                  {active.label} · {active.path}
+                </strong>
+                {near && (
+                  <span title="선택한 교목의 저장 위치에서 가장 가까운 건물 외곽까지의 평면 거리">
+                    저장 위치 ↔ {near.label} 외곽 {near.distance.toFixed(2)} m
+                  </span>
+                )}
                 {active.tree && contextId && branchId && etag && (
                   <button
                     data-testid="tree-move"
@@ -475,6 +610,7 @@ function SiteSession({
                     onClick={() => {
                       edit(!editing)
                       if (!editing) {
+                        remember()
                         show((v) => ({ ...v, solo: false, hide: false }))
                         autoHide(false)
                         zoom({ ...limits([active.xy]), width: 8, height: 8 })
@@ -485,6 +621,16 @@ function SiteSession({
                   </button>
                 )}
                 <button onClick={() => locate(active)}>선택 확대</button>
+                {display.hide && (
+                  <button
+                    onClick={() => {
+                      autoHide(false)
+                      show((v) => ({ ...v, hide: false }))
+                    }}
+                  >
+                    건물 복원
+                  </button>
+                )}
                 <button onClick={() => choose('')}>조경 선택 해제</button>
               </>
             )}

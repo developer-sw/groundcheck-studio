@@ -100,7 +100,9 @@ def _notes(db, project, job, matrix):
 
 def review(db, project, revision):
     entities = [
-        e for e in scene(db, project, revision)["entities"] if e["kind"] == "building"
+        e
+        for e in scene(db, project, revision, reuse_validation=True)["entities"]
+        if e["kind"] == "building"
     ]
     ids = {
         eid

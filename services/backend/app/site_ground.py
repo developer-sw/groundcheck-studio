@@ -139,7 +139,9 @@ def _green(doc, matrix, notes):
                 f"타원 {handle} {area['area_m2']:.2f}㎡ 인접 표기 {key.dxf.text}번({chosen.dxf.handle}). 표 산정 범위는 미확인입니다."
             )
     if not areas:
-        notes.append("구적도에서 연계된 녹지를 찾지 못했습니다. 판본과 레이어를 확인하세요.")
+        notes.append(
+            "구적도에서 연계된 녹지를 찾지 못했습니다. 판본과 레이어를 확인하세요."
+        )
         return areas
     total = math.fsum(a["area_m2"] for a in areas if a["area_m2"] is not None)
     display = sum(a["display_m2"] for a in areas)
@@ -314,7 +316,13 @@ def _planting(doc, matrix, notes):
 
 
 def read_ground(
-    base: Path, green: Path, planting: Path, facility: Path, matrix: list[float]
+    base: Path,
+    green: Path,
+    planting: Path,
+    facility: Path,
+    matrix: list[float],
+    *,
+    reader=ezdxf.readfile,
 ) -> dict:
     if (
         len(matrix) != 9
@@ -331,9 +339,9 @@ def read_ground(
     ):
         raise ValueError("CAD_UNITS_REQUIRED")
     notes = []
-    areas = _green(ezdxf.readfile(green), matrix, notes)
-    areas += _planting(ezdxf.readfile(planting), matrix, notes)
-    plan = read_plan(ezdxf.readfile(base), ezdxf.readfile(facility), matrix, notes)
+    areas = _green(reader(green), matrix, notes)
+    areas += _planting(reader(planting), matrix, notes)
+    plan = read_plan(reader(base), reader(facility), matrix, notes)
     areas += plan.pop("areas")
     notes.append(
         "원문 면적은 부호 있는 곡선을 반영합니다. 표시 면은 호 시위 오차 0.002m 이내로 나누고 자기 접촉을 분리합니다. 실측 또는 확정 수량 근거로 쓰지 않습니다."

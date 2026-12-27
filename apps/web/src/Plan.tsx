@@ -209,6 +209,24 @@ function PlanShape({
   )
 }
 
+function scaleBar(width: number, scale: number) {
+  // Pick a 1–2–5 interval that fits even in the split editor. The map's
+  // own scale, pick coordinates and analysis geometry remain unchanged.
+  const available = Math.min(100, width / 4)
+  if (!(available > 0 && scale > 0 && Number.isFinite(scale))) return null
+  const limit = available / scale
+  const unit = 10 ** Math.floor(Math.log10(limit))
+  const metres = Number(
+    ((limit >= 5 * unit ? 5 : limit >= 2 * unit ? 2 : 1) * unit).toPrecision(1),
+  )
+  return (
+    <div className="scale-bar">
+      <i style={{ width: metres * scale }} />
+      {metres} m
+    </div>
+  )
+}
+
 export function Plan({
   revisionId,
   projectId,
@@ -324,6 +342,27 @@ export function Plan({
   const scale = fit * zoom
   const ox = width / 2 - bounds.cx * scale + pan[0],
     oy = height / 2 + bounds.cy * scale + pan[1]
+  const lenses = landscape?.lenses
+  useLayoutEffect(() => {
+    if (!lenses || !width || !height) return
+    lenses.plan = {
+      read: () => ({
+        x: bounds.cx - pan[0] / scale,
+        y: bounds.cy + pan[1] / scale,
+        scale,
+      }),
+      write: (pose) => {
+        setZoom(pose.scale / fit)
+        setPan([
+          (bounds.cx - pose.x) * pose.scale,
+          (pose.y - bounds.cy) * pose.scale,
+        ])
+      },
+    }
+    return () => {
+      delete lenses.plan
+    }
+  }, [lenses, width, height, bounds.cx, bounds.cy, pan, fit, scale])
   function magnify(requested: number, at: XY = [width / 2, height / 2]) {
     const next = Math.min(8, Math.max(0.45, requested))
     const factor = next / zoom
@@ -502,6 +541,12 @@ export function Plan({
                   <SitePlan
                     state={landscape}
                     scale={scale}
+                    viewport={{
+                      cx: (width / 2 - ox) / scale,
+                      cy: (oy - height / 2) / scale,
+                      width: width / scale,
+                      height: height / scale,
+                    }}
                     enabled={tool === 'select' && !placing}
                   />
                 </Group>
@@ -668,10 +713,7 @@ export function Plan({
             {objectName(guide)}
           </span>
         )}
-        <div className="scale-bar">
-          <i style={{ width: 10 * scale }} />
-          10 m
-        </div>
+        {scaleBar(width, scale)}
         <div className="map-tools">
           <button aria-label="축소" onClick={() => magnify(zoom / 1.25)}>
             −

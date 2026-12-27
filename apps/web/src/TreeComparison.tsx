@@ -4,6 +4,30 @@ import type { Entity } from './model'
 type Reading = Domain['TreeReading']
 type Decision = Domain['TreeDecision']
 const sign = (x: number, digits = 4) => (x > 0 ? '+' : '') + x.toFixed(digits)
+const side = (m: number) => (m < 0 ? '안' : m > 0 ? '밖' : '접촉')
+
+function PlotReading({ plot }: { plot: Domain['TreePlot'] }) {
+  const { distance_m: d, overlap_m2: area, boundary_review: review } = plot
+  const raw = review?.source_distance_m
+  const mismatch = raw != null && side(raw) !== side(d)
+  return (
+    <>
+      <span>
+        {review ? '채택 ' + sign(d * 1000, 3) + ' mm' : sign(d, 6)} {side(d)}
+      </span>
+      {review && (
+        <small className={mismatch ? 'warn' : undefined}>
+          {raw == null
+            ? '원호 판독 보류'
+            : '원호 ' + sign(raw * 1000, 3) + ' mm ' + side(raw)}
+          {mismatch && <strong> · 경계 판정 다름</strong>}
+        </small>
+      )}
+      <div>{area == null ? 'W 보류' : area.toFixed(6) + ' ㎡'}</div>
+    </>
+  )
+}
+
 const time = (m: number) =>
   [Math.floor(m / 60), m % 60, 30]
     .map((v) => String(v).padStart(2, '0'))
@@ -73,6 +97,9 @@ export function Comparison({
         b.plots.find((p) => id(p) === k),
       ] as const,
   )
+  const repaired = plots
+    .map((pair) => (pair[0] ?? pair[1])!)
+    .filter((p) => p.boundary_review)
   const beds = plots.filter((pair) =>
     pair.some(
       (p) =>
@@ -86,25 +113,21 @@ export function Comparison({
     return rows.map((pair) => {
       const p = (pair[0] ?? pair[1])!
       return (
-        <tr key={id(p)}>
+        <tr key={id(p)} data-plot={id(p)}>
           <th>
             {p.label}
             <small>{id(p)}</small>
+            {!!p.boundary_review?.source_arc_count && (
+              <small>원호 {p.boundary_review.source_arc_count}개</small>
+            )}
           </th>
           {pair.map((q, i) => (
-            <td key={i}>
-              {q ? (
-                <>
-                  {sign(q.distance_m)}{' '}
-                  {q.distance_m < 0 ? '안' : q.distance_m > 0 ? '밖' : '접촉'}
-                  <br />
-                  {q.overlap_m2 == null
-                    ? 'W 보류'
-                    : q.overlap_m2.toFixed(5) + ' ㎡'}
-                </>
-              ) : (
-                '비교 제외'
-              )}
+            <td
+              key={i}
+              data-source-m={q?.boundary_review?.source_distance_m}
+              data-adopted-m={q?.distance_m}
+            >
+              {q ? <PlotReading plot={q} /> : '비교 제외'}
             </td>
           ))}
         </tr>
@@ -183,6 +206,20 @@ export function Comparison({
           </tr>
         </tbody>
       </table>
+      {repaired.length > 0 && (
+        <details>
+          <summary>경계 판정 근거 · 보정 검토 {repaired.length}건</summary>
+          채택한 다각형으로 중심의 안팎과 수관이 겹친 면적을 계산합니다.
+          확대율과 표시 기호는 계산에 쓰지 않습니다.
+          <p>
+            원문에서 한 고리를 이룬 원호는 교목 중심에서 뻗은 반직선과 홀수 번
+            만나면 안쪽으로 봅니다. 판독이 모호하면 비교를 보류합니다.
+          </p>
+          원호 거리는 비교용입니다. 원도면의 교차·접촉과 구멍을 확인할 때까지
+          경계 보정은 미확정입니다.
+          <small>보정 판본 {review.move.calibration_id}</small>
+        </details>
+      )}
       {b.blocked_reasons.map((s) => (
         <p className="warn" key={s}>
           {s}

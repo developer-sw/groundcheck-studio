@@ -7,7 +7,8 @@ from functools import lru_cache
 from threading import BoundedSemaphore
 from zipfile import ZIP_STORED, ZipFile
 
-from shapely import Point, Polygon
+import numpy as np
+import shapely as shp
 
 from . import (
     cad_store,
@@ -27,7 +28,7 @@ slots = BoundedSemaphore(2)
 def _context(db, project, actor, revision, other, *, include_scene=False):
     authorize(db, project, actor)
     generation_inputs.authorize_resource(db, project, "scene", revision)
-    layout = scene(db, project, revision, reuse_validation=include_scene)
+    layout = scene(db, project, revision, reuse_validation=True)
     buildings = [
         e
         for e in layout["entities"]
@@ -107,27 +108,29 @@ def _layers(project, files, matrix):
 
 def outline_checks(trees, buildings):
     """Check only source symbol disks. Never infer clearance from a drawing symbol."""
-    shapes = [
-        (b["entity_id"], Polygon(b["geometry"]["rings"][0], b["geometry"]["rings"][1:]))
-        for b in buildings
-    ]
-    result = []
-    for t in trees:
-        center = Point(t["xy"])
-        radius = (t["symbol_m"] or 0) / 2
-        for eid, shape in shapes:
-            inside = shape.contains(center)
-            overlap = max(0.0, radius - center.distance(shape.boundary))
-            if inside or overlap > 1e-8:
-                result.append(
-                    {
-                        "entity_id": eid,
-                        "path": t["path"],
-                        "center_inside": inside,
-                        "symbol_overlap_m": overlap,
-                    }
-                )
-    return result
+    if not trees or not buildings:
+        return []
+    # One vector of points per survey and one GEOS boundary per footprint.
+    # Keep O(tree count) temporary space, even for large building sets. Gather
+    # sparse hits by source index to retain the original tree/building ordering.
+    centers = shp.points([tree["xy"] for tree in trees])
+    radii = np.array([(tree["symbol_m"] or 0) / 2 for tree in trees])
+    hits = [[] for _ in trees]
+    for building in buildings:
+        rings = building["geometry"]["rings"]
+        shape = shp.Polygon(rings[0], rings[1:])
+        inside = shp.contains(shape, centers)
+        overlaps = np.maximum(0.0, radii - shp.distance(centers, shape.boundary))
+        for i in np.flatnonzero(inside | (overlaps > 1e-8)):
+            hits[i].append(
+                {
+                    "entity_id": building["entity_id"],
+                    "path": trees[i]["path"],
+                    "center_inside": bool(inside[i]),
+                    "symbol_overlap_m": float(overlaps[i]),
+                }
+            )
+    return [row for group in hits for row in group]
 
 
 def _drawings(records):
@@ -207,6 +210,8 @@ def pins(db, project, revision, actor, binding):
 
 
 def review(project, revision, actor, other):
+    from .site_regions import strip_curves
+
     with connect() as db:
         records, cid, matrix, buildings = _context(db, project, actor, revision, other)
     files = tuple(
@@ -218,7 +223,7 @@ def review(project, revision, actor, other):
     with connect() as db:
         _context(db, project, actor, revision, other)
         trail = history(db, project, revision, other[1], cid)
-    layers = positioned(layers, positions(trail))
+    layers = positioned(strip_curves(layers), positions(trail))
     return {
         **({"tree_moves": trail} if trail else {}),
         "scene_revision_id": revision,

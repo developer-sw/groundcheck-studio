@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
-import { api, read } from './api'
+import { facadeQuery } from './siteQueries'
 import { useUI, type FacadePart, type Entity } from './model'
 import './facade.css'
 
@@ -81,20 +81,7 @@ export function FacadeWorkspace({
     prefs?.key === key ? prefs : { key, hidden: omissions, options: defaults }
   const { hidden, options } = settings
   const enabled = available && (show ?? !!landscape)
-  const result = useQuery({
-    queryKey: ['facades', project, revision],
-    enabled,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 90_000,
-    queryFn: async ({ signal }) =>
-      read(
-        await api.GET('/projects/{project_id}/scenes/{revision_id}/facades', {
-          params: { path: { project_id: project, revision_id: revision } },
-          signal,
-        }),
-      ),
-  })
+  const result = useQuery({ ...facadeQuery(project, revision), enabled })
   const data =
     result.data?.scene_revision_id === revision ? result.data : undefined
   const withheldFor = (b: Domain['FacadeBuilding']) =>

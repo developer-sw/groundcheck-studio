@@ -364,7 +364,7 @@
     width: 75px;
   }
 }
-.views.archive-views { height: min(65vh, 620px); min-height: 300px; }
+.views.archive-views { min-height: 300px; }
 
 .cad-filters { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:end; margin:.65rem 0; }
 .cad-filters label { display:flex; flex-direction:column; gap:.2rem; min-width:8rem; max-width:18rem; }

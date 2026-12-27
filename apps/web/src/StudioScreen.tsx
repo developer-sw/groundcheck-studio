@@ -25,6 +25,7 @@ import { ObjectEdit } from './ObjectEdit'
 import { evidenceLabel } from './buildingHeight'
 import { Inspector, Entities } from './Objects'
 import './studio.css'
+import './campus.css'
 import { Model } from './ModelView'
 import { Plan } from './Plan'
 import { sourcesURL } from './SourcesScreen'
@@ -402,7 +403,19 @@ export function StudioScreen({
           {sync}
         </span>
       </Brand>
-      <main className="design-studio">
+      <main
+        className={
+          'design-studio' +
+          (hasSite(projectId) &&
+          !focus &&
+          !alternative &&
+          !canPlace &&
+          !candidateVisible &&
+          shown?.entities.some((e) => e.cad_class === 'building')
+            ? ' campus'
+            : '')
+        }
+      >
         <div className="project-heading">
           <div>
             <div className="project-path">
@@ -518,6 +531,15 @@ export function StudioScreen({
               <div className="workspace-tools">
                 <div className="workspace-name">
                   <h2>배치 작업공간</h2>
+                  {hasSite(projectId) && (
+                    <span className="campus-id" title={shown.scene_revision_id}>
+                      {
+                        shown.entities.filter((e) => e.kind === 'building')
+                          .length
+                      }
+                      개 동 · 판본 {shown.scene_revision_id.slice(0, 8)}
+                    </span>
+                  )}
                   {candidateVisible && (
                     <span className="proposal-candidate-tag">
                       {reviewLoading

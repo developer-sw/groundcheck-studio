@@ -1,11 +1,12 @@
 """Original drawings in metres. No production project, keys or site fixtures."""
 
 from copy import deepcopy
-from math import pi, sqrt
+from math import cos, pi, sin, sqrt
 
 import pytest
 from shapely import Polygon
 
+from services.backend.app import site_regions
 from services.backend.app import tree_metrics as tm
 from services.backend.app.store import Problem, checked
 from services.backend.tests.test_cad_buildings import drawing
@@ -247,3 +248,80 @@ def test_repaired_source_is_flagged_without_mutating_layers():
     reading = tm.compare([terraces()], src, FRAME, "slot/1", [2, -1], FIXED)
     assert "보정 검토" in reading["after"]["plots"][0]["label"]
     assert src["areas"][1]["label"] == "생울타리"
+    assert reading["after"]["plots"][0]["boundary_review"] == {
+        "source_arc_count": 0,
+        "source_distance_m": None,
+    }
+
+
+def _crossing_circles():
+    hatch = drawing().modelspace().add_hatch()
+    path = hatch.paths.add_edge_path()
+    for x, start in ((0, 60), (0, 240), (1, 120), (1, 300)):
+        path.add_arc((x, 0), 1, start, start + 180)
+    return hatch
+
+
+@pytest.mark.parametrize("reflection", [-1, 1])
+def test_repaired_bed_original_arc_does_not_replace_the_adopted_polygon(reflection):
+    matrix = [0, -reflection, 10, 1, 0, 30, 0, 0, 1]
+    bed = site_regions.area(
+        _crossing_circles(), "planting", "groundcover", "합성 원호", matrix
+    )
+    checked("SiteArea", bed)
+    assert bed["repaired"] and len(bed["source_arcs"]) == 4
+    src = layers((10, 29.5))
+    src["areas"].append(bed)
+    prior = deepcopy(src)
+    old_layers = site_regions.strip_curves(src)
+    assert "source_arcs" not in old_layers["areas"][1]
+    # Inside the arc but outside one chord. Only the diagnostic may disagree.
+    a = pi / 3 + 16.5 * pi / 25
+    point = [10 - reflection * 0.999 * sin(a), 30 + 0.999 * cos(a)]
+    cases = [
+        tm.compare([terraces()], data, matrix, "slot/1", point, None)
+        for data in (src, old_layers)
+    ]
+    for result in cases:
+        checked("TreeComparison", result)
+    r = cases[0]["after"]["plots"][0]
+    assert r["distance_m"] > 0
+    assert r["boundary_review"]["source_distance_m"] == pytest.approx(-0.001)
+    assert r["boundary_review"]["source_arc_count"] == 4
+    start = cases[0]["before"]["plots"][0]
+    assert start["boundary_review"]["source_distance_m"] == pytest.approx(-0.5)
+    for result in cases:
+        for row in result.values():
+            row["plots"][0].pop("boundary_review")
+        checked("TreeComparison", result)  # Earlier saved reviews.
+    assert cases[0] == cases[1]
+    assert src == prior
+
+
+def test_arc_ray_at_shared_end_contact_tangent_and_unsupported_transform():
+    hatch = _crossing_circles()
+    rings = site_regions.read_region(hatch, FRAME).source_arcs
+    assert tm._arc_distance(tm.Point(0.5, sqrt(3) / 2), rings) == 0
+    assert tm._arc_distance(tm.Point(0, 1), rings) == 0
+    assert tm._arc_distance(tm.Point(3, 1), rings) == pytest.approx(sqrt(5) - 1)
+    assert tm._arc_distance(tm.Point(1.5, 0), rings) == pytest.approx(-0.5)
+    assert tm._arc_distance(tm.Point(-2, 0), rings) == pytest.approx(1)
+    matrix = [1, 0, 0, 0, 2, 0, 0, 0, 1]
+    assert site_regions.read_region(hatch, matrix).source_arcs is None
+
+
+def test_diagnostic_shape_and_review_contracts_are_closed():
+    bed = site_regions.area(
+        _crossing_circles(), "planting", "groundcover", "합성 원호", FRAME
+    )
+    with pytest.raises(Problem):
+        checked("SiteArea", {**bed, "source_arcs": [[0, 1]]})
+    src = layers()
+    src["areas"].append(bed)
+    comparison = tm.compare([terraces()], src, FRAME, "slot/1", [1, 2], FIXED)
+    result = comparison["after"]["plots"][0]
+    checked("TreePlot", result)
+    with pytest.raises(Problem):
+        checked("TreePlot", {**result, "boundary_review": {"source_arc_count": 1}})
+    with pytest.raises(Problem):
+        checked("TreePlot", {**result, "source_arcs": bed["source_arcs"]})

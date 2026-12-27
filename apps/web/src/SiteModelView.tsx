@@ -379,6 +379,22 @@ function useGroundTexture(
   }, [pool, key, texture])
   return texture
 }
+// Keep the pointer above the procedural bench or roof. These clearances
+// are display dimensions only, never surveyed heights or analysis inputs.
+function markerBase(item: Item) {
+  if (item.tree) return item.tree.height_m ?? 0
+  switch (item.fixture?.kind) {
+    case undefined:
+    case 'parking':
+    case 'other':
+      return 0
+    case 'table':
+    case 'bench':
+      return 0.9
+    default:
+      return 2.6
+  }
+}
 function Tile({ state, origin }: { state: Landscape; origin: XY }) {
   const { canvas, span, left, top, annotated } = useSurface(
     state.tile!,
@@ -487,7 +503,7 @@ export function Landscape3D({
   }
   return (
     <group name="site-study" userData={{ detail }}>
-      <TreeMoveModel point={point}/>
+      <TreeMoveModel point={point} />
       {!detail && <DistantTrees items={shown} origin={origin} pick={pick} />}
       {state.near && <Tile state={state} origin={origin} />}
       <mesh
@@ -519,7 +535,7 @@ export function Landscape3D({
         .map((i) => {
           const right = i.side === 'right',
             chosen = active === i,
-            h = i.tree?.height_m ?? 0
+            h = markerBase(i)
           return (
             <group
               key={i.id}

@@ -1,5 +1,6 @@
-import { useLandscape } from './siteModel'
+import { useLandscape, type ViewLenses } from './siteModel'
 import { Landscape3D } from './SiteModelView'
+import { plantingEye } from './siteSight'
 import { SunModel } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
 import { Facades, ContactShadows } from './Facades'
@@ -62,7 +63,7 @@ import {
 type Bounds = ReturnType<typeof siteBounds>
 const angles = {
   단지: [0.38, 2.4, 1],
-  식재: [0.48, 1.5, 1],
+  식재: plantingEye,
   광선: [-1, 0.78, -0.38],
   사선: [0.64, 0.93, 1],
   정면: [0, 0, 1],
@@ -107,6 +108,7 @@ function studyView(name: string, s: FacadeSegment): StudyView {
   }
 }
 function CameraRig({
+  lenses,
   bounds,
   study,
   angle,
@@ -114,6 +116,7 @@ function CameraRig({
   bottom,
   top,
 }: {
+  lenses?: ViewLenses
   bounds: Bounds
   study?: StudyView
   angle: keyof typeof angles
@@ -157,16 +160,36 @@ function CameraRig({
     controls.maxZoom = camera.zoom * 8
     controls.maxPolarAngle = Math.PI * 0.5
     const redraw = () => invalidate()
+    if (lenses)
+      lenses.orbit = {
+        read: () => ({
+          position: camera.position.toArray(),
+          target: controls.target.toArray(),
+          zoom: camera.zoom,
+        }),
+        write: (pose) => {
+          controls.target.fromArray(pose.target)
+          camera.position.fromArray(pose.position)
+          camera.zoom = pose.zoom
+          controls.minZoom = Math.min(controls.minZoom, pose.zoom)
+          controls.maxZoom = Math.max(controls.maxZoom, pose.zoom)
+          camera.updateProjectionMatrix()
+          controls.update()
+          invalidate()
+        },
+      }
     controls.addEventListener('change', redraw)
     controls.update()
     invalidate()
     return () => {
+      if (lenses) delete lenses.orbit
       controls.removeEventListener('change', redraw)
       controls.dispose()
     }
   }, [
     camera,
     gl,
+    lenses,
     size.width,
     size.height,
     invalidate,
@@ -777,6 +800,7 @@ export function Model({
                   focusStudy(undefined)
                   return
                 }
+                landscape?.remember?.()
                 setIsolate(true)
                 setFocusId(section.entity)
                 focusStudy({
@@ -1009,6 +1033,7 @@ export function Model({
               <AlternativeModelOverlay diff={differences} origin={origin} />
             )}
             <CameraRig
+              lenses={landscape?.lenses}
               study={study?.target}
               bounds={bounds}
               angle={angle}
