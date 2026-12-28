@@ -26,7 +26,16 @@ _logger = logging.getLogger(__name__)
 
 
 def job_view(db, p, jid):
-    row = read_one(db, "jobs", "job_id", p, jid)
+    # A retry can complete between two READ COMMITTED statements. Read the
+    # import stage in the same snapshot as its attempt, status and result.
+    row = db.execute(
+        """SELECT j.*, i.stage, i.request, i.adapter_version, i.source_id
+           FROM jobs j LEFT JOIN import_inputs i USING (project_id, job_id)
+           WHERE j.project_id=%s AND j.job_id=%s""",
+        (p, jid),
+    ).fetchone()
+    if not row:
+        raise Problem(404, "RESOURCE_NOT_FOUND", "Resource not found in this project.")
     if row["kind"] == "project_clone":
         from .project_clones import job_view as clone_view
         return clone_view(db,p,jid)
@@ -57,10 +66,7 @@ def job_view(db, p, jid):
         from .requirements_extractions import job_view as extraction_view
 
         return extraction_view(db, p, jid)
-    details = db.execute(
-        "SELECT * FROM import_inputs WHERE project_id=%s AND job_id=%s", (p, jid)
-    ).fetchone()
-    return import_status(row, details)
+    return import_status(row, row if row["source_id"] is not None else None)
 
 
 def import_status(row, details):

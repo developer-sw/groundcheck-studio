@@ -19516,6 +19516,12 @@
           "items": {
             "$ref": "#/$defs/TreeDecision"
           }
+        },
+        "tree_receipts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommandReceipt"
+          }
         }
       },
       "required": [

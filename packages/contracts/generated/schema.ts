@@ -2987,6 +2987,7 @@ export interface components {
                 symbol_overlap_m: number;
             }[];
             tree_moves?: components["schemas"]["TreeDecision"][];
+            tree_receipts?: components["schemas"]["CommandReceipt"][];
         };
         SolarBearing: {
             /** @enum {string} */

@@ -298,9 +298,11 @@ export function Comparison({
 export function TreeHistory({
   decisions,
   entities,
+  receipts,
 }: {
   decisions: Decision[]
   entities: Entity[]
+  receipts?: Domain['CommandReceipt'][]
 }) {
   if (!decisions.length) return null
   return (
@@ -308,7 +310,8 @@ export function TreeHistory({
       <summary>결정 이력 · {decisions.length}</summary>
       {[...decisions].reverse().map((d) => {
         const r = d.review,
-          l = r.move.light
+          l = r.move.light,
+          receipt = receipts?.find((v) => v.change_set_id === d.id)
         return (
           <details key={d.id}>
             <summary>
@@ -318,6 +321,13 @@ export function TreeHistory({
             <p>
               {d.actor} · {new Date(d.created_at).toLocaleString()}
               <br />
+              {receipt && (
+                <span className="tree-receipt" data-testid="tree-receipt">
+                  적용 영수증 {receipt.receipt_id}
+                  <br />
+                  저장 판본 {receipt.scene_revision_id}
+                </span>
+              )}
               {r.move.path} · {r.move.base_scene_revision_id}
               <br />
               시작 {r.start_xy.join(' / ')} → {r.target_xy.join(' / ')} m<br />

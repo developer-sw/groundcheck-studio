@@ -19,6 +19,7 @@ import './treeReview.css'
 type Review = Domain['TreeReview']
 type Move = Domain['TreeMove']
 type Action = Domain['TreeDecision']['action']
+type Conflict = { branchId: string; etag: string; path: string }
 type Overlay = {
   tree: Tree
   target: XY
@@ -62,8 +63,24 @@ export function TreeDesk({
   ...rest
 }: DeskProps) {
   const [draft, set] = useState<Overlay | null>(null)
+  // The editor is remounted on a new revision. Keep the rejected command's
+  // notice here so that the refreshed scene cannot look like our own save.
+  const [conflict, setConflict] = useState<Conflict>()
   const t = state?.active?.tree
   const enabled = open && state?.on && t && etag && branchId && contextId
+  const stale =
+    !!conflict && conflict.branchId === branchId && conflict.etag === etag
+  useLayoutEffect(() => {
+    // Closing or switching trees cannot make a rejected branch version valid.
+    if (
+      conflict &&
+      !stale &&
+      (!open ||
+        branchId !== conflict.branchId ||
+        (t && t.path !== conflict.path))
+    )
+      setConflict(undefined)
+  }, [open, t, conflict, branchId, stale])
   return (
     <Draft.Provider value={enabled && draft?.tree === t ? draft : null}>
       <div className={enabled ? 'tree-desk' : 'tree-pass'}>
@@ -79,6 +96,11 @@ export function TreeDesk({
             ].join('|')}
             {...rest}
             {...{ tree: t, site: state.site, contextId, branchId, etag, set }}
+            conflict={
+              conflict?.path === t.path && conflict.branchId === branchId
+            }
+            stale={stale}
+            setConflict={setConflict}
           />
         )}
       </div>
@@ -100,7 +122,15 @@ function Editor({
   zoom,
   entities,
   set,
-}: FormProps & { set: (d: Overlay | null) => void }) {
+  conflict,
+  stale,
+  setConflict,
+}: FormProps & {
+  set: (d: Overlay | null) => void
+  conflict: boolean
+  stale: boolean
+  setConflict: (conflict?: Conflict) => void
+}) {
   const history = (site.tree_moves ?? []).filter(
     (d) => d.review.move.path === tree.path,
   )
@@ -192,7 +222,7 @@ function Editor({
   useLayoutEffect(() => {
     // A → B → A, drag abort and retry all need a fresh confirmation.
     response(undefined)
-    if (!valid || moving) return
+    if (!valid || moving || stale) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
       api
@@ -221,14 +251,14 @@ function Editor({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [key, valid, moving, retry])
+  }, [key, valid, moving, retry, stale])
   useLayoutEffect(() => {
     const [x, y] = cad(site.matrix, [Number(dx) || 0, Number(dy) || 0])
     set({
       tree,
       target: review?.target_xy ?? [tree.xy[0] + x, tree.xy[1] + y],
       review,
-      locked: pending,
+      locked: pending || stale,
       drag: ([px, py], end) => {
         const [a, b] = cad(
           site.matrix,
@@ -240,11 +270,12 @@ function Editor({
       },
     })
     return () => set(null)
-  }, [tree, dx, dy, review, pending, slot])
+  }, [tree, dx, dy, review, pending, slot, stale])
   async function decide(action: Action) {
-    if (lock.current || !review || !reason.trim()) return
+    if (stale || lock.current || !review || !reason.trim()) return
     lock.current = true
     busy(true)
+    setConflict()
     fail('')
     const body = {
       move: change,
@@ -256,21 +287,32 @@ function Editor({
     const token = JSON.stringify(body)
     if (!keys.current.has(token)) keys.current.set(token, crypto.randomUUID())
     try {
-      const result = read(
-        await api.POST(
-          '/projects/{project_id}/scenes/{revision_id}/tree-moves',
-          {
-            params: {
-              path,
-              header: {
-                'Idempotency-Key': keys.current.get(token)!,
-                'If-Match': etag,
-              },
+      const response = await api.POST(
+        '/projects/{project_id}/scenes/{revision_id}/tree-moves',
+        {
+          params: {
+            path,
+            header: {
+              'Idempotency-Key': keys.current.get(token)!,
+              'If-Match': etag,
             },
-            body,
           },
-        ),
+          body,
+        },
       )
+      if (
+        response.error?.code === 'CONTEXT_CONFLICT' ||
+        response.error?.code === 'ETAG_MISMATCH'
+      ) {
+        setConflict({ branchId, etag, path: tree.path })
+        say('판본이 바뀌어 최신 장면을 불러오고 있습니다.')
+        await client.invalidateQueries(
+          { queryKey: ['studio', project, branchId] },
+          { throwOnError: true },
+        )
+        return
+      }
+      const result = read(response)
       if (result.receipt) {
         committed = true
         say('서버에 저장됨 · 승인 판본과 표시 자료를 불러오고 있습니다.')
@@ -329,7 +371,24 @@ function Editor({
           닫기
         </button>
       </header>
-      <fieldset disabled={pending}>
+      {stale && !pending && (
+        <p role="alert" className="tree-conflict">
+          판본이 바뀌어 내 검토는 저장되지 않았습니다.{' '}
+          <button onClick={() => location.reload()}>최신 판본 다시 열기</button>
+        </p>
+      )}
+      {conflict && !stale && (
+        <p role="alert" className="tree-conflict">
+          판본이 바뀌어 내 검토는 저장되지 않았습니다. 결정 이력을 확인하세요.{' '}
+          <button onClick={() => setConflict()}>확인</button>
+        </p>
+      )}
+      {last && (
+        <p className="tree-receipt">
+          마지막 채택 · {last.actor} · {last.review.move.label}
+        </p>
+      )}
+      <fieldset disabled={pending || stale}>
         <div className="tr-row">
           {slots.map((v, i) => (
             <button
@@ -482,7 +541,9 @@ function Editor({
             </>
           )}
         </details>
-        {review ? (
+        {stale ? (
+          <p>이전 판본의 후보는 저장할 수 없습니다.</p>
+        ) : review ? (
           <Comparison review={review} entities={entities} />
         ) : current?.message ? (
           <p role="alert">
@@ -583,13 +644,17 @@ function Editor({
           </section>
         )}
       </fieldset>
-      {error && (
+      {error && !stale && (
         <p role="alert">
           {error}{' '}
           <button onClick={() => location.reload()}>최신 판본 다시 열기</button>
         </p>
       )}
-      <TreeHistory decisions={history} entities={entities} />
+      <TreeHistory
+        decisions={history}
+        entities={entities}
+        receipts={site.tree_receipts}
+      />
     </aside>
   )
 }

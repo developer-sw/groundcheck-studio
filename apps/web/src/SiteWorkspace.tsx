@@ -722,6 +722,7 @@ function Panel({
           )}
           {t && (
             <TreeHistory
+              receipts={site.tree_receipts}
               decisions={(site.tree_moves ?? []).filter(
                 (d) => d.review.move.path === t.path,
               )}

@@ -167,6 +167,21 @@
 .tree-editor p {
   margin: 5px 0;
 }
+.tree-receipt {
+  display: block;
+  margin: 6px 0;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  background: #eef5f2;
+  border-left: 3px solid #18675d;
+  color: #174e4a;
+  font-variant-numeric: tabular-nums;
+}
+.tree-editor .tree-conflict {
+  margin: 8px 12px;
+  padding: 8px;
+  background: #fff5e5;
+}
 @media (max-width: 1280px) {
   .tree-desk {
     display: block;

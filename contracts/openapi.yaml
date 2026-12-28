@@ -14994,6 +14994,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TreeDecision'
+        tree_receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommandReceipt'
       required:
       - scene_revision_id
       - calibration_id

@@ -70,6 +70,7 @@ def get_scene_landscape(
             actor,
             (green, primary, planting, facility),
             branch_id=branch_id,
+            include_receipts=True,
         ),
         headers={"Cache-Control": "private, no-store"},
     )

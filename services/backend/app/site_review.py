@@ -232,7 +232,7 @@ def pins(db, project, revision, actor, binding):
     }
 
 
-def review(project, revision, actor, other, *, branch_id=None):
+def review(project, revision, actor, other, *, branch_id=None, include_receipts=False):
     from .site_regions import strip_curves
     from .study_branches import visible_branch
 
@@ -249,9 +249,23 @@ def review(project, revision, actor, other, *, branch_id=None):
         if branch_id is not None:
             visible_branch(db, project, branch_id)
         trail = history(db, project, revision, other[1], cid, branch_id=branch_id)
+        # Show the original acknowledgements for this visible ancestry. These
+        # are separate from the current user's undo-eligible command receipts.
+        applied = [d["id"] for d in trail if d["action"] == "apply"]
+        receipts = []
+        if include_receipts and applied:
+            rows = db.execute(
+                """SELECT response->'receipt' AS receipt FROM command_receipts
+                   WHERE project_id=%s AND operation='review_tree_move'
+                     AND response#>>'{receipt,change_set_id}'=ANY(%s)
+                   ORDER BY (response#>>'{receipt,event_sequence}')::bigint""",
+                (project, applied),
+            )
+            receipts = [row["receipt"] for row in rows]
     layers = positioned(strip_curves(layers), positions(trail))
     return {
         **({"tree_moves": trail} if trail else {}),
+        **({"tree_receipts": receipts} if receipts else {}),
         "scene_revision_id": revision,
         "calibration_id": cid,
         "matrix": list(matrix),
