@@ -257,3 +257,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.req-grounding {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-inline-start: 3px solid #ac6419;
+  background: #fff5de;
+  color: #693d0d;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.req-grounding[data-state='ready'] {
+  border-color: #267960;
+  background: #eaf6ef;
+  color: #184936;
+}
+.req-grounding button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}

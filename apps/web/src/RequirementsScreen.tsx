@@ -423,9 +423,7 @@ export function RequirementsScreen({ project }: { project: string }) {
                     ))}
                   </select>
                 </label>
-                {mode === 'live' && (
-                  <AiProvider project={project} />
-                )}
+                {mode === 'live' && <AiProvider project={project} />}
                 {mode === 'live' && (
                   <small>
                     선택한 원본의 텍스트를 구성된 외부 AI로 전송합니다.
@@ -462,7 +460,14 @@ export function RequirementsScreen({ project }: { project: string }) {
               </section>
               <section className="req-section">
                 <h2>실행 기록</h2>
-                {record && <AiUsage project={project} job={record.job_id} status={record.status} canCancel={canStart} />}
+                {record && (
+                  <AiUsage
+                    project={project}
+                    job={record.job_id}
+                    status={record.status}
+                    canCancel={canStart}
+                  />
+                )}
                 <label>
                   추출 실행 선택
                   <select
@@ -598,7 +603,9 @@ export function RequirementsScreen({ project }: { project: string }) {
                       )}
                     {result.data?.warnings.map((w, i) => (
                       <p className="req-notice" key={i}>
-                        {w}
+                        {w.startsWith('HOLD:')
+                          ? w.split(':').slice(2).join(':')
+                          : w}
                       </p>
                     ))}
                   </>

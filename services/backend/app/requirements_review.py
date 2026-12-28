@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 from . import catalogs, requirement_conflicts, source_spatial
 from .access import Actor, Document, Key, authorize, mutate
 from .projects_api import Cursor, Limit
+from .requirement_grounding import check_approval
 from .store import Problem, checked, connect, read_one
 from .workspace import page
 
@@ -104,6 +105,10 @@ def review(db, p, actor, cid, body):
                 "Scope must refer to objects in the reviewed scene.",
             )
     action, note = body["action"], body["note"].strip()
+    if action == "approve":
+        if version["request"]["mode"] == "live" and not candidate.get("grounding"):
+            raise Problem(409, "REEXTRACTION_REQUIRED", "기존 후보는 최신 원문 검증 후 승인하세요.")
+        check_approval(candidate, req)
     edited = any(
         req.get(k) != original.get(k)
         for k in (
@@ -210,7 +215,18 @@ def approved_items(db, p, context_id, body):
                 "APPROVAL_REQUIRED",
                 "Review the current candidate and submit the approved content.",
             )
-        source_candidates[item["requirement_id"]] = decision["requirement_candidate_id"]
+        cid = decision["requirement_candidate_id"]
+        source = read_one(db, "requirement_candidates", "id", p, cid)
+        if not source["document"].get("grounding"):
+            run = read_one(db, "extraction_runs", "id", p, source["run_id"])
+            if run["request"]["mode"] == "live":
+                raise Problem(
+                    409,
+                    "REEXTRACTION_REQUIRED",
+                    "기존 후보는 최신 원문 검증 후 승인하세요.",
+                )
+        check_approval(source["document"], item)
+        source_candidates[item["requirement_id"]] = cid
     return review_ids, source_candidates
 
 
@@ -292,6 +308,8 @@ def check_candidate(db, p, cid, body):
     )
     for row in peers:
         decision = row["decision"]
+        if not decision and row["document"].get("grounding", {}).get("state") in {"held","reference"}:
+            continue
         if not decision or decision["action"] == "approve":
             others.append(((decision or row["document"])["requirement"], row["id"]))
     issues = against(subject, others)

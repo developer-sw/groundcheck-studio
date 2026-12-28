@@ -3840,6 +3840,18 @@
     "RequirementCandidate": {
       "type": "object",
       "properties": {
+        "grounding": {
+          "type": "object",
+          "properties": {
+            "state": { "type": "string", "enum": ["ready", "held", "reference"] },
+            "reason": { "type": "string" },
+            "message": { "type": "string" },
+            "rebind_entity_id": { "type": "string" },
+            "rebind_label": { "type": "string" }
+          },
+          "required": ["state", "reason", "message"],
+          "additionalProperties": false
+        },
         "requirement_candidate_id": {
           "type": "string",
           "minLength": 1,

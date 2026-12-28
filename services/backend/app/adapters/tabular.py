@@ -14,8 +14,8 @@ def parse(data):
         reader = csv.reader(StringIO(text, newline=""), strict=True)
         headers = next(reader)
         if (
-            not 2 <= len(headers) <= 100
-            or not all(headers)
+            not 1 <= len(headers) <= 100
+            or not all(h.strip() for h in headers)
             or len(set(headers)) != len(headers)
             or sum(map(len, headers)) > 1200
         ):

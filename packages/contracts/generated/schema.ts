@@ -3605,6 +3605,14 @@ export interface components {
             };
         };
         RequirementCandidate: {
+            grounding?: {
+                /** @enum {string} */
+                state: "ready" | "held" | "reference";
+                reason: string;
+                message: string;
+                rebind_entity_id?: string;
+                rebind_label?: string;
+            };
             requirement_candidate_id: string;
             requirement: components["schemas"]["Requirement"];
             clarification_questions: string[];
