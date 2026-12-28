@@ -370,6 +370,7 @@ export function InspectionDesk({
     new URLSearchParams(location.search).get('entity'),
   )
   const [source, show] = useState<Link[]>([])
+  const [progress, setProgress] = useState('')
   const [busy, working] = useState(false),
     [error, fail] = useState(''),
     [unsafe, freeze] = useState(false)
@@ -430,13 +431,14 @@ export function InspectionDesk({
   async function submit(command: Command) {
     if (!h || !canAct || inflight.current) return
     inflight.current = true
+    setProgress('저장된 판본과 원본을 확인하고 있습니다…')
     working(true)
     fail('')
     let saved = false
     try {
       const key = historyKey(project, branch, context)
       await cache.cancelQueries({ queryKey: key })
-      const next = await record(project, h, command)
+      const next = await record(project, h, command, setProgress)
       saved = true
       const cid = next.branch.active_review_context_id
       cache.setQueryData(historyKey(project, branch, cid), next)
@@ -509,9 +511,7 @@ export function InspectionDesk({
             </button>
           </header>
           <div className="ins-scroll">
-            {busy && (
-              <p role="status">저장된 판본과 원본을 확인하고 있습니다…</p>
-            )}
+            {busy && <p role="status">{progress}</p>}
             {(error || query.isError || !h.current) && (
               <p className="ins-warning" role="alert">
                 {error || query.error?.message || '더 최신인 설계가 있습니다.'}{' '}

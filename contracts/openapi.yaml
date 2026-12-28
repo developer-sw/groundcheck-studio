@@ -7614,6 +7614,7 @@ paths:
       tags:
       - jobs
       summary: Read durable job status
+      description: Optional bounded wait for completion. A timeout returns current status. Progress and terminal state always refer to the requested project and job.
       responses:
         '200':
           description: Success
@@ -7690,6 +7691,15 @@ paths:
         in: path
         required: true
         schema: *id001
+      - name: wait_ms
+        in: query
+        required: false
+        description: Maximum notification wait in milliseconds. Under load the server may respond immediately.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 3000
+          default: 0
   /projects/{project_id}/jobs/{job_id}/cancel:
     post:
       operationId: cancel_job

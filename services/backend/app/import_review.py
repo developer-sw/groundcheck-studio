@@ -148,6 +148,7 @@ def publish(db, job, parsed, *, seeded_anchors=None):
         catalog = read_one(db, "catalogs", "id", p, ctx["catalog_version_id"])["document"]
         catalog_types = {entry["catalog_item_id"]: entry["kind"] for entry in catalog["items"]}
     candidates = []
+    drawing_anchors = []
     supported = spatial = text_count = 0
     last_beat = time.monotonic()
     for item in parsed["items"]:
@@ -158,17 +159,25 @@ def publish(db, job, parsed, *, seeded_anchors=None):
         anchor = source_anchor(source, jid, item)
         cid, eid = anchor["candidate_id"], anchor["evidence_id"]
         if seeded_anchors is None:
-            db.execute("INSERT INTO evidence VALUES (%s,%s,%s,%s)", (p, eid, sid, Jsonb(anchor)))
+            values = (p, eid, sid, Jsonb(anchor))
+            if source["kind"] == "dxf":
+                drawing_anchors.append(values)
+                if len(drawing_anchors) == 256:
+                    with db.cursor() as cur:
+                        cur.executemany("INSERT INTO evidence VALUES (%s,%s,%s,%s)", drawing_anchors)
+                    drawing_anchors.clear()
+            else:
+                # IFC assets must be able to refer to their anchor immediately.
+                db.execute("INSERT INTO evidence VALUES (%s,%s,%s,%s)", values)
         elif seeded_anchors.get(eid) != anchor:
             # A trusted pack writes its initial scene and all parsed anchors in one transaction.
             raise Problem(422, "PACK_ANCHOR_MISMATCH", "Seeded evidence differs from the parsed source.")
         transform = m if sheet is None or item["page"] == sheet else None
         canon, mesh = assets(db, p, source, frame, eid, item, transform, factor)
-        feature = checked(
-            "SourceFeature",
-            {k: item[k] for k in ("key", "label", "layer", "geometry")}
-            | {"attributes": item.get("attributes", {}), "evidence_id": eid},
-        )
+        # ImportCandidate validates both SourceFeature and SceneEntity recursively
+        # below, after mapping and any additional building evidence are attached.
+        feature = {k: item[k] for k in ("key", "label", "layer", "geometry")}
+        feature.update(attributes=item.get("attributes", {}), evidence_id=eid)
         entity = None
         issues = []
         raw = item["geometry"]
@@ -234,32 +243,29 @@ def publish(db, job, parsed, *, seeded_anchors=None):
                 # IFC GUIDs identify the same logical element across file revisions. DXF
                 # handles are local to a drawing lineage and may recur in unrelated files.
                 lineage = "ifc" if source["kind"] == "ifc" else (source["kind"], source["name"])
-                entity = checked(
-                    "SceneEntity",
-                    {
-                        "entity_id": stable(p, lineage, "element", key),
-                        "kind": kind,
-                        "geometry": source_spatial.geometry(transform, raw),
-                        "type_schema_version": "1.0",
-                        "layer_id": "source_" + stable(p, sid, item["layer"]),
-                        "label": label,
-                        "footprint_mode": "reference",
-                        "vertical": {
-                            "status": "unknown",
-                            "z_min_m": None,
-                            "z_max_m": None,
-                            "note": "현장 높이 기준 미확인",
-                        },
-                        "properties": properties,
-                        **({"height_zones": height_zones} if height_zones else {}),
-                        "catalog_item_id": catalog_id,
-                        "locked": False,
-                        "evidence_ids": evidence_ids,
-                        "canonical_geometry_asset": canon,
-                        "derived_mesh_asset_id": mesh,
-                        **({"cad_class": semantic, **cad_review.instance(item, sid, transform, semantic)} if instances else {}),
+                entity = {
+                    "entity_id": stable(p, lineage, "element", key),
+                    "kind": kind,
+                    "geometry": source_spatial.geometry(transform, raw),
+                    "type_schema_version": "1.0",
+                    "layer_id": "source_" + stable(p, sid, item["layer"]),
+                    "label": label,
+                    "footprint_mode": "reference",
+                    "vertical": {
+                        "status": "unknown",
+                        "z_min_m": None,
+                        "z_max_m": None,
+                        "note": "현장 높이 기준 미확인",
                     },
-                )
+                    "properties": properties,
+                    **({"height_zones": height_zones} if height_zones else {}),
+                    "catalog_item_id": catalog_id,
+                    "locked": False,
+                    "evidence_ids": evidence_ids,
+                    "canonical_geometry_asset": canon,
+                    "derived_mesh_asset_id": mesh,
+                    **({"cad_class": semantic, **cad_review.instance(item, sid, transform, semantic)} if instances else {}),
+                }
                 spatial += 1
         elif raw and not transform:
             issues.append("CALIBRATION_REQUIRED")
@@ -304,6 +310,8 @@ def publish(db, job, parsed, *, seeded_anchors=None):
     )
     db.execute("INSERT INTO import_results VALUES (%s,%s,%s)", (p, jid, Jsonb(result)))
     with db.cursor() as cur:
+        if drawing_anchors:
+            cur.executemany("INSERT INTO evidence VALUES (%s,%s,%s,%s)", drawing_anchors)
         cur.executemany(
             "INSERT INTO import_candidates VALUES (%s,%s,%s,%s)",
             [(p, c["candidate_id"], jid, Jsonb(c)) for c in candidates],

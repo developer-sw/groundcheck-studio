@@ -105,6 +105,16 @@ def run_one():
     return True
 
 
+def serve(listener):
+    # Register before checking the queue, including after a worker restart.
+    # Notifications are only hints. Recheck leases even if no signal arrives.
+    listener.autocommit = True
+    listener.execute("LISTEN studio_job_ready")
+    while True:
+        if not run_one():
+            list(listener.notifies(timeout=2, stop_after=1))
+
+
 if __name__ == "__main__":
     import psycopg
 
@@ -112,8 +122,8 @@ if __name__ == "__main__":
     LOG.info("Listening for snapshot and source import jobs")
     while True:
         try:
-            if not run_one():
-                time.sleep(2)
+            with connect() as listener:
+                serve(listener)
         except psycopg.OperationalError:
             LOG.warning("Database unavailable; retrying")
             time.sleep(3)

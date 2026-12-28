@@ -6,7 +6,7 @@ from collections import Counter
 
 from psycopg.types.json import Jsonb
 
-from .source_objects import get_blob, policy, put_blob
+from .source_objects import get_blob, put_blob
 from .store import Problem, checked, read_one
 
 READER_VERSION = 3
@@ -15,18 +15,37 @@ MAX_GRAPH_PATHS = 30_000
 
 
 def source(db, project, sid):
-    record = read_one(db, "source_versions", "id", project, sid)["document"]
-    if record.get("data_policy") not in {"external_ai_disabled", "synthetic_only"}:
-        raise Problem(
-            422,
-            "CAD_SOURCE_POLICY",
-            "Register a source version with external transfer disabled.",
+    return sources(db, project, (sid,))[0]
+
+
+def sources(db, project, ids):
+    """Check all selected drawings against one current project policy snapshot."""
+    rows = {
+        row["id"]: row
+        for row in db.execute(
+            """SELECT s.id, s.document, p.document->>'data_policy' AS policy
+                 FROM source_versions s JOIN projects p USING (project_id)
+                WHERE s.project_id=%s AND s.id=ANY(%s)""",
+            (project, list(ids)),
         )
-    if not record["synthetic"] and policy(db, project) == "synthetic_only":
-        raise Problem(
-            403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only."
-        )
-    return record
+    }
+    result = []
+    for sid in ids:
+        if sid not in rows:
+            raise Problem(404, "RESOURCE_NOT_FOUND", "Resource not found in this project.")
+        record = rows[sid]["document"]
+        if record.get("data_policy") not in {"external_ai_disabled", "synthetic_only"}:
+            raise Problem(
+                422,
+                "CAD_SOURCE_POLICY",
+                "Register a source version with external transfer disabled.",
+            )
+        if not record["synthetic"] and rows[sid]["policy"] == "synthetic_only":
+            raise Problem(
+                403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only."
+            )
+        result.append(record)
+    return result
 
 
 def conversion(db, project, actor, body):

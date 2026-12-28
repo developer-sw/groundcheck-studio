@@ -1244,7 +1244,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read durable job status */
+        /**
+         * Read durable job status
+         * @description Optional bounded wait for completion. A timeout returns current status. Progress and terminal state always refer to the requested project and job.
+         */
         get: operations["get_job"];
         put?: never;
         post?: never;
@@ -15831,7 +15834,10 @@ export interface operations {
     };
     get_job: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Maximum notification wait in milliseconds. Under load the server may respond immediately. */
+                wait_ms?: number;
+            };
             header?: never;
             path: {
                 project_id: string;

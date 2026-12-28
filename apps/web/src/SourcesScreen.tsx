@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { loadStudio, type Studio } from './api'
 import * as sourceApi from './sourceApi'
+import { isActive, nextStatus } from './jobStatus'
 import { Brand, projectURL, roles } from './Projects'
 import { CadMappingPanel, CadSchedule } from './CadMappingPanel'
 import {
@@ -91,10 +92,28 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     queryFn: () => sourceApi.jobs(path),
     retry: false,
     refetchInterval: (q) =>
-      q.state.data?.some((j) => j.status === 'running' || j.status === 'queued')
+      q.state.data && q.state.data.filter(isActive).length > 1
         ? 900
         : false,
   })
+  // Avoid re-reading every page while watching a single import. A manual
+  // refresh, retry or cancellation supersedes any pending response.
+  const pendingJobs = jobList.data?.filter(isActive)
+  const pending = pendingJobs?.length === 1 ? pendingJobs[0] : undefined
+  const status = useQuery({
+    queryKey: ['import-status', projectId, pending?.job_id, pending?.attempt],
+    enabled: !!pending,
+    gcTime: 0,
+    queryFn: ({ signal }) => nextStatus(projectId, pending!.job_id, signal),
+    refetchInterval: 150,
+  })
+  useEffect(() => {
+    const latest = status.data
+    if (!pending || !latest || latest.attempt < pending.attempt) return
+    client.setQueryData<sourceApi.Job[]>(['import-jobs', projectId], (items) =>
+      items?.map((item) => (item === pending ? latest : item)),
+    )
+  }, [client, projectId, pending, status.data])
   const opening = useQuery({
     queryKey: ['evidence-anchor', projectId, requestedEvidence],
     queryFn: () => sourceApi.anchor(projectId, requestedEvidence!),
@@ -206,6 +225,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     studio.error ??
     library.error ??
     jobList.error ??
+    status.error ??
     opening.error ??
     inputs.error ??
     parsed.error ??

@@ -2,6 +2,7 @@ import type { Domain } from '@groundcheck/contracts'
 import { useQuery } from '@tanstack/react-query'
 import { api, read, uniqueHeader } from './api'
 import { upload, startImport } from './sourceApi'
+import { isActive, nextStatus } from './jobStatus'
 
 export type RecordSet = Domain['InspectionHistory']
 export type Item = Domain['InspectionItem']
@@ -44,6 +45,7 @@ export async function record(
   project_id: string,
   h: RecordSet,
   command: Command,
+  progress?: (label: string) => void,
 ) {
   const path = { project_id },
     b = h.branch,
@@ -62,6 +64,7 @@ export async function record(
   else {
     if (!run_id) throw Error('먼저 검사하세요.')
     if (command.action === 'replace') {
+      progress?.('정정 자료를 전송하고 원본 해시를 확인하고 있습니다…')
       const file = await upload(
         project_id,
         command.file,
@@ -70,23 +73,24 @@ export async function record(
       )
       let job = await startImport(project_id, file.source_version_id)
       const start = performance.now()
-      while (job.status === 'queued' || job.status === 'running') {
+      while (isActive(job)) {
         if (performance.now() - start > 120000)
           throw Error(
             '반입 대기 시간이 지났습니다. 작업 목록에서 상태를 확인하세요.',
           )
-        await new Promise((done) => setTimeout(done, 350))
-        job = read(
-          await api.GET('/projects/{project_id}/jobs/{job_id}', {
-            params: { path: { ...path, job_id: job.job_id } },
-          }),
+        progress?.(
+          job.status === 'queued'
+            ? '원본 반입 순서 대기 중…'
+            : '원본을 판독하고 있습니다…',
         )
+        job = await nextStatus(project_id, job.job_id)
       }
       if (job.status !== 'succeeded')
         throw Error(
           '원본을 읽지 못했습니다. 형식과 원문을 확인하세요. ' +
             (job.error_code || ''),
         )
+      progress?.('새 문서와 기존 설계의 연결을 확인하고 있습니다…')
       body = {
         ...target,
         action: 'replace',

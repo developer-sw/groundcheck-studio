@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read, uniqueHeader } from './api'
 import { studioFetch } from './auth'
+import { isActive, nextStatus } from './jobStatus'
 import './fixedDocument.css'
 
 type Props = {
@@ -61,7 +62,12 @@ function matchesScope(
   )
 }
 
-async function fetchFile(props: Props, format: Format, signal: AbortSignal) {
+async function fetchFile(
+  props: Props,
+  format: Format,
+  signal: AbortSignal,
+  progress: (label: string) => void,
+) {
   const { project, branch, context, selection } = props
   const path = { project_id: project }
   let job = read(
@@ -83,15 +89,11 @@ async function fetchFile(props: Props, format: Format, signal: AbortSignal) {
     }),
   )
   const job_id = job.job_id
-  while (job.status === 'queued' || job.status === 'running') {
-    await new Promise((done) => setTimeout(done, 500))
-    signal.throwIfAborted()
-    job = read(
-      await api.GET('/projects/{project_id}/jobs/{job_id}', {
-        params: { path: { ...path, job_id } },
-        signal,
-      }),
+  while (isActive(job)) {
+    progress(
+      job.status === 'queued' ? '출력 순서 대기 중…' : '고정 보고서 생성 중…',
     )
+    job = await nextStatus(project, job_id, signal)
   }
   if (job.status !== 'succeeded')
     throw Error(
@@ -100,6 +102,7 @@ async function fetchFile(props: Props, format: Format, signal: AbortSignal) {
         : '출력 실패 · ' + (job.error_code ?? '검토 근거를 확인하세요.'),
     )
 
+  progress('출력 판본과 파일 해시 확인 중…')
   const params = { path: { ...path, artifact_id: job_id } }
   const artifact = read(
     await api.GET('/projects/{project_id}/artifacts/{artifact_id}', {
@@ -160,7 +163,7 @@ function Download(props: Props) {
     fail('')
     show(format.toUpperCase() + ' 고정 판본 준비 중…')
     try {
-      const { file, id } = await fetchFile(props, format, signal)
+      const { file, id } = await fetchFile(props, format, signal, show)
       signal.throwIfAborted()
       const link = document.createElement('a')
       link.href = URL.createObjectURL(file)

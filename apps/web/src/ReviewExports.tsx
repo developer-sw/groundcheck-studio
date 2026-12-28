@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read, uniqueHeader } from './api'
 import { studioFetch } from './auth'
+import { isActive, nextStatus } from './jobStatus'
 import { sceneURL } from './SceneArchive'
 import { viewportBounds } from './model'
 import type { MeetingData } from './ReviewCenter'
@@ -82,7 +83,7 @@ export function ReviewExports({
         }),
       ),
     refetchInterval: (q) =>
-      q.state.data?.items.some((j) => ['queued', 'running'].includes(j.status))
+      q.state.data?.items.some((j) => j.job_id !== requested && isActive(j))
         ? 1200
         : false,
   })
@@ -482,15 +483,10 @@ function RequestedExport({
 > & { id: string }) {
   const result = useQuery({
     queryKey: ['export-request', props.project, id],
-    queryFn: async () =>
-      read(
-        await api.GET('/projects/{project_id}/jobs/{job_id}', {
-          params: { path: { project_id: props.project, job_id: id } },
-        }),
-      ),
+    queryFn: ({ signal }) => nextStatus(props.project, id, signal),
     refetchInterval: (q) =>
-      q.state.data && ['queued', 'running'].includes(q.state.data.status)
-        ? 1200
+      q.state.data && isActive(q.state.data)
+        ? 100
         : false,
   })
   if (result.error) return <p role="alert">{result.error.message}</p>

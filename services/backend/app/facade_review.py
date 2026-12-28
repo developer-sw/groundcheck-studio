@@ -37,7 +37,11 @@ def _anchors(db, project, ids):
         for row in db.execute(
             """
           SELECT e.id, e.source_version_id sid, s.document source, r.id job,
-                 r.document result, cal.document calibration,
+                 jsonb_build_object(
+                     'adapter_version', r.document->'adapter_version',
+                     'metres_per_unit', r.document->'metres_per_unit',
+                     'calibration_version_id', r.document->'calibration_version_id'
+                 ) AS result, cal.document calibration,
                  e.document->>'locator' handle,
                  c.document#>'{feature,attributes,source_anchor}' point
             FROM evidence e

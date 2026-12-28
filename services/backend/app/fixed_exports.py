@@ -192,7 +192,7 @@ def run_job(job):
         with keep_lease(job):
             with connect() as db:
                 row = read_one(db, "export_runs", "id", p, rid)
-                run_access(db, p, row["actor"], rid)
+                review_snapshot.access(db, p, row["actor"], row["snapshot"])
                 if authorize(db, p, row["actor"]) not in (
                     "owner",
                     "editor",

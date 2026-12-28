@@ -2,6 +2,7 @@
 
 import hashlib
 from datetime import UTC, datetime, timedelta
+from threading import BoundedSemaphore
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -172,23 +173,56 @@ def jobs(project_id: str, actor: Actor, limit: Limit = 50, cursor: Cursor = None
             from .activity import list_jobs
             return list_jobs(db,project_id,actor,cursor,limit)
         rows = db.execute(
-            "SELECT job_id FROM import_inputs WHERE project_id=%s AND job_id>%s ORDER BY job_id LIMIT %s",
+            """SELECT j.project_id, j.job_id, j.review_context_id, j.kind, j.status,
+                      j.attempt, j.error_code, i.stage, i.request, i.adapter_version, i.source_id
+               FROM import_inputs i JOIN jobs j USING (project_id, job_id)
+               WHERE j.project_id=%s AND j.job_id>%s ORDER BY j.job_id LIMIT %s""",
             (project_id, cursor or "", limit + 1),
         ).fetchall()
-        return page(
-            [import_jobs.job_view(db, project_id, r["job_id"]) for r in rows], limit, "job_id"
-        )
+        return page([import_jobs.import_status(r, r) for r in rows], limit, "job_id")
+
+
+def authorized_job(db, project_id, job_id, actor):
+    authorize(db, project_id, actor)
+    result = import_jobs.job_view(db, project_id, job_id)
+    if result["type"] == "fixed_export":
+        from .fixed_exports import run_access
+
+        run_access(db, project_id, actor, job_id)
+    return result
+
+
+# Keep capacity for writes and immediate reads under concurrent long polling.
+_wait_slots = BoundedSemaphore(12)
+
+
+def wait_for_completion(db, wait_ms):
+    list(db.notifies(timeout=wait_ms / 1000, stop_after=1))
 
 
 @router.get("/jobs/{job_id}")
-def job(project_id: str, job_id: str, actor: Actor):
+def job(
+    project_id: str,
+    job_id: str,
+    actor: Actor,
+    wait_ms: Annotated[int, Query(ge=0, le=3000)] = 0,
+):
     with connect() as db:
-        authorize(db, project_id, actor)
-        result=import_jobs.job_view(db, project_id, job_id)
-        if result["type"]=="fixed_export":
-            from .fixed_exports import run_access
-            run_access(db,project_id,actor,job_id)
-        return result
+        if not wait_ms or not _wait_slots.acquire(blocking=False):
+            return authorized_job(db, project_id, job_id, actor)
+        try:
+            key = hashlib.sha256(f"{project_id}/{job_id}".encode()).hexdigest()[:40]
+            db.execute(sql.SQL("LISTEN {}").format(sql.Identifier("studio_done_" + key)))
+            db.commit()
+            result = authorized_job(db, project_id, job_id, actor)
+            if result["status"] not in ("running", "queued"):
+                return result
+            # Wait without a snapshot or locks. Always revalidate after waking.
+            db.commit()
+            wait_for_completion(db, wait_ms)
+            return authorized_job(db, project_id, job_id, actor)
+        finally:
+            _wait_slots.release()
 
 
 def lifecycle_roles(project, actor, jid):

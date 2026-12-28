@@ -417,6 +417,10 @@ def _differences(left, remaining, matched, leaders, names):
 def read_trees(primary: Path, secondary: Path, matrix: list[float]) -> dict:
     """Both local sources share a reviewed drawing frame; never fit from plants."""
     docs = [ezdxf.readfile(path, errors="replace") for path in (primary, secondary)]
+    return extract_trees(docs, matrix)
+
+
+def extract_trees(docs, matrix: list[float]) -> dict:
     scale = _check_units(docs, matrix)
     notes = set()
     left, leaders = _model(docs[0], matrix, scale, notes, collect_lines=True)

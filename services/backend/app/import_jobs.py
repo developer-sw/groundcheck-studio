@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import os
 import re
 import signal
@@ -15,10 +16,13 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from .adapters import CURRENT_VERSIONS
+from .parse_cache import ParseCache
 from .source_objects import get_blob
 from .store import Problem, checked, connect, digest, read_one
 
 BUILDING_REVIEW_VERSION = 5
+_parsed = ParseCache()
+_logger = logging.getLogger(__name__)
 
 
 def job_view(db, p, jid):
@@ -56,6 +60,11 @@ def job_view(db, p, jid):
     details = db.execute(
         "SELECT * FROM import_inputs WHERE project_id=%s AND job_id=%s", (p, jid)
     ).fetchone()
+    return import_status(row, details)
+
+
+def import_status(row, details):
+    p, jid = row["project_id"], row["job_id"]
     done = row["status"] == "succeeded" and details is not None
     return checked(
         "Job",
@@ -360,10 +369,26 @@ def run(job):
         if hashlib.sha256(data).hexdigest() != src["sha256"]:
             raise ValueError("STORAGE_INTEGRITY")
         heartbeat(job, "parsing")
-        result = parse_isolated(job, src["kind"], data, inp["adapter_version"])
+        version = inp["adapter_version"]
+        key = (p, inp["source_id"], src["kind"], src["sha256"], version)
+        started = time.monotonic()
+        staged = None
+        result, reason = _parsed.read(key) if src["kind"] == "dxf" else (None, "ineligible")
+        if result is None:
+            result = parse_isolated(job, src["kind"], data, version)
+            if src["kind"] == "dxf":
+                staged = _parsed.stage(key, result)
+                if staged is None:
+                    reason = "oversize"
+        _logger.info(
+            "import_read job=%s attempt=%d adapter=%s cache=%s ms=%.3f",
+            jid, job["attempt"], version, reason, (time.monotonic() - started) * 1000,
+        )
         heartbeat(job, "publishing")
         with connect() as db:
             complete(db, job, result)
+        # Do not reuse uncommitted, expired, cancelled or failed attempts.
+        _parsed.publish(key, staged)
     except LeaseLost:
         return
     except Exception as exc:  # noqa: BLE001 -- one parser/storage failure must not stop the worker

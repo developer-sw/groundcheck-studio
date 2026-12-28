@@ -32,7 +32,7 @@ def registration(doc, scale):
 def read_study(source: Path):
     from .site_bearings import read_bearings
     from .site_ground import read_ground
-    from .site_trees import read_trees
+    from .site_trees import extract_trees
 
     roles = ("base", "green", "primary", "planting", "facility")
     paths = {role: source.parent / (role + ".dxf") for role in roles}
@@ -44,10 +44,11 @@ def read_study(source: Path):
     refs = set()
     bearings = {}
 
-    def registered(path):
+    def registered(path, doc=None):
         # Inspect the very same document consumed by the ground reader.
         # Never retain all five decoded drawings or follow an XREF path.
-        doc = ezdxf.readfile(path)
+        if doc is None:
+            doc = ezdxf.readfile(path)
         role = path.stem
         if role != "base":
             refs.add(registration(doc, scale))
@@ -56,18 +57,36 @@ def read_study(source: Path):
         bearings[role] = read_bearings(doc, role, matrix)
         return doc
 
-    # The two tree inputs have an explicit replacement policy for malformed
-    # legacy names. Keep that decode separate from the survey evidence.
-    registered(paths["primary"])
+    # Valid text has identical strict, survey and replacement decodes. When
+    # strict decoding fails, preserve BOTH historic error-handling policies.
+    shared = {}
+
+    def planting_reader(path):
+        try:
+            doc = trees_doc = ezdxf.readfile(path, errors="strict")
+        except UnicodeDecodeError:
+            doc = ezdxf.readfile(path)
+            trees_doc = ezdxf.readfile(path, errors="replace")
+        registered(path, doc)
+        if path == paths["planting"]:
+            shared[path] = doc
+        return trees_doc
+
+    trees = extract_trees(
+        [planting_reader(paths[role]) for role in ("primary", "planting")], matrix
+    )
+
+    def ground_reader(path):
+        return shared.pop(path) if path in shared else registered(path)
+
     ground = read_ground(
         paths["base"],
         paths["green"],
         paths["planting"],
         paths["facility"],
         matrix,
-        reader=registered,
+        reader=ground_reader,
     )
-    trees = read_trees(paths["primary"], paths["planting"], matrix)
     return {
         **trees,
         **ground,

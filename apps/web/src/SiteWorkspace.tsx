@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { issues, createIssue } from './analysisApi'
 import { sources, upload } from './sourceApi'
@@ -24,7 +24,7 @@ import { SunWorkspace } from './SunWorkspace'
 import { TreeDesk } from './TreeReview'
 import { TreeHistory } from './TreeComparison'
 
-import { roles, type Binding, siteQuery } from './siteQueries'
+import { facadeQuery, roles, type Binding, siteQuery } from './siteQueries'
 const defaults: Display = {
   raw: false,
   compare: false,
@@ -247,6 +247,17 @@ function SiteSession({
     }),
   )
   const query = useQuery(siteQuery(project, revision, binding, branchId))
+  const cache = useQueryClient()
+  // Facades use the approved scene, not the landscape response. Start both
+  // reads together but leave display and omissions to FacadeWorkspace.
+  const primeFacades =
+    !!binding &&
+    on &&
+    query.isPending &&
+    entities.some((e) => e.cad_class === 'building' && !e.derived_mesh_asset_id)
+  useEffect(() => {
+    if (primeFacades) void cache.prefetchQuery(facadeQuery(project, revision))
+  }, [cache, project, revision, primeFacades])
   const data = query.data
   const site =
     !query.isError && data?.scene_revision_id === revision ? data : undefined

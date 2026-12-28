@@ -65,9 +65,27 @@ def test_shared_decode_retains_full_layers_and_order(tmp_path, monkeypatch):
     monkeypatch.setattr(ezdxf, "readfile", traced)
     assert site_parser.read_study(source) == expected
     assert reads == Counter(
-        [(role, None) for role in site_review.ROLES]
-        + [("primary", "replace"), ("planting", "replace")]
+        (role, "strict" if role in ("primary", "planting") else None)
+        for role in site_review.ROLES
     )
+
+
+def test_malformed_text_keeps_both_decoding_policies(tmp_path, monkeypatch):
+    source = bundle(tmp_path)
+    expected = site_parser.read_study(source)
+    original = ezdxf.readfile
+    reads = []
+
+    def legacy(path, *args, **kw):
+        if path.stem == "planting":
+            reads.append(kw.get("errors"))
+            if kw.get("errors") == "strict":
+                raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad code point")
+        return original(path, *args, **kw)
+
+    monkeypatch.setattr(ezdxf, "readfile", legacy)
+    assert site_parser.read_study(source) == expected
+    assert reads == ["strict", None, "replace"]
 
 
 def test_shared_decode_still_rejects_inconsistent_reference(tmp_path):

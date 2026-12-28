@@ -63,7 +63,7 @@ def _context(db, project, actor, revision, other, *, include_scene=False):
             "SITE_FRAME_REQUIRED",
             "건물 원본에서 보정점 두 개와 독립 검산점을 확인하세요.",
         )
-    records = [cad_store.source(db, project, k) for k in (sid, *other)]
+    records = cad_store.sources(db, project, (sid, *other))
     if len({r["sha256"] for r in records}) != len(ROLES) or any(
         r["kind"] != "dxf" for r in records
     ):
