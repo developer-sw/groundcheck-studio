@@ -2355,6 +2355,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review pinned document comparisons */
+        get: operations["inspection_history"];
+        put?: never;
+        /** Record a scoped inspection, document replacement or decision */
+        post: operations["record_inspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3914,6 +3932,19 @@ export interface components {
             reply_to?: string;
         };
         CreateExport: {
+            inspection_report?: {
+                run_id: string;
+                decision_ids: string[];
+            };
+            tree_report?: {
+                tree_path: string;
+                landscape: {
+                    green: string;
+                    primary: string;
+                    planting: string;
+                    facility: string;
+                };
+            };
             /** @description Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review. */
             detail_glb?: {
                 scene_revision_id: string;
@@ -5789,6 +5820,112 @@ export interface components {
             review: components["schemas"]["TreeReview"];
             decision: components["schemas"]["TreeDecision"] | null;
             receipt: components["schemas"]["CommandReceipt"] | null;
+        };
+        InspectionRequest: {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string | null;
+            /** @enum {string} */
+            action: "inspect";
+        } | {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string;
+            /** @enum {string} */
+            action: "replace";
+            /** @enum {string} */
+            role: "order" | "quantity" | "drawing";
+            source_version_id: string;
+        } | {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string;
+            /** @enum {string} */
+            action: "decide";
+            entity_id: string;
+            /** @enum {string} */
+            scope: "order" | "completion";
+            /** @enum {string} */
+            decision: "hold" | "reject" | "approve";
+            reason: string;
+        };
+        InspectionDocument: {
+            source_version_id: string;
+            sha256: string;
+            name: string;
+            import_result_id: string;
+        };
+        InspectionDocuments: {
+            order: components["schemas"]["InspectionDocument"];
+            quantity: components["schemas"]["InspectionDocument"];
+            drawing: components["schemas"]["InspectionDocument"];
+        };
+        InspectionValue: {
+            source_version_id: string;
+            source_sha256: string;
+            evidence_id: string | null;
+            locator: string | null;
+            quote: string | null;
+            page: number | null;
+            name: string;
+            row_key: string | null;
+            column: string | null;
+            unit: string | null;
+            raw: string | null;
+            mm: string | null;
+            delta_mm: string | null;
+            reason: string | null;
+        };
+        InspectionItem: {
+            entity_id: string;
+            label: string;
+            tree_id: string | null;
+            relation: components["schemas"]["InspectionValue"] | null;
+            approval: components["schemas"]["InspectionValue"];
+            order: components["schemas"]["InspectionValue"];
+            quantity: components["schemas"]["InspectionValue"];
+            drawing: components["schemas"]["InspectionValue"];
+            /** @enum {string} */
+            order_state: "match" | "mismatch" | "unknown";
+            /** @enum {string} */
+            ab_state: "match" | "mismatch" | "unknown" | "conflict";
+            references: components["schemas"]["InspectionValue"][];
+        };
+        InspectionRun: {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string;
+            project_id: string;
+            scene_revision_id: string;
+            prior_run_id: string | null;
+            design_receipt: components["schemas"]["CommandReceipt"];
+            created_at: string;
+            actor: string;
+            documents: components["schemas"]["InspectionDocuments"];
+            items: components["schemas"]["InspectionItem"][];
+            impact_run_id: string | null;
+        };
+        InspectionDecision: {
+            decision_id: string;
+            run_id: string;
+            entity_id: string;
+            /** @enum {string} */
+            scope: "order" | "completion";
+            /** @enum {string} */
+            action: "hold" | "reject" | "approve";
+            actor: string;
+            reason: string;
+            created_at: string;
+        };
+        InspectionHistory: {
+            enabled: boolean;
+            pending: boolean;
+            current: boolean;
+            branch: components["schemas"]["Branch"];
+            runs: components["schemas"]["InspectionRun"][];
+            decisions: components["schemas"]["InspectionDecision"][];
+            documents: components["schemas"]["InspectionDocuments"] | null;
+            design_receipt: components["schemas"]["CommandReceipt"] | null;
         };
     };
     responses: {
@@ -11276,6 +11413,8 @@ export interface operations {
                 primary: string;
                 planting: string;
                 facility: string;
+                /** @description Scope held and discarded moves to this study. Shared revisions without a branch show only adopted moves. */
+                branch_id?: string;
             };
             header?: never;
             path: {
@@ -20487,6 +20626,240 @@ export interface operations {
             };
             /** @description Structured error */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    inspection_history: {
+        parameters: {
+            query: {
+                branch_id: string;
+                review_context_id: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionHistory"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    record_inspection: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionHistory"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

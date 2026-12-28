@@ -12,6 +12,7 @@ from . import (
     export_detail,
     export_geometry,
     export_reports,
+    inspection_exports,
     review_snapshot,
     source_objects,
     worker,
@@ -49,6 +50,7 @@ def enqueue(db, p, actor, body):
         )
     if body["template_version"] != TEMPLATE:
         raise Problem(422, "UNKNOWN_TEMPLATE", "Choose the installed p6-v1 template.")
+    report_kind = inspection_exports.scope(body)
     if set(body["include_sections"]) - export_reports.NAMES.keys():
         raise Problem(422, "UNKNOWN_SECTION", "Choose documented report sections.")
     detail = body.get("detail_glb")
@@ -57,6 +59,11 @@ def enqueue(db, p, actor, body):
     if detail and (body.get("view") or body["include_sections"]):
         raise Problem(422, "DETAIL_SCOPE", "상세 모델은 판본 전체를 출력합니다.")
     snap = review_snapshot.capture(db, p, actor, body)
+    if report_kind:
+        reuse = inspection_exports.pin(db, actor, snap, report_kind, body)
+        if reuse:
+            run_access(db, p, actor, reuse)
+            return job_view(db, p, reuse, detailed=False)
     if detail:
         reuse = export_detail.pin(db, p, actor, snap, detail)
         if reuse:
@@ -138,7 +145,12 @@ def render(snap, defs):
     fmt = snap["format"]
     mapping = []
     omissions = []
-    if not snap["records"]["impacts"] and not snap["records"].get("generation"):
+    if "tree_report" in snap:
+        omissions.append(snap["tree_report"]["impact"]["reason"])
+    elif "inspection_report" in snap:
+        if not snap["inspection_report"].get("impact"):
+            omissions.append("연결된 설계변경비 산정 자료가 없어 미산정")
+    elif not snap["records"]["impacts"] and not snap["records"].get("generation"):
         omissions.append("선택한 경제·공정 실행이 없어 미산정")
     if fmt == "json":
         data = json.dumps(
@@ -244,6 +256,7 @@ def run_job(job):
                         "상세 파일 용량 한도를 초과했습니다.",
                     )
             else:
+                inspection_exports.resolve(snap, row["actor"], rid)
                 data, mapping, omissions = render(snap, defs)
             key, sha = source_objects.put_blob(p, "outputs", data)
             with connect() as db:
@@ -273,6 +286,9 @@ def run_job(job):
                 }
                 if detailed:
                     manifest["detail_glb"] = snap["detail_manifest"]
+                for kind in inspection_exports.KINDS:
+                    if kind in snap:
+                        manifest[kind] = snap[kind]
                 basis = snap["business_basis"] or {}
                 manifest.update(
                     impact_basis_version_id=basis.get("impact_basis_version_id"),

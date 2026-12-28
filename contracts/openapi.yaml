@@ -4256,6 +4256,14 @@ paths:
           type: string
           minLength: 1
           maxLength: 120
+      - name: branch_id
+        in: query
+        required: false
+        description: Scope held and discarded moves to this study. Shared revisions without a branch show only adopted moves.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
   /projects/{project_id}/scenes/{revision_id}/facades:
     get:
       operationId: get_scene_facades
@@ -12279,6 +12287,204 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FinishBenchmark'
+  /projects/{project_id}/inspections:
+    get:
+      operationId: inspection_history
+      tags:
+      - collaboration
+      summary: Review pinned document comparisons
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: branch_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: review_context_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      responses:
+        '200':
+          description: Saved history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InspectionHistory'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: record_inspection
+      tags:
+      - collaboration
+      summary: Record a scoped inspection, document replacement or decision
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 120
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionRequest'
+      responses:
+        '200':
+          description: Saved history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InspectionHistory'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   responses:
     P1Error:
@@ -19083,6 +19289,66 @@ components:
     CreateExport:
       type: object
       properties:
+        inspection_report:
+          type: object
+          properties:
+            run_id:
+              type: string
+              minLength: 1
+              maxLength: 120
+              pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            decision_ids:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              uniqueItems: true
+          required:
+          - run_id
+          - decision_ids
+          additionalProperties: false
+        tree_report:
+          type: object
+          properties:
+            tree_path:
+              type: string
+              minLength: 1
+              maxLength: 1024
+            landscape:
+              type: object
+              properties:
+                green:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                primary:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                planting:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+                facility:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              required:
+              - green
+              - primary
+              - planting
+              - facility
+              additionalProperties: false
+          required:
+          - tree_path
+          - landscape
+          additionalProperties: false
         detail_glb:
           type: object
           description: Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review.
@@ -26855,4 +27121,465 @@ components:
       - review
       - decision
       - receipt
+      additionalProperties: false
+    InspectionRequest:
+      oneOf:
+      - type: object
+        properties:
+          branch_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          review_context_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          run_id:
+            anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 120
+              pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+            - type: 'null'
+          action:
+            type: string
+            enum:
+            - inspect
+        required:
+        - branch_id
+        - review_context_id
+        - run_id
+        - action
+        additionalProperties: false
+      - type: object
+        properties:
+          branch_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          review_context_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          run_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          action:
+            type: string
+            enum:
+            - replace
+          role:
+            type: string
+            enum:
+            - order
+            - quantity
+            - drawing
+          source_version_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        required:
+        - branch_id
+        - review_context_id
+        - run_id
+        - action
+        - role
+        - source_version_id
+        additionalProperties: false
+      - type: object
+        properties:
+          branch_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          review_context_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          run_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          action:
+            type: string
+            enum:
+            - decide
+          entity_id:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          scope:
+            type: string
+            enum:
+            - order
+            - completion
+          decision:
+            type: string
+            enum:
+            - hold
+            - reject
+            - approve
+          reason:
+            type: string
+            maxLength: 2000
+        required:
+        - branch_id
+        - review_context_id
+        - run_id
+        - action
+        - entity_id
+        - scope
+        - decision
+        - reason
+        additionalProperties: false
+    InspectionDocument:
+      type: object
+      properties:
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        name:
+          type: string
+          minLength: 1
+        import_result_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - source_version_id
+      - sha256
+      - name
+      - import_result_id
+      additionalProperties: false
+    InspectionDocuments:
+      type: object
+      properties:
+        order:
+          $ref: '#/components/schemas/InspectionDocument'
+        quantity:
+          $ref: '#/components/schemas/InspectionDocument'
+        drawing:
+          $ref: '#/components/schemas/InspectionDocument'
+      required:
+      - order
+      - quantity
+      - drawing
+      additionalProperties: false
+    InspectionValue:
+      type: object
+      properties:
+        source_version_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        source_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        evidence_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        locator:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        quote:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        page:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        name:
+          type: string
+          minLength: 1
+        row_key:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        column:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        unit:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        raw:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        mm:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        delta_mm:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - source_version_id
+      - source_sha256
+      - evidence_id
+      - locator
+      - quote
+      - page
+      - name
+      - row_key
+      - column
+      - unit
+      - raw
+      - mm
+      - delta_mm
+      - reason
+      additionalProperties: false
+    InspectionItem:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        label:
+          type: string
+          minLength: 1
+        tree_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        relation:
+          anyOf:
+          - $ref: '#/components/schemas/InspectionValue'
+          - type: 'null'
+        approval:
+          $ref: '#/components/schemas/InspectionValue'
+        order:
+          $ref: '#/components/schemas/InspectionValue'
+        quantity:
+          $ref: '#/components/schemas/InspectionValue'
+        drawing:
+          $ref: '#/components/schemas/InspectionValue'
+        order_state:
+          type: string
+          enum:
+          - match
+          - mismatch
+          - unknown
+        ab_state:
+          type: string
+          enum:
+          - match
+          - mismatch
+          - unknown
+          - conflict
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionValue'
+      required:
+      - entity_id
+      - label
+      - tree_id
+      - relation
+      - approval
+      - order
+      - quantity
+      - drawing
+      - order_state
+      - ab_state
+      - references
+      additionalProperties: false
+    InspectionRun:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        prior_run_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+        design_receipt:
+          $ref: '#/components/schemas/CommandReceipt'
+        created_at:
+          type: string
+          minLength: 1
+        actor:
+          type: string
+          minLength: 1
+        documents:
+          $ref: '#/components/schemas/InspectionDocuments'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionItem'
+        impact_run_id:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          - type: 'null'
+      required:
+      - branch_id
+      - review_context_id
+      - run_id
+      - project_id
+      - scene_revision_id
+      - prior_run_id
+      - design_receipt
+      - created_at
+      - actor
+      - documents
+      - items
+      - impact_run_id
+      additionalProperties: false
+    InspectionDecision:
+      type: object
+      properties:
+        decision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        run_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        scope:
+          type: string
+          enum:
+          - order
+          - completion
+        action:
+          type: string
+          enum:
+          - hold
+          - reject
+          - approve
+        actor:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          minLength: 1
+        created_at:
+          type: string
+          minLength: 1
+      required:
+      - decision_id
+      - run_id
+      - entity_id
+      - scope
+      - action
+      - actor
+      - reason
+      - created_at
+      additionalProperties: false
+    InspectionHistory:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        pending:
+          type: boolean
+        current:
+          type: boolean
+        branch:
+          $ref: '#/components/schemas/Branch'
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionRun'
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionDecision'
+        documents:
+          anyOf:
+          - $ref: '#/components/schemas/InspectionDocuments'
+          - type: 'null'
+        design_receipt:
+          anyOf:
+          - $ref: '#/components/schemas/CommandReceipt'
+          - type: 'null'
+      required:
+      - enabled
+      - pending
+      - current
+      - branch
+      - runs
+      - decisions
+      - documents
+      - design_receipt
       additionalProperties: false

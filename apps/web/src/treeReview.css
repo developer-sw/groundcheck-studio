@@ -72,6 +72,33 @@
 .tree-editor button:disabled {
   opacity: 0.5;
 }
+.tree-position-review {
+  margin-top: 12px;
+  padding: 10px;
+  background: #eef5f2;
+  border: 1px solid #c0d8d0;
+  border-radius: 8px;
+  word-break: keep-all;
+}
+.tree-position-review strong {
+  display: block;
+  color: #164f45;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.tree-position-review p {
+  margin: 5px 0;
+}
+.tree-position-review small {
+  display: block;
+  padding-top: 6px;
+  border-top: 1px solid #c0d8d0;
+  font-size: 11px;
+  color: #3a5753;
+}
+.tree-position-review button {
+  flex: 1 1 100px;
+}
 .tree-editor .tree-apply {
   flex: 1;
   font-weight: 700;

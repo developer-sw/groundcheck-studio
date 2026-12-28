@@ -18,6 +18,7 @@ from services.backend.tests.test_export_detail_lifecycle import (
 )
 from services.backend.tests.test_import_flow import branch_info
 from services.backend.tests.test_projects import write
+from services.backend.tests.test_study_branches import fork
 
 
 def test_move_never_mutates_cached_cad_or_changes_comparison_paths():
@@ -45,8 +46,9 @@ def test_tree_decision_lineage(client, site, monkeypatch):  # noqa: F811
     def url(c):
         return p + "/scenes/" + c["scene_revision_id"]
 
-    def layer(c):
-        response = client.get(url(c) + "/landscape", params=binding)
+    def layer(c, branch=None):
+        params = {**binding, **({"branch_id": branch} if branch else {})}
+        response = client.get(url(c) + "/landscape", params=params)
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -113,6 +115,16 @@ def test_tree_decision_lineage(client, site, monkeypatch):  # noqa: F811
         assert request(move, "apply", sha).status_code == 409
     assert branch_info(client, p) == (ctx, etag)
     assert len(layer(ctx)["tree_moves"]) == 2
+    # Two studies now share a revision. Unpublished decisions belong to
+    # their own desk only, including when opening an old, shared scene.
+    sibling = fork(client, p, ctx["review_context_id"]).json()["branch_id"]
+    assert not layer(ctx, sibling).get("tree_moves")
+    assert not layer(ctx).get("tree_moves")
+    assert len(layer(ctx, "branch_main")["tree_moves"]) == 2
+    trial = {**move, "branch_id": sibling}
+    recorded = request(trial, "hold", preview(trial), tag='"1"')
+    assert recorded.status_code == 200, recorded.text
+    assert layer(ctx, sibling)["tree_moves"] == [recorded.json()["decision"]]
     keys = [str(uuid4()), str(uuid4())]
     with ThreadPoolExecutor(2) as pool:
         responses = list(
@@ -134,6 +146,11 @@ def test_tree_decision_lineage(client, site, monkeypatch):  # noqa: F811
     assert adopted["layers"]["trees"][0]["xy"] == [8, 2.5]
     assert layer(ctx)["layers"]["trees"] == [tree]
     assert len(adopted["tree_moves"]) == 3
+    child = fork(client, p, after["review_context_id"]).json()["branch_id"]
+    inherited = layer(after, child)
+    assert inherited["tree_moves"] == [result["decision"]]
+    assert inherited["layers"]["trees"] == adopted["layers"]["trees"]
+    assert len(layer(after, "branch_main")["tree_moves"]) == 3
     second = queue_model()
     assert first != second
     inv = {

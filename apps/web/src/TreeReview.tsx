@@ -12,7 +12,8 @@ import { api, read, uniqueHeader } from './api'
 import type { Entity, XY } from './model'
 import { type Site, type Tree, type Landscape } from './siteModel'
 import { Comparison, TreeHistory } from './TreeComparison'
-import { primeSite } from './siteQueries'
+import { primeSite, siteBinding } from './siteQueries'
+import { FixedDocument } from './FixedDocument'
 import './treeReview.css'
 
 type Review = Domain['TreeReview']
@@ -104,6 +105,11 @@ function Editor({
     (d) => d.review.move.path === tree.path,
   )
   const last = history.find((d) => d.id === tree.move_id)
+  const landscape = siteBinding(site)
+  const displaced =
+    tree.source_xy &&
+    Math.hypot(tree.xy[0] - tree.source_xy[0], tree.xy[1] - tree.source_xy[1]) >
+      1e-8
   const inverseLabel =
     last?.review.move.inverse_of && last.review.move.label === '실행 취소'
       ? '재적용'
@@ -268,7 +274,13 @@ function Editor({
       if (result.receipt) {
         committed = true
         say('서버에 저장됨 · 승인 판본과 표시 자료를 불러오고 있습니다.')
-        await primeSite(client, project, site, result.receipt.scene_revision_id)
+        await primeSite(
+          client,
+          project,
+          site,
+          result.receipt.scene_revision_id,
+          branchId,
+        )
         await client.invalidateQueries(
           {
             queryKey: ['studio', project, branchId],
@@ -534,6 +546,42 @@ function Editor({
           </button>
         </div>
         {!pending && notice && <p role="status">{notice}</p>}
+        {landscape && (
+          <section
+            className="tree-position-review"
+            aria-label="저장된 교목 위치 검토"
+            data-testid="tree-position-review"
+          >
+            <strong>
+              {displaced
+                ? '위치 변경 · 이격 및 일조 재검토'
+                : tree.move_id
+                  ? '원위치 복원 · 이력 보존'
+                  : '도면 원위치'}
+            </strong>
+            <span>
+              수고 {tree.height_m == null ? '미상' : tree.height_m + ' m'} ·
+              수관폭 {tree.width_m == null ? '미상' : tree.width_m + ' m'}
+            </span>
+            <p>
+              위치 검토는 규격이나 발주를 바꾸지 않습니다. 지주 규격과 준공
+              여부는 별도 확인이 필요합니다.
+            </p>
+            <p>추가비 미산정 · 단가와 작업량 근거 부족</p>
+            <small>
+              저장 판본 {site.scene_revision_id.slice(0, 8)} · 검토 기록{' '}
+              {history.length}건 · 편집 중인 후보 제외
+            </small>
+            <FixedDocument
+              key={history.map((d) => d.id).join(',')}
+              project={project}
+              branch={branchId}
+              context={contextId}
+              selection={{ tree_report: { tree_path: tree.path, landscape } }}
+              prefix="tree-report"
+            />
+          </section>
+        )}
       </fieldset>
       {error && (
         <p role="alert">

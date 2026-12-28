@@ -647,3 +647,7 @@ npm.cmd run test:proposals
 - 다섯 메타데이터 버전과 장면 버전을 각각 복합 외래 키로 묶는다. 검토 입력을 변경하면 장면을 그대로 두고 새 context와 branch version을 발급한다. 실행 취소는 저장 영수증으로부터 현재 장면에 적용할 역명령을 만들고 같은 preview·apply를 거친다.
 - 로컬 S3 호환 구현으로 SeaweedFS를 사용한다. fixture가 지정한 키에 원본 바이트를 적재한다. 기본 Compose의 공개 포트는 루프백에 바인딩한다. 개발 인증을 켜려면 API의 `APP_ENV=development`, `DEV_AUTH_ENABLED=true`와 웹 프록시의 `STUDIO_LOCAL_AUTH=true`가 필요하다.
 - 릴리스 버전은 npm·Python 잠금 파일에 기록한다. 검증 조합은 React 19/R3F 9, Node 24/Vite 7이다. [R3F 호환 표](https://r3f.docs.pmnd.rs/getting-started/installation) · [Vite](https://vite.dev/guide/) · [SeaweedFS](https://github.com/seaweedfs/seaweedfs)
+
+### 발주·준공 검사
+
+[검사와 고정 보고서 재현](inspection-review.md)에서 문서 역할, 판본 경계, 개발 QA 실행 순서를 확인한다.

@@ -149,6 +149,25 @@ export function numberProperty(
   return typeof value === 'number' ? value : displayFallback
 }
 
+// A location or a height alone does not define a facility footprint. Preserve
+// genuine CAD symbols, meshes and dimensioned catalog items on their own paths.
+export function locationOnlyFacility(e: Entity) {
+  return (
+    e.kind === 'facility' &&
+    e.geometry.type === 'point' &&
+    !e.cad_instance &&
+    !e.derived_mesh_asset_id &&
+    !e.canonical_geometry_asset &&
+    !e.properties.some(
+      (p) =>
+        ['width_m', 'length_m', 'radius_m', 'diameter_m', 'canopy_radius_m'].includes(p.key) &&
+        p.state !== 'unknown' &&
+        typeof p.value === 'number' &&
+        p.value > 0,
+    )
+  )
+}
+
 export const kinds: Record<Entity['kind'], [string, string]> = {
   site_boundary: ['부지', '#bbd1ac'],
   building: ['건물', '#b0bdc1'],

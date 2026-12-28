@@ -222,7 +222,8 @@ try {
   await selected('')
   await page.goto(projectURL)
   await tools.getByLabel('조경 검색').waitFor()
-  assert.deepEqual(requests, [pins, pins, pins])
+  const scoped = { ...pins, branch_id: 'branch_main' }
+  assert.deepEqual(requests, [scoped, scoped, scoped])
   assert.deepEqual(errors, [])
   console.log(
     'GC06 synthetic Chrome PASS · real building import, 3 landscape GET fixtures, synchronized selection, comparison, reload, toggles and project-local pins',

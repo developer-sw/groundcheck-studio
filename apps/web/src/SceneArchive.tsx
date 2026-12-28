@@ -135,6 +135,7 @@ export function SceneArchive({
             {feature && focus && <OverlayLegend focus={focus} />}
             <SiteWorkspace
               project={project}
+              branchId={params.get('branch') || undefined}
               revision={revision}
               entities={entities}
               disabled={!!focus}

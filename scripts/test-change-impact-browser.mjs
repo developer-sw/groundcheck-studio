@@ -49,6 +49,37 @@ async function displayed(revision, id) {
     await target.locator('canvas').first().waitFor()
   }
 }
+// Selecting via an issue link alone does not prove that adjacent anchors
+// remain pickable. Hit each real canvas, first clearing the prior selection.
+async function pickAnchor(scene, id, other) {
+  const { geometry } = sceneEntity(scene, id)
+  assert.equal(geometry.type, 'point')
+  const [x, y] = geometry.coordinates
+  const plan = page.getByTestId('plan')
+  const model = page.getByTestId('model')
+  const clear = async () => {
+    await page.locator('button[data-entity-id="' + other + '"]').click()
+    await displayed(scene.scene_revision_id, other)
+  }
+  await clear()
+  const position = await plan.evaluate(({ dataset: d }, [px, py]) => ({
+    x: Number(d.originX) + px * Number(d.scale),
+    y: Number(d.originY) - py * Number(d.scale),
+  }), [x, y])
+  await plan.locator('canvas').first().click({ position })
+  await displayed(scene.scene_revision_id, id)
+  await page.waitForFunction(([px, py]) => {
+    const v = document.querySelector('[data-testid=model] [data-anchor-xyz]')
+    const a = v?.dataset.anchorXyz.split(',').map(Number)
+    return a && a[0] === px && a[1] === py
+  }, [x, y])
+  const projected = await model.locator('[data-anchor-xyz]').evaluate(({ dataset: d }) => ({
+    x: Number(d.screenX), y: Number(d.screenY),
+  }))
+  await clear()
+  await model.locator('canvas').first().click({ position: projected })
+  await displayed(scene.scene_revision_id, id)
+}
 async function showEvidence(row, regex, match, filename) {
   const link = row.getByRole('link', { name: regex }).first()
   const id = await link.getAttribute('data-evidence-id')
@@ -337,6 +368,11 @@ try {
   for (const other of before.scene.entities.filter((e) => e.entity_id !== 'T-A'))
     assert.deepEqual(sceneEntity(after.scene, other.entity_id), other)
   assert.equal(await bytesHash(order.source_version_id), expectedHash)
+
+  await page.goto('/?' + new URLSearchParams({ project, entity: 'T-A' }))
+  await displayed(candidateRevision, 'T-A')
+  await pickAnchor(after.scene, 'T-A', 'T-B')
+  await pickAnchor(after.scene, 'S-A', 'T-B')
 
   if (integrated) {
     const pdf = await (await import('./p7-landscape-output.mjs'))

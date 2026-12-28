@@ -1,3 +1,4 @@
+import { InspectionSummary } from './InspectionDesk'
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
@@ -321,6 +322,11 @@ export function ProjectOverview({
           스튜디오 열기 <Icon name="arrow" size={16} />
         </a>
       </div>
+      <InspectionSummary
+        project={project}
+        branch={branch}
+        context={head.data.branch.active_review_context_id}
+      />
       <div className="gc-metrics">
         {(
           [

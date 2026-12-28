@@ -36,6 +36,7 @@ import {
   objectName,
   type CameraCommand,
   kinds,
+  locationOnlyFacility,
   numberProperty,
   usesCadOrigin,
   viewportBounds,
@@ -76,6 +77,25 @@ function PlanShape({
   const pixels = 1 / scale
   if (g.type === 'point') {
     const [x, y] = g.coordinates
+    if (locationOnlyFacility(e)) {
+      // The small dot is the source coordinate. Offset the callout in screen
+      // pixels so it doesn't cover the trunk of an adjacent tree.
+      const ink = active ? '#00573d' : '#734526'
+      return (
+        <Group x={x} y={-y} scaleX={pixels} scaleY={pixels}>
+          <Line points={[0, 0, 0, 12]} stroke={ink} strokeWidth={2} hitStrokeWidth={4} />
+          <Circle radius={2.25} fill={ink} />
+          <Line
+            points={[0, 7, 7, 14, 0, 21, -7, 14]}
+            closed
+            stroke={ink}
+            strokeWidth={active ? 2.5 : 1.5}
+            fill={active ? '#aef2bd' : '#fff0d0'}
+          />
+          <Circle y={14} radius={2} fill={ink} listening={false} />
+        </Group>
+      )
+    }
     if (e.kind !== 'tree' && e.kind !== 'facility') {
       const ink = active ? '#633895' : '#63596e'
       return (
@@ -743,6 +763,9 @@ export function Plan({
         )}
         {symbols.limited && (
           <span>표시 한도에 도달한 심벌은 삽입점으로 표시합니다. </span>
+        )}
+        {guide && locationOnlyFacility(guide) && (
+          <span>시설 위치 기호 · 실제 형상 미확인 · </span>
         )}
         {placing
           ? '평면도를 클릭해 배치할 위치 선택'

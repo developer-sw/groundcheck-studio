@@ -12,6 +12,7 @@ from .activity import router as activity_router
 from .cad_api import router as cad_router
 from .generation_api import router as generation_router
 from .impact_runs_api import router as impact_runs_router
+from .inspections import router as inspections_router
 from .field_api import router as field_router
 from .asbuilt_api import router as asbuilt_router
 from .access import Actor, Document, Key, authorize, mutate
@@ -227,3 +228,4 @@ app.include_router(sources_router)
 app.include_router(spatial_router)
 app.include_router(extractions_router)
 app.include_router(requirements_review_router)
+app.include_router(inspections_router)

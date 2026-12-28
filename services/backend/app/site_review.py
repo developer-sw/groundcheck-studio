@@ -140,9 +140,12 @@ def _drawings(records):
     ]
 
 
-def history(db, project, revision, primary, calibration, *, adopted_only=False):
-    # A proposal on another branch can share the same parent. Only the actual
-    # published candidate belongs to this ancestry, never a sibling's preview.
+def history(
+    db, project, revision, primary, calibration, *, adopted_only=False, branch_id=None
+):
+    # Published moves travel with scene ancestry. Holds and discards belong
+    # only to the reviewing branch. Old revision-only links cannot distinguish
+    # two branches sharing that scene, so expose only adopted moves in that case.
     rows = db.execute(
         """WITH RECURSIVE lineage AS (
             SELECT scene_revision_id,parent_revision_id FROM scenes
@@ -161,9 +164,29 @@ def history(db, project, revision, primary, calibration, *, adopted_only=False):
         WHERE c.project_id=%s AND c.document->>'origin'='tree_review'
           AND c.document#>>'{tree_move,review,move,drawing_ids,2}'=%s
           AND c.document#>>'{tree_move,review,move,calibration_id}'=%s
-          AND (NOT %s OR e.change_set_id IS NOT NULL)
+          AND (e.change_set_id IS NOT NULL OR (NOT %s AND c.branch_id=(
+              SELECT min(h.branch_id)
+              FROM branch_review_contexts h
+              JOIN contexts ctx ON ctx.project_id=h.project_id
+                AND ctx.review_context_id=h.context_id
+              WHERE h.project_id=%s AND ctx.scene_revision_id=%s
+                AND (%s::text IS NULL OR h.branch_id=%s)
+              HAVING count(DISTINCT h.branch_id)=1
+          )))
         ORDER BY c.document#>>'{tree_move,created_at}', c.change_set_id""",
-        (project, revision, project, project, primary, calibration, adopted_only),
+        (
+            project,
+            revision,
+            project,
+            project,
+            primary,
+            calibration,
+            adopted_only,
+            project,
+            revision,
+            branch_id,
+            branch_id,
+        ),
     )
     return [row["decision"] for row in rows]
 
@@ -209,8 +232,9 @@ def pins(db, project, revision, actor, binding):
     }
 
 
-def review(project, revision, actor, other):
+def review(project, revision, actor, other, *, branch_id=None):
     from .site_regions import strip_curves
+    from .study_branches import visible_branch
 
     with connect() as db:
         records, cid, matrix, buildings = _context(db, project, actor, revision, other)
@@ -222,7 +246,9 @@ def review(project, revision, actor, other):
     # Re-authorize after the potentially long parse without holding a DB connection.
     with connect() as db:
         _context(db, project, actor, revision, other)
-        trail = history(db, project, revision, other[1], cid)
+        if branch_id is not None:
+            visible_branch(db, project, branch_id)
+        trail = history(db, project, revision, other[1], cid, branch_id=branch_id)
     layers = positioned(strip_curves(layers), positions(trail))
     return {
         **({"tree_moves": trail} if trail else {}),

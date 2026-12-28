@@ -1,3 +1,4 @@
+import { InspectionDesk } from './InspectionDesk'
 import { SiteWorkspace, hasSite } from './SiteWorkspace'
 import { FacadeWorkspace } from './FacadeWorkspace'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -425,6 +426,7 @@ export function StudioScreen({
           </div>
           {data && (
             <div className="branch">
+              <InspectionDesk data={data} blocked={busy || candidateVisible} />
               <span data-testid="active-branch" data-branch={branchId}>
                 {data.branch.is_evaluated
                   ? '고정된 평가 후보 · 읽기 전용 · ' + data.branch.name

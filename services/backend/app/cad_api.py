@@ -57,13 +57,20 @@ def get_scene_landscape(
     primary: DrawingID,
     planting: DrawingID,
     facility: DrawingID,
+    branch_id: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
 ):
     from .site_review import review
 
     # Layers are already JSON from the isolated parser. Encode in the
     # endpoint thread; do not walk every vertex on the ASGI event loop.
     return JSONResponse(
-        review(project_id, revision_id, actor, (green, primary, planting, facility)),
+        review(
+            project_id,
+            revision_id,
+            actor,
+            (green, primary, planting, facility),
+            branch_id=branch_id,
+        ),
         headers={"Cache-Control": "private, no-store"},
     )
 

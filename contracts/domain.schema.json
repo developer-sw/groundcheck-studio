@@ -6057,6 +6057,83 @@
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "inspection_report": {
+          "type": "object",
+          "properties": {
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "decision_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "run_id",
+            "decision_ids"
+          ],
+          "additionalProperties": false
+        },
+        "tree_report": {
+          "type": "object",
+          "properties": {
+            "tree_path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "landscape": {
+              "type": "object",
+              "properties": {
+                "green": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "primary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "planting": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                "facility": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                }
+              },
+              "required": [
+                "green",
+                "primary",
+                "planting",
+                "facility"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "tree_path",
+            "landscape"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -20772,6 +20849,684 @@
         "review",
         "decision",
         "receipt"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "branch_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "review_context_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "run_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "inspect"
+              ]
+            }
+          },
+          "required": [
+            "branch_id",
+            "review_context_id",
+            "run_id",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "branch_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "review_context_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "replace"
+              ]
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "order",
+                "quantity",
+                "drawing"
+              ]
+            },
+            "source_version_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            }
+          },
+          "required": [
+            "branch_id",
+            "review_context_id",
+            "run_id",
+            "action",
+            "role",
+            "source_version_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "branch_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "review_context_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "decide"
+              ]
+            },
+            "entity_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "order",
+                "completion"
+              ]
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "hold",
+                "reject",
+                "approve"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "branch_id",
+            "review_context_id",
+            "run_id",
+            "action",
+            "entity_id",
+            "scope",
+            "decision",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "InspectionDocument": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "import_result_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "source_version_id",
+        "sha256",
+        "name",
+        "import_result_id"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionDocuments": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "$ref": "#/$defs/InspectionDocument"
+        },
+        "quantity": {
+          "$ref": "#/$defs/InspectionDocument"
+        },
+        "drawing": {
+          "$ref": "#/$defs/InspectionDocument"
+        }
+      },
+      "required": [
+        "order",
+        "quantity",
+        "drawing"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionValue": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "evidence_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "column": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mm": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delta_mm": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source_version_id",
+        "source_sha256",
+        "evidence_id",
+        "locator",
+        "quote",
+        "page",
+        "name",
+        "row_key",
+        "column",
+        "unit",
+        "raw",
+        "mm",
+        "delta_mm",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionItem": {
+      "type": "object",
+      "properties": {
+        "entity_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tree_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InspectionValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approval": {
+          "$ref": "#/$defs/InspectionValue"
+        },
+        "order": {
+          "$ref": "#/$defs/InspectionValue"
+        },
+        "quantity": {
+          "$ref": "#/$defs/InspectionValue"
+        },
+        "drawing": {
+          "$ref": "#/$defs/InspectionValue"
+        },
+        "order_state": {
+          "type": "string",
+          "enum": [
+            "match",
+            "mismatch",
+            "unknown"
+          ]
+        },
+        "ab_state": {
+          "type": "string",
+          "enum": [
+            "match",
+            "mismatch",
+            "unknown",
+            "conflict"
+          ]
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InspectionValue"
+          }
+        }
+      },
+      "required": [
+        "entity_id",
+        "label",
+        "tree_id",
+        "relation",
+        "approval",
+        "order",
+        "quantity",
+        "drawing",
+        "order_state",
+        "ab_state",
+        "references"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionRun": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "prior_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "design_receipt": {
+          "$ref": "#/$defs/CommandReceipt"
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "documents": {
+          "$ref": "#/$defs/InspectionDocuments"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InspectionItem"
+          }
+        },
+        "impact_run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "branch_id",
+        "review_context_id",
+        "run_id",
+        "project_id",
+        "scene_revision_id",
+        "prior_run_id",
+        "design_receipt",
+        "created_at",
+        "actor",
+        "documents",
+        "items",
+        "impact_run_id"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionDecision": {
+      "type": "object",
+      "properties": {
+        "decision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "entity_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "order",
+            "completion"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "hold",
+            "reject",
+            "approve"
+          ]
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "decision_id",
+        "run_id",
+        "entity_id",
+        "scope",
+        "action",
+        "actor",
+        "reason",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "InspectionHistory": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "branch": {
+          "$ref": "#/$defs/Branch"
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InspectionRun"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InspectionDecision"
+          }
+        },
+        "documents": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InspectionDocuments"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "design_receipt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "pending",
+        "current",
+        "branch",
+        "runs",
+        "decisions",
+        "documents",
+        "design_receipt"
       ],
       "additionalProperties": false
     }

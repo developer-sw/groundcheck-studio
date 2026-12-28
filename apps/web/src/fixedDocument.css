@@ -1,0 +1,34 @@
+.fixed-document [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.fixed-document button {
+  min-height: 34px;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 600;
+  color: #174e4a;
+  border: 1px solid #9fbfb7;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fixed-document button:enabled:hover {
+  background: #145b49;
+  color: white;
+}
+.fixed-document button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.fixed-document [role='status']:not(:empty),
+.fixed-document [role='alert'] {
+  margin-top: 6px;
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.fixed-document [role='alert'] {
+  color: #9b310b;
+}

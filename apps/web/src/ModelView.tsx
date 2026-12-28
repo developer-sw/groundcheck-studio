@@ -19,7 +19,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, events, useFrame, useThree } from '@react-three/fiber'
 import {
   Box3,
   DoubleSide,
@@ -45,6 +45,7 @@ import {
   displayEntity,
   fromThree,
   kinds,
+  locationOnlyFacility,
   numberProperty,
   siteBounds,
   geometryBounds,
@@ -219,7 +220,26 @@ function footprint(rings: XY[][]) {
   return shape
 }
 
-function PointMarker({ position, active }: { position: XYZ; active: boolean }) {
+// Screen-space location pins draw above the solids. Give them the same
+// priority when picking, retaining ray distance order among all other hits.
+const modelEvents: typeof events = (store) => ({
+  ...events(store),
+  filter: (hits) => {
+    const pin = hits.findIndex((hit) => hit.object.parent?.userData.locationPin)
+    if (pin > 0) hits.unshift(...hits.splice(pin, 1))
+    return hits
+  },
+})
+
+function PointMarker({
+  position,
+  active,
+  pin = false,
+}: {
+  position: XYZ
+  active: boolean
+  pin?: boolean
+}) {
   const marker = useRef<ThreeGroup>(null)
   useFrame(({ camera }) => {
     if (!marker.current || !(camera instanceof OrthographicCamera)) return
@@ -227,6 +247,34 @@ function PointMarker({ position, active }: { position: XYZ; active: boolean }) {
     // This is a screen symbol, so zoom must not imply a measured object size.
     marker.current.scale.setScalar(1 / camera.zoom)
   })
+  if (pin) {
+    const ink = active ? '#00573d' : '#734526'
+    const accent = active ? '#aef2bd' : '#fff0d0'
+    return (
+      <group ref={marker} position={position} userData={{ locationPin: true }}>
+        <mesh position={[0, -6, 0]} renderOrder={1}>
+          <planeGeometry args={[2, 12]} />
+          <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+        </mesh>
+        <mesh renderOrder={1}>
+          <circleGeometry args={[2.25, 12]} />
+          <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -14, 0]} rotation={[0, 0, Math.PI / 4]} renderOrder={2}>
+          <planeGeometry args={[12, 12]} />
+          <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -14, 0]} rotation={[0, 0, Math.PI / 4]} renderOrder={3}>
+          <planeGeometry args={[8, 8]} />
+          <meshBasicMaterial color={accent} depthTest={false} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -14, 0]} renderOrder={4}>
+          <circleGeometry args={[2, 12]} />
+          <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
+        </mesh>
+      </group>
+    )
+  }
   const ink = active ? '#dcb4ff' : '#c3bace'
   return (
     <group ref={marker} position={position}>
@@ -348,9 +396,11 @@ function Solid({
   )
   const base = e.vertical.z_min_m ?? 0
   if (g.type === 'point') {
-    if (e.kind !== 'tree' && e.kind !== 'facility')
+    const pin = locationOnlyFacility(e)
+    if (pin || (e.kind !== 'tree' && e.kind !== 'facility'))
       return (
         <PointMarker
+          pin={pin}
           position={toThree([...g.coordinates, base])}
           active={active}
         />
@@ -451,7 +501,10 @@ function captionPoint(e: Entity): XYZ {
   const points = vertices(e)
   const [x, y] = points[0]
   const low = e.vertical.z_min_m ?? 0
-  if (e.geometry.type === 'point' && e.kind !== 'tree' && e.kind !== 'facility')
+  if (
+    locationOnlyFacility(e) ||
+    (e.geometry.type === 'point' && e.kind !== 'tree' && e.kind !== 'facility')
+  )
     return toThree([x, y, low])
   if (e.kind === 'tree' && e.geometry.type === 'point')
     return toThree([
@@ -903,6 +956,7 @@ export function Model({
       >
         <ModelBoundary>
           <Canvas
+            events={modelEvents}
             orthographic
             frameloop="demand"
             dpr={[1, 2]}
@@ -1116,6 +1170,9 @@ export function Model({
                 : selectedTree.vertical.z_min_m + ' m'}{' '}
             ·{' '}
           </span>
+        )}
+        {e && locationOnlyFacility(e) && (
+          <span>시설 위치 기호 · 실제 형상 미확인 · </span>
         )}
         {e?.geometry.type === 'point' &&
           e.kind !== 'tree' &&

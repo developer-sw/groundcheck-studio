@@ -246,7 +246,7 @@ function SiteSession({
       if (next.selected && next.selected !== was.selected) remember(was)
     }),
   )
-  const query = useQuery(siteQuery(project, revision, binding))
+  const query = useQuery(siteQuery(project, revision, binding, branchId))
   const data = query.data
   const site =
     !query.isError && data?.scene_revision_id === revision ? data : undefined

@@ -404,12 +404,29 @@ def csv_file(snap):
     return output.getvalue().encode("utf-8-sig")
 
 
+def _register_font():
+    import os
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    font = (
+        os.path.join(os.environ["WINDIR"], "Fonts", "NanumGothic.ttf")
+        if os.name == "nt"
+        else "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"
+    )
+    pdfmetrics.registerFont(TTFont("StudioKorean", font))
+
+
 def pdf_file(snap):
+    _register_font()
+    if "inspection_report" in snap or "tree_report" in snap:
+        from .inspection_pdf import pdf
+
+        return pdf(snap)
+
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import (
         SimpleDocTemplate,
         Paragraph,
@@ -420,9 +437,6 @@ def pdf_file(snap):
     from reportlab.graphics.shapes import Drawing, PolyLine, Circle
     from .export_geometry import entities, chains, extent
 
-    pdfmetrics.registerFont(
-        TTFont("StudioKorean", "/usr/share/fonts/truetype/nanum/NanumGothic.ttf")
-    )
     title = TITLES[snap["report_type"]] + " 보고서"
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
