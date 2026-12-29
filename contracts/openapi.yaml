@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GroundCheck Studio API design baseline
-  version: 1.11.0
+  version: 1.12.0
   description: Design contract, not an implemented service. Domain authorization and
     geometry validity require server semantic checks.
 servers:
@@ -4146,6 +4146,190 @@ paths:
           type: string
           minLength: 8
           maxLength: 120
+  /projects/{project_id}/scenes/{revision_id}/landscape-binding:
+    get:
+      operationId: get_landscape_binding
+      tags: [scene]
+      summary: Resolve archived or explicit evidence for one saved landscape context
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteConnection'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: *id001
+      - name: revision_id
+        in: path
+        required: true
+        schema: *id001
+      - name: branch_id
+        in: query
+        required: false
+        schema: *id001
+      - name: review_context_id
+        in: query
+        required: false
+        schema: *id001
+    post:
+      operationId: review_landscape_binding
+      tags: [scene]
+      summary: Check sheet roles or save a connection decision in a new review context
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteLinkRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteLinkResponse'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: *id001
+      - name: revision_id
+        in: path
+        required: true
+        schema: *id001
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, minLength: 8, maxLength: 120}
+      - name: If-Match
+        in: header
+        required: false
+        description: Required for connect and disconnect.
+        schema: {type: string}
   /projects/{project_id}/scenes/{revision_id}/landscape:
     get:
       operationId: get_scene_landscape
@@ -4264,6 +4448,15 @@ paths:
           type: string
           minLength: 1
           maxLength: 120
+      - name: review_context_id
+        in: query
+        required: false
+        schema: *id001
+      - name: comparison
+        in: query
+        required: false
+        description: Explicit read-only comparison. Never authorizes a decision, report or export.
+        schema: {type: boolean, default: false}
   /projects/{project_id}/scenes/{revision_id}/facades:
     get:
       operationId: get_scene_facades
@@ -14940,9 +15133,391 @@ components:
       - sha256
       - name
       additionalProperties: false
+    SiteBinding:
+      type: object
+      properties:
+        green:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        primary:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        planting:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        facility:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      required:
+      - green
+      - primary
+      - planting
+      - facility
+      additionalProperties: false
+    SiteRoleCheck:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - green
+          - primary
+          - planting
+          - facility
+        status:
+          type: string
+          enum:
+          - verified
+          - conflict
+          - unverified
+        reason:
+          type: string
+        sheet:
+          type: string
+        numbers:
+          type: array
+          items:
+            type: string
+        markers:
+          type: array
+          items:
+            type: string
+        titles:
+          type: array
+          items:
+            type: string
+            enum:
+            - green
+            - primary
+            - planting
+            - facility
+        headings:
+          type: array
+          items:
+            type: string
+            enum:
+            - green
+            - primary
+            - planting
+            - facility
+        detected_role:
+          type:
+          - string
+          - 'null'
+          enum:
+          - green
+          - primary
+          - planting
+          - facility
+          - null
+        xref:
+          type: string
+        metres_per_unit:
+          type: number
+        tree_records:
+          type: integer
+          minimum: 0
+        hatches:
+          type: integer
+          minimum: 0
+        inserts:
+          type: integer
+          minimum: 0
+        polylines:
+          type: integer
+          minimum: 0
+      required:
+      - role
+      - status
+      - reason
+      - sheet
+      - numbers
+      - markers
+      - titles
+      - headings
+      - detected_role
+      - xref
+      - metres_per_unit
+      - tree_records
+      - hatches
+      - inserts
+      - polylines
+      additionalProperties: false
+    SiteDependencies:
+      type: object
+      properties:
+        reader:
+          type: string
+        role_reader:
+          type: integer
+          minimum: 0
+        imports:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        mapping_profiles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        adapter_versions:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+      required:
+      - reader
+      - role_reader
+      - imports
+      - mapping_profiles
+      - adapter_versions
+      additionalProperties: false
+    SiteConnection:
+      type: object
+      properties:
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        excluded_tree_moves:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        status:
+          type: string
+          enum:
+          - linked
+          - candidate
+          - none
+          - detached
+          - unproven
+          - ambiguous
+          - conflict
+          - unverified
+          - stale
+          - unavailable
+        code:
+          type: string
+        message:
+          type: string
+        origin:
+          type: string
+          enum:
+          - manual
+          - export
+          - receipt
+        inherited:
+          type: boolean
+        evidence:
+          type: array
+          items:
+            type: string
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              branch_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              review_context_id:
+                type: string
+                minLength: 1
+                maxLength: 120
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+              name:
+                type: string
+            required:
+            - branch_id
+            - review_context_id
+            - name
+            additionalProperties: false
+        binding:
+          $ref: '#/components/schemas/SiteBinding'
+        drawings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteDrawing'
+          minItems: 5
+          maxItems: 5
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteRoleCheck'
+          minItems: 4
+          maxItems: 4
+        calibration_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        matrix:
+          type: array
+          items:
+            type: number
+          minItems: 9
+          maxItems: 9
+        dependencies:
+          $ref: '#/components/schemas/SiteDependencies'
+        proof_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      required:
+      - project_id
+      - scene_revision_id
+      - status
+      - code
+      - message
+      additionalProperties: false
+    SiteLinkRequest:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        base_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        action:
+          type: string
+          enum:
+          - check
+          - connect
+          - disconnect
+        binding:
+          $ref: '#/components/schemas/SiteBinding'
+        proof_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        reason:
+          type: string
+          maxLength: 2000
+      required:
+      - branch_id
+      - base_review_context_id
+      - action
+      additionalProperties: false
+    SiteLinkReceipt:
+      type: object
+      properties:
+        project_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        scene_revision_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        prior_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        receipt_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        branch_version:
+          type: integer
+          minimum: 0
+        action:
+          type: string
+          enum:
+          - connect
+          - disconnect
+        proof_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      required:
+      - project_id
+      - scene_revision_id
+      - branch_id
+      - review_context_id
+      - prior_context_id
+      - receipt_id
+      - branch_version
+      - action
+      additionalProperties: false
+    SiteLinkResponse:
+      oneOf:
+      - $ref: '#/components/schemas/SiteConnection'
+      - $ref: '#/components/schemas/SiteLinkReceipt'
     SiteStudy:
       type: object
       properties:
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        excluded_tree_moves:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        binding_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        comparison_only:
+          type: boolean
         scene_revision_id:
           type: string
           minLength: 1
@@ -15065,6 +15640,26 @@ components:
     SunRequest:
       type: object
       properties:
+        branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        reference_review_context_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+        reference_branch_id:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
         scene_revision_id:
           type: string
           minLength: 1

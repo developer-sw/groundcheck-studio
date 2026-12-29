@@ -27,7 +27,15 @@ def test_editors_reopen_one_applied_tree_receipt(client, site):  # noqa: F811
         return ok(
             client.get(
                 f"{project}/scenes/{scene}/landscape",
-                params={**binding, **({"branch_id": branch} if branch else {})},
+                params={
+                    **binding,
+                    **({"branch_id": branch} if branch else {}),
+                    **(
+                        {"review_context_id": context["review_context_id"]}
+                        if scene == revision
+                        else {}
+                    ),
+                },
                 headers={"Authorization": "Bearer " + actor},
             )
         )

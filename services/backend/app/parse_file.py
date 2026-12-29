@@ -17,7 +17,11 @@ def main(kind, source, output, version):
             resource.setrlimit(resource.RLIMIT_AS, (3 * 1024**3, 3 * 1024**3))
             resource.setrlimit(resource.RLIMIT_FSIZE, (96 * 1024**2, 96 * 1024**2))
         version = int(version)
-        if kind == "site_study" and version == 1:
+        if kind == "site_roles" and version == 1:
+            from .site_roles import read_sheet
+
+            result = read_sheet(Path(source))
+        elif kind == "site_study" and version == 1:
             from .site_parser import read_study
 
             result = read_study(Path(source))

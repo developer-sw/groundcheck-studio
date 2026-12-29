@@ -1,5 +1,6 @@
 import { InspectionDesk } from './InspectionDesk'
-import { SiteWorkspace, hasSite } from './SiteWorkspace'
+import { SiteWorkspace } from './SiteWorkspace'
+import { useSiteConnection } from './siteQueries'
 import { FacadeWorkspace } from './FacadeWorkspace'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -73,6 +74,15 @@ export function StudioScreen({
     query.error instanceof StudioError &&
     [401, 403, 404].includes(query.error.status)
   const data = denied ? undefined : query.data
+  const cadSite =
+    data?.scene.entities.some((e) => e.cad_class === 'building') ?? false
+  const { binding: landscape } = useSiteConnection(
+    projectId,
+    data?.scene.scene_revision_id ?? '',
+    branchId,
+    data?.context.review_context_id,
+    cadSite,
+  )
   const { selected, select, view, setView } = useUI()
   const [settings, setSettings] = useState(
       () => new URLSearchParams(location.search).get('view') === 'settings',
@@ -232,7 +242,7 @@ export function StudioScreen({
         data.scene.entities.find((e) => e.entity_id === pinned) ??
         data.scene.entities.find((e) => e.kind === 'tree') ??
         data.scene.entities[0]
-      select(!pinned && hasSite(projectId) ? null : (first?.entity_id ?? null))
+      select(!pinned && cadSite ? null : (first?.entity_id ?? null))
       started.current = true
       return
     }
@@ -244,7 +254,7 @@ export function StudioScreen({
     if (selected) url.searchParams.set('entity', selected)
     else url.searchParams.delete('entity')
     if (url.href !== location.href) history.replaceState(history.state, '', url)
-  }, [data, selected, select, shown])
+  }, [data, selected, select, shown, cadSite])
   const save = useMutation({
     mutationFn: async ({
       snapshot,
@@ -263,10 +273,16 @@ export function StudioScreen({
           (op) =>
             op.type === 'translate_entity' &&
             snapshot.scene.entities.some(
-              (e) => e.entity_id === op.entity_id && e.kind === 'reference_proxy' && e.geometry.type === 'point',
+              (e) =>
+                e.entity_id === op.entity_id &&
+                e.kind === 'reference_proxy' &&
+                e.geometry.type === 'point',
             ),
         )
-      if (referenceMove || snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)) {
+      if (
+        referenceMove ||
+        snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)
+      ) {
         const scene = read(
           await api.GET('/projects/{project_id}/scenes/{scene_revision_id}', {
             params: {
@@ -416,7 +432,7 @@ export function StudioScreen({
       <main
         className={
           'design-studio' +
-          (hasSite(projectId) &&
+          (landscape &&
           !focus &&
           !alternative &&
           !canPlace &&
@@ -542,7 +558,7 @@ export function StudioScreen({
               <div className="workspace-tools">
                 <div className="workspace-name">
                   <h2>배치 작업공간</h2>
-                  {hasSite(projectId) && (
+                  {landscape && (
                     <span className="campus-id" title={shown.scene_revision_id}>
                       {
                         shown.entities.filter((e) => e.kind === 'building')
@@ -791,7 +807,7 @@ export function StudioScreen({
               </div>
               <SiteWorkspace
                 project={projectId}
-                etag={data.etag}
+                etag={editable ? data.etag : undefined}
                 branchId={branchId}
                 camera={camera}
                 revision={shown.scene_revision_id}
@@ -799,9 +815,7 @@ export function StudioScreen({
                 disabled={
                   !!focus || !!alternative || canPlace || candidateVisible
                 }
-                contextId={
-                  editable ? data.context.review_context_id : undefined
-                }
+                contextId={data.context.review_context_id}
               >
                 <FacadeWorkspace
                   project={projectId}

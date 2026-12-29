@@ -207,7 +207,12 @@ def test_cad_report_pins_decision_and_issued_receipt(client, site):  # noqa: F81
     binding = bind_drawings(client, p)
     ctx, etag = branch_info(client, p)
     scene = p + "/scenes/" + ctx["scene_revision_id"]
-    landscape = ok(client.get(scene + "/landscape", params=binding))
+    landscape = ok(
+        client.get(
+            scene + "/landscape",
+            params={**binding, "review_context_id": ctx["review_context_id"]},
+        )
+    )
     (tree,) = landscape["layers"]["trees"]
 
     def request():

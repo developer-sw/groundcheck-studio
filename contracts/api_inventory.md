@@ -65,7 +65,9 @@
 | PUT | /projects/{project_id}/branches/{branch_id}/context | Activate metadata tuple atomically; scene must equal current head | ActivateContext | Branch | 200 |
 | GET | /projects/{project_id}/scenes/{scene_revision_id} | Get immutable canonical scene | — | SceneRevision | 200 |
 | GET | /projects/{project_id}/scenes/{revision_id}/facades | Review CAD facade support for a fixed scene | — | FacadeReview | 200 |
-| GET | /projects/{project_id}/scenes/{revision_id}/landscape | Compare registered planting and site drawings in the scene frame | green, primary, planting, facility | SiteStudy | 200 |
+| GET | /projects/{project_id}/scenes/{revision_id}/landscape-binding | Recover exact saved drawing evidence or explain why review is needed | branch_id, review_context_id | SiteConnection | 200 |
+| POST | /projects/{project_id}/scenes/{revision_id}/landscape-binding | Check the four roles or create a new immutable connection decision | SiteLinkRequest | SiteLinkResponse | 200 |
+| GET | /projects/{project_id}/scenes/{revision_id}/landscape | Read a confirmed assignment or explicitly compare a candidate without approval rights | green, primary, planting, facility, branch_id, review_context_id, comparison | SiteStudy | 200 |
 | GET | /projects/{project_id}/contexts/{review_context_id} | Get pinned review context | — | ReviewContext | 200 |
 | POST | /projects/{project_id}/change-sets | Create typed manual or proposed commands | ChangeSet | ChangeSet | 201 |
 | GET | /projects/{project_id}/change-sets/{change_set_id} | Read changes before applying | — | ChangeSet | 200 |

@@ -1,4 +1,4 @@
-import { hasSite, SiteWorkspace } from './SiteWorkspace'
+import { SiteWorkspace } from './SiteWorkspace'
 import { FacadeWorkspace } from './FacadeWorkspace'
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -20,9 +20,11 @@ export function sceneURL(
   entity?: string | null,
   finding?: { runId: string; findingId: string },
   reviewContextId?: string | null,
+  branchId?: string,
 ) {
   const q = new URLSearchParams({ project, view: 'scene', revision })
   if (entity) q.set('entity', entity)
+  if (branchId) q.set('branch', branchId)
   if (reviewContextId) q.set('reviewContext', reviewContextId)
   if (finding) {
     q.set('checkRun', finding.runId)
@@ -93,7 +95,6 @@ export function SceneArchive({
   const restoreSite =
     !!params.get('sitePick') &&
     !focus &&
-    hasSite(project) &&
     entities.some((e) => e.cad_class === 'building')
   useEffect(() => {
     if (!scene || initialized.current === scene.scene_revision_id) return
@@ -136,6 +137,11 @@ export function SceneArchive({
             <SiteWorkspace
               project={project}
               branchId={params.get('branch') || undefined}
+              contextId={
+                approvedContext?.review_context_id ??
+                params.get('reviewContext') ??
+                undefined
+              }
               revision={revision}
               entities={entities}
               disabled={!!focus}

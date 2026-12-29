@@ -134,7 +134,32 @@ const treeChange: Domain["ChangeSet"] = {
   origin: "tree_review", reason: decision.reason, commands: [], evidence_ids: [], tree_move: decision,
 }
 const { tree_move: _tree, ...noTree } = treeChange;
+type ReviewLink = operations["review_landscape_binding"];
+const landscapeLink: ReviewLink["requestBody"]["content"]["application/json"] = {
+  action: "connect", branch_id: treeMove.branch_id, base_review_context_id: treeMove.base_review_context_id,
+  binding: { green: "plan", primary: "trees", planting: "beds", facility: "equipment" },
+  proof_sha256: "a".repeat(64), reason: "원문 표제와 본문 확인",
+};
+const linkedReceipt: ReviewLink["responses"][200]["content"]["application/json"] = {
+  project_id: "project_a", scene_revision_id: treeMove.base_scene_revision_id,
+  branch_id: landscapeLink.branch_id, prior_context_id: landscapeLink.base_review_context_id,
+  receipt_id: "ack", review_context_id: "ctx-next", branch_version: 2, action: "connect",
+  proof_sha256: "b".repeat(64),
+};
+const connection: operations["get_landscape_binding"]["responses"][200]["content"]["application/json"] = {
+  project_id: "project_a", scene_revision_id: treeMove.base_scene_revision_id,
+  status: "unproven", code: "SITE_NOT_LINKED", message: "근거 확인 필요",
+};
 const cases: { name: keyof Domain; value: unknown; valid: boolean }[] = [
+  { name: "SiteConnection", value: connection, valid: true },
+  { name: "SiteConnection", value: { ...connection, status: "empty" }, valid: false },
+  { name: "SiteLinkRequest", value: landscapeLink, valid: true },
+  { name: "SiteLinkRequest", value: { ...landscapeLink, proof_sha256: "short" }, valid: false },
+  { name: "SiteLinkRequest", value: { ...landscapeLink, binding: { primary: "trees" } }, valid: false },
+  { name: "SiteLinkRequest", value: { ...landscapeLink, force: true }, valid: false },
+  { name: "SiteLinkResponse", value: linkedReceipt, valid: true },
+  { name: "SiteLinkResponse", value: connection, valid: true },
+  { name: "SiteLinkResponse", value: { ...linkedReceipt, ...connection }, valid: false },
   { name: "ChangeSet", value: treeChange, valid: true },
   { name: "ChangeSet", value: noTree, valid: false },
   { name: "ChangeSet", value: { ...noTree, origin: "manual" }, valid: false },

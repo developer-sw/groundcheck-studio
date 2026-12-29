@@ -24,6 +24,46 @@ from services.backend.tests.test_projects import write
 from services.backend.tests.test_site_trees import drawings, plant
 
 
+def sheet(doc, role):
+    """Independent synthetic subjects. No identity hints in drawing numbers."""
+    title, body = {
+        "green": ("녹지 구적도", "녹지 면적 산출표"),
+        "primary": ("교목 식재 계획도", "교목 수량표"),
+        "planting": ("식재 계획도 (관목)", "관목 규격표"),
+        "facility": ("시설 배치도", "시설 수량표"),
+    }[role]
+    doc.add_xref_def("shell.dwg", "Common")
+    doc.modelspace().add_blockref("Common", (0, 0))
+    page = doc.layout()
+    page.add_text(title)
+    page.add_text(body)
+    page.add_text("QA-089")
+    return doc
+
+
+def confirm(client, p, binding):
+    ctx, tag = branch_info(client, p)
+    path = p + "/scenes/" + ctx["scene_revision_id"] + "/landscape-binding"
+    selection = {
+        "action": "check",
+        "branch_id": "branch_main",
+        "base_review_context_id": ctx["review_context_id"],
+        "binding": binding,
+    }
+    preview = write(client, "POST", path, selection)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["status"] == "candidate", preview.text
+    commit = {
+        **selection,
+        "action": "connect",
+        "reason": "합성 시트 판독 확인",
+        "proof_sha256": preview.json()["proof_sha256"],
+    }
+    result = write(client, "POST", path, commit, etag=tag)
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
 def test_registration_uses_empty_xref_definition_without_opening_its_path():
     doc = drawing()
     doc.add_xref_def("not-on-disk.dwg", "Common")
@@ -154,6 +194,7 @@ def test_api_rechecks_access_after_parsing_and_on_warm_cache(
         site_review.ROLES[1:], (drawing(), a, b, drawing()), strict=True
     ):
         input_doc.modelspace().add_text(role)
+        sheet(input_doc, role)
         # Flag one fully synthetic test input as protected to exercise revocation.
         params[role] = upload(
             client,
@@ -164,6 +205,8 @@ def test_api_rechecks_access_after_parsing_and_on_warm_cache(
             bytes_of(input_doc),
             synthetic=role != "planting",
         )["source_version_id"]
+    confirmation = confirm(client, p, params)
+    params["review_context_id"] = confirmation["review_context_id"]
     before = branch_info(client, p)
     other = new_project(client)
     assert (

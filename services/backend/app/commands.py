@@ -247,6 +247,8 @@ def apply(
 
 
 def commit_preview(db, project, actor, branch, change_id, context):
+    from .site_lineage import inherit
+
     branch_id = branch["branch_id"]
     revision, context_id = context["scene_revision_id"], context["review_context_id"]
     advanced = db.execute(
@@ -256,6 +258,12 @@ def commit_preview(db, project, actor, branch, change_id, context):
     ).fetchone()
     if not advanced:
         raise Problem(412, "ETAG_MISMATCH", "Another edit changed the branch.")
+    inherit(
+        db,
+        project,
+        (branch_id, branch["active_review_context_id"]),
+        (branch_id, context_id),
+    )
     sequence = db.execute(
         "UPDATE projects SET event_sequence=event_sequence+1 WHERE project_id=%s RETURNING event_sequence",
         (project,),

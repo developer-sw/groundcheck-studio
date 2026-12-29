@@ -1,15 +1,12 @@
-// One new synthetic project. Only the revision-bound landscape GET is mocked.
+// One new synthetic project. Only the landscape link and layer GETs are mocked.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
+import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
 
 const baseURL = process.env.STUDIO_TEST_URL
-assert.equal(
-  baseURL,
-  'http://127.0.0.1:28106',
-  'Use the isolated gc01-qa web service.',
-)
+isolatedStudio(baseURL)
 assert.equal(process.env.CHROME_CHANNEL, 'chrome')
 const dxf = execFileSync(process.env.PYTHON || 'python', [
   '-c',
@@ -98,15 +95,19 @@ page.on('pageerror', (error) => errors.push(error.message))
 const click = (name) => page.getByRole('button', { name, exact: true }).click()
 const param = (key) => new URL(page.url()).searchParams.get(key)
 const requests = []
-let endpoint, revision
+let endpoint, revision, scope, responses
 await context.route('**/*', (route) => {
   const req = route.request(),
     url = new URL(req.url())
   if (url.origin !== baseURL) return route.abort()
+  if (req.method() === 'GET' && url.pathname === endpoint + '-binding') {
+    assert.deepEqual(Object.fromEntries(url.searchParams), scope)
+    return route.fulfill({ json: responses.connection })
+  }
   if (req.method() !== 'GET' || url.pathname !== endpoint)
     return route.continue()
   requests.push(Object.fromEntries(url.searchParams))
-  return route.fulfill({ json: study(revision) })
+  return route.fulfill({ json: responses.layers })
 })
 
 async function runImport(action) {
@@ -161,7 +162,13 @@ async function importBuilding() {
     click('장면에 적용'),
   ])
   assert.equal(applied.status(), 200)
-  revision = (await applied.json()).scene_revision_id
+  const receipt = await applied.json()
+  revision = receipt.scene_revision_id
+  scope = {
+    branch_id: 'branch_main',
+    review_context_id: receipt.review_context_id,
+  }
+  responses = siteResponses(project, scope.review_context_id, study(revision))
   const scene = '/api/v1/projects/' + project + '/scenes/' + revision
   const saved = await (await context.request.get(scene)).json()
   assert.deepEqual(
@@ -222,11 +229,11 @@ try {
   await selected('')
   await page.goto(projectURL)
   await tools.getByLabel('조경 검색').waitFor()
-  const scoped = { ...pins, branch_id: 'branch_main' }
+  const scoped = { ...pins, ...scope, comparison: 'false' }
   assert.deepEqual(requests, [scoped, scoped, scoped])
   assert.deepEqual(errors, [])
   console.log(
-    'GC06 synthetic Chrome PASS · real building import, 3 landscape GET fixtures, synchronized selection, comparison, reload, toggles and project-local pins',
+    'GC06 synthetic Chrome PASS · building import, 3 scoped layer requests, synchronized selection, comparison, reload, toggles and a saved mapping',
   )
 } finally {
   await browser.close()

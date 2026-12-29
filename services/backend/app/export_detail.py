@@ -9,7 +9,7 @@ from .building_height import resolve_building
 from .store import Problem, connect, digest
 
 
-def pin(db, project, actor, snap, request):
+def pin(db, project, actor, snap, request, proof):
     from .detail_glb import GENERATOR
 
     scene = snap["docs"]["scene"]
@@ -35,8 +35,13 @@ def pin(db, project, actor, snap, request):
             "높이가 미확인 또는 상충하는 건물을 먼저 검수하세요.",
         )
     binding = request.get("landscape")
-    site = site_review.pins(db, project, revision, actor, binding) if binding else None
+    site = (
+        site_review.pins(db, project, revision, actor, binding, proof)
+        if binding
+        else None
+    )
     if site:
+        snap["landscape_binding"] = proof.basis()
         ids = {s["source_version_id"] for s in site["drawings"]}
         snap["sources_used"] = sorted(ids.union(snap["sources_used"]))
         review_snapshot.source_access(db, project, ids)
@@ -103,8 +108,17 @@ def render(snap, actor):
     site = None
     if sources:
         ids = tuple(r["source_version_id"] for r in sources[1:])
-        site = site_review.review(project, revision, actor, ids)
+        site = site_review.review(
+            project,
+            revision,
+            actor,
+            ids,
+            branch_id=snap["branch_id"],
+            context_id=pin["review_context_id"],
+        )
         basis = {k: site[k] for k in ("calibration_id", "matrix", "drawings")}
+        if "landscape_binding" in snap:
+            basis["binding_sha256"] = site["binding_sha256"]
         edits = site_review.positions(site.get("tree_moves", []))
         if edits:
             basis["positions"] = edits

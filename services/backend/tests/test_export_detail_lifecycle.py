@@ -21,7 +21,7 @@ from services.backend.tests.test_import_flow import (
 )
 from services.backend.tests.test_projects import write
 from services.backend.tests.test_reimport import manual
-from services.backend.tests.test_site_review import _publish
+from services.backend.tests.test_site_review import _publish, confirm, sheet
 from services.backend.tests.test_site_trees import drawings, plant
 
 
@@ -72,7 +72,7 @@ def site(client):
     return p, body, unconfirmed
 
 
-def bind_drawings(client, project):
+def bind_drawings(client, project, *, attach=True):
     primary, comparison = drawings(ezdxf.units.MM)
     for doc in (primary, comparison):
         plant(
@@ -82,8 +82,7 @@ def bind_drawings(client, project):
     for role, doc in zip(
         site_review.ROLES[1:], (drawing(), primary, comparison, drawing()), strict=True
     ):
-        doc.add_xref_def("shell.dwg", "Common")
-        doc.modelspace().add_blockref("Common", (0, 0))
+        sheet(doc, role)
         doc.modelspace().add_text(role)
         # Mark a synthetic file protected to exercise the policy guard after export.
         binding[role] = upload(
@@ -95,6 +94,8 @@ def bind_drawings(client, project):
             bytes_of(doc),
             synthetic=role != "planting",
         )["source_version_id"]
+    if attach:
+        confirm(client, project, binding)
     return binding
 
 
@@ -119,7 +120,7 @@ def download(client, p, rid):
 def test_inputs_are_confirmed_complete_and_project_scoped(client, site):
     p, body, unconfirmed = site
     other = new_project(client)
-    foreign = bind_drawings(client, other)
+    foreign = bind_drawings(client, other, attach=False)
 
     def reject(doc, code, status=422):
         res = write(client, "POST", p + "/exports", doc)
@@ -183,6 +184,7 @@ def test_landscape_revalidates_cached_basis_and_access_after_download(
 ):
     p, body, _ = site
     binding = bind_drawings(client, p)
+    body = request_for(client, p)
     details = {**body["detail_glb"], "landscape": binding}
     campus = {**body, "detail_glb": details}
     dup = {**binding, "green": binding["facility"]}
@@ -193,8 +195,8 @@ def test_landscape_revalidates_cached_basis_and_access_after_download(
     rid = run(client, p, campus)["job_id"]
     original = site_review.review
 
-    def stale(*args):
-        return {**original(*args), "calibration_id": "another-calibration"}
+    def stale(*args, **kwargs):
+        return {**original(*args, **kwargs), "calibration_id": "another-calibration"}
 
     with monkeypatch.context() as patch:
         patch.setattr(site_review, "review", stale)

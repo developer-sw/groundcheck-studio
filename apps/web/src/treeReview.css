@@ -177,7 +177,14 @@
   color: #174e4a;
   font-variant-numeric: tabular-nums;
 }
-.tree-editor .tree-conflict {
+.tree-notice {
+  order: -5;
+  overflow-wrap: anywhere;
+  border-left: 3px solid #a74b15;
+  color: #703112;
+}
+.tree-editor .tree-conflict,
+.tree-notice {
   margin: 8px 12px;
   padding: 8px;
   background: #fff5e5;

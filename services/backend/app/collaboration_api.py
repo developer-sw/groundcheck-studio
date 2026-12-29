@@ -186,13 +186,14 @@ def merge(
 
 @router.post("/exports", status_code=202)
 def export(project_id: str, actor: Actor, key: Key, doc: Document):
+    proof = fixed_exports.landscape_proof(project_id, actor, doc.root)
     return mutate(
         project_id,
         actor,
         key,
         "fixed_export",
         doc.root,
-        lambda db: fixed_exports.enqueue(db, project_id, actor, doc.root),
+        lambda db: fixed_exports.enqueue(db, project_id, actor, doc.root, proof),
         roles=CONTRIBUTORS,
         authorize_replay=lambda db, v: fixed_exports.run_access(
             db, project_id, actor, v["job_id"]

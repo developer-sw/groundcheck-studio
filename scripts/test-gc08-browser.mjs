@@ -4,10 +4,11 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
 
 const baseURL = process.env.STUDIO_TEST_URL
 const productionQA = baseURL === 'http://127.0.0.1:28326'
-assert.ok(productionQA || baseURL === 'http://127.0.0.1:28106')
+if (!productionQA) isolatedStudio(baseURL)
 assert.equal(process.env.CHROME_CHANNEL, 'chrome')
 const bundle = JSON.parse(
   readFileSync(
@@ -165,6 +166,29 @@ function result(body) {
   }
 }
 
+const current = siteResponses(
+  project,
+  context.review_context_id,
+  landscape(new URLSearchParams()),
+)
+const nextContext = 'review-replacement'
+get.set(root + '/contexts/' + nextContext, {
+  ...context,
+  project_id: project,
+  scene_revision_id: revision,
+  review_context_id: nextContext,
+})
+const next = landscape(new URLSearchParams({ primary: 'replacement' }))
+const replacement = siteResponses(project, nextContext, next)
+const candidate = siteResponses(project, context.review_context_id, next, true)
+get.set(
+  root + '/scenes/scene-old/landscape-binding',
+  siteResponses(project, 'review-old', {
+    ...current.layers,
+    scene_revision_id: 'scene-old',
+  }).connection,
+)
+
 const browser = await chromium.launch({ channel: 'chrome' })
 const ctx = await browser.newContext({
   baseURL,
@@ -220,13 +244,32 @@ await ctx.route('**/*', (route) => {
         return route.continue()
       return route.abort()
     }
-    if (path === archive + '/landscape')
-      return route.fulfill({ json: landscape(url.searchParams) })
+    const stored =
+      url.searchParams.get('review_context_id') === nextContext
+        ? replacement
+        : current
+    if (path === archive + '/landscape-binding')
+      return route.fulfill({ json: stored.connection })
+    if (path === archive + '/landscape') {
+      const data =
+        url.searchParams.get('comparison') === 'true' ? candidate : stored
+      assert.equal(
+        url.searchParams.get('primary'),
+        data.connection.binding.primary,
+      )
+      return route.fulfill({ json: data.layers })
+    }
     if (get.has(path))
       return route.fulfill({
         json: get.get(path),
         headers: { etag: '"sample"' },
       })
+  }
+  if (req.method() === 'POST' && path === archive + '/landscape-binding') {
+    const request = req.postDataJSON()
+    assert.equal(request.action, 'check')
+    assert.deepEqual(request.binding, candidate.connection.binding)
+    return route.fulfill({ json: candidate.connection })
   }
   if (req.method() === 'POST' && path === archive + '/sunlight') {
     const body = req.postDataJSON()
@@ -393,6 +436,7 @@ try {
   await release(previous)
   await expectCurrent(compare)
   assert.equal(issued[compare].reference_revision_id, 'scene-old')
+  assert.equal(issued[compare].reference_review_context_id, 'review-old')
   assert.deepEqual(issued[compare].light, issued[previous].light)
 
   const beforeNorth = await send(() => at('13:17'))
@@ -405,19 +449,25 @@ try {
   assert.equal(issued[north].light.north_deg, 20)
 
   await page.getByRole('button', { name: '연결 판본', exact: true }).click()
+  const beforeDrawing = await send(() => at('13:20'))
   await page
     .getByLabel('교목 판본', { exact: true })
     .selectOption('replacement')
-  const beforeDrawing = await send(() => at('13:20'))
-  const rebind = await show(
-    await send(() =>
-      page.getByRole('button', { name: '같은 기준으로 대조' }).click(),
-    ),
-  )
-  assert.equal(issued[rebind].drawing_ids[2], 'replacement')
-  assert.deepEqual(issued[rebind].light, issued[beforeDrawing].light)
+  await page.getByTestId('connection-check').click()
+  await page.getByRole('button', { name: '저장 없이 비교' }).click()
+  await page
+    .locator('[data-testid="site-tools"][data-status="comparison"]')
+    .waitFor()
+  // An alternate file chosen by a viewer cannot start a design study.
   await release(beforeDrawing)
-  await expectCurrent(rebind)
+  assert.equal(issued.length, beforeDrawing + 1)
+  assert.equal(await page.getByTestId('sun-results').count(), 0)
+  await page.getByTestId('connection-toggle').click()
+  const resumed = await show(
+    await send(() => page.getByTestId('connection-toggle').click()),
+  )
+  assert.equal(issued[resumed].drawing_ids[2], 'primary')
+  assert.deepEqual(issued[resumed].light, issued[beforeDrawing].light)
 
   const off = await send(() => at('13:30'))
   await click('건물 일조')
@@ -425,6 +475,35 @@ try {
   await empty('off')
   const back = await show(await send(() => click('건물 일조')))
   assert.deepEqual(issued[back], issued[off])
+  assert.ok((await events()).every((e) => e.delivered))
+
+  // Only a separately saved review context can change the input set. Delay
+  // delivery in the original tab until the replacement result is visible.
+  const oldReading = await send(() => at('13:34'))
+  const second = await ctx.newPage()
+  second.on('pageerror', (e) => errors.push(e.message))
+  await second.goto(
+    '/?' +
+      new URLSearchParams({
+        project,
+        view: 'scene',
+        revision,
+        branch: 'branch_main',
+        reviewContext: nextContext,
+      }),
+  )
+  await second.getByRole('button', { name: '건물 일조' }).click()
+  const bar = second.getByTestId('sun-tools')
+  await second
+    .locator('[data-testid="sun-tools"][data-status="ready"]')
+    .waitFor()
+  const rebind = issued.at(-1)
+  assert.equal(rebind.drawing_ids[2], 'replacement')
+  assert.equal(rebind.review_context_id, nextContext)
+  assert.deepEqual(rebind.light, issued[0].light)
+  await release(oldReading)
+  assert.equal(await bar.getAttribute('data-input'), hash(rebind))
+  await expectCurrent(oldReading)
   assert.deepEqual(errors, [])
   assert.ok((await events()).every((e) => e.delivered))
   console.log(

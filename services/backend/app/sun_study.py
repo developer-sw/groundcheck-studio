@@ -7,7 +7,7 @@ from threading import Lock
 
 from shapely.errors import GEOSException
 
-from . import site_review, solar_clock
+from . import site_review, site_verification, solar_clock
 from .solar_geometry import SolarModel
 from .store import Problem, checked, connect, digest
 
@@ -124,27 +124,52 @@ def angles(light, layers, matrix):
 def _inputs(db, project, actor, request):
     ids = request["drawing_ids"]
 
-    def load(rev):
-        records, cid, matrix, entities = site_review._context(
-            db, project, actor, rev, tuple(ids[1:]), include_scene=True
+    def load(rev, prefix=""):
+        data = site_verification.capture(
+            db,
+            project,
+            actor,
+            rev,
+            tuple(ids[1:]),
+            request.get(prefix + "branch_id"),
+            request.get(prefix + "review_context_id"),
+            candidate=bool(prefix),
         )
-        files = tuple(
-            (r["source_version_id"], r["sha256"], r["storage_key"]) for r in records
-        )
-        if [x[0] for x in files] != ids or cid != request["calibration_id"]:
+        if [x[0] for x in data.files] != ids or data.calibration != request[
+            "calibration_id"
+        ]:
             raise ValueError("SOLAR_FRAME")
-        moves = site_review.history(db, project, rev, ids[2], cid, adopted_only=True)
-        return files, matrix, entities, site_review.positions(moves)
+        # A geometry comparison may predate the first connection. Never
+        # substitute unrelated drawings for a reference that has its own.
+        if prefix and data.scope.basis:
+            site_verification.require_assignment(
+                data.scope.basis, data.records, data.calibration
+            )
+        elif prefix:
+            # Geometry-only comparison. Never assume that the prior revision
+            # adopted this site's drawings or approved positions.
+            return data, {}
+        moves = site_review.history(
+            db,
+            project,
+            rev,
+            ids[2],
+            data.calibration,
+            drawing_ids=ids,
+            verified=data.scope.basis.get("verified", ()),
+            adopted_only=True,
+        )
+        return data, site_review.positions(moves)
 
-    files, matrix, entities, positions = load(request["scene_revision_id"])
+    data, positions = load(request["scene_revision_id"])
     ref = request["reference_revision_id"]
     other = None
     prior = {}
     if ref:
-        other_files, other_matrix, other, prior = load(ref)
-        if files != other_files or matrix != other_matrix:
+        other, prior = load(ref, "reference_")
+        if data.files != other.files or data.matrix != other.matrix:
             raise ValueError("SOLAR_FRAME")
-    return files, matrix, entities, other, positions, prior
+    return data, other, positions, prior
 
 
 def _zones(model, entities):
@@ -291,10 +316,27 @@ def review(project, revision, actor, request):
     try:
         with connect() as db:
             inputs = _inputs(db, project, actor, request)
-        files, matrix, entities, other, positions, prior = inputs
+        data, reference, positions, prior = inputs
+        files, matrix, entities = data.files, data.matrix, data.entities
+        other = reference.entities if reference else None
+        proof = data.inspect()
+        # Both use the exact same ordered files and matrix. Match the
+        # reference's own building imports against the shared sheet facts.
+        if (
+            reference
+            and (saved := reference.scope.basis.get("signature"))
+            and reference.signature(proof.checks) != saved
+        ):
+            raise Problem(
+                409,
+                "SITE_BASIS_CHANGED",
+                "이전 판본의 판독 기준이 다릅니다. 검토 판본을 확인하세요.",
+            )
         key = digest(
             [
                 VERSION,
+                proof.sha,
+                reference.scope.identity() if reference else None,
                 project,
                 request,
                 [f[:2] for f in files],
@@ -308,7 +350,15 @@ def review(project, revision, actor, request):
         with _lock:
             if key in _cache:
                 _cache.move_to_end(key)
-                return _cache[key]
+                cached = _cache[key]
+            else:
+                cached = None
+        if cached is not None:
+            # Byte and sheet checks may outlive an access or policy change.
+            with connect() as db:
+                if inputs != _inputs(db, project, actor, request):
+                    raise ValueError("SOLAR_FRAME")
+            return cached
         with site_review.slots:
             layers = site_review._layers(project, files, matrix)
             pending = []
@@ -325,6 +375,10 @@ def review(project, revision, actor, request):
                 if other and positions != prior
                 else None,
             )
+            if reference and not reference.scope.basis:
+                result["assumptions"].append(
+                    "비교 장면은 건물 형상만 사용합니다. 당시 조경 연결은 미확인으로, 현재 도면의 원문 위치에서 비교합니다."
+                )
         # Re-authorize both revisions and the calibration after CPU work.
         with connect() as db:
             if inputs != _inputs(db, project, actor, request):

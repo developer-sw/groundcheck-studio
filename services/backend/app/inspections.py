@@ -116,6 +116,8 @@ def history(db, p, bid, cid):
 
 
 def replace(db, p, bid, ctx, actor, body, latest):
+    from .site_lineage import inherit
+
     role = body["role"]
     src = document(db, p, "source_versions", body["source_version_id"])
     found, parsed = documents(
@@ -157,6 +159,7 @@ def replace(db, p, bid, ctx, actor, body, latest):
         (cid, p, bid, ctx["review_context_id"]),
     ).fetchone():
         review_snapshot.mismatch()
+    inherit(db, p, (bid, ctx["review_context_id"]), (bid, cid))
     insert_row(
         db,
         "inspection_bindings",

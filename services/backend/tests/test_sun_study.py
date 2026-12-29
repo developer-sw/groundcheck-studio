@@ -12,7 +12,14 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from services.backend.app import site_review, solar_clock, store, sun_study
+from services.backend.app import (
+    site_lineage,
+    site_review,
+    site_verification,
+    solar_clock,
+    store,
+    sun_study,
+)
 from services.backend.app.api import app
 from services.backend.app.height_zones import build_mesh
 from services.backend.app.store import Problem, checked
@@ -61,7 +68,12 @@ def synthetic(monkeypatch):
         "bearings": [{"role": "base", "space": "model", "cad_azimuth_deg": 23}],
     }
     records = [
-        {"source_version_id": key, "sha256": str(i) * 64, "storage_key": f"stored-{i}"}
+        {
+            "source_version_id": key,
+            "name": key,
+            "sha256": str(i) * 64,
+            "storage_key": f"stored-{i}",
+        }
         for i, key in enumerate(FILES)
     ]
     snapshots = {
@@ -98,6 +110,17 @@ def synthetic(monkeypatch):
     monkeypatch.setattr(sun_study, "_models", OrderedDict())
     monkeypatch.setattr(sun_study, "_days", OrderedDict())
     monkeypatch.setattr(site_review, "_context", context)
+
+    # This fixture has no database or files. Keep the actual input re-reads,
+    # position lookup, hash comparison, concurrency and solar caches under test.
+    def capture(db, p, actor, rev, ids, branch, cid, *, candidate=False):
+        data = context(db, p, actor, rev, ids, include_scene=True)
+        return site_verification.Inputs(
+            site_lineage.Scope(p, rev, branch, cid, {}, []), *data, {}, candidate
+        )
+
+    monkeypatch.setattr(site_verification, "capture", capture)
+    monkeypatch.setattr(site_verification, "validate_bytes", lambda *args, **kwargs: [])
     monkeypatch.setattr(site_review, "history", lambda *args, **kwargs: [])
     monkeypatch.setattr(site_review, "_layers", parse)
     with TestClient(
@@ -210,7 +233,9 @@ def test_reauthorize_both_revisions_before_serving_cached_results(synthetic):
     cached = analyze(synthetic, request)
     assert [c[2] for c in synthetic.calls] == ["new", "prior", "new", "prior"]
     assert analyze(synthetic, request) == cached
-    assert [c[2] for c in synthetic.calls[4:]] == ["new", "prior"]
+    # Checking the source bytes can now involve S3 even on a warm cache.
+    # Reauthorize both scenes afterward, without repeating the actual analysis.
+    assert [c[2] for c in synthetic.calls[4:]] == ["new", "prior", "new", "prior"]
     for token, expected in [("", 401), ("Bearer local-editor", 403)]:
         failed = synthetic.client.post(
             URL, json=request, headers={"Authorization": token}
@@ -221,6 +246,22 @@ def test_reauthorize_both_revisions_before_serving_cached_results(synthetic):
         == 403
     )
     synthetic.denied.add("prior")
+    assert synthetic.client.post(URL, json=request).status_code == 403
+    assert synthetic.parsed == 1
+
+
+@pytest.mark.parametrize("revision", ["new", "prior"])
+def test_no_cached_sunlight_after_policy_change_during_storage_check(
+    synthetic, monkeypatch, revision
+):
+    request = request_doc()
+    analyze(synthetic, request)
+
+    def revoke(*args, **kwargs):
+        synthetic.denied.add(revision)
+        return []
+
+    monkeypatch.setattr(site_verification, "validate_bytes", revoke)
     assert synthetic.client.post(URL, json=request).status_code == 403
     assert synthetic.parsed == 1
 

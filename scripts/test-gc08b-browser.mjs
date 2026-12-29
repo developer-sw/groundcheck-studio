@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
 
 export function observeRenderer() {
   window.__THREE_DEVTOOLS__ = new EventTarget()
@@ -464,7 +465,7 @@ function demo() {
       entities: [building],
     })
     docs.set(path + '/facades', { scene_revision_id: id, buildings: [] })
-    docs.set(path + '/landscape', {
+    const review = siteResponses(project, 'scope-' + id, {
       scene_revision_id: id,
       drawings,
       checks: [],
@@ -472,7 +473,13 @@ function demo() {
       matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
       layers: id === prior ? { ...layers, fixtures: [], levels: [] } : layers,
     })
+    docs.set(path + '/landscape-binding', review.connection)
+    docs.set(path + '/landscape', review.layers)
   }
+  docs.set(root + '/sources', {
+    items: drawings.map((d) => ({ ...d, kind: 'dxf' })),
+    next_cursor: null,
+  })
   const url = (revision) =>
     '/?' +
     new URLSearchParams({
@@ -569,7 +576,7 @@ async function verifyFixtureMarker(page, id) {
 
 async function run() {
   const baseURL = process.env.STUDIO_TEST_URL
-  assert.equal(baseURL, 'http://127.0.0.1:28106')
+  isolatedStudio(baseURL)
   assert.equal(process.env.CHROME_CHANNEL, 'chrome')
   const { docs, drawings, url, prior, current, defaultId } = demo()
   const browser = await chromium.launch({ channel: 'chrome' })
@@ -583,12 +590,18 @@ async function run() {
   const errors = []
   let delay = false
   let failLayer = false
+  let failBinding = false
   let hold
   await ctx.route('**/*', async (route) => {
     const req = route.request(),
       u = new URL(req.url())
     if (u.origin !== baseURL || req.method() !== 'GET') return route.abort()
     if (!u.pathname.startsWith('/api/')) return route.continue()
+    if (failBinding && u.pathname.endsWith('/landscape-binding'))
+      return route.fulfill({
+        status: 503,
+        json: { code: 'STORAGE_UNAVAILABLE', message: '합성 도면 조회 실패' },
+      })
     if (!docs.has(u.pathname)) {
       errors.push(u.pathname)
       return route.abort()
@@ -748,8 +761,16 @@ async function run() {
     invalid.searchParams.set('site', 'unbound')
     invalid.searchParams.set('sitePick', id)
     await page.goto(invalid.href)
-    await test.button('조경 도면 연결').waitFor()
+    await page
+      .locator('[data-testid="site-tools"][data-status="link-conflict"]')
+      .waitFor()
+    await test.button('저장된 판본으로 열기').waitFor()
     await selectedBuilding()
+    failBinding = true
+    await page.goto(url(current) + '&sitePick=' + id)
+    await test.button('연결 다시 조회').waitFor()
+    await selectedBuilding()
+    failBinding = false
     failLayer = true
     await page.goto(url(current) + '&sitePick=' + id)
     await test.tools.getByRole('alert').waitFor()

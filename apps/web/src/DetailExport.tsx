@@ -4,16 +4,20 @@ import type { Domain } from '@groundcheck/contracts'
 import { api, read } from './api'
 import { resolveBuilding } from './buildingHeight'
 import { canFit } from './FacadeWorkspace'
-import { pins } from './SiteWorkspace'
+import { siteQuery, useSiteConnection } from './siteQueries'
 
 type Detail = NonNullable<Domain['CreateExport']['detail_glb']>
 
 export function DetailExport({
   project,
+  contextId,
+  branch,
   scene,
   submit,
 }: {
   project: string
+  branch: string
+  contextId: string
   scene: Domain['MeetingSnapshot']['docs']['scene']
   submit: (detail: Detail) => void
 }) {
@@ -25,9 +29,18 @@ export function DetailExport({
   const unresolved = buildings.filter(
     (b) => !b.height_zones && (resolveBuilding(b).heightM ?? 0) <= 0,
   )
-  const [binding] = useState(() => pins(project))
-  const [include, setInclude] = useState(!!binding)
-  const [confirmed, confirm] = useState(false)
+  const linked = useSiteConnection(
+    project,
+    revision,
+    branch,
+    contextId,
+    buildings.length > 0,
+  )
+  const { binding, connection } = linked
+  const [exclude, setExclude] = useState(false)
+  const include = !!binding && !exclude
+  const review = include ? connection?.proof_sha256 : 'buildings-only'
+  const [confirmedFor, confirm] = useState<string>()
   const facades = useQuery({
     queryKey: ['facades', project, revision],
     enabled: buildings.length > 0,
@@ -40,20 +53,21 @@ export function DetailExport({
         }),
       ),
   })
-  const site = useQuery({
-    queryKey: ['site', project, revision, binding],
-    enabled: include && !!binding && buildings.length > 0,
-    retry: false,
-    queryFn: async ({ signal }) =>
-      read(
-        await api.GET('/projects/{project_id}/scenes/{revision_id}/landscape', {
-          params: { path, query: binding! },
-          signal,
-        }),
-      ),
-  })
+  const site = useQuery(
+    siteQuery(
+      project,
+      revision,
+      include ? binding : undefined,
+      branch,
+      contextId,
+      connection?.proof_sha256,
+    ),
+  )
   const drawing =
-    include && site.data?.scene_revision_id === revision ? site.data : undefined
+    include && !site.isError && site.data?.scene_revision_id === revision
+      ? site.data
+      : undefined
+  const confirmed = !!review && confirmedFor === review
   const layers = drawing?.layers
   const rows =
     facades.data?.scene_revision_id === revision
@@ -69,6 +83,7 @@ export function DetailExport({
     )
   }, 0)
   const ready =
+    !linked.query.isLoading &&
     !!rows &&
     !facades.isError &&
     !facades.isFetching &&
@@ -109,14 +124,30 @@ export function DetailExport({
               {unresolved.map((b) => b.entity_id).join(', ')}
             </p>
           )}
+          {linked.query.isLoading && (
+            <p>판본에 고정된 도면을 조회하고 있습니다…</p>
+          )}
+          {!binding && !linked.query.isLoading && (
+            <p role="status">
+              {linked.conflict
+                ? '링크의 도면이 저장 판본과 다릅니다.'
+                : (linked.query.error?.message ?? connection?.message)}{' '}
+              조경을 포함하려면 Studio에서 저장 판본을 다시 확인하세요.
+              {linked.query.isError && (
+                <button type="button" onClick={() => linked.query.refetch()}>
+                  연결 다시 조회
+                </button>
+              )}
+            </p>
+          )}
           {binding && (
             <label>
               <input
                 type="checkbox"
                 checked={include}
                 onChange={(e) => {
-                  setInclude(e.target.checked)
-                  confirm(false)
+                  setExclude(!e.target.checked)
+                  confirm(undefined)
                 }}
               />
               이 판본의 좌표 기준으로 연결 도면 포함
@@ -154,7 +185,7 @@ export function DetailExport({
               조경 제외 ·{' '}
               {binding
                 ? '도면 포함을 해제했습니다.'
-                : '연결 도면이 없습니다. Studio 조경에서 먼저 도면을 연결할 수 있습니다.'}{' '}
+                : '포함할 조경 근거가 확인되지 않았습니다.'}{' '}
               채택한 건물과 판독 가능한 외관만 출력합니다.
             </p>
           )}
@@ -191,7 +222,7 @@ export function DetailExport({
             <input
               type="checkbox"
               checked={confirmed}
-              onChange={(e) => confirm(e.target.checked)}
+              onChange={(e) => confirm(e.target.checked ? review : undefined)}
               disabled={!ready}
             />
             {include

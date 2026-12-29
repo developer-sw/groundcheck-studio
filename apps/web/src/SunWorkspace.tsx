@@ -12,6 +12,7 @@ import { type Landscape, limits } from './siteModel'
 import { SunContext, SunCamera } from './sunContext'
 import { SunDetails, resultTitle, raySummary } from './SunDetails'
 import { SunTimeline } from './SunTimeline'
+import { connectionQuery } from './siteQueries'
 import './sun.css'
 
 type Request = Domain['SunRequest']
@@ -125,7 +126,7 @@ export function SunWorkspace({
   const [basis, setBasis] = useState<DateLight['basis']>('drawing')
   const [north, rotate] = useState('')
   const [confirmed, confirm] = useState('')
-  const [compare, choose] = useState({ scene: '', ref: '' })
+  const [compare, choose] = useState({ scene: '', ref: '', selection: '' })
   const [x, setX] = useState(''),
     [y, setY] = useState('')
   const [probe, place] = useState<Request['locations'][number]>()
@@ -145,7 +146,21 @@ export function SunWorkspace({
           ? drawing[0].cad_azimuth_deg
           : NaN
   const revision = site?.scene_revision_id ?? ''
-  const ref = compare.scene === revision ? compare.ref : ''
+  const identity = site?.binding_sha256 ?? revision
+  const ref = compare.scene === identity ? compare.ref : ''
+  // A historical scene may belong to more than one independently reviewed
+  // branch or document revision. Never silently select the first one.
+  const origin = useQuery({
+    ...connectionQuery(project, ref),
+    enabled: !!ref && enabled,
+  })
+  const references = origin.data?.choices ?? []
+  const choice = references.find(
+    (v) =>
+      JSON.stringify([v.branch_id, v.review_context_id]) === compare.selection,
+  )
+  const reading = choice ?? (references.length ? undefined : origin.data)
+  const referenceReady = !ref || (reading && !origin.isError)
   const history = useQuery({
     queryKey: ['sun-parents', project, revision],
     enabled: enabled && !!revision,
@@ -189,12 +204,18 @@ export function SunWorkspace({
       confirmed === token
     : !!az && !!el
   const body: Request | undefined =
-    enabled && site && ready
+    enabled && site && ready && referenceReady
       ? {
           scene_revision_id: revision,
           calibration_id: site.calibration_id,
           drawing_ids: site.drawings.map((d) => d.source_version_id),
+          branch_id: site.branch_id,
+          review_context_id: site.review_context_id,
           reference_revision_id: ref || null,
+          reference_branch_id: ref ? reading?.branch_id : undefined,
+          reference_review_context_id: ref
+            ? reading?.review_context_id
+            : undefined,
           locations,
           light,
         }
@@ -311,7 +332,7 @@ export function SunWorkspace({
           data-status={
             study
               ? 'ready'
-              : query.isError
+              : query.isError || (ref && origin.isError)
                 ? 'failed'
                 : enabled
                   ? 'waiting'
@@ -399,7 +420,11 @@ export function SunWorkspace({
                   aria-label="비교 장면"
                   value={ref}
                   onChange={(e) => {
-                    choose({ scene: revision, ref: e.target.value })
+                    choose({
+                      scene: identity,
+                      ref: e.target.value,
+                      selection: '',
+                    })
                     change('zones')
                   }}
                 >
@@ -410,6 +435,28 @@ export function SunWorkspace({
                     </option>
                   ))}
                 </select>
+                {!!ref && references.length > 0 && (
+                  <select
+                    aria-label="비교할 이전 검토 판본"
+                    value={compare.selection}
+                    onChange={(e) =>
+                      choose({ ...compare, selection: e.target.value })
+                    }
+                  >
+                    <option value="">이전 분기와 검토 판본 선택</option>
+                    {references.map((v) => {
+                      const k = JSON.stringify([
+                        v.branch_id,
+                        v.review_context_id,
+                      ])
+                      return (
+                        <option key={k} value={k}>
+                          {v.name} · {v.review_context_id.slice(0, 8)}
+                        </option>
+                      )
+                    })}
+                  </select>
+                )}
                 <button onClick={() => align(!follow)} aria-pressed={follow}>
                   광선 맞춤
                 </button>
@@ -524,7 +571,21 @@ export function SunWorkspace({
                   <button onClick={() => query.refetch()}>다시 계산</button>
                 </span>
               )}
-              {!query.error && !study && (
+              {!!ref && origin.error && (
+                <span role="alert">
+                  {origin.error.message}{' '}
+                  <button onClick={() => origin.refetch()}>
+                    비교 근거 다시 조회
+                  </button>
+                </span>
+              )}
+              {!!ref && references.length > 0 && !choice && (
+                <span>
+                  같은 장면에 여러 기록이 있습니다. 비교할 분기와 검토 판본을
+                  선택하세요.
+                </span>
+              )}
+              {!query.error && referenceReady && !study && (
                 <div role="status">
                   {ready
                     ? '판본별 광선과 지면을 계산 중입니다…'

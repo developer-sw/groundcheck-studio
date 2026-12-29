@@ -19464,9 +19464,507 @@
       ],
       "additionalProperties": false
     },
+    "SiteBinding": {
+      "type": "object",
+      "properties": {
+        "green": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "primary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "planting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "facility": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "green",
+        "primary",
+        "planting",
+        "facility"
+      ],
+      "additionalProperties": false
+    },
+    "SiteRoleCheck": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "green",
+            "primary",
+            "planting",
+            "facility"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "conflict",
+            "unverified"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "sheet": {
+          "type": "string"
+        },
+        "numbers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "titles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "green",
+              "primary",
+              "planting",
+              "facility"
+            ]
+          }
+        },
+        "headings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "green",
+              "primary",
+              "planting",
+              "facility"
+            ]
+          }
+        },
+        "detected_role": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "green",
+            "primary",
+            "planting",
+            "facility",
+            null
+          ]
+        },
+        "xref": {
+          "type": "string"
+        },
+        "metres_per_unit": {
+          "type": "number"
+        },
+        "tree_records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hatches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inserts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "polylines": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "role",
+        "status",
+        "reason",
+        "sheet",
+        "numbers",
+        "markers",
+        "titles",
+        "headings",
+        "detected_role",
+        "xref",
+        "metres_per_unit",
+        "tree_records",
+        "hatches",
+        "inserts",
+        "polylines"
+      ],
+      "additionalProperties": false
+    },
+    "SiteDependencies": {
+      "type": "object",
+      "properties": {
+        "reader": {
+          "type": "string"
+        },
+        "role_reader": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "imports": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "mapping_profiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "adapter_versions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "reader",
+        "role_reader",
+        "imports",
+        "mapping_profiles",
+        "adapter_versions"
+      ],
+      "additionalProperties": false
+    },
+    "SiteConnection": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "excluded_tree_moves": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "linked",
+            "candidate",
+            "none",
+            "detached",
+            "unproven",
+            "ambiguous",
+            "conflict",
+            "unverified",
+            "stale",
+            "unavailable"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "export",
+            "receipt"
+          ]
+        },
+        "inherited": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "branch_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "review_context_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "branch_id",
+              "review_context_id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "binding": {
+          "$ref": "#/$defs/SiteBinding"
+        },
+        "drawings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteDrawing"
+          },
+          "minItems": 5,
+          "maxItems": 5
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteRoleCheck"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "calibration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 9,
+          "maxItems": 9
+        },
+        "dependencies": {
+          "$ref": "#/$defs/SiteDependencies"
+        },
+        "proof_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "project_id",
+        "scene_revision_id",
+        "status",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "SiteLinkRequest": {
+      "type": "object",
+      "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "base_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "check",
+            "connect",
+            "disconnect"
+          ]
+        },
+        "binding": {
+          "$ref": "#/$defs/SiteBinding"
+        },
+        "proof_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "branch_id",
+        "base_review_context_id",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "SiteLinkReceipt": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scene_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "prior_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "branch_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "connect",
+            "disconnect"
+          ]
+        },
+        "proof_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "project_id",
+        "scene_revision_id",
+        "branch_id",
+        "review_context_id",
+        "prior_context_id",
+        "receipt_id",
+        "branch_version",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "SiteLinkResponse": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SiteConnection"
+        },
+        {
+          "$ref": "#/$defs/SiteLinkReceipt"
+        }
+      ]
+    },
     "SiteStudy": {
       "type": "object",
       "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "excluded_tree_moves": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          }
+        },
+        "binding_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "comparison_only": {
+          "type": "boolean"
+        },
         "scene_revision_id": {
           "type": "string",
           "minLength": 1,
@@ -19630,6 +20128,30 @@
     "SunRequest": {
       "type": "object",
       "properties": {
+        "branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "reference_review_context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "reference_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
         "scene_revision_id": {
           "type": "string",
           "minLength": 1,

@@ -41,7 +41,33 @@ def run_access(db, p, actor, rid):
     return row
 
 
-def enqueue(db, p, actor, body):
+def landscape_proof(p, actor, body):
+    """Read private storage outside the project mutation lock."""
+    from .site_lineage import ROLES
+    from .site_verification import verify
+
+    if "detail_glb" not in body and "tree_report" not in body:
+        return None
+    checked("CreateExport", body)
+    inspection_exports.scope(body)
+    binding = body.get("tree_report", body.get("detail_glb", {})).get("landscape")
+    if not binding:
+        return None
+    with connect() as db:
+        authorize(db, p, actor)
+        branch = body.get("branch_id", "branch_main")
+        context = body["review_context_id"]
+        revision = review_snapshot.owned_context(db, p, branch, context)[
+            "scene_revision_id"
+        ]
+        if "detail_glb" in body and body["detail_glb"]["scene_revision_id"] != revision:
+            review_snapshot.mismatch()
+    return verify(
+        p, actor, revision, tuple(binding[r] for r in ROLES[1:]), branch, context
+    )
+
+
+def enqueue(db, p, actor, body, proof=None):
     checked("CreateExport", body)
     fmt = body["format"]
     if fmt not in MIME:
@@ -60,12 +86,12 @@ def enqueue(db, p, actor, body):
         raise Problem(422, "DETAIL_SCOPE", "상세 모델은 판본 전체를 출력합니다.")
     snap = review_snapshot.capture(db, p, actor, body)
     if report_kind:
-        reuse = inspection_exports.pin(db, actor, snap, report_kind, body)
+        reuse = inspection_exports.pin(db, actor, snap, report_kind, body, proof)
         if reuse:
             run_access(db, p, actor, reuse)
             return job_view(db, p, reuse, detailed=False)
     if detail:
-        reuse = export_detail.pin(db, p, actor, snap, detail)
+        reuse = export_detail.pin(db, p, actor, snap, detail, proof)
         if reuse:
             run_access(db, p, actor, reuse)
             return job_view(db, p, reuse, detailed=True)

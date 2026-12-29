@@ -1,8 +1,15 @@
-import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useRef,
+  type ReactNode,
+} from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { issues, createIssue } from './analysisApi'
-import { sources, upload } from './sourceApi'
+import { SiteConnectionPanel, reopenSaved } from './SiteConnectionPanel'
 import { useUI, type Entity, type CameraCommand } from './model'
 import {
   LandscapeContext,
@@ -24,119 +31,19 @@ import { SunWorkspace } from './SunWorkspace'
 import { TreeDesk } from './TreeReview'
 import { TreeHistory } from './TreeComparison'
 
-import { facadeQuery, roles, type Binding, siteQuery } from './siteQueries'
+import {
+  facadeQuery,
+  siteQuery,
+  sourceField,
+  useSiteConnection,
+  type Connection,
+} from './siteQueries'
 const defaults: Display = {
   raw: false,
   compare: false,
   solo: false,
   hide: false,
   elevation: false,
-}
-const pathKey = (project: string) => 'groundcheck/site/' + project
-export function pins(project: string) {
-  const src =
-    new URLSearchParams(location.search).get('site') ||
-    localStorage.getItem(pathKey(project))
-  const ids = src?.split(',')
-  return ids?.length === roles.length &&
-    ids.every((x) => /^[A-Za-z0-9_.:-]{1,120}$/.test(x))
-    ? (Object.fromEntries(roles.map((r, i) => [r, ids[i]])) as Binding)
-    : undefined
-}
-export function hasSite(project: string) {
-  return !!pins(project)
-}
-function sourceField(v: Binding) {
-  return roles.map((k) => v[k]).join(',')
-}
-
-function Bindings({
-  project,
-  binding,
-  change,
-  editable,
-}: {
-  project: string
-  binding?: Binding
-  change: (v: Binding) => void
-  editable: boolean
-}) {
-  const files = useQuery({
-    queryKey: ['site-files', project],
-    queryFn: () => sources({ project_id: project }),
-  })
-  const [form, set] = useState<Binding>(
-    binding ?? { green: '', primary: '', planting: '', facility: '' },
-  )
-  const save = useMutation({
-    mutationFn: async ({
-      role,
-      file,
-    }: {
-      role: keyof Binding
-      file: File
-    }) => ({ role, file: await upload(project, file, false, false) }),
-    onSuccess: async (res) => {
-      await files.refetch()
-      set((f) => ({ ...f, [res.role]: res.file.source_version_id }))
-    },
-  })
-  return (
-    <div className="site-bind">
-      <p>
-        기준은 이 장면 건물의 보정된 원본입니다. 같은 좌표와 외부참조를 쓰는 DXF
-        판본을 고르세요. 이 브라우저에 연결만 기억합니다.
-      </p>
-      {roles.map((k) => (
-        <div key={k}>
-          <strong>{roleNames[k]}</strong>
-          <select
-            aria-label={roleNames[k] + ' 판본'}
-            value={form[k]}
-            onChange={(ev) => set({ ...form, [k]: ev.target.value })}
-          >
-            <option value="">자료 선택</option>
-            {files.data
-              ?.filter(
-                (f) =>
-                  f.kind === 'dxf' && f.data_policy !== 'external_ai_allowed',
-              )
-              .map((f) => (
-                <option key={f.source_version_id} value={f.source_version_id}>
-                  {f.name} · {f.sha256.slice(0, 9)}
-                </option>
-              ))}
-          </select>
-          {editable && (
-            <label>
-              DXF 등록
-              <input
-                type="file"
-                accept=".dxf"
-                disabled={save.isPending}
-                onChange={(ev) => {
-                  const file = ev.target.files?.[0]
-                  if (file) save.mutate({ role: k, file })
-                }}
-              />
-            </label>
-          )}
-        </div>
-      ))}
-      <button
-        type="button"
-        disabled={
-          save.isPending ||
-          roles.some((k) => !form[k]) ||
-          new Set(Object.values(form)).size !== 4
-        }
-        onClick={() => change(form)}
-      >
-        같은 기준으로 대조
-      </button>
-      {(files.error || save.error)?.message}
-    </div>
-  )
 }
 type Props = {
   project: string
@@ -153,7 +60,12 @@ type Props = {
 export function SiteWorkspace(props: Props) {
   if (props.disabled || !props.entities.some((e) => e.cad_class === 'building'))
     return props.children
-  return <SiteSession {...props} key={props.project} />
+  return (
+    <SiteSession
+      {...props}
+      key={JSON.stringify([props.project, props.branchId])}
+    />
+  )
 }
 function SiteSession({
   entities,
@@ -166,9 +78,34 @@ function SiteSession({
   branchId,
   camera,
 }: Props) {
-  const [binding, bind] = useState(() => pins(project))
-  const [config, setConfig] = useState(false)
-  const [on, toggle] = useState(!!binding)
+  const resolved = useSiteConnection(project, revision, branchId, contextId)
+  const { connection, conflict } = resolved
+  const branch = connection?.branch_id
+  const context = connection?.review_context_id
+  const scope = JSON.stringify([
+    project,
+    revision,
+    branch,
+    context,
+    connection?.status,
+    connection?.proof_sha256,
+  ])
+  const [dialog, setDialog] = useState<{
+    scope: string
+    open: boolean
+    dirty?: boolean
+    comparison?: Connection
+  }>()
+  const local = dialog?.scope === scope ? dialog : undefined
+  const config = local?.open ?? (conflict || connection?.status === 'conflict')
+  const comparison = local?.comparison
+  const reading =
+    comparison ?? (!conflict && !local?.dirty ? connection : undefined)
+  const binding =
+    comparison?.binding ?? (!local?.dirty ? resolved.binding : undefined)
+  const canEdit =
+    !comparison && !local?.dirty && !!etag && !!contextId && !!branchId
+  const [on, toggle] = useState(true)
   const [opts, show] = useState<Display>(defaults)
   const [rayView, setRayView] = useState(false)
   const [searchHide, autoHide] = useState(false)
@@ -187,7 +124,7 @@ function SiteSession({
       ReturnType<typeof useUI.getState>,
       'selected' | 'zone' | 'boundary' | 'facade'
     >
-    revision: string
+    scope: string
     chosen: string
     focus?: Focus
     opts: Display
@@ -202,7 +139,7 @@ function SiteSession({
     const { selected, zone, boundary, facade } = ui
     bookmark({
       selection: { selected, zone, boundary, facade },
-      revision,
+      scope,
       chosen,
       focus,
       opts,
@@ -213,7 +150,7 @@ function SiteSession({
     })
   }
   function back() {
-    if (!previous || previous.revision !== revision) return
+    if (!previous || previous.scope !== scope) return
     // Let the two canvas roots finish fitting the restored selection before
     // reapplying manual pan, zoom and orbit. A newer navigation supersedes it.
     const pose = previous
@@ -239,14 +176,24 @@ function SiteSession({
       cancelAnimationFrame(returning.current)
       returning.current = 0
     },
-    [revision, binding],
+    [scope, binding],
   )
   useEffect(() =>
     useUI.subscribe((next, was) => {
       if (next.selected && next.selected !== was.selected) remember(was)
     }),
   )
-  const query = useQuery(siteQuery(project, revision, binding, branchId))
+  const query = useQuery(
+    siteQuery(
+      project,
+      revision,
+      binding,
+      branch,
+      context,
+      reading?.proof_sha256,
+      !!comparison,
+    ),
+  )
   const cache = useQueryClient()
   // Facades use the approved scene, not the landscape response. Start both
   // reads together but leave display and omissions to FacadeWorkspace.
@@ -260,10 +207,17 @@ function SiteSession({
   }, [cache, project, revision, primeFacades])
   const data = query.data
   const site =
-    !query.isError && data?.scene_revision_id === revision ? data : undefined
+    binding && !query.isError && data?.scene_revision_id === revision
+      ? data
+      : undefined
   const items = useMemo(() => (site ? siteItems(site) : []), [site?.layers])
+  // Archive links can request a landscape pick before we know its source.
+  // An invalid link never starts the layer query. In that case waiting for
+  // a layer error would leave both views without their building selection.
+  const pickUnavailable =
+    resolved.query.isError || (!!connection && !binding) || query.isError
   useEffect(() => {
-    if (!site && !(archiveFallback && query.isError && pending)) return
+    if (!site && !(archiveFallback && pickUnavailable && pending)) return
     if (pending) {
       const item = items.find((i) => i.id === pending)
       // While the drawing was loading, the user may already have selected a
@@ -281,27 +235,47 @@ function SiteSession({
       if (archiveFallback) url.searchParams.delete('entity')
     } else url.searchParams.delete('sitePick')
     history.replaceState(history.state, '', url)
-  }, [site, chosen, pending, archiveFallback, query.isError])
-  const active = items.find((x) => x.id === chosen)
+  }, [site, chosen, pending, archiveFallback, pickUnavailable])
+  const filename = site?.drawings.find((d) => d.role === 'primary')?.name
+  const sourceIdentity =
+    binding &&
+    JSON.stringify([
+      sourceField(binding),
+      reading?.calibration_id,
+      !!comparison,
+    ])
+  const previousSource = useRef<string | undefined>(undefined)
+  // Handles are only unique on one sheet. Never paint a selected item or an
+  // editable overlay at an old handle while adopting the next source set.
+  const active =
+    sourceIdentity === previousSource.current
+      ? items.find((x) => x.id === chosen)
+      : undefined
   const near = useMemo(
     () =>
       active?.tree ? surroundings(active.xy, entities).nearest : undefined,
     [active, entities],
   )
-  const filename = site?.drawings.find((d) => d.role === 'primary')?.name
-  function link(b: Binding) {
-    const url = new URL(location.href)
-    url.searchParams.set('site', sourceField(b))
-    history.replaceState(history.state, '', url)
-    bind(b)
-    setConfig(false)
-    toggle(true)
-    reset()
+  useLayoutEffect(() => {
+    if (!sourceIdentity) return
+    if (previousSource.current && previousSource.current !== sourceIdentity) {
+      edit(false)
+      choose('')
+      find('')
+      zoom(undefined)
+      bookmark(undefined)
+      show(defaults)
+      restore(null)
+      const url = new URL(location.href)
+      url.searchParams.delete('sitePick')
+      history.replaceState(history.state, '', url)
+    }
+    previousSource.current = sourceIdentity
+  }, [sourceIdentity])
+  function inspect(open: boolean) {
+    if (local?.dirty || comparison) reset()
+    setDialog({ scope, open, dirty: !!comparison })
   }
-  useEffect(() => {
-    if (site && binding)
-      localStorage.setItem(pathKey(project), sourceField(binding))
-  }, [site, binding, project])
   useEffect(() => {
     if (selected) {
       choose('')
@@ -353,6 +327,18 @@ function SiteSession({
     }))
   }
   const layers = site?.layers
+  const emptyResults = useMemo(() => {
+    if (!layers) return []
+    const roles = new Set(layers.areas.map((a) => a.drawing))
+    return [
+      !layers.trees.length && '교목 배치',
+      !layers.schedule.length && '교목 수량표 행',
+      !roles.has('green') && '구적 면',
+      !roles.has('planting') && '식재 면',
+      !roles.has('facility') && '시설 면',
+      !layers.fixtures.length && '시설 기호',
+    ].filter(Boolean)
+  }, [layers])
   const results = useMemo(
     () =>
       search.trim()
@@ -410,7 +396,7 @@ function SiteSession({
           items,
           display,
           active,
-          moving: editing && !!active?.tree && !!etag && !!contextId,
+          moving: canEdit && editing && !!active?.tree,
           focus: focus ?? (!selected ? campus : undefined),
           near: !!focus,
           on,
@@ -423,27 +409,91 @@ function SiteSession({
         className="site-box"
         data-testid="site-tools"
         data-site-id={active?.id || ''}
+        data-connection={conflict ? 'link-conflict' : connection?.status}
+        data-context={context}
+        data-proof={reading?.proof_sha256}
         data-status={
           site
-            ? 'ready'
-            : query.isError
+            ? comparison
+              ? 'comparison'
+              : 'ready'
+            : resolved.query.isError || query.isError
               ? 'error'
-              : query.isFetching
+              : resolved.query.isLoading || query.isLoading
                 ? 'reading'
-                : 'empty'
+                : conflict
+                  ? 'link-conflict'
+                  : local?.dirty
+                    ? 'checking'
+                    : (connection?.status ?? 'empty')
         }
       >
         <div className="site-actions">
-          <button
-            type="button"
-            aria-pressed={!!site && on}
-            onClick={() => (binding ? toggle(!on) : setConfig(!config))}
-          >
-            {binding ? '조경' : '조경 도면 연결'}
-          </button>
-          {!binding && !config && (
-            <span>조경 미연결 · 원본 판본을 선택하세요.</span>
+          {binding && (
+            <button
+              type="button"
+              aria-pressed={!!site && on}
+              onClick={() => toggle(!on)}
+            >
+              조경
+            </button>
           )}
+          {resolved.query.isLoading && (
+            <span role="status">저장된 조경 판본 확인 중…</span>
+          )}
+          {resolved.query.error && (
+            <span role="alert">
+              {resolved.query.error.message}{' '}
+              <button onClick={() => resolved.query.refetch()}>
+                연결 다시 조회
+              </button>
+            </span>
+          )}
+          {comparison ? (
+            <strong className="site-readonly">
+              별도 도면 비교 · 읽기 전용 · 저장 위치 변경 미포함
+            </strong>
+          ) : conflict ? (
+            <span role="alert">
+              링크의 도면 순서 또는 판본이 저장 근거와 다릅니다. 역할 확인
+              전에는 검토할 수 없습니다.{' '}
+              <button type="button" onClick={reopenSaved}>
+                저장된 판본으로 열기
+              </button>
+            </span>
+          ) : local?.dirty ? (
+            <span role="status">연결 검토 중 · 저장된 장면은 유지됩니다.</span>
+          ) : (
+            connection &&
+            connection.status !== 'linked' && (
+              <span
+                role={
+                  ['none', 'detached'].includes(connection.status)
+                    ? 'status'
+                    : 'alert'
+                }
+              >
+                {connection.message}
+              </span>
+            )
+          )}
+          {site?.excluded_tree_moves?.length ? (
+            <span role="alert">
+              도면 역할 또는 직전 위치가 불명확한 이동{' '}
+              {site.excluded_tree_moves.length}건을 제외했습니다. 연결 검토에서
+              기록을 확인하세요.
+            </span>
+          ) : null}
+          {connection?.choices?.map((choice) => {
+            const params = new URLSearchParams(location.search)
+            params.set('branch', choice.branch_id)
+            params.set('reviewContext', choice.review_context_id)
+            return (
+              <a key={JSON.stringify(choice)} href={'?' + params}>
+                {choice.name} · {choice.review_context_id.slice(0, 8)}
+              </a>
+            )
+          })}
           {site && !on && (
             <span role="status">
               조경 숨김 · 조경을 누르면 다시 표시됩니다.
@@ -461,10 +511,7 @@ function SiteSession({
           {site && layers && (
             <>
               <b title={filename}>
-                교목{' '}
-                {layers.trees.length
-                  ? layers.trees.length.toLocaleString() + '주'
-                  : '자료 없음'}
+                교목 {layers.trees.length.toLocaleString()}주
               </b>
               <button
                 onClick={() => {
@@ -475,9 +522,7 @@ function SiteSession({
                 단지 복귀
               </button>
               <button
-                disabled={
-                  !previous || previous.revision !== revision || rayView
-                }
+                disabled={!previous || previous.scope !== scope || rayView}
                 onClick={back}
                 title="이전 선택과 평면 확대, 입체 회전 복원"
               >
@@ -545,21 +590,53 @@ function SiteSession({
               />
             </>
           )}
-          {binding && (
-            <button type="button" onClick={() => setConfig(!config)}>
-              연결 판본
+          {connection && branch && context && (
+            <button
+              type="button"
+              data-testid="connection-toggle"
+              aria-expanded={config}
+              onClick={() => inspect(!config)}
+            >
+              {comparison
+                ? '비교 종료 · 연결 검토로 복귀'
+                : config
+                  ? '검토 닫기'
+                  : resolved.saved
+                    ? '연결 판본'
+                    : '조경 도면 연결'}
             </button>
           )}
         </div>
-        {config && (
-          <Bindings
-            project={project}
-            editable={!!contextId}
-            binding={binding}
-            change={link}
-          />
+        {(config || comparison) && connection && branch && context && (
+          <div hidden={!!comparison}>
+            <SiteConnectionPanel
+              key={scope}
+              current={connection}
+              suggested={conflict ? resolved.link : undefined}
+              etag={etag}
+              editing={(dirty) => setDialog({ scope, open: true, dirty })}
+              compare={(candidate) => {
+                if (
+                  candidate.status !== 'candidate' ||
+                  candidate.project_id !== project ||
+                  candidate.scene_revision_id !== revision ||
+                  candidate.branch_id !== branch ||
+                  candidate.review_context_id !== context
+                )
+                  return
+                reset()
+                toggle(true)
+                setDialog({
+                  scope,
+                  open: false,
+                  dirty: true,
+                  comparison: candidate,
+                })
+              }}
+            />
+          </div>
         )}
-        {search && (
+        {site && search && (
           <div className="site-actions">
             {results.map((x) => (
               <button
@@ -579,12 +656,10 @@ function SiteSession({
         )}
         {site && on && layers && (
           <div className="site-actions site-diff">
-            {(!layers.schedule.length ||
-              !layers.areas.some((a) => a.drawing === 'green') ||
-              !layers.areas.some((a) => a.drawing === 'planting') ||
-              !layers.areas.some((a) => a.drawing === 'facility')) && (
+            {emptyResults.length > 0 && (
               <strong role="status">
-                미확인 도면 항목이 있습니다. 연결 판본과 산정 범위를 확인하세요.
+                도면 판독 결과 0건 · {emptyResults.join(' · ')}. 실제 수량은
+                원문에서 확인하세요.
               </strong>
             )}
             <span>위치 차이</span>
@@ -614,7 +689,7 @@ function SiteSession({
                     저장 위치 ↔ {near.label} 외곽 {near.distance.toFixed(2)} m
                   </span>
                 )}
-                {active.tree && contextId && branchId && etag && (
+                {active.tree && canEdit && (
                   <button
                     data-testid="tree-move"
                     aria-pressed={editing}
@@ -649,13 +724,13 @@ function SiteSession({
         )}
       </section>
       <SunWorkspace
-        landscape={state}
+        landscape={comparison ? null : state}
         onFit={setRayView}
         {...{ project, contextId, branchId, entities }}
       >
         <TreeDesk
           {...{ state, project, entities, contextId, branchId, etag }}
-          open={editing}
+          open={canEdit && editing}
           close={() => edit(false)}
           zoom={() => {
             if (active) zoom({ ...limits([active.xy]), width: 6, height: 6 })
@@ -670,7 +745,7 @@ function SiteSession({
           entities={entities}
           project={project}
           branchId={branchId}
-          contextId={contextId}
+          contextId={canEdit ? contextId : undefined}
         />
       )}
     </LandscapeContext.Provider>

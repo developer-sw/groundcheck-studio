@@ -2,18 +2,30 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from . import cad_bundles, cad_store
 from .access import Actor, Document, Key, authorize, mutate
 from .projects_api import Cursor, Limit
 from .sources_api import doc_page
-from .store import connect, read_one
+from .store import Problem, connect, read_one
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 
 DrawingID = Annotated[str, Query(min_length=1, max_length=120)]
+
+
+def _unique_selection(request: Request):
+    from .site_lineage import ROLES
+
+    for key in (*ROLES[1:], "branch_id", "review_context_id", "comparison"):
+        if len(request.query_params.getlist(key)) > 1:
+            raise Problem(
+                422,
+                "SITE_DUPLICATE_PARAMETER",
+                "분기·검토 판본과 도면 역할을 한 번씩만 지정하세요.",
+            )
 
 
 @router.post("/scenes/{revision_id}/tree-moves", operation_id="review_tree_move")
@@ -48,8 +60,48 @@ def analyze_scene_sunlight(
     return review(project_id, revision_id, actor, doc.root)
 
 
+@router.get(
+    "/scenes/{revision_id}/landscape-binding", operation_id="get_landscape_binding"
+)
+def get_landscape_binding(
+    request: Request,
+    project_id: str,
+    revision_id: str,
+    actor: Actor,
+    response: Response,
+    branch_id: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+    review_context_id: Annotated[
+        str | None, Query(min_length=1, max_length=120)
+    ] = None,
+):
+    from .site_binding import current
+
+    _unique_selection(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return current(project_id, revision_id, actor, branch_id, review_context_id)
+
+
+@router.post(
+    "/scenes/{revision_id}/landscape-binding", operation_id="review_landscape_binding"
+)
+def review_landscape_binding(
+    project_id: str,
+    revision_id: str,
+    actor: Actor,
+    key: Key,
+    doc: Document,
+    response: Response,
+    if_match: Annotated[str | None, Header()] = None,
+):
+    from .site_binding import review_link
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return review_link(project_id, revision_id, actor, key, if_match, doc.root)
+
+
 @router.get("/scenes/{revision_id}/landscape", operation_id="get_scene_landscape")
 def get_scene_landscape(
+    request: Request,
     project_id: str,
     revision_id: str,
     actor: Actor,
@@ -58,9 +110,14 @@ def get_scene_landscape(
     planting: DrawingID,
     facility: DrawingID,
     branch_id: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+    review_context_id: Annotated[
+        str | None, Query(min_length=1, max_length=120)
+    ] = None,
+    comparison: bool = False,
 ):
     from .site_review import review
 
+    _unique_selection(request)
     # Layers are already JSON from the isolated parser. Encode in the
     # endpoint thread; do not walk every vertex on the ASGI event loop.
     return JSONResponse(
@@ -70,6 +127,8 @@ def get_scene_landscape(
             actor,
             (green, primary, planting, facility),
             branch_id=branch_id,
+            context_id=review_context_id,
+            comparison=comparison,
             include_receipts=True,
         ),
         headers={"Cache-Control": "private, no-store"},

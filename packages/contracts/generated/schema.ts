@@ -719,6 +719,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/landscape-binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve archived or explicit evidence for one saved landscape context */
+        get: operations["get_landscape_binding"];
+        put?: never;
+        /** Check sheet roles or save a connection decision in a new review context */
+        post: operations["review_landscape_binding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/scenes/{revision_id}/landscape": {
         parameters: {
             query?: never;
@@ -2974,7 +2992,94 @@ export interface components {
             sha256: string;
             name: string;
         };
+        SiteBinding: {
+            green: string;
+            primary: string;
+            planting: string;
+            facility: string;
+        };
+        SiteRoleCheck: {
+            /** @enum {string} */
+            role: "green" | "primary" | "planting" | "facility";
+            /** @enum {string} */
+            status: "verified" | "conflict" | "unverified";
+            reason: string;
+            sheet: string;
+            numbers: string[];
+            markers: string[];
+            titles: ("green" | "primary" | "planting" | "facility")[];
+            headings: ("green" | "primary" | "planting" | "facility")[];
+            /** @enum {string|null} */
+            detected_role: "green" | "primary" | "planting" | "facility" | null;
+            xref: string;
+            metres_per_unit: number;
+            tree_records: number;
+            hatches: number;
+            inserts: number;
+            polylines: number;
+        };
+        SiteDependencies: {
+            reader: string;
+            role_reader: number;
+            imports: string[];
+            mapping_profiles: string[];
+            adapter_versions: number[];
+        };
+        SiteConnection: {
+            project_id: string;
+            scene_revision_id: string;
+            branch_id?: string;
+            review_context_id?: string;
+            excluded_tree_moves?: string[];
+            /** @enum {string} */
+            status: "linked" | "candidate" | "none" | "detached" | "unproven" | "ambiguous" | "conflict" | "unverified" | "stale" | "unavailable";
+            code: string;
+            message: string;
+            /** @enum {string} */
+            origin?: "manual" | "export" | "receipt";
+            inherited?: boolean;
+            evidence?: string[];
+            choices?: {
+                branch_id: string;
+                review_context_id: string;
+                name: string;
+            }[];
+            binding?: components["schemas"]["SiteBinding"];
+            drawings?: components["schemas"]["SiteDrawing"][];
+            checks?: components["schemas"]["SiteRoleCheck"][];
+            calibration_id?: string;
+            matrix?: number[];
+            dependencies?: components["schemas"]["SiteDependencies"];
+            proof_sha256?: string;
+        };
+        SiteLinkRequest: {
+            branch_id: string;
+            base_review_context_id: string;
+            /** @enum {string} */
+            action: "check" | "connect" | "disconnect";
+            binding?: components["schemas"]["SiteBinding"];
+            proof_sha256?: string;
+            reason?: string;
+        };
+        SiteLinkReceipt: {
+            project_id: string;
+            scene_revision_id: string;
+            branch_id: string;
+            review_context_id: string;
+            prior_context_id: string;
+            receipt_id: string;
+            branch_version: number;
+            /** @enum {string} */
+            action: "connect" | "disconnect";
+            proof_sha256?: string;
+        };
+        SiteLinkResponse: components["schemas"]["SiteConnection"] | components["schemas"]["SiteLinkReceipt"];
         SiteStudy: {
+            branch_id?: string;
+            review_context_id?: string;
+            excluded_tree_moves?: string[];
+            binding_sha256?: string;
+            comparison_only?: boolean;
             scene_revision_id: string;
             calibration_id: string;
             matrix: number[];
@@ -3005,6 +3110,10 @@ export interface components {
             basis: "geometry" | "symbol";
         };
         SunRequest: {
+            branch_id?: string;
+            review_context_id?: string;
+            reference_review_context_id?: string;
+            reference_branch_id?: string;
             scene_revision_id: string;
             calibration_id: string;
             drawing_ids: string[];
@@ -11427,6 +11536,243 @@ export interface operations {
             };
         };
     };
+    get_landscape_binding: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                review_context_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteConnection"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    review_landscape_binding: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Required for connect and disconnect. */
+                "If-Match"?: string;
+            };
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteLinkResponse"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     get_scene_landscape: {
         parameters: {
             query: {
@@ -11436,6 +11782,9 @@ export interface operations {
                 facility: string;
                 /** @description Scope held and discarded moves to this study. Shared revisions without a branch show only adopted moves. */
                 branch_id?: string;
+                review_context_id?: string;
+                /** @description Explicit read-only comparison. Never authorizes a decision, report or export. */
+                comparison?: boolean;
             };
             header?: never;
             path: {

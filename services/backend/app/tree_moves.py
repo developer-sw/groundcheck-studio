@@ -4,11 +4,11 @@ import math
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from . import commands, site_review, sun_study, tree_metrics
-from .access import authorize, mutate
+from . import commands, site_review, site_verification, sun_study, tree_metrics
+from .access import mutate
 from .store import Problem, checked, connect, digest
 
-ALGORITHM = "planting-position/1"
+ALGORITHM = "planting-position/2"
 
 
 def offset(matrix, delta):
@@ -24,23 +24,41 @@ def offset(matrix, delta):
 def _evaluate(project, actor, move):
     ids = move["drawing_ids"]
     rev = move["base_scene_revision_id"]
+    proof = site_verification.verify(
+        project,
+        actor,
+        rev,
+        tuple(ids[1:]),
+        move["branch_id"],
+        move["base_review_context_id"],
+    )
+    data = proof.inputs
+    records, cid, matrix, entities = (
+        data.records,
+        data.calibration,
+        data.matrix,
+        data.entities,
+    )
     with connect() as db:
-        records, cid, matrix, entities = site_review._context(
-            db, project, actor, rev, tuple(ids[1:]), include_scene=True
-        )
         if (
             cid != move["calibration_id"]
             or [r["source_version_id"] for r in records] != ids
         ):
             raise Problem(409, "TREE_FRAME", "원본 도면 및 보정 판본이 다릅니다.")
-        trail = site_review.history(db, project, rev, ids[2], cid, adopted_only=True)
-    files = tuple(
-        (r["source_version_id"], r["sha256"], r["storage_key"]) for r in records
-    )
+        trail = site_review.history(
+            db,
+            project,
+            rev,
+            ids[2],
+            cid,
+            drawing_ids=ids,
+            verified=proof.verified,
+            adopted_only=True,
+        )
     positions = site_review.positions(trail)
     with site_review.slots:
         layers = site_review.positioned(
-            site_review._layers(project, files, matrix), positions
+            site_review._layers(project, data.files, matrix), positions
         )
         matches = [t for t in layers["trees"] if t["path"] == move["path"]]
         if len(matches) != 1:
@@ -71,8 +89,6 @@ def _evaluate(project, actor, move):
             reasons.append("다른 교목과 기준점이 같습니다.")
         if math.dist(start, target) < 1e-8:
             reasons.append("이동 변위가 없습니다.")
-    with connect() as db:
-        authorize(db, project, actor)
     review = {
         "move": move,
         "source_xy": tree.get("source_xy", start),
@@ -83,6 +99,7 @@ def _evaluate(project, actor, move):
         "basis_sha256": digest(
             [
                 ALGORITHM,
+                proof.sha,
                 sun_study.VERSION,
                 project,
                 site_review._drawings(records),
@@ -92,7 +109,7 @@ def _evaluate(project, actor, move):
             ]
         ),
     }
-    return checked("TreeReview", {**review, "preview_sha256": digest(review)})
+    return checked("TreeReview", {**review, "preview_sha256": digest(review)}), data
 
 
 def review(project, revision, actor, key, etag, body):
@@ -100,8 +117,11 @@ def review(project, revision, actor, key, etag, body):
     move, action = body["move"], body["action"]
     if revision != move["base_scene_revision_id"]:
         raise Problem(409, "TREE_REVISION", "요청 판본이 바뀌었습니다.")
-    result = _evaluate(project, actor, move)
+    result, inputs = _evaluate(project, actor, move)
     if action == "preview":
+        with connect() as db:
+            inputs.recheck(db, actor)
+            commands.current_base(db, project, {**move, "origin": "tree_review"})
         return {"review": result, "decision": None, "receipt": None}
 
     def decide(db):
@@ -133,6 +153,7 @@ def review(project, revision, actor, key, etag, body):
             "evidence_ids": [],
         }
         branch = commands.current_base(db, project, change)
+        inputs.recheck(db, actor)
         if not etag:
             raise Problem(428, "ETAG_REQUIRED", "검토한 브랜치의 판본이 필요합니다.")
         if etag != '"{}"'.format(branch["branch_version"]):

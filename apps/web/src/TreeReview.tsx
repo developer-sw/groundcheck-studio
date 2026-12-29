@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
-import { api, read, uniqueHeader } from './api'
+import { api, read, StudioError, uniqueHeader } from './api'
 import type { Entity, XY } from './model'
 import { type Site, type Tree, type Landscape } from './siteModel'
 import { Comparison, TreeHistory } from './TreeComparison'
@@ -71,18 +71,29 @@ export function TreeDesk({
   const stale =
     !!conflict && conflict.branchId === branchId && conflict.etag === etag
   useLayoutEffect(() => {
-    // Closing or switching trees cannot make a rejected branch version valid.
-    if (
-      conflict &&
-      !stale &&
-      (!open ||
-        branchId !== conflict.branchId ||
-        (t && t.path !== conflict.path))
-    )
-      setConflict(undefined)
-  }, [open, t, conflict, branchId, stale])
+    // Replacing the drawings clears the selection and unmounts the editor.
+    // The message still belongs to this branch until the reviewer dismisses it.
+    if (conflict && branchId !== conflict.branchId) setConflict(undefined)
+  }, [conflict, branchId])
   return (
     <Draft.Provider value={enabled && draft?.tree === t ? draft : null}>
+      {conflict &&
+        conflict.branchId === branchId &&
+        (!enabled || t?.path !== conflict.path) && (
+          <p role="alert" className="tree-conflict tree-notice">
+            판본이 바뀌어 교목 {conflict.path} 검토는 저장되지 않았습니다.{' '}
+            {stale ? (
+              <button onClick={() => location.reload()}>
+                최신 판본 다시 열기
+              </button>
+            ) : (
+              <>
+                연결된 도면과 저장 위치를 다시 확인하세요.{' '}
+                <button onClick={() => setConflict(undefined)}>확인</button>
+              </>
+            )}
+          </p>
+        )}
       <div className={enabled ? 'tree-desk' : 'tree-pass'}>
         <div className="tree-views">{children}</div>
         {open && state?.on && t && etag && branchId && contextId && (
@@ -322,6 +333,7 @@ function Editor({
           site,
           result.receipt.scene_revision_id,
           branchId,
+          result.receipt.review_context_id,
         )
         await client.invalidateQueries(
           {
@@ -342,9 +354,9 @@ function Editor({
       fail(
         committed
           ? '승인은 저장됐지만 최신 장면을 읽지 못했습니다. 판본을 다시 여세요.'
-          : e instanceof Error
+          : e instanceof StudioError && e.status < 500
             ? e.message
-            : '저장되지 않았습니다. 다시 시도하세요.',
+            : '저장 응답을 확인하지 못했습니다. 값을 바꾸지 않고 같은 작업을 다시 요청하면 기존 영수증을 확인합니다.',
       )
     } finally {
       // An approved editor is retired by its revision key. Never unlock

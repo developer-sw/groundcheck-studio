@@ -134,6 +134,7 @@ def compatible_versions(db, project, body):
 
 
 def activate(db, project, branch_id, etag, body):
+    from .site_lineage import inherit
     from .store import editable_branch
 
     editable_branch(db, project, branch_id)
@@ -168,4 +169,10 @@ def activate(db, project, branch_id, etag, body):
     ).fetchone()
     if not updated:
         raise Problem(412, "ETAG_MISMATCH", "Another edit changed the branch.")
+    inherit(
+        db,
+        project,
+        (branch_id, branch["active_review_context_id"]),
+        (branch_id, context["review_context_id"]),
+    )
     return branch_document(updated)

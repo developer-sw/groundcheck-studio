@@ -180,6 +180,7 @@ export function ReviewExports({
             undefined,
             undefined,
             reopened.review_context_id,
+            branch,
           )}
         >
           검증된 JSON 장면 열기 · 읽기 전용
@@ -209,6 +210,9 @@ export function ReviewExports({
         </label>
         {detail ? (
           <DetailExport
+            key={JSON.stringify([branch, input.review_context_id])}
+            branch={branch}
+            contextId={input.review_context_id}
             project={project}
             scene={data.docs.scene}
             submit={request}
@@ -485,9 +489,7 @@ function RequestedExport({
     queryKey: ['export-request', props.project, id],
     queryFn: ({ signal }) => nextStatus(props.project, id, signal),
     refetchInterval: (q) =>
-      q.state.data && isActive(q.state.data)
-        ? 100
-        : false,
+      q.state.data && isActive(q.state.data) ? 100 : false,
   })
   if (result.error) return <p role="alert">{result.error.message}</p>
   return result.data ? (

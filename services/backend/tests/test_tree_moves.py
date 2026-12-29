@@ -47,7 +47,11 @@ def test_tree_decision_lineage(client, site, monkeypatch):  # noqa: F811
         return p + "/scenes/" + c["scene_revision_id"]
 
     def layer(c, branch=None):
-        params = {**binding, **({"branch_id": branch} if branch else {})}
+        params = {
+            **binding,
+            "review_context_id": c["review_context_id"],
+            **({"branch_id": branch} if branch else {}),
+        }
         response = client.get(url(c) + "/landscape", params=params)
         assert response.status_code == 200, response.text
         return response.json()

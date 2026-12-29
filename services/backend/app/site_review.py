@@ -19,9 +19,9 @@ from . import (
     source_objects,
 )
 from .access import authorize
+from .site_lineage import ROLES
 from .store import Problem, checked, connect, scene
 
-ROLES = ("base", "green", "primary", "planting", "facility")
 slots = BoundedSemaphore(2)
 
 
@@ -140,8 +140,15 @@ def _drawings(records):
     ]
 
 
-def history(
-    db, project, revision, primary, calibration, *, adopted_only=False, branch_id=None
+def decisions(
+    db,
+    project,
+    revision,
+    primary,
+    calibration,
+    *,
+    adopted_only=False,
+    branch_id=None,
 ):
     # Published moves travel with scene ancestry. Holds and discards belong
     # only to the reviewing branch. Old revision-only links cannot distinguish
@@ -191,6 +198,61 @@ def history(
     return [row["decision"] for row in rows]
 
 
+def history(
+    db,
+    project,
+    revision,
+    primary,
+    calibration,
+    *,
+    drawing_ids,
+    verified=(),
+    adopted_only=False,
+    branch_id=None,
+    context_id=None,
+    excluded=None,
+):
+    """Keep only independently verified role sets and an unbroken chain per insertion.
+
+    Before role verification a receipt could contain a wrong *other* sheet
+    while having the correct tree drawing and calibration. Never revive such
+    a move (or a later one based on it) by simply reconnecting valid sheets.
+    """
+    trail = []
+    previous = {}
+    accepted = {tuple(drawing_ids), *map(tuple, verified)}
+    for decision in decisions(
+        db,
+        project,
+        revision,
+        primary,
+        calibration,
+        branch_id=branch_id,
+        adopted_only=adopted_only,
+    ):
+        move = decision["review"]["move"]
+        path = move["path"]
+        if tuple(move["drawing_ids"]) not in accepted or decision["review"][
+            "previous_id"
+        ] != previous.get(path):
+            if excluded is not None and decision["action"] == "apply":
+                excluded.append(decision["id"])
+            continue
+        if decision["action"] == "apply":
+            previous[path] = decision["id"]
+        else:
+            if move["drawing_ids"] != drawing_ids:
+                continue
+            if (
+                context_id
+                and move["base_scene_revision_id"] == revision
+                and move["base_review_context_id"] != context_id
+            ):
+                continue
+        trail.append(decision)
+    return trail
+
+
 def positions(decisions):
     return {
         d["review"]["move"]["path"]: {
@@ -219,36 +281,79 @@ def positioned(layers, moves):
     return {**layers, "trees": trees}
 
 
-def pins(db, project, revision, actor, binding):
+def pins(db, project, revision, actor, binding, proof):
     """Validate the immutable drawing set without running a parser under a write lock."""
-    other = tuple(binding[role] for role in ROLES[1:])
-    records, cid, matrix, _ = _context(db, project, actor, revision, other)
-    edits = positions(history(db, project, revision, other[1], cid, adopted_only=True))
+    if not proof or proof.inputs.candidate or proof.inputs.binding != binding:
+        raise Problem(409, "SITE_NOT_LINKED", "확인한 조경 도면 판본을 선택하세요.")
+    inputs = proof.inputs
+    inputs.recheck(db, actor)
+    edits = positions(
+        history(
+            db,
+            project,
+            revision,
+            binding["primary"],
+            inputs.calibration,
+            drawing_ids=[f[0] for f in inputs.files],
+            verified=proof.verified,
+            adopted_only=True,
+        )
+    )
     return {
         **({"positions": edits} if edits else {}),
-        "calibration_id": cid,
-        "matrix": list(matrix),
-        "drawings": _drawings(records),
+        "calibration_id": inputs.calibration,
+        "matrix": list(inputs.matrix),
+        "drawings": _drawings(inputs.records),
+        "binding_sha256": proof.sha,
     }
 
 
-def review(project, revision, actor, other, *, branch_id=None, include_receipts=False):
+def review(
+    project,
+    revision,
+    actor,
+    other,
+    *,
+    branch_id=None,
+    context_id=None,
+    include_receipts=False,
+    comparison=False,
+):
     from .site_regions import strip_curves
-    from .study_branches import visible_branch
+    from .site_verification import verify
 
-    with connect() as db:
-        records, cid, matrix, buildings = _context(db, project, actor, revision, other)
-    files = tuple(
-        (r["source_version_id"], r["sha256"], r["storage_key"]) for r in records
+    proof = verify(
+        project, actor, revision, other, branch_id, context_id, candidate=comparison
     )
+    data = proof.inputs
+    records, cid, matrix = data.records, data.calibration, data.matrix
+    buildings = [
+        e
+        for e in data.entities
+        if e.get("cad_class") == "building" and e["geometry"]["type"] == "polygon"
+    ]
     with slots:
-        layers = _layers(project, files, matrix)
+        layers = _layers(project, data.files, matrix)
     # Re-authorize after the potentially long parse without holding a DB connection.
     with connect() as db:
-        _context(db, project, actor, revision, other)
-        if branch_id is not None:
-            visible_branch(db, project, branch_id)
-        trail = history(db, project, revision, other[1], cid, branch_id=branch_id)
+        data.recheck(db, actor)
+        excluded = []
+        trail = (
+            []
+            if comparison
+            else history(
+                db,
+                project,
+                revision,
+                other[1],
+                cid,
+                branch_id=branch_id,
+                context_id=data.scope.context,
+                drawing_ids=[f[0] for f in data.files],
+                verified=proof.verified,
+                excluded=excluded,
+            )
+        )
         # Show the original acknowledgements for this visible ancestry. These
         # are separate from the current user's undo-eligible command receipts.
         applied = [d["id"] for d in trail if d["action"] == "apply"]
@@ -264,8 +369,13 @@ def review(project, revision, actor, other, *, branch_id=None, include_receipts=
             receipts = [row["receipt"] for row in rows]
     layers = positioned(strip_curves(layers), positions(trail))
     return {
+        **({"excluded_tree_moves": excluded} if excluded else {}),
         **({"tree_moves": trail} if trail else {}),
         **({"tree_receipts": receipts} if receipts else {}),
+        **({"branch_id": data.scope.branch} if data.scope.branch else {}),
+        **({"review_context_id": data.scope.context} if data.scope.context else {}),
+        "binding_sha256": proof.sha,
+        "comparison_only": comparison,
         "scene_revision_id": revision,
         "calibration_id": cid,
         "matrix": list(matrix),

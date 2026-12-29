@@ -3,13 +3,10 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
 
 const baseURL = process.env.STUDIO_TEST_URL
-assert.equal(
-  baseURL,
-  'http://127.0.0.1:28106',
-  'Use only the isolated QA Vite service.',
-)
+isolatedStudio(baseURL)
 assert.equal(process.env.CHROME_CHANNEL, 'chrome')
 const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex')
 const bundle = JSON.parse(
@@ -299,8 +296,15 @@ const endpoints = new Map([
   [scenePath + revision, archive(revision)],
   [scenePath + 'scene-A', archive('scene-A')],
   [scenePath + revision + '/facades', facades],
-  [scenePath + revision + '/landscape', site],
 ])
+for (const id of [revision, 'scene-A']) {
+  const pair = siteResponses(project, 'review-' + id, {
+    ...site,
+    scene_revision_id: id,
+  })
+  endpoints.set(scenePath + id + '/landscape-binding', pair.connection)
+  endpoints.set(scenePath + id + '/landscape', pair.layers)
+}
 await context.route('**/*', async (route) => {
   const req = route.request(),
     url = new URL(req.url())
@@ -401,6 +405,8 @@ try {
   await sun.getByLabel('비교 장면').selectOption('scene-A')
   await sun.locator('[data-sun-mode="reference"]').click()
   await ready('[data-mode="reference"]')
+  assert.equal(requests.at(-1).review_context_id, 'review-' + revision)
+  assert.equal(requests.at(-1).reference_review_context_id, 'review-scene-A')
   await click('날짜 가정')
   await fill('태양 날짜', '2027-04-22')
   await fill('가정 위도', '32.7')

@@ -145,11 +145,12 @@ def _inspection(db, snap, selection):
     return report
 
 
-def _tree(db, actor, snap, selection):
+def _tree(db, actor, snap, selection, proof):
     p = snap["project_id"]
     revision = snap["context"]["scene_revision_id"]
     binding = selection["landscape"]
-    site = site_review.pins(db, p, revision, actor, binding)
+    site = site_review.pins(db, p, revision, actor, binding, proof)
+    snap["landscape_binding"] = proof.basis()
     drawings = site["drawings"]
     _sources(db, snap, drawings)
     ids = [d["source_version_id"] for d in drawings]
@@ -161,6 +162,9 @@ def _tree(db, actor, snap, selection):
         binding["primary"],
         site["calibration_id"],
         branch_id=snap["branch_id"],
+        context_id=snap["context"]["review_context_id"],
+        drawing_ids=ids,
+        verified=proof.verified,
     )
     # A held proposal from a sibling branch may share the same base scene.
     decisions = [
@@ -215,6 +219,7 @@ def _tree(db, actor, snap, selection):
     return {
         "tree_path": path,
         "drawings": drawings,
+        "binding_sha256": site["binding_sha256"],
         "calibration_id": site["calibration_id"],
         "matrix": site["matrix"],
         "position": site.get("positions", {}).get(path),
@@ -222,11 +227,11 @@ def _tree(db, actor, snap, selection):
     }
 
 
-def pin(db, actor, snap, kind, body):
+def pin(db, actor, snap, kind, body, proof):
     report = (
         _inspection(db, snap, body[kind])
         if kind == "inspection_report"
-        else _tree(db, actor, snap, body[kind])
+        else _tree(db, actor, snap, body[kind], proof)
     )
     report.update(
         version=VERSION,
@@ -270,7 +275,13 @@ def resolve(snap, actor, rid):
             actor,
             ids,
             branch_id=report["branch_id"],
+            context_id=report["review_context_id"],
         )
+        if (
+            "binding_sha256" in report
+            and report["binding_sha256"] != site["binding_sha256"]
+        ):
+            review_snapshot.mismatch()
         if any(site[k] != report[k] for k in ("drawings", "calibration_id", "matrix")):
             review_snapshot.mismatch()
         matches = [
