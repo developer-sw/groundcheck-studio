@@ -4,9 +4,35 @@ Only IDs and checksums are pinned under the project lock. The worker derives
 the geometry from those same immutable inputs, never from the active branch.
 """
 
-from . import facade_review, generation_inputs, review_snapshot, site_review
+from . import (
+    building_lines,
+    cad_units,
+    facade_review,
+    generation_inputs,
+    review_snapshot,
+    site_review,
+)
 from .building_height import resolve_building
 from .store import Problem, connect, digest
+
+
+def _plan_inputs(db, project, scene):
+    ids = [
+        e["evidence_ids"][0]
+        for e in scene["entities"]
+        if e.get("cad_class") == "building" and e["evidence_ids"]
+    ]
+    anchors = facade_review._anchors(db, project, ids) if ids else {}
+    if not anchors:
+        raise Problem(422, "NO_PLAN_LINES", "원선과 연결된 건물이 없습니다.")
+    cad_units.require_import_scale(db, project, list(anchors))
+    sources = {a["sid"]: a["source"]["sha256"] for a in anchors.values()}
+    review_snapshot.source_access(db, project, set(sources))
+    return {
+        "edition": building_lines.EDITION,
+        "sources": sources,
+        "originals": building_lines.lineage(db, project, list(sources)),
+    }
 
 
 def pin(db, project, actor, snap, request, proof):
@@ -65,6 +91,22 @@ def pin(db, project, actor, snap, request, proof):
         "building_count": len(buildings),
         "scope": "campus" if site else "buildings",
     }
+    if request.get("building_lines"):
+        plan = _plan_inputs(db, project, scene)
+        identity["building_lines"] = plan
+        files = {
+            v["source_version_id"]: v["sha256"]
+            for group in plan["originals"].values()
+            for v in group
+        }
+        files.update(plan["sources"])
+        known = {r["source_version_id"] for r in snap["source_versions"]}
+        snap["sources_used"] = sorted(set(snap["sources_used"]) | files.keys())
+        snap["source_versions"].extend(
+            {"source_version_id": sid, "sha256": sha}
+            for sid, sha in sorted(files.items())
+            if sid not in known
+        )
     identity["input_sha256"] = digest(identity)
     snap["detail_manifest"] = identity
     # access.mutate serializes requests per project. Coalesce repeated clicks
@@ -104,6 +146,19 @@ def render(snap, actor):
         review_snapshot.access(db, project, actor, snap)
         generation_inputs.authorize_resource(db, project, "scene", revision)
         facades = facade_review.review(db, project, revision)
+        lines = None
+        if "building_lines" in pin:
+            if (
+                _plan_inputs(db, project, snap["docs"]["scene"])
+                != pin["building_lines"]
+            ):
+                review_snapshot.mismatch()
+            lines = building_lines.review(db, project, revision, facades)
+            if (
+                _plan_inputs(db, project, snap["docs"]["scene"])
+                != pin["building_lines"]
+            ):
+                review_snapshot.mismatch()
     sources = pin["source_versions"]
     site = None
     if sources:
@@ -132,11 +187,19 @@ def render(snap, actor):
         or digest(snap["docs"]["scene"]) != pin["scene_sha256"]
     ):
         review_snapshot.mismatch()
-    data = glb(snap, facades, site)
+    data = glb(snap, facades, site, lines=lines) if lines else glb(snap, facades, site)
     omissions = [
         "검토 모형 · 원문 외관의 창호·난간 깊이와 재질, 미확인 하단의 상대 지면 및 가정 층고는 표시용입니다.",
         "보류 구간과 비교도 추가 식재, 임시 편집·일조·주석은 제외됩니다.",
     ]
+    if lines:
+        omissions.append(
+            "원선은 건물 기준면의 별도 선 노드입니다. 원문으로 입증되지 않은 수직 형상은 생성하지 않습니다."
+        )
+        if any(not b["paths"] or b["warnings"] for b in lines["buildings"]):
+            omissions.append(
+                "판독 보류 원선이 있습니다. 건물별 원선 노드와 보류 사유를 확인하세요."
+            )
     if not site:
         omissions.append(
             "조경 도면을 연결하지 않아 채택 CAD 건물과 판독 가능한 외관만 포함했습니다."

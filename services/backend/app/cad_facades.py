@@ -167,15 +167,8 @@ def _levels(entity):
     ]
 
 
-def _pieces(band, origin, tangent, spans, levels, projections):
-    if not levels:
-        band["warnings"].append("층수 또는 높이 근거가 부족해 표시를 보류합니다.")
-        return
-    if any(a[1] > b[0] + EPS for a, b in pairwise(spans)):
-        band["warnings"].append("여러 외벽의 투영 범위가 겹쳐 대응이 모호합니다.")
-        return
-    if len(spans) > 1:
-        band["warnings"].append("모서리에서 벽별로 표시를 분리합니다.")
+def supported_intervals(origin, tangent, spans, levels, projections, warnings):
+    """Clip the measured run to the approved shell, including changes in height."""
     for lo, hi, wall in spans:
         # Linear reference on the original band. Map the clipped abscissa
         # back onto the exact exterior edge, never a parallel proxy wall.
@@ -200,30 +193,49 @@ def _pieces(band, origin, tangent, spans, levels, projections):
             mid = (start + end) / 2
             probe = Point(_at(at(mid), wall.normal, -EPS))
             if any(p.covers(probe) for p in projections):
-                band["warnings"].append("블록 밖 돌출부에 대응하는 외관은 보류합니다.")
+                warnings.append("블록 밖 돌출부에 대응하는 외관은 보류합니다.")
                 continue
             hits = [v for v in levels if v[0] is None or v[0].covers(probe)]
             if len(hits) != 1:
-                band["warnings"].append(
-                    "외벽의 높이 구역을 하나로 특정하지 못했습니다."
-                )
+                warnings.append("외벽의 높이 구역을 하나로 특정하지 못했습니다.")
                 continue
-            _, zone, base, count, height = hits[0]
-            band["pieces"].append(
-                {
-                    "piece_id": "wall-"
-                    + digest([band["band_id"], wall.index, zone, start, end])[:24],
-                    "zone_id": zone,
-                    "wall": [at(start), at(end)],
-                    "normal": wall.normal,
-                    "start_m": start,
-                    "end_m": end,
-                    "base_m": base,
-                    "floors": count,
-                    "floor_height_m": height,
-                    "gap_m": _project(at(mid), _at(origin, tangent, mid), wall.normal),
-                }
-            )
+            yield start, end, wall, [at(start), at(end)], at(mid), hits[0]
+
+
+def _pieces(band, origin, tangent, spans, levels, projections):
+    if not levels:
+        band["warnings"].append("층수 또는 높이 근거가 부족해 표시를 보류합니다.")
+        return
+    if any(a[1] > b[0] + EPS for a, b in pairwise(spans)):
+        band["warnings"].append("여러 외벽의 투영 범위가 겹쳐 대응이 모호합니다.")
+        return
+    if len(spans) > 1:
+        band["warnings"].append("모서리에서 벽별로 표시를 분리합니다.")
+    for start, end, wall, points, midpoint, (
+        _,
+        zone,
+        base,
+        count,
+        height,
+    ) in supported_intervals(
+        origin, tangent, spans, levels, projections, band["warnings"]
+    ):
+        mid = (start + end) / 2
+        band["pieces"].append(
+            {
+                "piece_id": "wall-"
+                + digest([band["band_id"], wall.index, zone, start, end])[:24],
+                "zone_id": zone,
+                "wall": points,
+                "normal": wall.normal,
+                "start_m": start,
+                "end_m": end,
+                "base_m": base,
+                "floors": count,
+                "floor_height_m": height,
+                "gap_m": _project(midpoint, _at(origin, tangent, mid), wall.normal),
+            }
+        )
     supported = sum(v["end_m"] - v["start_m"] for v in band["pieces"])
     if band["source_width_m"] - supported > EPS:
         band["warnings"].append(
@@ -261,7 +273,7 @@ def _corner_references(band, origin, tangent, spans, others):
                 )
 
 
-def placements(asset, index, matrix):
+def model_inserts(asset):
     definitions = {d["definition_id"]: d for d in asset["definitions"]}
     model = definitions[asset["model_definition_id"]]
     roots = []
@@ -272,9 +284,14 @@ def placements(asset, index, matrix):
         roots.append(
             {"key": key, "attributes": {**ref, "space": "model"}, "geometry": True}
         )
+    return _placements(roots, definitions)
+
+
+def placements(asset, index, matrix):
+    definitions = {d["definition_id"]: d for d in asset["definitions"]}
     selected = {}
     budget = 0
-    for insert in _placements(roots, definitions):
+    for insert in model_inserts(asset):
         did = insert["definition_id"]
         if did not in index or not _usable(insert["transform"]):
             continue
@@ -289,6 +306,15 @@ def placements(asset, index, matrix):
                 raise EvidenceLimit
             points = [_place(p, insert["transform"], matrix) for p in path["points"]]
             yield insert, index[did]["block_handle"], path["handle"], points
+
+
+def band_id(entity_id, insert, handle):
+    return (
+        "band-"
+        + digest([entity_id, insert["insert_path"], insert["definition_id"], handle])[
+            :24
+        ]
+    )
 
 
 def building(entity, paths, labels, anchor):
@@ -321,10 +347,7 @@ def building(entity, paths, labels, anchor):
         normal = spans[0][2].normal
         key = (path, axis, normal[1 - axis] > 0)
         band = {
-            "band_id": "band-"
-            + digest([eid, insert["insert_path"], insert["definition_id"], handle])[
-                :24
-            ],
+            "band_id": band_id(eid, insert, handle),
             "insert_handle": insert["handle"],
             "definition_id": insert["definition_id"],
             "block_handle": block,

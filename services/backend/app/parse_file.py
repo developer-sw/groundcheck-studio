@@ -26,6 +26,13 @@ def main(kind, source, output, version):
             from .site_parser import read_study
 
             result = read_study(Path(source), reader_version=version)
+        elif kind == "building_lines" and version in INSTANCE_READERS:
+            from .adapters.building_strokes import read
+
+            ids = json.loads(
+                Path(source).with_name("definitions.json").read_text("utf8")
+            )
+            result = read(source, version, set(ids))
         elif kind == "facade_index" and version in INSTANCE_READERS:
             from .adapters.dxf_instances import facade_index
 

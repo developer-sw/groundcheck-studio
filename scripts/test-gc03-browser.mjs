@@ -36,6 +36,23 @@ await context.route('**/*', (route) =>
 )
 context.setDefaultTimeout(20000)
 const page = await context.newPage()
+if (facade) {
+  // Inspect the rendered camera only. Drive every selection with a real
+  // pointer, including the click through an optional presentation layer.
+  await page.addInitScript(() => {
+    const tools = (window.__THREE_DEVTOOLS__ = new EventTarget())
+    tools.addEventListener('observe', ({ detail: renderer }) => {
+      if (!renderer.isWebGLRenderer) return
+      const draw = renderer.render
+      renderer.render = function (scene, camera, ...args) {
+        const result = draw.call(this, scene, camera, ...args)
+        if (this.domElement.closest('[data-testid=line-model]'))
+          window.lineCamera = camera
+        return result
+      }
+    })
+  })
+}
 const report = {
   dir,
   synthetic: true,
@@ -135,6 +152,85 @@ async function checkPick(id) {
     id,
   )
 }
+async function inspectOriginalLines(saved, bands, settle) {
+  const launch = page.getByTestId('open-building-lines')
+  const data = page.waitForResponse((r) => r.url().endsWith('/building-lines'))
+  await launch.click()
+  const doc = await (await data).json()
+  assert.equal(doc.scene_revision_id, saved.scene_revision_id)
+  const building = doc.buildings.find((b) => b.entity_id === report.id)
+  const view = page.getByRole('dialog', { name: '건물 원선 검토' })
+  const surface = view.getByTestId('line-model')
+  const sheet = view.getByTestId('line-plan')
+  const desk = view.getByTestId('line-desk')
+  const origin = view.getByTestId('line-origin')
+  const press = (name) =>
+    view.getByRole('button', { name, exact: true }).click()
+  await page.waitForFunction(() => window.lineCamera?.zoom > 1)
+  await settle()
+  assert.equal(await desk.getAttribute('data-entity'), report.id)
+  const zoomed = building.paths.find((s) => s.band_id === bands.at(-1).band_id)
+  assert.equal(await origin.getAttribute('data-path'), zoomed.id)
+  await press('선택')
+  await press('선택 해제')
+  await press('앞면')
+  await view.getByLabel('외관 예시 · 가정').check()
+  await settle()
+  const first = building.paths.find((s) => s.band_id === bands[0].band_id)
+  const wall = first.supports[0]
+  const hit = await surface.evaluate((el, link) => {
+    const camera = window.lineCamera
+    const [[x, y], [u, v]] = link.wall
+    const p = camera.position
+      .clone()
+      .set(
+        (x + u) / 2 - el.dataset.originX,
+        (link.base_m + link.top_m) / 2,
+        el.dataset.originY - (y + v) / 2,
+      )
+      .project(camera)
+    return {
+      x: ((1 + p.x) * el.clientWidth) / 2,
+      y: ((1 - p.y) * el.clientHeight) / 2,
+    }
+  }, wall)
+  await surface.locator('canvas').click({ position: hit })
+  await settle()
+  const check = async (id) => {
+    assert.equal(await origin.getAttribute('data-path'), id)
+    for (const node of [sheet, surface, desk])
+      assert.equal(await node.getAttribute('data-selected'), id)
+  }
+  await check(first.id)
+  const point = await sheet.evaluate((el, [[x, y], [a, b]]) => {
+    const d = el.dataset
+    const u = +d.x + ((x + a) / 2) * d.scale
+    const v = +d.y - ((y + b) / 2) * d.scale
+    if (!(u > 0 && u < el.clientWidth && v > 0 && v < el.clientHeight))
+      throw Error('A 3D target remained outside the zoomed plan')
+    return { x: u, y: v }
+  }, wall.source)
+  await press('선택 해제')
+  await sheet.locator('canvas').first().click({ position: point })
+  await check(first.id)
+  await view.locator('[data-layer=front]').click()
+  assert.equal(await origin.count(), 0)
+  const interior = building.paths.find((p) => p.layer === 'UNKNOWN-OPEN')
+  await view.getByLabel('배치 내 원선 찾기').selectOption(interior.id)
+  await check(interior.id)
+  assert.equal(await surface.getAttribute('data-mode'), 'plane')
+  await snap('08-source-lines', view)
+  await press('수평 단면')
+  await view.getByLabel('단면 높이').fill('1.65')
+  await page.keyboard.press('Escape')
+  await view.waitFor({ state: 'hidden' })
+  assert.equal(
+    await model.getAttribute('data-scene-revision-id'),
+    saved.scene_revision_id,
+  )
+  report.sourceLines = { plan: 1, model: 1, inventory: building.paths.length }
+}
+
 async function inspectFacade(saved) {
   const tools = page.getByTestId('facade-tools')
   const response = page.waitForResponse((r) => r.url().endsWith('/facades'))
@@ -205,6 +301,7 @@ async function inspectFacade(saved) {
   assert.equal(await tools.getAttribute('data-ready'), 'false')
   await button('외관 예시').click()
   assert.equal(await tools.getAttribute('data-band'), bands.at(-1).band_id)
+  await inspectOriginalLines(saved, bands, settle)
   await button('높이 모델').click()
   assert.deepEqual((await scene()).entities, saved.entities)
   await page.goto('/?project=' + report.project + '&entity=' + report.id)

@@ -771,6 +771,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/building-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect placed CAD strokes and their support on the approved exterior */
+        get: operations["get_scene_building_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/contexts/{review_context_id}": {
         parameters: {
             query?: never;
@@ -2901,6 +2918,100 @@ export interface components {
                 withheld_floors: number;
             }[];
         };
+        LineHatchMatch: {
+            path_id: string;
+            edge: number;
+            reversed: boolean;
+            deviation_m: number;
+            /** @enum {string} */
+            relation: "coincident" | "near" | "different";
+        };
+        BuildingSourceEdge: {
+            index: number;
+            points: components["schemas"]["Vec2"][];
+            curved: boolean;
+            match?: components["schemas"]["LineHatchMatch"];
+            alternatives?: components["schemas"]["LineHatchMatch"][];
+        };
+        BuildingWallLink: {
+            edge: number;
+            wall_index: number;
+            source: components["schemas"]["Vec2"][];
+            wall: components["schemas"]["Vec2"][];
+            normal: components["schemas"]["Vec2"];
+            offsets_m: components["schemas"]["Vec2"];
+            length_m: number;
+            zone_id: string | null;
+            base_m: number;
+            top_m: number;
+            floors: number;
+            storey_m: number;
+        };
+        BuildingSourcePath: {
+            id: string;
+            handle: string;
+            loop: number;
+            layer: string;
+            kind: string;
+            /** @enum {string} */
+            role: "front" | "opposite" | "side" | "interior" | "hatch";
+            closed: boolean | null;
+            ends: components["schemas"]["Vec2"][];
+            /** @description Original endpoints in block definition coordinates before insert and calibration. For explicitly closed polylines, the last distinct input position precedes the closing edge. */
+            definition_ends: components["schemas"]["Vec3"][];
+            gap_m: number;
+            edges: components["schemas"]["BuildingSourceEdge"][];
+            supports: components["schemas"]["BuildingWallLink"][];
+            boundary_handles: string[];
+            band_id?: string;
+            adjacent?: {
+                path_id: string;
+                length_m: number;
+            };
+            warnings: string[];
+        };
+        BuildingLineOrigin: {
+            source_version_id: string;
+            source_sha256: string;
+            reader_version: number;
+            asset_sha256: string;
+            import_result_id: string;
+            /** @enum {string} */
+            space: "model";
+            anchor_id: string;
+            outline_handle: string;
+            insert_path: string[];
+            definition_id: string;
+            block_handle: string;
+            transform: number[];
+            calibration_id: string | null;
+            matrix: number[];
+            originals: {
+                source_version_id: string;
+                sha256: string;
+                conversion_id: string;
+            }[];
+        };
+        BuildingLineSet: {
+            entity_id: string;
+            version_id: string;
+            base_m: number;
+            source?: components["schemas"]["BuildingLineOrigin"];
+            paths: components["schemas"]["BuildingSourcePath"][];
+            warnings: string[];
+            floor_labels: {
+                point: components["schemas"]["Vec2"];
+                handle: string;
+                evidence_id: string;
+                floors: number;
+            }[];
+        };
+        BuildingLineReview: {
+            project_id: string;
+            scene_revision_id: string;
+            edition: string;
+            buildings: components["schemas"]["BuildingLineSet"][];
+        };
         FacadeReview: {
             scene_revision_id: string;
             buildings: components["schemas"]["FacadeBuilding"][];
@@ -4127,6 +4238,8 @@ export interface components {
             };
             /** @description Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review. */
             detail_glb?: {
+                /** @description Include deduplicated CAD reference lines on the building datum in a separate review layer. Never substitute for a wall. */
+                building_lines?: boolean;
                 scene_revision_id: string;
                 landscape?: {
                     green: string;
@@ -11975,6 +12088,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacadeReview"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_building_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingLineReview"];
                 };
             };
             /** @description Structured error */

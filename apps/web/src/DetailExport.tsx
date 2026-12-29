@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read } from './api'
 import { resolveBuilding } from './buildingHeight'
+import { buildingLinesQuery } from './buildingLines'
 import { canFit } from './FacadeWorkspace'
 import { siteQuery, useSiteConnection } from './siteQueries'
 
@@ -39,7 +40,26 @@ export function DetailExport({
   const { binding, connection } = linked
   const [exclude, setExclude] = useState(false)
   const include = !!binding && !exclude
-  const review = include ? connection?.proof_sha256 : 'buildings-only'
+  const [showLines, setShowLines] = useState(false)
+  const lines = useQuery({
+    ...buildingLinesQuery(project, revision),
+    enabled: showLines,
+  })
+  const traces = lines.data?.buildings.reduce(
+    (n, row) => n + row.paths.length,
+    0,
+  )
+  const basis = include ? connection?.proof_sha256 : 'buildings-only'
+  const review =
+    basis &&
+    JSON.stringify([
+      project,
+      revision,
+      contextId,
+      basis,
+      showLines,
+      showLines && lines.data?.edition,
+    ])
   const [confirmedFor, confirm] = useState<string>()
   const facades = useQuery({
     queryKey: ['facades', project, revision],
@@ -89,8 +109,12 @@ export function DetailExport({
     !facades.isFetching &&
     (!include || (!!drawing && !site.isError && !site.isFetching)) &&
     buildings.length > 0 &&
-    !unresolved.length
-  const error = facades.error || (include ? site.error : null)
+    !unresolved.length &&
+    (!showLines || (!!traces && !lines.isError && !lines.isFetching))
+  const error =
+    facades.error ||
+    (include ? site.error : null) ||
+    (showLines ? lines.error : null)
   const trees = layers?.trees.filter(
     (t) => (t.height_m ?? 0) > 0 && (t.width_m || t.symbol_m || 0) > 0,
   )
@@ -189,12 +213,46 @@ export function DetailExport({
               채택한 건물과 판독 가능한 외관만 출력합니다.
             </p>
           )}
+          <label>
+            <input
+              type="checkbox"
+              data-testid="include-building-lines"
+              checked={showLines}
+              onChange={(e) => {
+                setShowLines(e.target.checked)
+                confirm(undefined)
+              }}
+            />
+            검토용 건물 원선 포함 · 기준면에 별도 선 노드
+          </label>
+          {showLines && !lines.isError && (
+            <p role="status">
+              {lines.isFetching
+                ? '저장 판본의 원선 확인 중…'
+                : traces
+                  ? '경로 ' +
+                    traces +
+                    '개 · 변별 원문 연결 포함. 선택 강조와 임시 단면은 제외합니다.'
+                  : '이 판본에는 출력할 수 있는 건물 원선이 없습니다.'}
+            </p>
+          )}
+          {showLines &&
+            lines.data?.buildings.map(
+              (b) =>
+                b.warnings.length > 0 && (
+                  <p key={b.entity_id}>
+                    {buildings.find((e) => e.entity_id === b.entity_id)?.label}{' '}
+                    · {b.warnings.join(' ')}
+                  </p>
+                ),
+            )}
           {error && (
             <p role="alert">
               {error.message}{' '}
               <button
                 onClick={() => {
                   if (facades.isError) void facades.refetch()
+                  if (showLines && lines.isError) void lines.refetch()
                   if (include && site.isError) void site.refetch()
                 }}
               >
@@ -236,6 +294,7 @@ export function DetailExport({
               submit({
                 scene_revision_id: revision,
                 ...(include ? { landscape: binding } : {}),
+                ...(showLines ? { building_lines: true } : {}),
               })
             }
           >

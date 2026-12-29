@@ -213,11 +213,13 @@ function projectionMask(proposal: Domain['HeightZoneProposal']) {
 }
 
 function Surface({
+  clip,
   face,
   origin,
   color,
   mask,
 }: {
+  clip?: import('three').Plane[]
   face: Face
   origin: XY
   color: string
@@ -254,6 +256,7 @@ function Surface({
       </bufferGeometry>
       <meshStandardMaterial
         flatShading
+        clippingPlanes={clip ?? null}
         color={color}
         roughness={0.9}
         map={mask?.texture ?? null}
@@ -266,7 +269,13 @@ export function ZoneBody({
   entity: e,
   origin,
   cladding,
-}: Props & { cladding?: boolean }) {
+  inspection = false,
+  clip,
+}: Props & {
+  cladding?: boolean
+  inspection?: boolean
+  clip?: import('three').Plane[]
+}) {
   const { selected, zone, boundary, pickZone } = useUI()
   const m = e.height_zones!
   const anchor = m.proposal.rings[0][0]
@@ -276,7 +285,7 @@ export function ZoneBody({
     <group
       position={[anchor[0] - origin[0], 0, origin[1] - anchor[1]]}
       onClick={(ev) => {
-        if (ev.delta >= 5 || selected !== e.entity_id) return
+        if (inspection || ev.delta >= 5 || selected !== e.entity_id) return
         ev.stopPropagation()
         const hit = ev.object.userData
         pickZone(e.entity_id, hit.zone_id, hit.boundary_id)
@@ -288,31 +297,38 @@ export function ZoneBody({
           selected === e.entity_id &&
           (zone === face.zone_id || (!zone && !boundary))
         const step = face.kind === 'step'
-        const color = cladding
+        const color = inspection
           ? step
-            ? boundary === face.boundary_id
-              ? '#ef993e'
-              : '#ad9d88'
+            ? '#b88758'
             : face.kind === 'roof'
-              ? highlight
-                ? '#bbd5c8'
-                : '#bbbfbd'
+              ? '#e2e9e7'
+              : '#d6ddd9'
+          : cladding
+            ? step
+              ? boundary === face.boundary_id
+                ? '#ef993e'
+                : '#ad9d88'
+              : face.kind === 'roof'
+                ? highlight
+                  ? '#bbd5c8'
+                  : '#bbbfbd'
+                : highlight && zone
+                  ? '#edd2a1'
+                  : '#dedbd2'
+            : step && boundary === face.boundary_id
+              ? '#ffb440'
               : highlight && zone
-                ? '#edd2a1'
-                : '#dedbd2'
-          : step && boundary === face.boundary_id
-            ? '#ffb440'
-            : highlight && zone
-              ? '#b5e363'
-              : step
-                ? '#d58143'
-                : highlight && face.kind === 'roof'
-                  ? '#b7e6b2'
-                  : colors[index % colors.length]
+                ? '#b5e363'
+                : step
+                  ? '#d58143'
+                  : highlight && face.kind === 'roof'
+                    ? '#b7e6b2'
+                    : colors[index % colors.length]
         return (
           <Surface
             key={m.review_hash + i}
             face={face}
+            clip={clip}
             origin={anchor}
             mask={mask}
             color={color}

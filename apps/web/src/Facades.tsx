@@ -361,11 +361,13 @@ function Instances({
   inspection,
   glass,
   flat,
+  passive,
 }: {
   parts: Part[]
   inspection: Inspection
   glass: boolean
   flat: boolean
+  passive: boolean
 }) {
   const mesh = useMemo(() => {
     const m = new InstancedMesh(
@@ -418,14 +420,18 @@ function Instances({
   return (
     <primitive
       object={mesh}
-      onClick={(ev: import('@react-three/fiber').ThreeEvent<MouseEvent>) => {
-        if (ev.delta >= 5 || ev.instanceId === undefined) return
-        ev.stopPropagation()
-        inspection.select(
-          parts[ev.instanceId].source,
-          parts[ev.instanceId].kind,
-        )
-      }}
+      onClick={
+        passive
+          ? undefined
+          : (ev: import('@react-three/fiber').ThreeEvent<MouseEvent>) => {
+              if (ev.delta >= 5 || ev.instanceId === undefined) return
+              ev.stopPropagation()
+              inspection.select(
+                parts[ev.instanceId].source,
+                parts[ev.instanceId].kind,
+              )
+            }
+      }
     />
   )
 }
@@ -434,10 +440,12 @@ export function Facades({
   inspection,
   origin,
   solo,
+  passive = false,
 }: {
   inspection: Inspection
   origin: XY
   solo?: string
+  passive?: boolean
 }) {
   const [level, setLevel] = useState<Detail>('district')
   const last = useRef(level)
@@ -488,6 +496,7 @@ export function Facades({
           glass={key.startsWith('glass')}
           flat={level === 'district'}
           inspection={inspection}
+          passive={passive}
         />
       ))}
     </group>

@@ -301,11 +301,15 @@ def complete(db, job, parsed=None, error=None):
     )
 
 
-def parse_isolated(job, kind, data, version):
+def parse_isolated(job, kind, data, version, *, definitions=None):
     with TemporaryDirectory() as directory:
         src = Path(directory) / "source"
         out = Path(directory) / "parsed.json"
         src.write_bytes(data)
+        if definitions is not None:
+            (src.parent / "definitions.json").write_text(
+                json.dumps(definitions), "utf8"
+            )
         # Parser children have no database or object-store credentials.
         env = {
             k: v

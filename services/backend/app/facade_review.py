@@ -103,6 +103,25 @@ def _notes(db, project, job, matrix):
     return notes
 
 
+def floor_labels(entity, refs, job, matrix):
+    if zones := entity.get("height_zones"):
+        return [
+            {k: v[k] for k in ("point", "handle", "floors", "evidence_id")}
+            for v in zones["proposal"]["labels"]
+        ]
+    prop = _floors(entity)
+    return [
+        {
+            "point": project_xy(matrix, refs[eid]["point"]),
+            "handle": refs[eid]["handle"],
+            "floors": prop["value"],
+            "evidence_id": eid,
+        }
+        for eid in prop.get("evidence_ids", [])
+        if eid in refs and refs[eid]["job"] == job and refs[eid]["point"]
+    ]
+
+
 def review(db, project, revision):
     entities = [
         e
@@ -162,19 +181,7 @@ def review(db, project, revision):
                 raise Problem(
                     422, "DXF_RESOURCE_LIMIT", "검토 대상 블록이 너무 많습니다."
                 ) from exc
-        if zones := entity.get("height_zones"):
-            labels = zones["proposal"]["labels"]
-        else:
-            prop = _floors(entity)
-            labels = [
-                {
-                    "point": project_xy(matrix, refs[eid]["point"]),
-                    "handle": refs[eid]["handle"],
-                    "floors": prop["value"],
-                }
-                for eid in prop.get("evidence_ids", [])
-                if eid in refs and refs[eid]["job"] == job and refs[eid]["point"]
-            ]
+        labels = floor_labels(entity, refs, job, matrix)
         result = cad_facades.building(
             entity,
             drawings[basis],

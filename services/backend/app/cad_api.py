@@ -148,6 +148,19 @@ def get_scene_facades(
         return facade_review.review(db, project_id, revision_id)
 
 
+@router.get(
+    "/scenes/{revision_id}/building-lines", operation_id="get_scene_building_lines"
+)
+def get_scene_building_lines(project_id: str, revision_id: str, actor: Actor):
+    from . import building_lines, generation_inputs
+
+    with connect() as db:
+        authorize(db, project_id, actor)
+        generation_inputs.authorize_resource(db, project_id, "scene", revision_id)
+        data = building_lines.review(db, project_id, revision_id)
+        return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
+
+
 @router.post("/cad/conversions", status_code=201)
 def register_conversion(project_id: str, actor: Actor, key: Key, doc: Document):
     return mutate(

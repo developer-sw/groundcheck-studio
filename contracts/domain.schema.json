@@ -5931,6 +5931,10 @@
           "type": "object",
           "description": "Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review.",
           "properties": {
+            "building_lines": {
+              "type": "boolean",
+              "description": "Include deduplicated CAD reference lines on the building datum in a separate review layer. Never substitute for a wall."
+            },
             "scene_revision_id": {
               "type": "string",
               "minLength": 1,
@@ -18904,6 +18908,504 @@
         "entity_id",
         "bands",
         "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "LineHatchMatch": {
+      "type": "object",
+      "properties": {
+        "path_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reversed": {
+          "type": "boolean"
+        },
+        "deviation_m": {
+          "type": "number"
+        },
+        "relation": {
+          "type": "string",
+          "enum": [
+            "coincident",
+            "near",
+            "different"
+          ]
+        }
+      },
+      "required": [
+        "path_id",
+        "edge",
+        "reversed",
+        "deviation_m",
+        "relation"
+      ],
+      "additionalProperties": false
+    },
+    "BuildingSourceEdge": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2
+        },
+        "curved": {
+          "type": "boolean"
+        },
+        "match": {
+          "$ref": "#/$defs/LineHatchMatch"
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LineHatchMatch"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "index",
+        "points",
+        "curved"
+      ],
+      "additionalProperties": false
+    },
+    "BuildingWallLink": {
+      "type": "object",
+      "properties": {
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wall_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "wall": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "normal": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "offsets_m": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "zone_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_m": {
+          "type": "number"
+        },
+        "top_m": {
+          "type": "number"
+        },
+        "floors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "storey_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "edge",
+        "wall_index",
+        "source",
+        "wall",
+        "normal",
+        "offsets_m",
+        "length_m",
+        "zone_id",
+        "base_m",
+        "top_m",
+        "floors",
+        "storey_m"
+      ],
+      "additionalProperties": false
+    },
+    "BuildingSourcePath": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "loop": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "front",
+            "opposite",
+            "side",
+            "interior",
+            "hatch"
+          ]
+        },
+        "closed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "definition_ends": {
+          "type": "array",
+          "description": "Original endpoints in block definition coordinates before insert and calibration. For explicitly closed polylines, the last distinct input position precedes the closing edge.",
+          "items": {
+            "$ref": "#/$defs/Vec3"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "gap_m": {
+          "type": "number"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BuildingSourceEdge"
+          },
+          "minItems": 1
+        },
+        "supports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BuildingWallLink"
+          },
+          "minItems": 0
+        },
+        "boundary_handles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "band_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adjacent": {
+          "type": "object",
+          "properties": {
+            "path_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "length_m": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "path_id",
+            "length_m"
+          ],
+          "additionalProperties": false
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "handle",
+        "loop",
+        "layer",
+        "kind",
+        "role",
+        "closed",
+        "ends",
+        "definition_ends",
+        "gap_m",
+        "edges",
+        "supports",
+        "boundary_handles",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "BuildingLineOrigin": {
+      "type": "object",
+      "properties": {
+        "source_version_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_sha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reader_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "asset_sha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "import_result_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "space": {
+          "type": "string",
+          "enum": [
+            "model"
+          ]
+        },
+        "anchor_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outline_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "insert_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "definition_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "block_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transform": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 16,
+          "maxItems": 16
+        },
+        "calibration_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 9,
+          "maxItems": 9
+        },
+        "originals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_version_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "conversion_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "source_version_id",
+              "sha256",
+              "conversion_id"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "source_version_id",
+        "source_sha256",
+        "reader_version",
+        "asset_sha256",
+        "import_result_id",
+        "space",
+        "anchor_id",
+        "outline_handle",
+        "insert_path",
+        "definition_id",
+        "block_handle",
+        "transform",
+        "calibration_id",
+        "matrix",
+        "originals"
+      ],
+      "additionalProperties": false
+    },
+    "BuildingLineSet": {
+      "type": "object",
+      "properties": {
+        "entity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_m": {
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/BuildingLineOrigin"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BuildingSourcePath"
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "floor_labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "handle": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "floors": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "point",
+              "handle",
+              "evidence_id",
+              "floors"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "entity_id",
+        "version_id",
+        "base_m",
+        "paths",
+        "warnings",
+        "floor_labels"
+      ],
+      "additionalProperties": false
+    },
+    "BuildingLineReview": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scene_revision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "buildings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BuildingLineSet"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "project_id",
+        "scene_revision_id",
+        "edition",
+        "buildings"
       ],
       "additionalProperties": false
     },

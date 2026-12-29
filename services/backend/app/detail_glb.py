@@ -7,6 +7,7 @@ from . import export_geometry
 from .building_height import resolve_building
 from .detail_facades import add_facades
 from .detail_ground import add_ground
+from .detail_lines import add_lines
 from .detail_mesh import MAX_BYTES, Document, require_budget, valid
 from .detail_objects import fixtures, trees
 from .store import Problem
@@ -167,7 +168,7 @@ def _anchors(snap, buildings):
     return sorted(records, key=lambda a: a["evidence_id"])
 
 
-def glb(snap, facades, site=None):
+def glb(snap, facades, site=None, *, lines=None):
     """Encode the approved CAD design only, independent of the transient view."""
     scene = snap["docs"]["scene"]
     context = snap["context"]
@@ -178,6 +179,15 @@ def glb(snap, facades, site=None):
         or manifest["scene_revision_id"] != revision
         or scene["scene_revision_id"] != revision
         or facades["scene_revision_id"] != revision
+        or (lines is not None) != ("building_lines" in manifest)
+        or (
+            lines is not None
+            and (
+                lines["scene_revision_id"] != revision
+                or lines["edition"] != manifest["building_lines"]["edition"]
+                or lines["project_id"] != snap["project_id"]
+            )
+        )
         or (site is not None and site["scene_revision_id"] != revision)
         or (site is None) != (manifest.get("site_sha256") is None)
     ):
@@ -226,6 +236,16 @@ def glb(snap, facades, site=None):
                 **add_ground(doc, layers),
             }
             fixtures(doc, layers)
+        if lines is not None:
+            if items.keys() != {b["entity_id"] for b in lines["buildings"]}:
+                raise Problem(409, "SNAPSHOT_MISMATCH", "원선과 출력 건물이 다릅니다.")
+            if not any(b["paths"] for b in lines["buildings"]):
+                raise Problem(
+                    422,
+                    "NO_PLAN_LINES",
+                    "이 판본에 내보낼 수 있는 건물 원선이 없습니다.",
+                )
+            add_lines(doc, items, lines)
         return doc.encode()
     except (GEOSException, OverflowError, ValueError) as exc:
         raise Problem(

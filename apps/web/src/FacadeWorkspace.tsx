@@ -1,6 +1,8 @@
 import { useLandscape } from './siteModel'
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useMemo,
   useState,
@@ -11,6 +13,8 @@ import type { Domain } from '@groundcheck/contracts'
 import { facadeQuery } from './siteQueries'
 import { useUI, type FacadePart, type Entity } from './model'
 import './facade.css'
+
+const BuildingLineDesk = lazy(() => import('./BuildingLineDesk'))
 
 export type Band = Domain['FacadeBand']
 export type Piece = Domain['FacadePiece']
@@ -29,6 +33,7 @@ export type FinishOptions = Record<Finish, boolean>
 const omissions: string[] = []
 const defaults: FinishOptions = { glass: true, rail: true, trim: true }
 type Inspection = {
+  openLines?: () => void
   active: boolean
   source?: Band
   segments: FacadeSegment[]
@@ -57,12 +62,14 @@ export function FacadeWorkspace({
   entities,
   children,
   disabled = false,
+  preview = false,
 }: {
   project: string
   revision: string
   entities: Entity[]
   children: ReactNode
   disabled?: boolean
+  preview?: boolean
 }) {
   const { selected, facade, pickFacade } = useUI()
   const available =
@@ -77,6 +84,8 @@ export function FacadeWorkspace({
     options: FinishOptions
   }>()
   const key = project + '/' + revision
+  const [desk, setDesk] = useState<string>()
+  const openLines = available && !preview ? () => setDesk(key) : undefined
   const settings =
     prefs?.key === key ? prefs : { key, hidden: omissions, options: defaults }
   const { hidden, options } = settings
@@ -140,6 +149,7 @@ export function FacadeWorkspace({
       .filter((p) => canFit(p) && p.floors > withheld)
       .reduce((t, p) => t + p.end_m - p.start_m, 0) ?? 0
   const context: Inspection = {
+    openLines,
     active,
     source: band,
     segments,
@@ -151,6 +161,19 @@ export function FacadeWorkspace({
   }
   return (
     <Presentation.Provider value={context}>
+      {openLines && desk === key && (
+        <Suspense fallback={<span role="status">원선 검토 열기…</span>}>
+          <BuildingLineDesk
+            key={key}
+            project={project}
+            revision={revision}
+            entities={entities}
+            initial={selected}
+            band={focus}
+            onClose={() => setDesk(undefined)}
+          />
+        </Suspense>
+      )}
       {available && (
         <section
           className="facade-tools"
@@ -178,6 +201,15 @@ export function FacadeWorkspace({
                 외관 예시
               </button>
             </div>
+            {openLines && (
+              <button
+                type="button"
+                onClick={openLines}
+                data-testid="open-building-lines"
+              >
+                건물 원선 검토
+              </button>
+            )}
             {enabled && (
               <>
                 <b className="facade-tag">표시 가정 · 표준 출력 제외</b>

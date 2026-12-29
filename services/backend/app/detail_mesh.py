@@ -188,7 +188,10 @@ class Document:
         require_budget(len(self.doc["nodes"]) < MAX_NODES)
         node = {"name": name, "mesh": mesh, "translation": position, "extras": attrs}
         for p in self.doc["meshes"][mesh]["primitives"]:
-            self.placed_triangles += self.doc["accessors"][p["indices"]]["count"] // 3
+            if p.get("mode", 4) == 4:
+                self.placed_triangles += (
+                    self.doc["accessors"][p["indices"]]["count"] // 3
+                )
         require_budget(self.placed_triangles <= 4000000)
         if yaw:
             node["rotation"] = [0, math.sin(yaw / 2), 0, math.cos(yaw / 2)]

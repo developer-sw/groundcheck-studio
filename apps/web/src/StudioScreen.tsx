@@ -818,6 +818,7 @@ export function StudioScreen({
                 contextId={data.context.review_context_id}
               >
                 <FacadeWorkspace
+                  preview={candidateVisible}
                   project={projectId}
                   revision={shown.scene_revision_id}
                   entities={renderedEntities}

@@ -337,6 +337,8 @@ node scripts/test-requirements-browser.mjs --generation
 
 ## P4.5 CAD 인스턴스 반입
 
+승인한 건물의 반대편·측면, 해치와 내부선 확인 및 선택적 상세 GLB 발급은 [건물 원선 검토](building-lines.md)를 따른다.
+
 DWG 원본·변환 DXF·변환 로그·LibreDWG의 원본 JSON 인벤토리는 저장소 밖의 로컬 작업 폴더에 둔다. Studio에서 외부 AI 전송을 차단한 프로젝트를 만들고 두 파일을 각각 전송 차단 원본으로 등록한다. 서비스는 DWG 바이트와 해시를 보관한다. CAD 판독 입력은 로컬에서 변환한 DXF다.
 
 1. 변환 로그에서 도구 버전·입력 옵션·시간대를 확인한다. 원본과 변환본의 Studio 판본 ID를 확인한다. 아래 예에서 경로와 기록값은 사용한 변환에 맞게 지정한다. CLI는 원본을 읽고 새 JSON을 작성한다.

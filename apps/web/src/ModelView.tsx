@@ -207,7 +207,7 @@ function CameraRig({
   return null
 }
 
-function footprint(rings: XY[][]) {
+export function footprint(rings: XY[][]) {
   const shape = new Shape()
   rings.forEach((ring, i) => {
     const outline = i ? new Path() : shape
@@ -260,13 +260,25 @@ function PointMarker({
           <circleGeometry args={[2.25, 12]} />
           <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
         </mesh>
-        <mesh position={[0, -14, 0]} rotation={[0, 0, Math.PI / 4]} renderOrder={2}>
+        <mesh
+          position={[0, -14, 0]}
+          rotation={[0, 0, Math.PI / 4]}
+          renderOrder={2}
+        >
           <planeGeometry args={[12, 12]} />
           <meshBasicMaterial color={ink} depthTest={false} depthWrite={false} />
         </mesh>
-        <mesh position={[0, -14, 0]} rotation={[0, 0, Math.PI / 4]} renderOrder={3}>
+        <mesh
+          position={[0, -14, 0]}
+          rotation={[0, 0, Math.PI / 4]}
+          renderOrder={3}
+        >
           <planeGeometry args={[8, 8]} />
-          <meshBasicMaterial color={accent} depthTest={false} depthWrite={false} />
+          <meshBasicMaterial
+            color={accent}
+            depthTest={false}
+            depthWrite={false}
+          />
         </mesh>
         <mesh position={[0, -14, 0]} renderOrder={4}>
           <circleGeometry args={[2, 12]} />
@@ -369,7 +381,8 @@ function TreeSolid({
   )
 }
 
-function Solid({
+export function Solid({
+  clip,
   e,
   color,
   active,
@@ -377,6 +390,7 @@ function Solid({
   e: Entity
   color: string
   active: boolean
+  clip?: import('three').Plane[]
 }) {
   const g = e.geometry
   // Match the GLB vertex frame before the GPU rounds to Float32. The mesh
@@ -474,6 +488,7 @@ function Solid({
         <meshStandardMaterial
           color={color}
           side={DoubleSide}
+          clippingPlanes={clip ?? null}
           flatShading
           // A slope-dependent depth offset pulls walls through shallow glazing
           // at oblique viewing angles. Keep only the constant base bias.
@@ -623,7 +638,10 @@ function CursorCaption({
   return null
 }
 
-class ModelBoundary extends Component<PropsWithChildren, { failed: boolean }> {
+export class ModelBoundary extends Component<
+  PropsWithChildren,
+  { failed: boolean }
+> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
@@ -900,6 +918,15 @@ export function Model({
                   <option key={a}>{a}</option>
                 ))}
             </select>
+          )}
+          {facade?.openLines && (
+            <button
+              type="button"
+              title="한 동의 평면 원선과 외벽 구간 대조"
+              onClick={facade.openLines}
+            >
+              원선 검토
+            </button>
           )}
           {(!!bundleIds?.length ||
             entities.some((e) => e.cad_class === 'background')) && (
