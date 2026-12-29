@@ -26,3 +26,5 @@
 - 노드의 `extras.paths[].edges[].segments`는 인덱스 쌍의 1부터 시작하는 번호다. 음수는 끝점 순서를 뒤집는다. 번호를 원래 순서대로 읽고 열린 선을 임의로 연결하지 않는다. 동일 선분을 공유해도 배치와 선의 원문 ID는 분리된다.
 - `supports`는 검토용 투영 정보다. 바닥부터 지붕까지 추가 증축하거나 원문의 높이를 확정하는 근거로 쓰지 않는다.
 - 독립 QA에서 `python -m pytest -q services/backend/tests/test_stroke_geometry.py services/backend/tests/test_building_lines.py`를 실행한다. 기존 GC-05 합성 조각을 사용한 브라우저 검사는 격리 개발 서버에 한해 `node scripts/test-gc03-browser.mjs --facade`로 실행한다. 실제 제공 자료와 판독·비교 기록은 Git 외부에 둔다.
+
+다운로드한 파일의 건물 본체는 [외피 검산 절차](building-shell-audit.md)에 따라 독립적으로 대조할 수 있다.
