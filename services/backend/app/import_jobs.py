@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from .adapters import CURRENT_VERSIONS
+from .adapters import CURRENT_VERSIONS, DXF_INSTANCES, INSTANCE_READERS
 from .parse_cache import ParseCache
 from .source_objects import get_blob
 from .store import Problem, checked, connect, digest, read_one
@@ -107,11 +107,11 @@ def enqueue(db, p, body):
     if "cad_mode" in body:
         if source["kind"] != "dxf" or body["cad_mode"] != "instances":
             raise Problem(422, "INVALID_CAD_MODE", "Select a converted DXF for instance import.")
-        version = 3
+        version = DXF_INSTANCES
     if bundle_id := body.get("cad_bundle_id"):
         from .cad_store import require_bundle_member
 
-        if version != 3:
+        if version not in INSTANCE_READERS:
             raise Problem(422, "INVALID_CAD_MODE", "Drawing bundles require instance import.")
         require_bundle_member(db, p, bundle_id, sid)
     if version is None:
@@ -136,7 +136,7 @@ def enqueue(db, p, body):
         mapping = read_one(db, "mapping_profiles", "id", p, mid)["document"]
         if mapping["source_kind"] != source["kind"] or mapping.get("source_version_id", sid) != sid:
             raise Problem(422, "INVALID_MAPPING", "Mapping must match this source and format.")
-        if source["kind"] == "dxf" and version != 3:
+        if source["kind"] == "dxf" and version not in INSTANCE_READERS:
             from .cad_review import CAD_CLASSES
 
             if mapping.get("cad_schedule_rows") or mapping.get("height_zone_decisions") or any(

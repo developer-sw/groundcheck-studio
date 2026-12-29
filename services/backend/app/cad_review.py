@@ -147,6 +147,11 @@ def instance(item, sid, matrix, semantic):
     return {
         "cad_instance": {
             "source_version_id": sid,
+            **(
+                {"reader_version": attrs["reader_version"]}
+                if "reader_version" in attrs
+                else {}
+            ),
             "definition_id": attrs["definition_id"],
             "insert_handle": attrs["handle"],
             "transform": t,

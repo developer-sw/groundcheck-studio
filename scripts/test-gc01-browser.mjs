@@ -137,7 +137,7 @@ try {
     await page.getByLabel('REVIEW_OUTLINE 매핑', { exact: true }).selectOption('building')
     await button('매핑 저장 및 재반입').click()
     const auto = await job(previous)
-    assert.equal(auto.info.adapter_version, 3)
+    assert.equal(auto.info.adapter_version, 5)
     assert.ok(auto.info.warnings.some(w => w.includes('BUILDING_NUMBER_CONFLICT')))
     previous = auto.jid
   }

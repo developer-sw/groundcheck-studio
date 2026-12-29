@@ -5,9 +5,9 @@ from itertools import permutations
 from uuid import uuid4
 
 from services.backend.app import (
+    site_editions,
     site_lineage,
     site_review,
-    site_verification,
     source_objects,
 )
 from services.backend.app.store import Problem, connect
@@ -318,14 +318,54 @@ def test_no_warm_layer_or_export_on_missing_or_changed_source(
         assert state(client, p, ctx)["code"] == "STORAGE_INTEGRITY"
     assert state(client, p, ctx)["status"] == "linked"
     assert ok(client.get(url, params={**scope(ctx), **files})) == first
-    original = site_verification.READER
-    monkeypatch.setattr(site_verification, "READER", original + "/changed")
+    # A new installed edition is not a reason to reinterpret an existing proof.
+    # Losing the reader pinned in that proof is a hard failure, even on a cache hit.
+    edition = state(client, p, ctx)["dependencies"]["reader"]
+    monkeypatch.delitem(site_editions.READERS, edition)
     assert state(client, p, ctx)["status"] == "stale"
     assert client.get(url, params={**scope(ctx), **files}).status_code == 409
     assert (
         write(client, "POST", p + "/exports", req).json()["code"]
         == "SITE_BASIS_CHANGED"
     )
+
+
+def test_reader_upgrade_requires_recheck_and_keeps_cached_history(
+    client, site, monkeypatch
+):
+    p, _, _ = site
+    with monkeypatch.context() as legacy:
+        legacy.setattr(site_editions, "LATEST", site_editions.ORIGINAL)
+        binding = bind_drawings(client, p)
+        old, tag = branch_info(client, p)
+        original_proof = link_to(client, p, old, binding)
+        path = address(p, old) + "/landscape"
+        params = {**scope(old), **binding}
+        saved = ok(client.get(path, params=params))
+        assert saved["binding_sha256"] == original_proof["proof_sha256"]
+
+    link = path + "-binding"
+    assert state(client, p, old)["available_reader"] == site_editions.LATEST
+    obsolete = write(client, "POST", link, original_proof, etag=tag)
+    assert obsolete.status_code == 409
+    candidate = link_to(client, p, old, binding)
+    assert candidate["proof_sha256"] != original_proof["proof_sha256"]
+    preview = ok(client.get(path, params={**params, "comparison": True}))
+    assert (
+        preview["comparison_only"]
+        and preview["binding_sha256"] == candidate["proof_sha256"]
+    )
+    assert branch_info(client, p) == (old, tag)
+    assert ok(client.get(path, params=params)) == saved
+    receipt = ok(write(client, "POST", link, candidate, etag=tag))
+    new, _ = branch_info(client, p)
+    assert new["scene_revision_id"] == old["scene_revision_id"]
+    assert new["review_context_id"] != old["review_context_id"]
+    current = state(client, p, new)
+    assert current["dependencies"]["reader"] == site_editions.LATEST
+    assert current["proof_sha256"] == receipt["proof_sha256"]
+    assert "available_reader" not in current
+    assert ok(client.get(path, params=params)) == saved
 
 
 def test_duplicate_role_parameter_is_never_resolved_by_query_order(client, site):

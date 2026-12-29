@@ -7,7 +7,7 @@ from zipfile import ZipFile
 import ezdxf
 import pytest
 
-from services.backend.app import site_parser, site_review, site_trees
+from services.backend.app import site_editions, site_parser, site_review, site_trees
 from services.backend.app.store import Problem, checked
 from services.backend.tests.test_cad_buildings import ENTRY, bytes_of, drawing
 from services.backend.tests.test_cad_closure import MM, line
@@ -179,9 +179,12 @@ def test_api_requires_independent_control_before_any_file_access(client):
     assert res.status_code == 422 and res.json()["code"] == "SITE_FRAME_REQUIRED"
 
 
+@pytest.mark.parametrize("reader", [1, site_editions.CURRENT])
 def test_api_rechecks_access_after_parsing_and_on_warm_cache(
-    client, tmp_path, monkeypatch
+    client, tmp_path, monkeypatch, reader
 ):
+    # Save a proof under the original reader or the current one, then
+    # reopen both through today's service before revoking access.
     p = new_project(client)
     doc = drawing()
     line(doc, closed=True)
@@ -205,7 +208,9 @@ def test_api_rechecks_access_after_parsing_and_on_warm_cache(
             bytes_of(input_doc),
             synthetic=role != "planting",
         )["source_version_id"]
-    confirmation = confirm(client, p, params)
+    with monkeypatch.context() as patch:
+        patch.setattr(site_editions, "LATEST", f"site_study/{reader}")
+        confirmation = confirm(client, p, params)
     params["review_context_id"] = confirmation["review_context_id"]
     before = branch_info(client, p)
     other = new_project(client)
@@ -222,7 +227,7 @@ def test_api_rechecks_access_after_parsing_and_on_warm_cache(
     calls = []
 
     def parser(job, kind, data, version):
-        assert job is None and kind == "site_study" and version == 1
+        assert job is None and kind == "site_study" and version == reader
         calls.append(kind)
         with ZipFile(io.BytesIO(data)) as z:
             assert sorted(z.namelist()) == sorted([*site_review.ROLES, "matrix"])

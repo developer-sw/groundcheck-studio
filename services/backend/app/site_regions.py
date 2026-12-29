@@ -15,6 +15,8 @@ from ezdxf.lldxf.const import (
 from shapely import Geometry, Polygon, make_valid, union_all
 
 from .adapters.dxf import Unsupported
+from .adapters.dxf_fit import display_vertices
+from .site_editions import CURRENT, FITTED
 from .source_spatial import project_xy
 
 SAGITTA_M = 0.002
@@ -154,7 +156,7 @@ def _combine(rings, style=0):
     return Region(result, None if ambiguous else area, repaired or ambiguous)
 
 
-def read_region(entity, matrix):
+def read_region(entity, matrix, *, reader_version=CURRENT):
     """Model-space area in project metres, retaining source winding and holes."""
     typ = entity.dxftype()
     normal = entity.dxf.extrusion
@@ -215,14 +217,21 @@ def read_region(entity, matrix):
         vertices = list(entity.get_points("xyb"))
         closed = entity.closed
     elif typ == "POLYLINE" and entity.is_2d_polyline:
-        # A fitted legacy polyline can contain the control cage AND the
-        # fitted contour. Joining both creates a spurious second boundary.
-        fitted = entity.dxf.flags & POLYLINE_SPLINE_FIT_VERTICES_ADDED
-        vertices = [
-            (p.dxf.location.x, p.dxf.location.y, p.dxf.bulge)
-            for p in entity.vertices
-            if not fitted or p.dxf.flags & VTX_SPLINE_VERTEX_CREATED
-        ]
+        if reader_version >= FITTED:
+            samples = display_vertices(entity, {}, MAX_CONTOUR_POINTS)
+            if samples and not entity.is_closed:
+                raise Unsupported("열린 맞춤선 · 면 판정 보류")
+            records = samples or entity.vertices
+        else:
+            # The archived area reader used flag 8 even when the stroke
+            # reader for the same edition still included the control cage.
+            fitted = entity.dxf.flags & POLYLINE_SPLINE_FIT_VERTICES_ADDED
+            records = [
+                p
+                for p in entity.vertices
+                if not fitted or p.dxf.flags & VTX_SPLINE_VERTEX_CREATED
+            ]
+        vertices = [(p.dxf.location.x, p.dxf.location.y, p.dxf.bulge) for p in records]
         closed = entity.is_closed
     else:
         raise Unsupported("평면 경계가 아닙니다.")
@@ -245,8 +254,9 @@ def area(
     unit=None,
     spec=None,
     height=None,
+    reader_version=CURRENT,
 ):
-    shape = read_region(source, matrix)
+    shape = read_region(source, matrix, reader_version=reader_version)
     return {
         "path": source.dxf.handle,
         "drawing": drawing,

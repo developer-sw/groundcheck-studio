@@ -9,6 +9,7 @@ from functools import lru_cache
 from shapely import Point, Polygon
 
 from . import cad_facades, cad_store, cad_units, import_jobs, source_objects
+from .adapters import INSTANCE_READERS
 from .cad_height_lines import EvidenceLimit
 from .import_review import stable
 from .review_snapshot import source_access
@@ -17,14 +18,14 @@ from .store import Problem, checked, scene
 
 
 @lru_cache(maxsize=4)
-def _index(project, sid, sha, storage_key):
+def _index(project, sid, sha, storage_key, version):
     # Only IDs and closed-polyline eligibility from this exact source edition
     # may be reused. Neither project authorization nor a wall/height is cached.
     data = source_objects.get_blob(storage_key)
     if hashlib.sha256(data).hexdigest() != sha:
         raise Problem(503, "STORAGE_INTEGRITY", "Source hash mismatch.")
     try:
-        return import_jobs.parse_isolated(None, "facade_index", data, 3)["blocks"]
+        return import_jobs.parse_isolated(None, "facade_index", data, version)["blocks"]
     except ValueError as exc:
         raise Problem(
             422, "INVALID_GEOMETRY", "원본 블록의 닫힌 폴리선을 확인할 수 없습니다."
@@ -126,7 +127,7 @@ def review(db, project, revision):
             entity.get("cad_class") != "building"
             or entity["geometry"]["type"] != "polygon"
             or not ref
-            or ref["result"]["adapter_version"] != 3
+            or ref["result"]["adapter_version"] not in INSTANCE_READERS
             or ref["id"] in held
         ):
             buildings.append(
@@ -146,10 +147,13 @@ def review(db, project, revision):
             if ref["calibration"]
             else [factor, 0, 0, 0, factor, 0, 0, 0, 1]
         )
-        basis = (sid, ref["result"]["calibration_version_id"])
+        version = ref["result"]["adapter_version"]
+        basis = (sid, ref["result"]["calibration_version_id"], version)
         if basis not in drawings:
-            data, _ = cad_store.load_definitions(db, project, sid, 3)
-            flags = _index(project, sid, source["sha256"], source["storage_key"])
+            data, _ = cad_store.load_definitions(db, project, sid, version)
+            flags = _index(
+                project, sid, source["sha256"], source["storage_key"], version
+            )
             try:
                 drawings[basis] = list(
                     cad_facades.placements(json.loads(data), flags, matrix)

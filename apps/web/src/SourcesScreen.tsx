@@ -1,3 +1,4 @@
+import { instanceReader } from './cadEdition'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
@@ -163,7 +164,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   })
   const [loadCadSiblings, setLoadCadSiblings] = useState(false)
   const anchorCandidate = opening.data?.candidate_id
-  const cadFocus = !!anchorCandidate && parsed.data?.adapter_version === 3
+  const cadFocus =
+    !!anchorCandidate && instanceReader(parsed.data?.adapter_version)
   const exact = useQuery({
     queryKey: ['evidence-candidate', projectId, resultId, anchorCandidate],
     queryFn: () =>
@@ -193,7 +195,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   )
   const [newBundle, setNewBundle] = useState<string | null>(null)
   const resolvedBundle = newBundle ?? parsed.data?.cad_bundle_id ?? ''
-  const sourceUsesInstances = sourceModeOverride ?? job?.adapter_version === 3
+  const sourceUsesInstances =
+    sourceModeOverride ?? instanceReader(job?.adapter_version)
   const privateCadFile =
     !!file &&
     (file.name.toLowerCase().endsWith('.dwg') ||
@@ -726,7 +729,8 @@ function Review({
     null,
   )
   const [displayPage, setDisplayPage] = useState(1)
-  const cadMode = source.kind === 'dxf' && result?.adapter_version === 3
+  const cadMode =
+    source.kind === 'dxf' && instanceReader(result?.adapter_version)
   const [filters, setFilters] = useState({ layer: '', block: '', kind: '' })
   const [page, setPage] = useState(0)
   const filtered = useMemo(
@@ -1005,7 +1009,8 @@ function Review({
           <p>
             지원 {result.supported_count} · 미지원 {result.unsupported_count} ·
             텍스트 {result.text_count ?? 0} · 파서 v
-            {result.adapter_version ?? 1} · {source.kind === 'dxf' ? 'DXF 선언 단위' : '원본 단위'}{' '}
+            {result.adapter_version ?? 1} ·{' '}
+            {source.kind === 'dxf' ? 'DXF 선언 단위' : '원본 단위'}{' '}
             {result.source_unit ?? '미상'}
           </p>
           <p>
@@ -1066,7 +1071,8 @@ function Review({
                         source.source_version_id,
                         c.calibration_version_id,
                         result.mapping_profile_id ?? null,
-                        result.adapter_version === 3 && source.kind === 'dxf',
+                        instanceReader(result.adapter_version) &&
+                          source.kind === 'dxf',
                         result.cad_bundle_id,
                       ),
                     )

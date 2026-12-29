@@ -1,3 +1,4 @@
+import { instanceReader } from './cadEdition'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
@@ -401,7 +402,7 @@ export function CadBundlePanel({
                     matches = data.runs.filter(
                       (j) =>
                         j.source_version_id === sid &&
-                        j.adapter_version === 3 &&
+                        instanceReader(j.adapter_version) &&
                         j.status === 'succeeded',
                     )
                   const s = selected[sid]
@@ -560,7 +561,7 @@ export function CadBundlePanel({
                               j.source_version_id ===
                                 p.target_source_version_id &&
                               j.status === 'succeeded' &&
-                              j.adapter_version === 3 &&
+                              instanceReader(j.adapter_version) &&
                               j.calibration_version_id
                                 ? [j.calibration_version_id]
                                 : [],

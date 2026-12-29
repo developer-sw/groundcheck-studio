@@ -1,3 +1,4 @@
+import { definitionKey, definitionQueries, definitions } from './cadEdition'
 import { placements } from './cadPlacements'
 import { useEffect, useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
@@ -67,11 +68,9 @@ function useBackground({ projectId, bundleIds, origin, entities }: Props) {
     for (const e of entities) {
       const ref = e.cad_instance
       if (!ref) continue
-      if (!bySource.has(ref.source_version_id))
-        bySource.set(ref.source_version_id, new Set())
-      bySource
-        .get(ref.source_version_id)!
-        .add(JSON.stringify([ref.insert_handle, ref.transform]))
+      const key = definitionKey(ref)
+      if (!bySource.has(key)) bySource.set(key, new Set())
+      bySource.get(key)!.add(JSON.stringify([ref.insert_handle, ref.transform]))
     }
     return bySource
   }, [entities])
@@ -87,36 +86,36 @@ function useBackground({ projectId, bundleIds, origin, entities }: Props) {
     () => placements(bundles.flatMap((q) => (q.data ? [q.data] : []))),
     [projectId, bundleIds.join(','), bundleVersion],
   )
-  const ids = [...new Set(placementsToDraw.items.map((p) => p.source))]
-  const assets = useQueries({
-    queries: ids.map((source_id) => ({
-      queryKey: ['cad-definitions', projectId, source_id],
-      queryFn: () =>
-        api
-          .GET('/projects/{project_id}/sources/{source_id}/cad-definitions', {
-            params: { path: { project_id: projectId, source_id } },
-          })
-          .then(read),
-      staleTime: Infinity,
+  const ids = definitionQueries(
+    placementsToDraw.items.map((p) => ({
+      source_version_id: p.source,
+      reader_version: p.reader,
     })),
+  )
+  const assets = useQueries({
+    queries: ids.map((ref) => definitions(projectId, ref)),
   })
   const assetVersion = assets.map((q) => q.dataUpdatedAt).join(',')
   const error = [...bundles, ...assets].some((q) => q.isError)
   return useMemo(() => {
     const paths: XY[][] = []
     const layers = new Map(
-      assets.flatMap((q) =>
-        q.data ? [[q.data.source_version_id, q.data] as const] : [],
+      assets.flatMap((q, i) =>
+        q.data ? [[definitionKey(ids[i]), q.data] as const] : [],
       ),
     )
     let limited = placementsToDraw.limited
     let points = 0
     for (const p of placementsToDraw.items) {
-      const definitions = layers.get(p.source)
+      const key = definitionKey({
+        source_version_id: p.source,
+        reader_version: p.reader,
+      })
+      const definitions = layers.get(key)
       if (!definitions) continue
       const layer = drawing(
         definitions,
-        p.primary ? promoted.get(p.source) : undefined,
+        p.primary ? promoted.get(key) : undefined,
       )
       limited ||= layer.limited
       const [a, b, c, d, e, f] = p.transform
@@ -136,11 +135,13 @@ function useBackground({ projectId, bundleIds, origin, entities }: Props) {
     }
     const message = error
       ? '도면 배경을 읽지 못했습니다.'
-      : limited
-        ? '표시 한도에 도달해 도면 배경의 일부만 표시합니다.'
-        : placementsToDraw.pendingRegistration
-          ? '정합을 확인한 외부참조만 배경에 표시합니다.'
-          : ''
+      : placementsToDraw.editionConflict
+        ? '같은 위치의 참조에 서로 다른 판독 판본이 연결되어 해당 배경을 보류했습니다.'
+        : limited
+          ? '표시 한도에 도달해 도면 배경의 일부만 표시합니다.'
+          : placementsToDraw.pendingRegistration
+            ? '정합을 확인한 외부참조만 배경에 표시합니다.'
+            : ''
     return { paths, limited, message }
   }, [assetVersion, placementsToDraw, promoted, origin[0], origin[1], error])
 }

@@ -16,6 +16,7 @@ import ezdxf
 from ezdxf.math import Matrix44
 from ezdxf.xclip import XClip
 
+from .adapters import Unsupported
 from .adapters.dxf import (
     MAX_ENTITIES,
     MAX_NESTING,
@@ -24,6 +25,7 @@ from .adapters.dxf import (
     sample_entity,
 )
 from .adapters.dxf_instances import MAX_INSTANCES, _placements
+from .site_editions import CURRENT, cad_reader
 from .source_spatial import project_xy
 from .store import digest
 
@@ -145,17 +147,19 @@ class Plant:
         return self.code.casefold(), self.spec
 
 
-def _line(item, parent, scale):
+def _line(item, parent, scale, reader_version):
     kind = item.dxftype()
     if kind == "LEADER":
         return [parent.transform(v) for v in item.vertices]
-    points, shape, _ = sample_entity(item, parent, 0.001 / scale, [], {}, 3)
+    points, shape, _ = sample_entity(
+        item, parent, 0.001 / scale, [], {}, cad_reader(reader_version)
+    )
     if shape == "polygon" and points and points[-1] != points[0]:
         points.append(points[0])
     return points
 
 
-def _model(doc, matrix, scale, notes, *, collect_lines):
+def _model(doc, matrix, scale, notes, *, collect_lines, reader_version=CURRENT):
     plants, leaders = [], defaultdict(list)
     visited = set()
     instances = vertices = elements = 0
@@ -181,7 +185,13 @@ def _model(doc, matrix, scale, notes, *, collect_lines):
                             or not tags[0].value
                         ):
                             continue
-                        points = _line(item, parent, scale)
+                        try:
+                            points = _line(item, parent, scale, reader_version)
+                        except Unsupported as exc:
+                            if reader_version == 1:
+                                raise
+                            notes.add(f"인출선 {path} 판독 보류 · {exc}")
+                            continue
                         vertices += len(points)
                         if vertices > MAX_POINTS:
                             raise ValueError("DXF_RESOURCE_LIMIT")
@@ -420,11 +430,20 @@ def read_trees(primary: Path, secondary: Path, matrix: list[float]) -> dict:
     return extract_trees(docs, matrix)
 
 
-def extract_trees(docs, matrix: list[float]) -> dict:
+def extract_trees(docs, matrix: list[float], *, reader_version=CURRENT) -> dict:
     scale = _check_units(docs, matrix)
     notes = set()
-    left, leaders = _model(docs[0], matrix, scale, notes, collect_lines=True)
-    right, _ = _model(docs[1], matrix, scale, notes, collect_lines=False)
+    left, leaders = _model(
+        docs[0], matrix, scale, notes, collect_lines=True, reader_version=reader_version
+    )
+    right, _ = _model(
+        docs[1],
+        matrix,
+        scale,
+        notes,
+        collect_lines=False,
+        reader_version=reader_version,
+    )
     legend = _legend(docs[0], left, notes)
     if not legend and _legend(docs[1], right, set()):
         # Both roles can contain exactly the same active glyphs. Only a

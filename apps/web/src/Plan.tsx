@@ -1,3 +1,4 @@
+import { definitionKey } from './cadEdition'
 import { useLandscape } from './siteModel'
 import { SitePlan } from './SitePlan'
 import { TreeMovePlan } from './TreeGraphics'
@@ -83,7 +84,12 @@ function PlanShape({
       const ink = active ? '#00573d' : '#734526'
       return (
         <Group x={x} y={-y} scaleX={pixels} scaleY={pixels}>
-          <Line points={[0, 0, 0, 12]} stroke={ink} strokeWidth={2} hitStrokeWidth={4} />
+          <Line
+            points={[0, 0, 0, 12]}
+            stroke={ink}
+            strokeWidth={2}
+            hitStrokeWidth={4}
+          />
           <Circle radius={2.25} fill={ink} />
           <Line
             points={[0, 7, 7, 14, 0, 21, -7, 14]}
@@ -413,7 +419,7 @@ export function Plan({
     const cad = e.cad_instance,
       t = cad?.display_transform
     const geometry =
-      cad && symbols.bySource.get(cad.source_version_id)?.get(cad.definition_id)
+      cad && symbols.bySource.get(definitionKey(cad))?.get(cad.definition_id)
     const extent =
       geometry && t
         ? geometry.radius *
@@ -609,7 +615,7 @@ export function Plan({
                       <CadSymbol
                         entity={e}
                         outline={symbols.bySource
-                          .get(e.cad_instance.source_version_id)
+                          .get(definitionKey(e.cad_instance))
                           ?.get(e.cad_instance.definition_id)}
                         active={
                           selected === e.entity_id ||

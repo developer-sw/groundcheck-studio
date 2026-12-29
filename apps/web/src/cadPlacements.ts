@@ -1,6 +1,11 @@
 import type { Domain } from '@groundcheck/contracts'
 
-type Placement = { source: string; transform: number[]; primary: boolean }
+type Placement = {
+  source: string
+  reader: 3 | 5
+  transform: number[]
+  primary: boolean
+}
 type Bundle = Domain['CadBundle']
 
 function compose(a: number[], b: number[]) {
@@ -16,6 +21,7 @@ function compose(a: number[], b: number[]) {
 
 export function placements(bundles: Bundle[]) {
   const result = new Map<string, Placement>()
+  const conflicting = new Set<string>()
   let limited = false
   let pendingRegistration = false
   for (const bundle of bundles) {
@@ -64,14 +70,26 @@ export function placements(bundles: Bundle[]) {
         const key = JSON.stringify([source, displayKey])
         const placement = {
           source,
+          reader: bundle.reader_versions?.[source] ?? (3 as const),
           transform: t,
           primary: (parent?.primary ?? true) && !ref.calibration_version_id,
         }
-        if (!result.has(key) || placement.primary) result.set(key, placement)
+        const prior = result.get(key)
+        if (prior && prior.reader !== placement.reader) {
+          conflicting.add(key)
+          result.delete(key)
+        } else if (!conflicting.has(key) && (!prior || placement.primary)) {
+          result.set(key, placement)
+        }
         visit(source, path, placement)
       }
     }
     for (const r of roots) visit(r.source_version_id, new Set())
   }
-  return { items: [...result.values()], limited, pendingRegistration }
+  return {
+    items: [...result.values()],
+    limited,
+    pendingRegistration,
+    editionConflict: conflicting.size > 0,
+  }
 }

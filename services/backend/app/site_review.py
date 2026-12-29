@@ -81,7 +81,7 @@ def _context(db, project, actor, revision, other, *, include_scene=False):
 
 
 @lru_cache(maxsize=2)
-def _layers(project, files, matrix):
+def _layers(project, files, matrix, reader_version=1):
     # No client-supplied archive or paths. Only role names enter the isolated parser.
     data = io.BytesIO()
     with ZipFile(data, "w", compression=ZIP_STORED) as bundle:
@@ -92,7 +92,9 @@ def _layers(project, files, matrix):
                 raise Problem(503, "STORAGE_INTEGRITY", "저장 원본의 해시가 다릅니다.")
             bundle.writestr(role, raw)
     try:
-        result = import_jobs.parse_isolated(None, "site_study", data.getvalue(), 1)
+        result = import_jobs.parse_isolated(
+            None, "site_study", data.getvalue(), reader_version
+        )
     except ValueError as exc:
         if str(exc) == "SITE_PLANTING_ROLES":
             raise Problem(
@@ -333,7 +335,7 @@ def review(
         if e.get("cad_class") == "building" and e["geometry"]["type"] == "polygon"
     ]
     with slots:
-        layers = _layers(project, data.files, matrix)
+        layers = data.layers()
     # Re-authorize after the potentially long parse without holding a DB connection.
     with connect() as db:
         data.recheck(db, actor)

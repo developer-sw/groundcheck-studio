@@ -97,7 +97,8 @@ def synthetic(monkeypatch):
         assert other == tuple(FILES[1:])
         return deepcopy(snapshots[revision])
 
-    def parse(project, files, matrix):
+    def parse(project, files, matrix, reader_version):
+        assert reader_version == 1
         state.parsed += 1
         assert project == "example" and [f[0] for f in files] == FILES
         return deepcopy(layers)

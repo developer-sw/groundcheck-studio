@@ -24,6 +24,17 @@ const refs = {
 assert.deepEqual(placements([refs]).items.map(p => p.transform[2]), [8,18])
 assert.equal(placements([refs]).pendingRegistration, true)
 assert.equal(refs.placements.length, 4)
+const upgraded = { ...refs, reader_versions: { common: 5 } }
+assert.deepEqual(placements([refs]).items.map(p => p.reader), [3,3])
+assert.deepEqual(placements([upgraded]).items.map(p => p.reader), [5,5])
+for (const mixed of [[refs, upgraded], [upgraded, refs]]) {
+  assert.equal(placements(mixed).editionConflict, true)
+  assert.deepEqual(placements(mixed).items, [])
+}
+assert.deepEqual(
+  placements([refs, { ...upgraded, placements: [ref('a', 0, 99)] }])
+    .items.map(p => [p.reader, p.transform[2]]), [[3,8],[3,18],[5,99]],
+)
 const seed = JSON.parse(
   readFileSync(
     new URL('../fixtures/demo_bundle.json', import.meta.url),

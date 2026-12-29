@@ -72,7 +72,7 @@ async function runImport(action) {
   await page.getByRole('heading', { name: '후보 검수' }).waitFor()
   const summary = await read('/imports/' + job)
   assert.equal(summary.source_unit, 'mm')
-  assert.equal(summary.adapter_version, 3)
+  assert.equal(summary.adapter_version, 5)
   return (await read('/imports/' + job + '/candidates?limit=200')).items.filter(
     info,
   )

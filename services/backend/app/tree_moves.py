@@ -57,9 +57,7 @@ def _evaluate(project, actor, move):
         )
     positions = site_review.positions(trail)
     with site_review.slots:
-        layers = site_review.positioned(
-            site_review._layers(project, data.files, matrix), positions
-        )
+        layers = site_review.positioned(data.layers(), positions)
         matches = [t for t in layers["trees"] if t["path"] == move["path"]]
         if len(matches) != 1:
             raise Problem(422, "TREE_PATH", "교목 원문 배치 경로가 없거나 중복됩니다.")

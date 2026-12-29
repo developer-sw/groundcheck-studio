@@ -51,7 +51,7 @@ def import_cad(client, p, name, data):
 def test_pre_attribute_model_placement_remains_readable_on_remapping(
     client, monkeypatch
 ):
-    from services.backend.app import cad_store
+    from services.backend.app import cad_store, import_jobs
     from services.backend.app.adapters.dxf import parse
     from services.backend.app.store import Problem, connect
 
@@ -63,6 +63,8 @@ def test_pre_attribute_model_placement_remains_readable_on_remapping(
     output = StringIO()
     doc.write(output)
     raw = output.getvalue().encode()
+    # Reproduce both reads of the immutable pre-attribute v3 asset.
+    monkeypatch.setattr(import_jobs, "DXF_INSTANCES", 3)
     current_placement = cad_store._placement
     with monkeypatch.context() as old_reader:
 
@@ -262,11 +264,11 @@ def test_approved_bundle_resolves_placements_and_keeps_unsafe_paths_as_evidence(
         == []
     )
     endpoint = p + "/sources/" + sid + "/cad-definitions"
-    definition = client.get(endpoint)
+    definition = client.get(endpoint, params={"reader_version": 5})
     assert definition.status_code == 200
-    assert (
-        client.get(endpoint, params={"reader_version": 3}).content == definition.content
-    )
+    # No fallback to the current version for the permanently pinned legacy URL.
+    assert client.get(endpoint).status_code == 404
+    assert client.get(endpoint, params={"reader_version": 3}).status_code == 404
     assert client.get(endpoint, params={"reader_version": 4}).status_code == 404
     data = checked("CadDefinitionSet", definition.json())
     assert sum(d["name"] == "SymbolOne" for d in data["definitions"]) == 1

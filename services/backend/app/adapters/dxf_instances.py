@@ -13,6 +13,7 @@ from ezdxf.xclip import XClip
 from shapely.geometry import LineString, Polygon
 from shapely.validation import explain_validity
 
+from . import DXF_INSTANCES
 from .dxf import (
     MAX_ENTITIES,
     MAX_NESTING,
@@ -59,7 +60,7 @@ def _metric_or_preview_tolerances(doc, factor):
     return source, source * 10
 
 
-def _vertices(entity, tolerance, attributes, warnings):
+def _vertices(entity, tolerance, attributes, warnings, version=DXF_INSTANCES):
     if entity.dxftype() in {"SPLINE", "ELLIPSE"}:
         points = limited_curve(entity.flattening(tolerance))
         shape = (
@@ -69,7 +70,7 @@ def _vertices(entity, tolerance, attributes, warnings):
         )
         warnings.append("curve approximated")
         return points, shape, None
-    return sample_entity(entity, Matrix44(), tolerance, warnings, attributes, 2)
+    return sample_entity(entity, Matrix44(), tolerance, warnings, attributes, version)
 
 
 def _geometry(shape, points):
@@ -154,7 +155,8 @@ def _placements(entity, remaining):
 
 
 class InstanceReader:
-    def __init__(self, doc):
+    def __init__(self, doc, version=DXF_INSTANCES):
+        self.version = version
         self.doc = doc
         self.unit, self.factor = drawing_units(int(doc.header.get("$INSUNITS", 0)))
         self.tolerance, self.display_tolerance = _metric_or_preview_tolerances(
@@ -334,14 +336,19 @@ class InstanceReader:
                                 }
                             )
                 else:
-                    notes = []
+                    notes, attrs = [], {}
                     points, shape, quote = _vertices(
-                        child, self.display_tolerance, {}, notes
+                        child, self.display_tolerance, attrs, notes, self.version
                     )
                     _finite(points)
                     if not points:
                         raise Unsupported("empty geometry")
-                    self.add("display_vertices", len(points), MAX_DISPLAY_VERTICES)
+                    fit = attrs.get("polyline_fit")
+                    self.add(
+                        "display_vertices",
+                        max(len(points), len(fit["records"]) if fit else 0),
+                        MAX_DISPLAY_VERTICES,
+                    )
                     if shape == "text":
                         anchor = (
                             points[0].lerp(points[1], 0.5)
@@ -361,9 +368,18 @@ class InstanceReader:
                         if shape == "polygon" and path[-1] != path[0]:
                             path.append(path[0])
                         asset["paths"].append(
-                            {"handle": h, "layer": layer, "points": path}
+                            {
+                                "handle": h,
+                                "layer": layer,
+                                "points": path,
+                                **({"fit": fit} if fit else {}),
+                            }
                         )
-                        if kind in {"LINE", "POLYLINE", "LWPOLYLINE"} and not notes:
+                        if (
+                            kind in {"LINE", "POLYLINE", "LWPOLYLINE"}
+                            and not notes
+                            and not fit
+                        ):
                             self.straight_paths[h] = kind
             except (Unsupported, DXFError, ArithmeticError, IndexError) as exc:
                 errors[
@@ -425,6 +441,8 @@ class InstanceReader:
                     a = part["attributes"]
                     ref = self.placement(entity, cell, matrix, point)
                     a.update(ref, source_anchor=point[:2])
+                    if self.version != 3:
+                        a["reader_version"] = self.version
                     if cell is not None:
                         part["locator"] = part["key"] = f"{h}@{cell[0]},{cell[1]}"
                     try:
@@ -490,11 +508,20 @@ class InstanceReader:
                 self.emit(item)
                 return
             notes = attributes["warnings"]
-            points, shape, quote = _vertices(entity, self.tolerance, attributes, notes)
+            points, shape, quote = _vertices(
+                entity, self.tolerance, attributes, notes, self.version
+            )
             _finite(points)
             if not points:
                 raise Unsupported("empty geometry")
-            self.add("analysis_vertices", len(points), MAX_POINTS)
+            self.add(
+                "analysis_vertices",
+                max(
+                    len(points),
+                    len(attributes.get("polyline_fit", {}).get("records", ())),
+                ),
+                MAX_POINTS,
+            )
             attributes["source_z_range"] = [
                 min(p.z for p in points),
                 max(p.z for p in points),
@@ -535,11 +562,11 @@ class InstanceReader:
         self.items.append(item)
 
 
-def read_instances(doc):
-    return InstanceReader(doc).read()
+def read_instances(doc, version=DXF_INSTANCES):
+    return InstanceReader(doc, version).read()
 
 
-def facade_index(source):
+def facade_index(source, version=DXF_INSTANCES):
     """Recover source flags not present in immutable v3 display paths.
 
     A closed display path alone may originate from a hatch or a tessellated
@@ -563,6 +590,9 @@ def facade_index(source):
             and item.is_closed
             and not item.has_arc
             and not item.has_width
+            and not (
+                version != 3 and item.dxftype() == "POLYLINE" and item.dxf.flags & 6
+            )
         ]
         if handles:
             result[block.block_record_handle] = {

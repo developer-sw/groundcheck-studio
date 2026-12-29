@@ -5,7 +5,8 @@ import re
 import sys
 from pathlib import Path
 
-from .adapters import CURRENT_VERSIONS
+from .adapters import CURRENT_VERSIONS, INSTANCE_READERS
+from .site_editions import READERS
 
 
 def main(kind, source, output, version):
@@ -21,14 +22,14 @@ def main(kind, source, output, version):
             from .site_roles import read_sheet
 
             result = read_sheet(Path(source))
-        elif kind == "site_study" and version == 1:
+        elif kind == "site_study" and version in READERS.values():
             from .site_parser import read_study
 
-            result = read_study(Path(source))
-        elif kind == "facade_index" and version == 3:
+            result = read_study(Path(source), reader_version=version)
+        elif kind == "facade_index" and version in INSTANCE_READERS:
             from .adapters.dxf_instances import facade_index
 
-            result = facade_index(source)
+            result = facade_index(source, version)
         elif kind == "dxf":
             from .adapters.dxf import parse
 

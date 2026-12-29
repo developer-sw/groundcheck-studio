@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 
 import { useQuery } from '@tanstack/react-query'
-import { fetchDefinitions } from './CadSymbols'
+import { definitions as cadDefinitions, instanceReader } from './cadEdition'
 import { visitCadPaths } from './cadDisplayPaths'
 import { CadAreaReview } from './CadAreaReview'
 
@@ -139,10 +139,13 @@ export function DrawingSource({
       ? attrs.definition_id
       : undefined
   const definitions = useQuery({
-    queryKey: ['cad-definitions', projectId, sourceId],
-    queryFn: () => fetchDefinitions(projectId, sourceId),
+    ...cadDefinitions(projectId, {
+      source_version_id: sourceId,
+      reader_version: instanceReader(attrs?.reader_version)
+        ? attrs.reader_version
+        : 3,
+    }),
     enabled: !!defId,
-    staleTime: Infinity,
   })
   const symbol = useMemo(() => {
     if (!chosen || !definitions.data || !defId) return undefined

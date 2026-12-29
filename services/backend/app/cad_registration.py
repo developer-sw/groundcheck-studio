@@ -1,5 +1,6 @@
 """Compare only geometry whose reviewed CAD placement reaches the pinned project frame."""
 
+from .adapters import INSTANCE_READERS
 from .cad_units import held_anchors
 
 REGISTRATION_INPUT = "도면별 공통 기준점·단위와 같은 장면 판본의 승인된 좌표 정합"
@@ -28,8 +29,8 @@ class CadRegistration:
                 """SELECT e.id,e.source_version_id,r.document->>'calibration_version_id' AS calibration_id
                    FROM evidence e JOIN import_results r ON r.project_id=e.project_id
                     AND r.id=e.document->>'import_result_id'
-                   WHERE e.project_id=%s AND e.id=ANY(%s) AND r.document->>'adapter_version'='3'""",
-                (project, list(anchors)),
+                   WHERE e.project_id=%s AND e.id=ANY(%s) AND r.document->>'adapter_version'=ANY(%s)""",
+                (project, list(anchors), [str(v) for v in INSTANCE_READERS]),
             )
         }
         for entity in entities:

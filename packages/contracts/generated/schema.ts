@@ -2399,6 +2399,8 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         CadSceneInstance: {
+            /** @enum {integer} */
+            reader_version?: 3 | 5;
             source_version_id: string;
             definition_id: string;
             insert_handle: string;
@@ -2430,11 +2432,26 @@ export interface components {
                 value: string;
             }[];
         };
+        /** @description Ordered POLYLINE source records in drawing coordinates. Indices address drawing samples before transformation, arc sampling and closure. */
+        CadPolylineFit: {
+            /** @enum {string} */
+            mode: "curve" | "spline";
+            flags: number;
+            smooth_type: number;
+            records: {
+                handle: string;
+                flags: number;
+                point: components["schemas"]["Vec3"];
+                bulge: number;
+            }[];
+            display_indices: number[];
+        };
         CadDisplayDefinition: {
             definition_id: string;
             name: string;
             base_point: components["schemas"]["Vec3"];
             paths: {
+                fit?: components["schemas"]["CadPolylineFit"];
                 handle: string;
                 layer: string;
                 points: components["schemas"]["Vec3"][];
@@ -2535,6 +2552,9 @@ export interface components {
             calibration_version_id?: string;
         };
         CadBundle: {
+            reader_versions?: {
+                [key: string]: 3 | 5;
+            };
             bundle_id: string;
             drawings: components["schemas"]["CadBundleDrawing"][];
             project_id: string;
@@ -2972,6 +2992,7 @@ export interface components {
             areas: components["schemas"]["SiteArea"][];
             fixtures: components["schemas"]["SiteFixture"][];
             lines: {
+                fit?: components["schemas"]["CadPolylineFit"];
                 path: string;
                 kind: string;
                 points: components["schemas"]["Vec2"][];
@@ -3026,6 +3047,7 @@ export interface components {
             adapter_versions: number[];
         };
         SiteConnection: {
+            available_reader?: string;
             project_id: string;
             scene_revision_id: string;
             branch_id?: string;

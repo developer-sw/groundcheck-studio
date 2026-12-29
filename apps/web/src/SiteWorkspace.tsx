@@ -602,7 +602,9 @@ function SiteSession({
                 : config
                   ? '검토 닫기'
                   : resolved.saved
-                    ? '연결 판본'
+                    ? connection.available_reader
+                      ? '연결 판본 · 새 판독 가능'
+                      : '연결 판본'
                     : '조경 도면 연결'}
             </button>
           )}

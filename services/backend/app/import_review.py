@@ -8,6 +8,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from psycopg.types.json import Jsonb
 
 from . import cad_review, commands, editing, reimport, source_spatial
+from .adapters import INSTANCE_READERS
 from .source_objects import put_blob
 from .store import Problem, checked, read_one, scene
 
@@ -96,13 +97,22 @@ def publish(db, job, parsed, *, seeded_anchors=None):
     if req["mapping_profile_id"]:
         profile = read_one(db, "mapping_profiles", "id", p, req["mapping_profile_id"])["document"]
         mapping = {v["source_path"]: v["target_field"] for v in profile["entries"]}
-    instances = source["kind"] == "dxf" and inputs["adapter_version"] == 3
+    instances = (
+        source["kind"] == "dxf" and inputs["adapter_version"] in INSTANCE_READERS
+    )
     invalid = {}
     if instances:
         from . import cad_buildings
         from .cad_store import save_definitions
 
-        save_definitions(db, p, sid, parsed["cad_definitions"], parsed["items"])
+        save_definitions(
+            db,
+            p,
+            sid,
+            parsed["cad_definitions"],
+            parsed["items"],
+            version=inputs["adapter_version"],
+        )
         rules = cad_review.index_rules(profile)
         source_items = {i["key"]: i for i in parsed["items"]}
         invalid = cad_review.topology_issues(db, parsed["items"])

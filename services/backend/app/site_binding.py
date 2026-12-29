@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from . import site_lineage, site_review, site_roles, site_verification
+from . import site_editions, site_lineage, site_review, site_roles, site_verification
 from .access import mutate
 from .store import Problem, checked, connect, editable_branch, insert_row, read_one
 
@@ -59,6 +59,8 @@ def _describe(db, scope, proof, *, candidate=False):
             **info,
         )
     basis = scope.basis
+    if data.dependencies["reader"] != site_editions.LATEST:
+        info["available_reader"] = site_editions.LATEST
     return _state(
         scope,
         "linked",

@@ -211,6 +211,14 @@ export function SiteConnectionPanel({
         도면명과 본문을 함께 확인합니다. 도면을 바꾸면 장면 형상은 유지하고 새
         검토 판본을 만듭니다.
       </p>
+      {current.available_reader && (
+        <p data-testid="reader-update">
+          저장 판본은 {current.dependencies?.reader}입니다. 새 판독기{' '}
+          {current.available_reader}는 맞춤선의 표시점과 제어점을 구분합니다.
+          같은 도면으로 ‘도면 역할 확인’ 후 저장 없이 비교할 수 있습니다.
+          연결하면 새 검토 판본이 생기며 이전 승인과 발급본은 그대로 유지됩니다.
+        </p>
+      )}
       {hint &&
         !suggested &&
         (!current.binding ||
@@ -351,7 +359,10 @@ export function SiteConnectionPanel({
       </div>
       {editable &&
         (detaching ||
-          (verified && (changed || current.status !== 'linked'))) && (
+          (verified &&
+            (changed ||
+              current.status !== 'linked' ||
+              !!current.available_reader))) && (
           <div className="site-link-save">
             <label>
               {detaching

@@ -12705,6 +12705,11 @@ components:
     CadSceneInstance:
       type: object
       properties:
+        reader_version:
+          type: integer
+          enum:
+          - 3
+          - 5
         source_version_id:
           type: string
           minLength: 1
@@ -12836,6 +12841,55 @@ components:
       - insert_path
       - cad_role
       additionalProperties: false
+    CadPolylineFit:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - curve
+          - spline
+        flags:
+          type: integer
+          minimum: 0
+        smooth_type:
+          type: integer
+          minimum: 0
+        records:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+              flags:
+                type: integer
+                minimum: 0
+              point:
+                $ref: "#/components/schemas/Vec3"
+              bulge:
+                type: number
+            required:
+            - handle
+            - flags
+            - point
+            - bulge
+            additionalProperties: false
+          maxItems: 200000
+        display_indices:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          maxItems: 200000
+      required:
+      - mode
+      - flags
+      - smooth_type
+      - records
+      - display_indices
+      additionalProperties: false
+      description: Ordered POLYLINE source records in drawing coordinates. Indices address drawing samples before transformation, arc sampling and closure.
     CadDisplayDefinition:
       type: object
       properties:
@@ -12855,6 +12909,8 @@ components:
           items:
             type: object
             properties:
+              fit:
+                $ref: "#/components/schemas/CadPolylineFit"
               handle:
                 type: string
                 minLength: 1
@@ -13319,6 +13375,13 @@ components:
     CadBundle:
       type: object
       properties:
+        reader_versions:
+          type: object
+          additionalProperties:
+            type: integer
+            enum:
+            - 3
+            - 5
         bundle_id:
           type: string
           minLength: 1
@@ -15044,6 +15107,8 @@ components:
           items:
             type: object
             properties:
+              fit:
+                $ref: "#/components/schemas/CadPolylineFit"
               path:
                 type: string
                 minLength: 1
@@ -15288,6 +15353,9 @@ components:
     SiteConnection:
       type: object
       properties:
+        available_reader:
+          type: string
+          minLength: 1
         project_id:
           type: string
           minLength: 1

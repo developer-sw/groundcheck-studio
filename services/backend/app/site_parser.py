@@ -7,6 +7,8 @@ from zipfile import ZipFile
 
 import ezdxf
 
+from .site_editions import CURRENT
+
 
 def registration(doc, scale):
     from ezdxf.units import M, conversion_factor
@@ -29,7 +31,7 @@ def registration(doc, scale):
     return refs[0].dxf.name.casefold()
 
 
-def read_study(source: Path):
+def read_study(source: Path, *, reader_version=CURRENT):
     from .site_bearings import read_bearings
     from .site_ground import read_ground
     from .site_trees import extract_trees
@@ -73,7 +75,9 @@ def read_study(source: Path):
         return trees_doc
 
     trees = extract_trees(
-        [planting_reader(paths[role]) for role in ("primary", "planting")], matrix
+        [planting_reader(paths[role]) for role in ("primary", "planting")],
+        matrix,
+        reader_version=reader_version,
     )
 
     def ground_reader(path):
@@ -86,6 +90,7 @@ def read_study(source: Path):
         paths["facility"],
         matrix,
         reader=ground_reader,
+        reader_version=reader_version,
     )
     return {
         **trees,

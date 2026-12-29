@@ -14,6 +14,7 @@ from threading import Lock
 from . import (
     cad_store,
     import_jobs,
+    site_editions,
     site_lineage,
     site_review,
     site_roles,
@@ -21,7 +22,6 @@ from . import (
 )
 from .store import Problem, connect, digest
 
-READER = "site_study/1"
 _facts = OrderedDict()
 _lock = Lock()
 
@@ -168,7 +168,16 @@ def _earlier_sets(db, scope, records, calibration):
     return tuple(older)
 
 
-def _dependencies(db, project, entities):
+def _dependencies(db, project, entities, scope, candidate):
+    # Recompute the imports and role checks. Only a new reviewed connection
+    # may select a newer interpreter. Pre-link publications used reader 1.
+    reader = (
+        site_editions.LATEST
+        if candidate
+        else scope.basis.get("dependencies", {}).get("reader", site_editions.ORIGINAL)
+    )
+    if reader not in site_editions.READERS:
+        raise Problem(409, "SITE_BASIS_CHANGED", "이 판독 버전을 확인할 수 없습니다.")
     anchors = [
         e["evidence_ids"][0]
         for e in entities
@@ -184,7 +193,7 @@ def _dependencies(db, project, entities):
         (project, anchors),
     ).fetchall()
     return {
-        "reader": READER,
+        "reader": reader,
         "role_reader": site_roles.VERSION,
         "imports": [r["job_id"] for r in rows],
         "mapping_profiles": sorted({r["profile"] for r in rows if r["profile"]}),
@@ -213,6 +222,12 @@ class Inputs:
             role: r["source_version_id"]
             for role, r in zip(site_lineage.ROLES[1:], self.records[1:], strict=True)
         }
+
+    def layers(self):
+        reader = self.dependencies.get("reader", site_editions.ORIGINAL)
+        return site_review._layers(
+            self.scope.project, self.files, self.matrix, site_editions.READERS[reader]
+        )
 
     def recheck(self, db, actor):
         scope = self.scope
@@ -330,7 +345,7 @@ def capture(db, project, actor, revision, other, branch, context, *, candidate=F
         cid,
         matrix,
         entities,
-        _dependencies(db, project, entities),
+        _dependencies(db, project, entities, scope, candidate),
         candidate,
         earlier,
     )

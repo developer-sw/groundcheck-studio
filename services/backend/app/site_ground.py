@@ -13,6 +13,7 @@ import ezdxf
 from shapely.errors import GEOSException
 
 from .adapters.dxf import Unsupported
+from .site_editions import CURRENT
 from .site_facilities import read_plan
 from .site_regions import area as _area
 from .site_regions import read_region
@@ -79,7 +80,7 @@ def _numbers(tables):
         yield from totals or subtotals
 
 
-def _green(doc, matrix, notes):
+def _green(doc, matrix, notes, *, reader_version=CURRENT):
     m = doc.modelspace()
     outlines = defaultdict(list)
     nested = {}
@@ -114,6 +115,7 @@ def _green(doc, matrix, notes):
                     "자연지반" if kind == "natural" else "인공지반",
                     matrix,
                     refs=refs,
+                    reader_version=reader_version,
                 )
             )
         except (Unsupported, GEOSException):
@@ -125,7 +127,15 @@ def _green(doc, matrix, notes):
         kind = _kind(edge.dxf.layer)
         title = "자연지반" if kind == "natural" else "인공지반"
         try:
-            area = _area(edge, "green", kind, title, matrix, refs=hatches)
+            area = _area(
+                edge,
+                "green",
+                kind,
+                title,
+                matrix,
+                refs=hatches,
+                reader_version=reader_version,
+            )
         except (Unsupported, GEOSException):
             notes.append(f"녹지 {handle} 경계 해석 보류")
             continue
@@ -225,7 +235,7 @@ def _schedule(doc):
     return rows
 
 
-def _planting(doc, matrix, notes):
+def _planting(doc, matrix, notes, *, reader_version=CURRENT):
     links = defaultdict(list)
     for e in doc.modelspace().query("TEXT LEADER"):
         for tags in _records(e):
@@ -272,6 +282,7 @@ def _planting(doc, matrix, notes):
                 label,
                 matrix,
                 refs=refs,
+                reader_version=reader_version,
                 qty=qty,
                 unit=unit,
                 spec=spec,
@@ -285,7 +296,9 @@ def _planting(doc, matrix, notes):
             by_boundary[source] = hatch.dxf.handle
         if len(source) == 1 and len(hatch.paths) == 1 and area["area_m2"] is not None:
             try:
-                source_area = read_region(doc.entitydb[source[0]], matrix).area
+                source_area = read_region(
+                    doc.entitydb[source[0]], matrix, reader_version=reader_version
+                ).area
                 if source_area is not None and not math.isclose(
                     source_area, area["area_m2"], rel_tol=1e-8, abs_tol=1e-6
                 ):
@@ -323,6 +336,7 @@ def read_ground(
     matrix: list[float],
     *,
     reader=ezdxf.readfile,
+    reader_version=CURRENT,
 ) -> dict:
     if (
         len(matrix) != 9
@@ -339,9 +353,11 @@ def read_ground(
     ):
         raise ValueError("CAD_UNITS_REQUIRED")
     notes = []
-    areas = _green(reader(green), matrix, notes)
-    areas += _planting(reader(planting), matrix, notes)
-    plan = read_plan(reader(base), reader(facility), matrix, notes)
+    areas = _green(reader(green), matrix, notes, reader_version=reader_version)
+    areas += _planting(reader(planting), matrix, notes, reader_version=reader_version)
+    plan = read_plan(
+        reader(base), reader(facility), matrix, notes, reader_version=reader_version
+    )
     areas += plan.pop("areas")
     notes.append(
         "원문 면적은 부호 있는 곡선을 반영합니다. 표시 면은 호 시위 오차 0.002m 이내로 나누고 자기 접촉을 분리합니다. 실측 또는 확정 수량 근거로 쓰지 않습니다."

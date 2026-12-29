@@ -543,7 +543,7 @@ try {
   }
 
   const aligned = await upload('dxf/text-alignment-m.dxf')
-  assert.equal(aligned.report.adapter_version, 2)
+  assert.equal(aligned.report.adapter_version, 4)
   const beforeLabels = await snapshot()
   const markers = []
   for (const [title, center, baseline] of [

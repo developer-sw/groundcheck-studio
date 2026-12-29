@@ -11,6 +11,7 @@ from shapely.errors import GEOSException
 
 from .adapters.dxf import MAX_NESTING, MAX_POINTS, Unsupported
 from .adapters.dxf_instances import MAX_INSTANCES, _placements, _vertices
+from .site_editions import CURRENT, cad_reader
 from .site_regions import SAGITTA_M, area
 from .source_spatial import project_xy
 
@@ -21,8 +22,10 @@ def _project(m, p):
     return project_xy(m, [p[0], p[1]])
 
 
-def _stroke(e, tolerance):
-    pts, shape, _ = _vertices(e, tolerance, {}, [])
+def _stroke(e, tolerance, reader_version=CURRENT, trace=None):
+    pts, shape, _ = _vertices(
+        e, tolerance, trace if trace is not None else {}, [], cad_reader(reader_version)
+    )
     if shape == "polygon" and pts and pts[0] != pts[-1]:
         pts.append(pts[0])
     return pts
@@ -43,14 +46,23 @@ def _type(name):
     return None
 
 
-def _details(doc, matrix, notes):
+def _details(doc, matrix, notes, reader_version):
     items = []
     for e in doc.modelspace().query("LWPOLYLINE POLYLINE"):
         layer = e.dxf.layer.casefold()
         if not ("상세" in layer and ("bound" in layer or "경계" in layer)):
             continue
         try:
-            items.append(area(e, "facility", "detail", "상세 검토 구역", matrix))
+            items.append(
+                area(
+                    e,
+                    "facility",
+                    "detail",
+                    "상세 검토 구역",
+                    matrix,
+                    reader_version=reader_version,
+                )
+            )
         except (Unsupported, GEOSException):
             notes.append(f"상세 경계 {e.dxf.handle} 보류")
     return items
@@ -87,7 +99,7 @@ def _rows(doc):
     return result
 
 
-def _definition(block, tolerance, seen=()):
+def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None):
     """Evaluate nested symbol strokes once before placement and thin only display paths."""
     if block.name in seen or len(seen) >= MAX_NESTING:
         raise ValueError("DXF_RESOURCE_LIMIT")
@@ -99,15 +111,25 @@ def _definition(block, tolerance, seen=()):
                 continue
             for _, m, _ in _placements(item, MAX_INSTANCES):
                 transform = Matrix44(m)
-                for path in _definition(child, tolerance, (*seen, block.name)):
+                for path in _definition(
+                    child,
+                    tolerance,
+                    (*seen, block.name),
+                    reader_version=reader_version,
+                    notes=notes,
+                ):
                     count += len(path)
                     if count > MAX_POINTS:
                         raise ValueError("DXF_RESOURCE_LIMIT")
                     yield list(transform.transform_vertices(path))
         elif item.dxftype() in _STROKES:
             try:
-                pts = _stroke(item, tolerance)
-            except Unsupported:
+                pts = _stroke(item, tolerance, reader_version)
+            except Unsupported as exc:
+                if reader_version != 1 and notes is not None:
+                    notes.append(
+                        f"시설 정의 {block.name}/{item.dxf.handle} 판독 보류 · {exc}"
+                    )
                 continue
             count += len(pts)
             if count > MAX_POINTS:
@@ -116,8 +138,10 @@ def _definition(block, tolerance, seen=()):
                 yield pts
 
 
-def _dimensions(block, tolerance):
-    paths = list(_definition(block, tolerance))
+def _dimensions(block, tolerance, reader_version, notes):
+    paths = list(
+        _definition(block, tolerance, reader_version=reader_version, notes=notes)
+    )
     if not paths:
         return None
     pts = [v for ps in paths for v in ps]
@@ -140,7 +164,7 @@ def _dimensions(block, tolerance):
     return [(x0 + x1) / 2, (y0 + y1) / 2, 0], x1 - x0, y1 - y0, display
 
 
-def _symbols(base, frame, detail, tolerance):
+def _symbols(base, frame, detail, tolerance, reader_version, notes):
     definitions = {}
     placed = []
     for e in base.modelspace().query("INSERT"):
@@ -158,7 +182,7 @@ def _symbols(base, frame, detail, tolerance):
         ):
             continue
         if name not in definitions:
-            definitions[name] = _dimensions(block, tolerance)
+            definitions[name] = _dimensions(block, tolerance, reader_version, notes)
         if not definitions[name]:
             continue
         center, w, d, paths = definitions[name]
@@ -280,13 +304,13 @@ def _compare(fixtures, rows, links, notes):
         )
 
 
-def read_plan(base, facility, matrix, notes):
+def read_plan(base, facility, matrix, notes, *, reader_version=CURRENT):
     tolerance = 0.015 / math.hypot(matrix[0], matrix[3])
-    items = _details(facility, matrix, notes)
+    items = _details(facility, matrix, notes, reader_version)
     detail = union_all(
         [Polygon(p[0], p[1:]) for item in items for p in item["polygons"]]
     )
-    placed = _symbols(base, matrix, detail, tolerance)
+    placed = _symbols(base, matrix, detail, tolerance, reader_version, notes)
     fixtures, links = _bind(placed, facility, matrix)
     _compare(fixtures, _rows(facility), links, notes)
     lines = []
@@ -297,22 +321,47 @@ def read_plan(base, facility, matrix, notes):
         typ = e.dxftype()
         try:
             if typ in {"POLYLINE", "LWPOLYLINE"} and "구역계" in layer:
-                candidates.append(area(e, "base", "site", "작업 경계 후보", matrix))
+                candidates.append(
+                    area(
+                        e,
+                        "base",
+                        "site",
+                        "작업 경계 후보",
+                        matrix,
+                        reader_version=reader_version,
+                    )
+                )
             elif typ == "HATCH" and (
                 "수경" in layer or "PAVE" in layer or "포장" in layer
             ):
                 kind = "water" if "수경" in layer else "paving"
                 items.append(
-                    area(e, "base", kind, "수경" if kind == "water" else "포장", matrix)
+                    area(
+                        e,
+                        "base",
+                        kind,
+                        "수경" if kind == "water" else "포장",
+                        matrix,
+                        reader_version=reader_version,
+                    )
                 )
             elif typ in _STROKES and ("계획" in layer or "동선" in layer):
-                pts = [_project(matrix, p) for p in _stroke(e, tolerance)]
+                source = {}
+                pts = [
+                    _project(matrix, p)
+                    for p in _stroke(e, tolerance, reader_version, source)
+                ]
                 if len(pts) > 1:
                     lines.append(
                         {
                             "path": e.dxf.handle,
                             "kind": "paving" if "PAVE" in layer else "route",
                             "points": pts,
+                            **(
+                                {"fit": source["polyline_fit"]}
+                                if "polyline_fit" in source
+                                else {}
+                            ),
                         }
                     )
             elif typ == "TEXT" and re.fullmatch(
@@ -327,8 +376,13 @@ def read_plan(base, facility, matrix, notes):
                         "inside": False,
                     }
                 )
-        except (Unsupported, GEOSException):
-            notes.append(f"기준도 {e.dxf.handle} 형상 검토 필요")
+        except (Unsupported, GEOSException) as exc:
+            why = (
+                f" · {exc}"
+                if reader_version != 1 and isinstance(exc, Unsupported)
+                else ""
+            )
+            notes.append(f"기준도 {e.dxf.handle} 형상 검토 필요{why}")
     if candidates:
         site = min(candidates, key=lambda a: a["display_m2"])
         shell = union_all([Polygon(p[0], p[1:]) for p in site["polygons"]])

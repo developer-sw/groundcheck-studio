@@ -360,7 +360,7 @@ def review(project, revision, actor, request):
                     raise ValueError("SOLAR_FRAME")
             return cached
         with site_review.slots:
-            layers = site_review._layers(project, files, matrix)
+            layers = data.layers()
             pending = []
             result = calculate(
                 request,
