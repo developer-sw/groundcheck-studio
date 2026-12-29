@@ -16571,6 +16571,8 @@
         "sequence"
       ],
       "properties": {
+        "edition": {"type": "string", "enum": ["at47-v1", "gc16-v2"]},
+        "allocation_seed": {"type": "integer", "minimum": 0, "maximum": 4294967295},
         "pair_id": {
           "type": "string",
           "format": "uuid"
@@ -16630,6 +16632,8 @@
         "method"
       ],
       "properties": {
+        "edition": {"type": "string", "enum": ["at47-v1", "gc16-v2"]},
+        "allocation_seed": {"type": "integer", "minimum": 0, "maximum": 4294967295},
         "pair_id": {
           "type": "string",
           "format": "uuid"
@@ -17625,6 +17629,8 @@
         "result"
       ],
       "properties": {
+        "sealed_status": {"type": "string", "enum": ["completed", "discontinued"]},
+        "pair_closed": {"type": "boolean"},
         "project_id": {
           "type": "string",
           "minLength": 1,

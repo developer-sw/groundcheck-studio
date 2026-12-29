@@ -38,6 +38,7 @@ const states = {
 const methods = { standard: '일반 도구', studio: 'GroundCheck Studio' }
 const fresh = (): Plan => ({
   pair_id: crypto.randomUUID(),
+  edition: 'gc16-v2',
   period: 1,
   sequence: 'east_standard',
   participant: '',
@@ -99,6 +100,9 @@ function Workspace({ project }: { project: string }) {
       ),
   })
   const writable = !!role.data && role.data.role !== 'viewer'
+  const crossed = run?.protocol.edition === 'gc16-v2'
+  const coordinator =
+    role.data?.role === 'owner' || role.data?.role === 'reviewer'
   const participant = writable && role.data?.user_id === run?.actor
   async function act(f: () => Promise<void>) {
     lock(true)
@@ -145,99 +149,133 @@ function Workspace({ project }: { project: string }) {
         자료 확인부터 근거가 포함된 보고서 작성까지, 동일한 완료 조건으로 두
         방법을 비교합니다.
       </p>
-      {!run && writable && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            void act(async () => {
-              select(
-                read(
-                  await api.POST('/projects/{project_id}/benchmarks', {
-                    params: { path, header: uniqueHeader() },
-                    body: plan,
-                  }),
-                ),
-              )
-              setPlan(fresh())
-              setCursor(undefined)
-              await history.refetch()
-            })
-          }}
-        >
-          <h2>{plan.period === 2 ? '두 번째 과업 시작' : '새 비교 실험'}</h2>
-          <div className="benchmark-grid">
-            <label>
-              참여 코드
-              <input
-                required
-                maxLength={50}
-                disabled={plan.period === 2}
-                value={plan.participant}
-                onChange={(e) =>
-                  setPlan({ ...plan, participant: e.target.value })
-                }
-              />
-            </label>
-            <label>
-              수행 유형
-              <select
-                disabled={plan.period === 2}
-                value={plan.cohort}
-                onChange={(e) =>
-                  setPlan({ ...plan, cohort: e.target.value as Plan['cohort'] })
-                }
-              >
-                {Object.entries(cohorts).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              숙련도·업무 경험
-              <input
-                required
-                disabled={plan.period === 2}
-                value={plan.skill}
-                onChange={(e) => setPlan({ ...plan, skill: e.target.value })}
-              />
-            </label>
-            <label>
-              도구와 버전
-              <input
-                required
-                value={plan.tools}
-                onChange={(e) => setPlan({ ...plan, tools: e.target.value })}
-              />
-            </label>
-            <label>
-              배정 순서
-              <select
-                disabled={plan.period === 2}
-                value={plan.sequence}
-                onChange={(e) =>
-                  setPlan({
-                    ...plan,
-                    sequence: e.target.value as Plan['sequence'],
-                  })
-                }
-              >
-                {Object.entries(sequence).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p>
-            이름 대신 참여 코드를 사용하세요. 일반 도구 조건은 PDF 검색,
-            Excel·스프레드시트, CAD 객체 조회를 허용합니다.
-          </p>
-          <button disabled={busy}>입력·정답 고정 후 시작</button>
-        </form>
-      )}
+      {!run &&
+        writable &&
+        history.data &&
+        (plan.period === 2 || history.data.items.length === 0) && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void act(async () => {
+                select(
+                  read(
+                    await api.POST('/projects/{project_id}/benchmarks', {
+                      params: { path, header: uniqueHeader() },
+                      body: plan,
+                    }),
+                  ),
+                )
+                setPlan(fresh())
+                setCursor(undefined)
+                await history.refetch()
+              })
+            }}
+          >
+            <h2>{plan.period === 2 ? '두 번째 과업 시작' : '새 비교 실험'}</h2>
+            <div className="benchmark-grid">
+              <label>
+                참여 코드
+                <input
+                  required
+                  maxLength={50}
+                  disabled={plan.period === 2}
+                  pattern={
+                    plan.edition === 'gc16-v2' ? '[DS][0-9]{3}' : undefined
+                  }
+                  value={plan.participant}
+                  onChange={(e) =>
+                    setPlan({ ...plan, participant: e.target.value })
+                  }
+                />
+              </label>
+              <label>
+                수행 유형
+                <select
+                  disabled={plan.period === 2}
+                  value={plan.cohort}
+                  onChange={(e) =>
+                    setPlan({
+                      ...plan,
+                      cohort: e.target.value as Plan['cohort'],
+                    })
+                  }
+                >
+                  {Object.entries(cohorts).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                숙련도·업무 경험
+                <input
+                  required
+                  disabled={plan.period === 2}
+                  value={plan.skill}
+                  onChange={(e) => setPlan({ ...plan, skill: e.target.value })}
+                />
+              </label>
+              <label>
+                도구와 버전
+                <input
+                  required
+                  value={plan.tools}
+                  onChange={(e) => setPlan({ ...plan, tools: e.target.value })}
+                />
+              </label>
+              {plan.edition === 'gc16-v2' && (
+                <label>
+                  배정 번호
+                  <input
+                    required
+                    type="number"
+                    min={0}
+                    max={4294967295}
+                    disabled={plan.period === 2}
+                    value={plan.allocation_seed ?? ''}
+                    onChange={(e) =>
+                      setPlan({
+                        ...plan,
+                        allocation_seed:
+                          e.target.value === ''
+                            ? undefined
+                            : Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+              )}
+              <label>
+                배정 순서
+                <select
+                  disabled={plan.period === 2}
+                  value={plan.sequence}
+                  onChange={(e) =>
+                    setPlan({
+                      ...plan,
+                      sequence: e.target.value as Plan['sequence'],
+                    })
+                  }
+                >
+                  {Object.entries(sequence).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p>
+              진행표의 참여 코드와 배정 순서를 사용하세요.{' '}
+              {plan.edition === 'gc16-v2' &&
+                'GC16 v2 · 프로젝트당 한 쌍. 2차 시작 시 첫 자료 탭을 닫아 주세요.'}{' '}
+              일반 도구 조건은 PDF 검색, Excel·스프레드시트, CAD 객체 조회를
+              허용합니다.
+            </p>
+            <button disabled={busy}>배정 확인 후 시작</button>
+          </form>
+        )}
       {!run && (
         <section>
           <h2>기록된 실험</h2>
@@ -319,7 +357,8 @@ function Workspace({ project }: { project: string }) {
           </h2>
           <p>
             {run.plan.participant} · {cohorts[run.plan.cohort]} ·{' '}
-            {run.plan.period}차 · {states[run.result?.status ?? 'running']}
+            {run.plan.period}차 ·{' '}
+            {states[run.sealed_status ?? run.result?.status ?? 'running']}
           </p>
           <details>
             <summary>시험 기준과 해시</summary>
@@ -327,12 +366,29 @@ function Workspace({ project }: { project: string }) {
               {sequence[run.plan.sequence]} · {run.plan.tools}
             </p>
             <p>원본 {run.protocol.dataset_sha256}</p>
-            <p>정답 {run.protocol.answer_sha256}</p>
+            {!crossed && <p>정답 {run.protocol.answer_sha256}</p>}
             <p>프로토콜 {run.protocol.protocol_sha256}</p>
           </details>
           <h3>시험 원본</h3>
           <p>첫 과업의 준비 시간 측정을 시작한 뒤 자료를 여세요.</p>
           <div className="benchmark-actions">
+            {crossed && !run.sealed_status && (
+              <p>
+                모든 항목에서 확인할 수 없는 값은 자료 부족으로 기록하고 근거를
+                선택하세요.{' '}
+                {run.plan.method === 'studio' && (
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href={
+                      '/?' + new URLSearchParams({ project, view: 'sources' })
+                    }
+                  >
+                    자료 검토 탭 열기
+                  </a>
+                )}
+              </p>
+            )}
             {run.protocol.files.map((f) => (
               <button
                 key={f.name}
@@ -346,7 +402,7 @@ function Workspace({ project }: { project: string }) {
               </button>
             ))}
           </div>
-          {participant && !run.result && (
+          {participant && !run.result && !run.sealed_status && (
             <TaskForm
               run={run}
               onSave={async (body, key) => {
@@ -367,7 +423,9 @@ function Workspace({ project }: { project: string }) {
             />
           )}
           <h3>과업 기록</h3>
-          {!run.observations.length && <p>아직 기록된 과업이 없습니다.</p>}
+          {!run.sealed_status && !run.observations.length && (
+            <p>아직 기록된 과업이 없습니다.</p>
+          )}
           {run.observations.map((o) => (
             <details key={o.observation_id}>
               <summary>
@@ -390,7 +448,7 @@ function Workspace({ project }: { project: string }) {
               ))}
             </details>
           ))}
-          {participant && !run.result && (
+          {participant && !run.result && !run.sealed_status && (
             <div className="benchmark-actions">
               <label>
                 종료 사유
@@ -400,7 +458,7 @@ function Workspace({ project }: { project: string }) {
                 />
               </label>
               <button disabled={busy} onClick={() => void finish('completed')}>
-                채점 및 완료
+                {crossed ? '기간 제출' : '채점 및 완료'}
               </button>
               <button
                 disabled={busy || !reason.trim()}
@@ -440,33 +498,44 @@ function Workspace({ project }: { project: string }) {
                   </div>
                 ))}
               </dl>
-              {participant && run.plan.period === 1 && (
-                <button
-                  onClick={() => {
-                    const { method: _, ...old } = run.plan
-                    setPlan({ ...old, period: 2, tools: '' })
-                    select(null)
-                  }}
-                >
-                  동일 참여자 2차 준비
-                </button>
-              )}
             </>
           )}
-          <button
-            onClick={() =>
-              void act(() =>
-                download(
-                  project,
-                  run.run_id,
-                  'raw',
-                  'benchmark-' + run.run_id + '.json',
-                ),
-              )
-            }
-          >
-            원시 기록 JSON 저장
-          </button>
+          {run.sealed_status && (
+            <p role="status">
+              기록 저장 완료 ·{' '}
+              {run.pair_closed ? '비교 종료' : '다음 기간을 준비하세요'}
+            </p>
+          )}
+          {participant &&
+            run.plan.period === 1 &&
+            (run.result ||
+              (run.sealed_status === 'completed' && !run.pair_closed)) && (
+              <button
+                onClick={() => {
+                  const { method: _, ...old } = run.plan
+                  setPlan({ ...old, period: 2, tools: '' })
+                  select(null)
+                }}
+              >
+                동일 참여자 2차 준비
+              </button>
+            )}
+          {(!crossed || (run.pair_closed && coordinator)) && (
+            <button
+              onClick={() =>
+                void act(() =>
+                  download(
+                    project,
+                    run.run_id,
+                    'raw',
+                    'benchmark-' + run.run_id + '.json',
+                  ),
+                )
+              }
+            >
+              원시 기록 JSON 저장
+            </button>
+          )}
         </section>
       )}
       {error && <p role="alert">{error}</p>}
@@ -489,6 +558,7 @@ function TaskForm({
   run: Run
   onSave: (entry: Entry, key: string) => Promise<void>
 }) {
+  const offline = run.protocol.edition === 'gc16-v2'
   const next = run.protocol.tasks.find(
     (t) =>
       run.observations.filter((o) => o.task === t.task).at(-1)?.status !==
@@ -502,7 +572,9 @@ function TaskForm({
   const [actions, count] = useState(''),
     [note, memo] = useState(''),
     [summary, write] = useState(''),
-    [mode, setMode] = useState<Entry['ai_mode']>('unmeasured'),
+    [mode, setMode] = useState<Entry['ai_mode']>(
+      offline ? 'none' : 'unmeasured',
+    ),
     [jobs, setJobs] = useState('')
   const [error, warn] = useState(''),
     [busy, lock] = useState(false)
@@ -563,7 +635,7 @@ function TaskForm({
       memo('')
       write('')
       count('')
-      setMode('unmeasured')
+      setMode(offline ? 'none' : 'unmeasured')
       setJobs('')
       setStatus('completed')
       const following = run.protocol.tasks.find(
@@ -657,25 +729,27 @@ function TaskForm({
                 onChange={(e) => count(e.target.value)}
               />
             </label>
-            <label>
-              AI 실행 방식
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as Entry['ai_mode'])}
-              >
-                {Object.entries({
-                  unmeasured: '미측정',
-                  none: '미사용',
-                  replay: '저장 응답 재생',
-                  local_rules: '로컬 규칙',
-                  live: '실제 공급자',
-                }).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!offline && (
+              <label>
+                AI 실행 방식
+                <select
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as Entry['ai_mode'])}
+                >
+                  {Object.entries({
+                    unmeasured: '미측정',
+                    none: '미사용',
+                    replay: '저장 응답 재생',
+                    local_rules: '로컬 규칙',
+                    live: '실제 공급자',
+                  }).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {mode === 'live' && (
               <label>
                 원장의 작업 ID

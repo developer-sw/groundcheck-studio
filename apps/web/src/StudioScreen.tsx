@@ -257,7 +257,16 @@ export function StudioScreen({
     }) => {
       if (approval) return approval.command.apply()
       const command = await prepareEdit(snapshot, edit, setManualPreview)
-      if (snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)) {
+      const referenceMove =
+        'commands' in edit &&
+        edit.commands.some(
+          (op) =>
+            op.type === 'translate_entity' &&
+            snapshot.scene.entities.some(
+              (e) => e.entity_id === op.entity_id && e.kind === 'reference_proxy' && e.geometry.type === 'point',
+            ),
+        )
+      if (referenceMove || snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)) {
         const scene = read(
           await api.GET('/projects/{project_id}/scenes/{scene_revision_id}', {
             params: {

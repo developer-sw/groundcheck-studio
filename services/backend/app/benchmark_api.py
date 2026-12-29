@@ -61,6 +61,7 @@ def history(project_id: str, actor: Actor, limit: Limit = 30, cursor: Cursor = N
                 FILTER (WHERE r.document->>'status'='completed') AS median_completed_ms
             FROM benchmark_trials t JOIN benchmark_results r ON (r.project_id,r.run_id)=(t.project_id,t.id)
             WHERE t.project_id=%s AND (%s OR t.actor=%s)
+            AND t.protocol->>'edition'<>'gc16-v2'
             GROUP BY 1,2,3,4 ORDER BY 2,3,4""",
             (project_id, role in ("owner", "reviewer"), actor),
         )
@@ -83,7 +84,18 @@ def run(project_id: str, run_id: str, actor: Actor):
 
 @router.get("/{run_id}/raw")
 def raw(project_id: str, run_id: str, actor: Actor):
-    data = run(project_id, run_id, actor)
+    with connect() as db:
+        row = visible(db, project_id, run_id, actor)
+        if row["protocol"]["edition"] == "gc16-v2":
+            if authorize(db, project_id, actor) not in ("owner", "reviewer"):
+                raise Problem(
+                    403, "BENCHMARK_COORDINATOR", "진행자만 결과를 저장할 수 있습니다."
+                )
+            if not benchmark.pair_closed(db, row):
+                raise Problem(
+                    409, "BENCHMARK_BLINDED", "비교 쌍이 아직 종료되지 않았습니다."
+                )
+        data = benchmark.detail(db, project_id, run_id, export=True)
     return Response(
         json.dumps(data, ensure_ascii=False, indent=2),
         media_type="application/json",

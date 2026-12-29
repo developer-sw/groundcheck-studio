@@ -6,15 +6,15 @@ Requires Windows Excel, pdfplumber, ezdxf and a loopback Studio QA server.
 
 import argparse
 import csv
-from datetime import UTC, datetime
-from decimal import Decimal
-from hashlib import sha256
 import json
 import math
-from pathlib import Path
 import re
 import subprocess
 import time
+from datetime import UTC, datetime
+from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -300,6 +300,8 @@ def response(k, v, sources, comparison=None):
 def execute(studio, project, run, folder):
     folder.mkdir(parents=True)
     url = project + "/benchmarks/" + run["run_id"]
+    crossed = run["protocol"]["edition"] == "gc16-v2"
+    vals = None
     doc = plan = built = ledger = None
     meta = {}
     mode = run["plan"]["method"]
@@ -313,7 +315,7 @@ def execute(studio, project, run, folder):
         responses = []
         note = "Windows 개발 자동화. 사람 조작 횟수 미측정."
 
-        def lap(phase):
+        def lap(phase, phases=phases):
             nonlocal clock
             now = time.monotonic_ns()
             phases[phase] += (now - clock) // 1_000_000
@@ -343,6 +345,7 @@ def execute(studio, project, run, folder):
                         "PAVE": vals["price"],
                     }
                     ledger["rows"] = vals["rows"]
+                    lap("setup")
                     meta["spreadsheet_version"] = vals["version"]
                 responses = [
                     response("diameter", doc["diameter"], [doc["refs"]["diameter"]])
@@ -384,7 +387,8 @@ def execute(studio, project, run, folder):
                 responses.append(response("depth", None, [doc["refs"]["unknown"]]))
             else:
                 if mode == "standard":
-                    vals = excel(folder, plan["length"], doc["old"], plan["width"])
+                    if not crossed:
+                        vals = excel(folder, plan["length"], doc["old"], plan["width"])
                     area, cost = vals["area"], vals["cost"]
                 else:
                     area = plan["length"] * (plan["width"] - doc["old"])
@@ -404,6 +408,8 @@ def execute(studio, project, run, folder):
                     f"{num(area)} ㎡ × {ledger['PAVE']} 원/㎡ = {num(cost)}원. 재료비만 포함. "
                     "근거 " + ", ".join(responses[1]["sources"])
                 )
+                if crossed:
+                    report += "\n후속 검토: 승인 범위, 납품 규격 및 현장 실측과 대조 후 재산출."
                 (folder / "report.md").write_text(report, encoding="utf-8")
                 lap("report")
             lap("analysis")
@@ -449,9 +455,15 @@ def execute(studio, project, run, folder):
             reason="자동 도구 A~D 실행. 사람 업무시간 비교는 미수행.",
         ),
     )
-    downloaded = studio.call("GET", url + "/raw", raw=True)
-    assert json.loads(downloaded) == result
-    (folder / "raw.json").write_bytes(downloaded)
+    if crossed:
+        assert result["result"] is None and result["sealed_status"] == "completed"
+        (folder / "receipt.json").write_text(
+            json.dumps(result, ensure_ascii=False), encoding="utf8"
+        )
+    else:
+        downloaded = studio.call("GET", url + "/raw", raw=True)
+        assert json.loads(downloaded) == result
+        (folder / "raw.json").write_bytes(downloaded)
     (folder / "sources.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
     )

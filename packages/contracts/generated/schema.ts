@@ -5501,6 +5501,9 @@ export interface components {
             snapshot: components["schemas"]["MeetingSnapshot"];
         };
         CreateBenchmark: {
+            /** @enum {string} */
+            edition?: "at47-v1" | "gc16-v2";
+            allocation_seed?: number;
             /** Format: uuid */
             pair_id: string;
             /** @enum {integer} */
@@ -5514,6 +5517,9 @@ export interface components {
             sequence: "east_standard" | "east_studio" | "west_standard" | "west_studio";
         };
         BenchmarkPlan: {
+            /** @enum {string} */
+            edition?: "at47-v1" | "gc16-v2";
+            allocation_seed?: number;
             /** Format: uuid */
             pair_id: string;
             /** @enum {integer} */
@@ -5664,6 +5670,9 @@ export interface components {
             actions: number | null;
         };
         BenchmarkRun: {
+            /** @enum {string} */
+            sealed_status?: "completed" | "discontinued";
+            pair_closed?: boolean;
             project_id: string;
             /** Format: uuid */
             run_id: string;

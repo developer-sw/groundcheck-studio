@@ -9,6 +9,7 @@ from itertools import pairwise
 from xml.etree import ElementTree as ET
 
 import ezdxf
+from ezdxf.lldxf.validator import is_valid_layer_name
 from shapely import (
     constrained_delaunay_triangles,
     orient_polygons,
@@ -246,6 +247,7 @@ def dxf(snap, definitions):
     layers = {}
     mapping = []
     omissions = [CAD_NOTE]
+    native_only = bool(entities(snap))
     anchors = {a["evidence_id"]: a for a in snap["evidence"]}
     for e in entities(snap):
         layer = layers.setdefault(
@@ -268,6 +270,33 @@ def dxf(snap, definitions):
             {},
         )
         feature = snap.get("cad_elements", {}).get(origin.get("candidate_id"), {})
+        # Preserve model-space primitives for metric exchange. Block children
+        # have a different coordinate frame and retain the symbol path below.
+        primitive = (
+            not cad
+            and not feature.get("insert_path")
+            and (
+                (geom["type"] == "point" and feature.get("entity_type") == "POINT")
+                or (
+                    geom["type"] == "polygon"
+                    and feature.get("entity_type") == "LWPOLYLINE"
+                )
+            )
+        )
+        native_only = native_only and primitive
+        name = feature.get("source_layer")
+        if (
+            primitive
+            and isinstance(name, str)
+            and 0 < len(name) <= 255
+            and name.isprintable()
+            and is_valid_layer_name(name)
+            and "|" not in name
+            and name.upper() not in ("GC_INFO", "DEFPOINTS")
+        ):
+            if name not in doc.layers:
+                doc.layers.new(name)
+            attrs["layer"] = name
         handle = cad["insert_handle"] if cad else feature.get("handle")
         if (
             geom["type"] == "point"
@@ -289,6 +318,8 @@ def dxf(snap, definitions):
             )
             if "문자 스타일·높이는 출력용 표기입니다." not in omissions:
                 omissions.append("문자 스타일·높이는 출력용 표기입니다.")
+        elif primitive and geom["type"] == "point":
+            drawn.append(m.add_point(paths[0][0], dxfattribs=attrs))
         elif geom["type"] == "point":
             x, y = paths[0][0]
             r = prop(e, "canopy_radius_m")
@@ -373,13 +404,19 @@ def dxf(snap, definitions):
                     "ring_index": index,
                 }
             )
-    if "GC_INFO" not in doc.layers:
-        doc.layers.new("GC_INFO")
-    x0, y0, _, _ = extent(entities(snap))
-    doc.modelspace().add_text(
-        "GroundCheck " + snap["context"]["scene_revision_id"],
-        dxfattribs={"layer": "GC_INFO", "height": 0.2, "insert": (x0, y0 - 1)},
-    )
+    if native_only:
+        # A revision caption must not become an additional survey object.
+        doc.header.custom_vars.append(
+            "GroundCheckRevision", snap["context"]["scene_revision_id"]
+        )
+    else:
+        if "GC_INFO" not in doc.layers:
+            doc.layers.new("GC_INFO")
+        x0, y0, _, _ = extent(entities(snap))
+        doc.modelspace().add_text(
+            "GroundCheck " + snap["context"]["scene_revision_id"],
+            dxfattribs={"layer": "GC_INFO", "height": 0.2, "insert": (x0, y0 - 1)},
+        )
     out = io.StringIO()
     doc.write(out)
     return out.getvalue().encode("utf-8"), mapping, omissions

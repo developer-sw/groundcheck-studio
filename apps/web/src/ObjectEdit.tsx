@@ -46,7 +46,8 @@ export function ObjectEdit({
         )}
       <div className="editor-grid">
         {e.height_zones ? <ZoneEdit model={e.height_zones} id={e.entity_id} disabled={disabled || e.locked} commit={commit}/> : <>
-        {(e.cad_instance || e.cad_class) && (
+        {(e.cad_instance || e.cad_class ||
+          (e.kind === 'reference_proxy' && e.geometry.type === 'point')) && (
           <form
             onSubmit={(ev) => {
               ev.preventDefault()
