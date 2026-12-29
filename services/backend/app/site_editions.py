@@ -3,7 +3,8 @@
 from .adapters import DXF_INSTANCES
 
 FITTED = 2
-CURRENT = FITTED
+BOUNDARY = 3
+CURRENT = BOUNDARY
 READERS = {f"site_study/{n}": n for n in range(1, CURRENT + 1)}
 LATEST = f"site_study/{CURRENT}"
 ORIGINAL = "site_study/1"

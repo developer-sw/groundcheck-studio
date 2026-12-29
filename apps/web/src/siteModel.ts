@@ -101,6 +101,17 @@ export function limits(points: XY[]) {
   }
   return { cx: (x + u) / 2, cy: (y + v) / 2, width: u - x, height: v - y }
 }
+// Keep the local tree view for small offsets. A distant foot can lie
+// outside that frame, especially for a point deep inside a planting bed.
+export function reviewFrame(points: [XY, ...XY[]]): Focus {
+  const [center] = points
+  if (points.every(([x, y]) => Math.hypot(x - center[0], y - center[1]) <= 2))
+    return { cx: center[0], cy: center[1], width: 6, height: 6 }
+  const { cx, cy, width, height } = limits(points)
+  const span = Math.max(6, 1.35 * Math.max(width, height))
+  return { cx, cy, width: span, height: span }
+}
+
 // A screen target lies inside a display fragment, even for a concave bed.
 export function interior(poly: XY[][]): XY {
   const b = limits(poly[0])

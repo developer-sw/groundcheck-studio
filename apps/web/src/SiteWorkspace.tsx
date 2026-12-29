@@ -15,6 +15,7 @@ import {
   LandscapeContext,
   siteItems,
   limits,
+  reviewFrame,
   roleNames,
   rawXY,
   type Site,
@@ -734,8 +735,8 @@ function SiteSession({
           {...{ state, project, entities, contextId, branchId, etag }}
           open={canEdit && editing}
           close={() => edit(false)}
-          zoom={() => {
-            if (active) zoom({ ...limits([active.xy]), width: 6, height: 6 })
+          zoom={(points) => {
+            if (active) zoom(reviewFrame(points ?? [active.xy]))
           }}
         >
           {children}

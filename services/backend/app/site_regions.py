@@ -16,7 +16,8 @@ from shapely import Geometry, Polygon, make_valid, union_all
 
 from .adapters.dxf import Unsupported
 from .adapters.dxf_fit import display_vertices
-from .site_editions import CURRENT, FITTED
+from .site_editions import BOUNDARY, CURRENT, FITTED
+from .source_boundary import SourceBoundary
 from .source_spatial import project_xy
 
 SAGITTA_M = 0.002
@@ -30,6 +31,7 @@ class Region:
     area: float | None
     repaired: bool
     source_arcs: list[list[float]] | None = None
+    source_boundary: dict | None = None
 
 
 def _cross(a, b):
@@ -53,28 +55,38 @@ def _curve(center, u, v, start, sweep):
     return points, _cross(u, v) * (sweep - sin(sweep)) / 2
 
 
-def _bulge(a, b, value):
+def _bulge(a, b, value, trace=None):
     if not value or a == b:
+        if trace:
+            if value:
+                trace.hold("길이가 0인 현의 원호 방향과 반경을 정할 수 없습니다.")
+            trace.add([*a, *b])
         return [a, b], 0
     dx, dy = _delta(b, a)
     f = (1 / value - value) / 4
     center = [(a[0] + b[0]) / 2 - f * dy, (a[1] + b[1]) / 2 + f * dx]
+    if trace:
+        trace.add([*a, *b, *center, 4 * atan(value)])
     u = _delta(a, center)
     points, correction = _curve(center, u, (-u[1], u[0]), 0, 4 * atan(value))
     points[0], points[-1] = a, b
     return points, correction
 
 
-def _edges(path, point, sign, source_arcs=None):
+def _edges(path, point, sign, source_arcs=None, trace=None):
     for edge in path.edges:
         a, b = point(edge.real_start_point), point(edge.real_end_point)
         if isinstance(edge, LineEdge):
+            if trace:
+                trace.add([*a, *b])
             yield [a, b], 0
         elif isinstance(edge, ArcEdge):
             center = point(edge.center)
             u = _delta(a, center)
             arc = ((edge.end_angle - edge.start_angle) % 360 or 360) * pi / 180
             sweep = sign * (arc if edge.ccw else -arc)
+            if trace:
+                trace.add([*a, *b, *center, sweep])
             if source_arcs is not None:
                 source_arcs.append([*center, *u, sweep])
             pts, corr = _curve(center, u, (-u[1], u[0]), 0, sweep)
@@ -84,9 +96,10 @@ def _edges(path, point, sign, source_arcs=None):
             raise Unsupported("검토가 필요한 HATCH 경계 곡선")
 
 
-def _segments(vertices, point, sign):
+def _segments(vertices, point, sign, trace=None):
+    # Bind each bulge to its original outgoing chord, including null chords.
     for left, right in zip(vertices, vertices[1:] + vertices[:1], strict=True):
-        yield _bulge(point(left), point(right), sign * left[2])
+        yield _bulge(point(left), point(right), sign * left[2], trace)
 
 
 def _contour(segments):
@@ -156,7 +169,7 @@ def _combine(rings, style=0):
     return Region(result, None if ambiguous else area, repaired or ambiguous)
 
 
-def read_region(entity, matrix, *, reader_version=CURRENT):
+def read_region(entity, matrix, *, reader_version=CURRENT, trace=None):
     """Model-space area in project metres, retaining source winding and holes."""
     typ = entity.dxftype()
     normal = entity.dxf.extrusion
@@ -183,7 +196,12 @@ def read_region(entity, matrix, *, reader_version=CURRENT):
         minor = project_axis(entity.minor_axis)
         ring, _ = _curve(center, major, minor, 0, tau)
         ring[-1] = ring[0]
-        return _combine([(Polygon(ring), pi * abs(_cross(major, minor)))])
+        result = _combine([(Polygon(ring), pi * abs(_cross(major, minor)))])
+        if trace:
+            trace.start()
+            trace.add([*center, *major, *minor])
+            result.source_boundary = trace.summary(repaired=result.repaired)
+        return result
     if typ == "HATCH":
         rings = []
         # A local parity check is defined only for a single circular chain.
@@ -191,10 +209,12 @@ def read_region(entity, matrix, *, reader_version=CURRENT):
         # into ellipses, for which a point/radius check would be misleading.
         arcs = None
         for path in entity.paths:
+            if trace:
+                trace.start()
             if isinstance(path, PolylinePath):
                 if not path.is_closed:
                     raise Unsupported("열린 HATCH 경계")
-                seq = _segments(list(path.vertices), point, sign)
+                seq = _segments(list(path.vertices), point, sign, trace)
             else:
                 if (
                     len(entity.paths) == 1
@@ -207,11 +227,15 @@ def read_region(entity, matrix, *, reader_version=CURRENT):
                     <= abs(det) * 1e-10
                 ):
                     arcs = []
-                seq = _edges(path, point, sign, arcs)
+                seq = _edges(path, point, sign, arcs, trace)
             rings.append(_contour(seq))
         result = _combine(rings, entity.dxf.hatch_style)
         if result.repaired:
             result.source_arcs = arcs
+        if trace:
+            result.source_boundary = trace.summary(
+                repaired=result.repaired, style=entity.dxf.hatch_style
+            )
         return result
     if typ == "LWPOLYLINE":
         vertices = list(entity.get_points("xyb"))
@@ -239,7 +263,14 @@ def read_region(entity, matrix, *, reader_version=CURRENT):
         not vertices or dist(point(vertices[0]), point(vertices[-1])) > JOIN_M
     ):
         raise Unsupported("열린 경계")
-    return _combine([_contour(_segments(vertices, point, sign))])
+    if trace:
+        trace.start()
+        if not closed:
+            trace.hold("원문에 폐합 표시가 없습니다. 자동으로 닫아 판정하지 않습니다.")
+    result = _combine([_contour(_segments(vertices, point, sign, trace))])
+    if trace:
+        result.source_boundary = trace.summary(repaired=result.repaired)
+    return result
 
 
 def area(
@@ -256,7 +287,8 @@ def area(
     height=None,
     reader_version=CURRENT,
 ):
-    shape = read_region(source, matrix, reader_version=reader_version)
+    trace = SourceBoundary(matrix) if reader_version >= BOUNDARY else None
+    shape = read_region(source, matrix, reader_version=reader_version, trace=trace)
     return {
         "path": source.dxf.handle,
         "drawing": drawing,
@@ -271,6 +303,7 @@ def area(
         "height_m": height,
         "refs": list(dict.fromkeys(refs)),
         "repaired": shape.repaired,
+        **({"source_boundary": shape.source_boundary} if shape.source_boundary else {}),
         **({"source_arcs": shape.source_arcs} if shape.source_arcs else {}),
     }
 
@@ -280,7 +313,11 @@ def strip_curves(layers):
     return {
         **layers,
         "areas": [
-            {k: v for k, v in area.items() if k != "source_arcs"}
+            {
+                k: v
+                for k, v in area.items()
+                if k not in ("source_arcs", "source_boundary")
+            }
             for area in layers["areas"]
         ],
     }

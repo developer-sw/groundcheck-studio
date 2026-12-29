@@ -3,6 +3,7 @@ import { DoubleSide, Vector3, Quaternion } from 'three'
 import type { XY, XYZ } from './model'
 import { radius } from './siteModel'
 import { useTreePreview } from './TreeReview'
+import { marks, trace, type Probe } from './BoundaryEvidence'
 
 const blue = '#1848ac',
   orange = '#d5420b'
@@ -74,6 +75,27 @@ export function TreeMovePlan({
           </Group>
         )
       })}
+      {d.probe && (
+        <Group name="boundary-edges" listening={false}>
+          {marks(d.probe).map(({ hit, color, role }) => (
+            <Group key={role} name={role}>
+              <Line
+                points={trace(hit, 0.22 * px).flatMap(([x, y]) => [x, -y])}
+                stroke={color}
+                strokeWidth={px * (role === '원문' ? 3 : 6)}
+                dash={role === '원문' ? [7 * px, 3 * px] : undefined}
+              />
+              <Circle
+                x={hit.xy[0]}
+                y={-hit.xy[1]}
+                radius={px * (role === '원문' ? 10 : 13)}
+                stroke={color}
+                strokeWidth={2.5 * px}
+              />
+            </Group>
+          ))}
+        </Group>
+      )}
       <Arrow
         points={[start[0], -start[1], target[0], -target[1]]}
         stroke={orange}
@@ -162,6 +184,75 @@ function Measure({
   )
 }
 
+function BoundaryModel({
+  probe,
+  point,
+}: {
+  probe: Probe
+  point: (xy: XY, z: number) => XYZ
+}) {
+  return (
+    <group name="boundary-edges">
+      {marks(probe).map(({ hit, color, role }, i) => {
+        const samples = trace(hit, 0.00005)
+        const vertices: number[] = []
+        // Thin emphasis strips projected to the same local plane as the
+        // movement handles. Widths are display aids, never survey distances.
+        for (let j = 1; j < samples.length; j++) {
+          const a = samples[j - 1],
+            b = samples[j]
+          const dx = b[0] - a[0],
+            dy = b[1] - a[1]
+          const length = Math.hypot(dx, dy)
+          if (!length) continue
+          const k = (i ? 0.012 : 0.028) / length
+          const offset = ([x, y]: XY, n: number) =>
+            point([x + n * dy, y - n * dx], 0.13)
+          const u = offset(a, k),
+            v = offset(a, -k),
+            w = offset(b, k),
+            t = offset(b, -k)
+          vertices.push(...u, ...v, ...t, ...u, ...w, ...t)
+        }
+        return (
+          <group key={role} name={role}>
+            <mesh renderOrder={54 + i} raycast={() => {}}>
+              <bufferGeometry>
+                <bufferAttribute
+                  attach="attributes-position"
+                  args={[new Float32Array(vertices), 3]}
+                />
+              </bufferGeometry>
+              <meshBasicMaterial
+                color={color}
+                transparent
+                side={DoubleSide}
+                depthTest={false}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh
+              renderOrder={56 + i}
+              position={point(hit.xy, 0.13)}
+              rotation-x={-Math.PI / 2}
+              raycast={() => {}}
+            >
+              <ringGeometry args={[i ? 0.065 : 0.11, i ? 0.088 : 0.136, 48]} />
+              <meshBasicMaterial
+                color={color}
+                transparent
+                side={DoubleSide}
+                depthTest={false}
+                depthWrite={false}
+              />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
 export function TreeMoveModel({
   point,
 }: {
@@ -174,6 +265,7 @@ export function TreeMoveModel({
     h = tree.height_m
   return (
     <group name="tree-review">
+      {d.probe && <BoundaryModel probe={d.probe} point={point} />}
       {([tree.xy, target] as const).map((p, i) => {
         const row = i ? review?.comparison.after : review?.comparison.before
         const color = i ? orange : blue

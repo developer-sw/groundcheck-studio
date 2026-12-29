@@ -1,26 +1,41 @@
 import type { Domain } from '@groundcheck/contracts'
 import type { Entity } from './model'
+import { Fragment, useState } from 'react'
+import { BoundaryEvidence, mm, side, type Probe } from './BoundaryEvidence'
 
 type Reading = Domain['TreeReading']
 type Decision = Domain['TreeDecision']
 const sign = (x: number, digits = 4) => (x > 0 ? '+' : '') + x.toFixed(digits)
-const side = (m: number) => (m < 0 ? '안' : m > 0 ? '밖' : '접촉')
 
 function PlotReading({ plot }: { plot: Domain['TreePlot'] }) {
   const { distance_m: d, overlap_m2: area, boundary_review: review } = plot
   const raw = review?.source_distance_m
-  const mismatch = raw != null && side(raw) !== side(d)
+  const detail = review?.detail
+  const mismatch = detail
+    ? detail.relation === 'different'
+    : raw != null && side(raw) !== side(d)
   return (
     <>
       <span>
-        {review ? '채택 ' + sign(d * 1000, 3) + ' mm' : sign(d, 6)} {side(d)}
+        {review ? '채택 ' + mm(d) : sign(d, 6)} {side(d)}
       </span>
       {review && (
         <small className={mismatch ? 'warn' : undefined}>
           {raw == null
-            ? '원호 판독 보류'
-            : '원호 ' + sign(raw * 1000, 3) + ' mm ' + side(raw)}
+            ? detail
+              ? '원문 판독 보류'
+              : '원호 판독 보류'
+            : (detail ? '원문 ' : '원호 ') + mm(raw) + ' ' + side(raw)}
           {mismatch && <strong> · 경계 판정 다름</strong>}
+        </small>
+      )}
+      {detail?.reason && (
+        <small className="boundary-hold" title={detail.reason}>
+          {detail.status === 'unavailable'
+            ? detail.reason
+            : detail.contacts
+              ? '원문 교차·접촉 · 의도 보류'
+              : '채택선 보정 검토'}
         </small>
       )}
       <div>{area == null ? 'W 보류' : area.toFixed(6) + ' ㎡'}</div>
@@ -81,10 +96,21 @@ function Ray({ row, entities }: { row: Reading; entities: Entity[] }) {
 export function Comparison({
   review,
   entities,
+  active,
+  onFocus,
 }: {
   review: Domain['TreeReview']
   entities: Entity[]
+  active?: Probe
+  onFocus?: (p?: Probe) => void
 }) {
+  const [history, setHistory] = useState<Probe>()
+  const probe = onFocus
+    ? active
+    : history?.review === review
+      ? history
+      : undefined
+  const select = onFocus ?? setHistory
   const { before: a, after: b } = review.comparison
   const label = (r: Reading) => r.walls.map((w) => w.label).join(' · ')
   const aWall = a.walls[0],
@@ -97,6 +123,11 @@ export function Comparison({
         b.plots.find((p) => id(p) === k),
       ] as const,
   )
+  const diagnostics = plots
+    .flat()
+    .flatMap((p) =>
+      p?.boundary_review?.detail ? [p.boundary_review.detail] : [],
+    )
   const repaired = plots
     .map((pair) => (pair[0] ?? pair[1])!)
     .filter((p) => p.boundary_review)
@@ -104,8 +135,10 @@ export function Comparison({
     pair.some(
       (p) =>
         p &&
-        ['groundcover', 'shrub'].includes(p.kind) &&
-        (p.distance_m <= 1 || (p.overlap_m2 ?? 0) > 0),
+        (p.boundary_review?.detail?.relation === 'different' ||
+          p.boundary_review?.detail?.status === 'unavailable' ||
+          (['groundcover', 'shrub'].includes(p.kind) &&
+            (p.distance_m <= 1 || (p.overlap_m2 ?? 0) > 0))),
     ),
   )
   const total = (r: Reading) => r.daily.reduce((n, row) => n + row.clear, 0)
@@ -113,24 +146,58 @@ export function Comparison({
     return rows.map((pair) => {
       const p = (pair[0] ?? pair[1])!
       return (
-        <tr key={id(p)} data-plot={id(p)}>
-          <th>
-            {p.label}
-            <small>{id(p)}</small>
-            {!!p.boundary_review?.source_arc_count && (
-              <small>원호 {p.boundary_review.source_arc_count}개</small>
-            )}
-          </th>
-          {pair.map((q, i) => (
-            <td
-              key={i}
-              data-source-m={q?.boundary_review?.source_distance_m}
-              data-adopted-m={q?.distance_m}
-            >
-              {q ? <PlotReading plot={q} /> : '비교 제외'}
-            </td>
-          ))}
-        </tr>
+        <Fragment key={id(p)}>
+          <tr data-plot={id(p)}>
+            <th>
+              {p.label}
+              <small>{id(p)}</small>
+              {!!p.boundary_review?.source_arc_count && (
+                <small>원호 {p.boundary_review.source_arc_count}개</small>
+              )}
+            </th>
+            {pair.map((q, i) => {
+              const phase = i ? 'after' : 'before'
+              const check = q?.boundary_review,
+                detail = check?.detail
+              const selected = probe?.plot === q && probe?.phase === phase
+              return (
+                <td
+                  key={i}
+                  data-source-m={check?.source_distance_m}
+                  data-adopted-m={q?.distance_m}
+                  data-side-check={detail?.relation}
+                  data-reliability={detail?.status}
+                >
+                  {q ? <PlotReading plot={q} /> : '비교 제외'}
+                  {q && check && detail && (
+                    <button
+                      className="plot-probe"
+                      type="button"
+                      data-probe-phase={phase}
+                      aria-pressed={selected}
+                      onClick={() =>
+                        select(
+                          selected
+                            ? undefined
+                            : { review, phase, plot: q, check, detail },
+                        )
+                      }
+                    >
+                      {selected ? '접기' : onFocus ? '2D·3D 근거' : '당시 근거'}
+                    </button>
+                  )}
+                </td>
+              )
+            })}
+          </tr>
+          {probe && pair.includes(probe.plot) && (
+            <tr>
+              <td colSpan={3}>
+                <BoundaryEvidence probe={probe} />
+              </td>
+            </tr>
+          )}
+        </Fragment>
       )
     })
   }
@@ -206,7 +273,26 @@ export function Comparison({
           </tr>
         </tbody>
       </table>
-      {repaired.length > 0 && (
+      {diagnostics.length > 0 && (
+        <details>
+          <summary>
+            경계 판정 근거 · 위치별 차이{' '}
+            {diagnostics.filter((x) => x.relation === 'different').length}건
+          </summary>
+          음수는 안, 양수는 밖, 0은 경계 접촉입니다. 원문 선과 원호는 교목
+          중심에서 본 회전수의 홀짝으로 비교합니다. 채택 다각형이 중심 거리와
+          수관 겹침 면적의 기준입니다.
+          <p>
+            판독 보류는 일치나 외부 판정이 아닙니다. 원문이 교차하는 경우 홀짝
+            결과는 참고용입니다. 이 비교로 도면이나 경계를 바꾸지 않습니다.
+          </p>
+          <small>
+            장면 {review.move.base_scene_revision_id} · 검토{' '}
+            {review.move.base_review_context_id}
+          </small>
+        </details>
+      )}
+      {!diagnostics.length && repaired.length > 0 && (
         <details>
           <summary>경계 판정 근거 · 보정 검토 {repaired.length}건</summary>
           채택한 다각형으로 중심의 안팎과 수관이 겹친 면적을 계산합니다.

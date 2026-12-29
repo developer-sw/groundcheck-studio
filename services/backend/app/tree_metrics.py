@@ -16,7 +16,7 @@ from shapely.affinity import translate
 from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon
 
-from . import physical_walk, sun_study
+from . import boundary_math, boundary_review, physical_walk, sun_study
 from .solar_geometry import EPS_M, SolarModel, _direction, _polygon, _xy
 from .store import Problem
 
@@ -365,10 +365,20 @@ class TreeStudy:
         rows = []
         seen = set()
         distances = [(_signed(point, shape), area, shape) for area, shape in self.plots]
+        xy = point.coords[0]
         for distance, area, shape in sorted(distances, key=lambda row: row[0]):
+            source = area.get("source_boundary")
+            reading = boundary_math.locate(source, xy, EPS_M) if source else None
             # Keep the closest boundary per kind plus every containment or
             # crown contact. Do not silently drop disconnected source parts.
-            if area["kind"] in seen and distance > (radius or 0) + EPS_M:
+            # A source-only containment must not disappear merely because
+            # a different bed of the same kind is closer.
+            different = reading and boundary_review.disagrees(reading[0], distance)
+            if (
+                area["kind"] in seen
+                and distance > (radius or 0) + EPS_M
+                and not different
+            ):
                 continue
             seen.add(area["kind"])
             row = {
@@ -376,7 +386,11 @@ class TreeStudy:
                 "distance_m": distance,
                 "overlap_m2": _overlap(point, shape, distance, radius),
             }
-            if area.get("repaired"):
+            if reading:
+                row["boundary_review"] = boundary_review.explain(
+                    source, reading, xy, distance, area["polygons"]
+                )
+            elif area.get("repaired"):
                 arcs = area.get("source_arcs", [])
                 row["boundary_review"] = {
                     "source_arc_count": len(arcs),

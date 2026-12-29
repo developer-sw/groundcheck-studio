@@ -14,6 +14,7 @@ import { type Site, type Tree, type Landscape } from './siteModel'
 import { Comparison, TreeHistory } from './TreeComparison'
 import { primeSite, siteBinding } from './siteQueries'
 import { FixedDocument } from './FixedDocument'
+import { BoundaryCaption, marks, type Probe } from './BoundaryEvidence'
 import './treeReview.css'
 
 type Review = Domain['TreeReview']
@@ -24,6 +25,7 @@ type Overlay = {
   tree: Tree
   target: XY
   review?: Review
+  probe?: Probe
   locked: boolean
   drag: (p: XY, done: boolean) => void
 }
@@ -45,7 +47,9 @@ type FormProps = {
   contextId: string
   etag: string
   close: () => void
-  zoom: () => void
+  zoom: (points?: [XY, ...XY[]]) => void
+  probe?: Probe
+  setProbe: (p?: Probe) => void
 }
 type DeskProps = Partial<Pick<FormProps, 'contextId' | 'branchId' | 'etag'>> &
   Pick<FormProps, 'project' | 'entities' | 'close' | 'zoom'> & {
@@ -63,6 +67,7 @@ export function TreeDesk({
   ...rest
 }: DeskProps) {
   const [draft, set] = useState<Overlay | null>(null)
+  const [probe, setProbe] = useState<Probe>()
   // The editor is remounted on a new revision. Keep the rejected command's
   // notice here so that the refreshed scene cannot look like our own save.
   const [conflict, setConflict] = useState<Conflict>()
@@ -75,8 +80,10 @@ export function TreeDesk({
     // The message still belongs to this branch until the reviewer dismisses it.
     if (conflict && branchId !== conflict.branchId) setConflict(undefined)
   }, [conflict, branchId])
+  const overlay = enabled && !stale && draft?.tree === t ? draft : null
+  const active = probe && overlay?.review === probe.review ? probe : undefined
   return (
-    <Draft.Provider value={enabled && draft?.tree === t ? draft : null}>
+    <Draft.Provider value={overlay ? { ...overlay, probe: active } : null}>
       {conflict &&
         conflict.branchId === branchId &&
         (!enabled || t?.path !== conflict.path) && (
@@ -95,7 +102,19 @@ export function TreeDesk({
           </p>
         )}
       <div className={enabled ? 'tree-desk' : 'tree-pass'}>
-        <div className="tree-views">{children}</div>
+        <div className="tree-views">
+          {active && (
+            <BoundaryCaption
+              probe={active}
+              clear={() => setProbe(undefined)}
+              drawing={
+                state?.site.drawings.find((d) => d.role === active.plot.drawing)
+                  ?.name
+              }
+            />
+          )}
+          {children}
+        </div>
         {open && state?.on && t && etag && branchId && contextId && (
           <Editor
             key={[
@@ -106,6 +125,8 @@ export function TreeDesk({
               ...state.site.drawings.map((s) => s.source_version_id),
             ].join('|')}
             {...rest}
+            probe={active}
+            setProbe={setProbe}
             {...{ tree: t, site: state.site, contextId, branchId, etag, set }}
             conflict={
               conflict?.path === t.path && conflict.branchId === branchId
@@ -131,6 +152,8 @@ function Editor({
   etag,
   close,
   zoom,
+  probe,
+  setProbe,
   entities,
   set,
   conflict,
@@ -417,7 +440,7 @@ function Editor({
             </button>
           ))}
           <button onClick={() => patch(empty())}>초기화</button>
-          <button onClick={zoom}>기준점 확대</button>
+          <button onClick={() => zoom()}>기준점 확대</button>
         </div>
         <div className="tr-row">
           {(['dx', 'dy'] as const).map((v, i) => (
@@ -556,7 +579,19 @@ function Editor({
         {stale ? (
           <p>이전 판본의 후보는 저장할 수 없습니다.</p>
         ) : review ? (
-          <Comparison review={review} entities={entities} />
+          <Comparison
+            review={review}
+            entities={entities}
+            active={probe}
+            onFocus={(p) => {
+              setProbe(p)
+              if (p)
+                zoom([
+                  review.comparison[p.phase].xy,
+                  ...marks(p).map(({ hit }) => hit.xy),
+                ])
+            }}
+          />
         ) : current?.message ? (
           <p role="alert">
             {current.message}{' '}

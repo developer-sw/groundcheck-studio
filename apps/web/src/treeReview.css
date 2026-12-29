@@ -12,6 +12,96 @@
 .tree-views {
   min-width: 0;
 }
+.tree-editor .plot-probe {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px;
+  font-size: 11px;
+  background: #edf7f5;
+  border: 1px solid #a3c9c1;
+  color: #155447;
+}
+.tree-editor .plot-probe[aria-pressed='true'] {
+  background: #174f47;
+  color: white;
+}
+.tree-editor [data-side-check='different'] {
+  background: #fff3e2 !important;
+}
+.tree-editor .boundary-hold {
+  color: #744b0d;
+}
+.boundary-proof {
+  background: white;
+  border: 1px solid #a8c9c3;
+  padding: 8px;
+  border-radius: 7px;
+}
+.boundary-proof svg {
+  display: block;
+  width: 100%;
+  background: #f3f8f8;
+  margin: 6px auto;
+  border-radius: 4px;
+}
+.boundary-key {
+  display: flex;
+  align-items: center;
+  gap: 3px 9px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.boundary-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #fffffff5;
+  border: 1px solid #b8d2cc;
+  border-radius: 8px;
+  color: #153d42;
+  font: 12px/1.45 system-ui;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 9px #12332c26;
+}
+.boundary-caption small {
+  display: block;
+  font-size: 11px;
+  color: #46615f;
+}
+.boundary-caption button {
+  font-size: 16px;
+  padding: 1px 7px;
+}
+.boundary-caption .boundary-key small {
+  flex-basis: 100%;
+}
+.boundary-caption > div:first-child {
+  flex: 1 1 46%;
+}
+.boundary-caption .boundary-key {
+  flex: 1 1 48%;
+}
+@media (max-width: 800px) {
+  .tree-desk .boundary-caption {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+  }
+  .boundary-caption .boundary-key {
+    grid-column: 1;
+  }
+  .boundary-caption button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 .tree-editor {
   background: #fff;
   border: 1px solid #afd1c5;

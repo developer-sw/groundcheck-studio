@@ -4,11 +4,19 @@ import math
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from . import commands, site_review, site_verification, sun_study, tree_metrics
+from . import (
+    commands,
+    site_editions,
+    site_review,
+    site_verification,
+    sun_study,
+    tree_metrics,
+)
 from .access import mutate
 from .store import Problem, checked, connect, digest
 
-ALGORITHM = "planting-position/2"
+ALGORITHM = "planting-position/3"
+LEGACY_ALGORITHM = "planting-position/2"
 
 
 def offset(matrix, delta):
@@ -87,6 +95,7 @@ def _evaluate(project, actor, move):
             reasons.append("다른 교목과 기준점이 같습니다.")
         if math.dist(start, target) < 1e-8:
             reasons.append("이동 변위가 없습니다.")
+    reader = data.dependencies.get("reader", site_editions.ORIGINAL)
     review = {
         "move": move,
         "source_xy": tree.get("source_xy", start),
@@ -96,7 +105,9 @@ def _evaluate(project, actor, move):
         "comparison": comparison,
         "basis_sha256": digest(
             [
-                ALGORITHM,
+                ALGORITHM
+                if site_editions.READERS[reader] >= site_editions.BOUNDARY
+                else LEGACY_ALGORITHM,
                 proof.sha,
                 sun_study.VERSION,
                 project,

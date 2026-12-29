@@ -2951,6 +2951,42 @@ export interface components {
             listed: number | null;
             credited: number | null;
         };
+        /** @description A line [ax,ay,bx,by], circular arc [ax,ay,bx,by,cx,cy,signedSweep] or a closed ellipse [cx,cy,ux,uy,vx,vy]. Project metres, radians. */
+        BoundaryPrimitive: number[] & (unknown | unknown | unknown);
+        /** @description Parser-only source records, fill-rule loop indices and topology. No source side when included is empty. Contacts count edge pairs, not construction defects. */
+        SourceBoundary: {
+            paths: components["schemas"]["BoundaryPrimitive"][][];
+            included: number[];
+            source_arc_count: number;
+            reason: string | null;
+            contacts: number | null;
+            contact_xy: number[] | null;
+        };
+        /** @description Zero based original loop and edge indices, primitive and closest point. Adopted indices flatten polygon rings in API order. */
+        BoundaryWitness: {
+            loop_idx: number;
+            edge_idx: number;
+            segment: components["schemas"]["BoundaryPrimitive"];
+            xy: components["schemas"]["Vec2"];
+        };
+        /** @description A different centre side is always reported, including diagnostic parity on a self-crossing source. Review does not certify intent. Unavailable implies no signed source distance. */
+        BoundaryDetail: {
+            /** @enum {string} */
+            status: "measured" | "review" | "unavailable";
+            /** @enum {string} */
+            relation: "different" | "consistent" | "indeterminate";
+            reason: string | null;
+            contacts: number | null;
+            contact_xy: number[] | null;
+            /** @description Zero based original loop and edge indices, primitive and closest point. Adopted indices flatten polygon rings in API order. */
+            nearest_source: {
+                loop_idx: number;
+                edge_idx: number;
+                segment: components["schemas"]["BoundaryPrimitive"];
+                xy: components["schemas"]["Vec2"];
+            } | null;
+            nearest_adopted: components["schemas"]["BoundaryWitness"];
+        };
         SiteArea: {
             path: string;
             /** @enum {string} */
@@ -2967,6 +3003,7 @@ export interface components {
             height_m: number | null;
             refs: string[];
             repaired: boolean;
+            source_boundary?: components["schemas"]["SourceBoundary"];
             /** @description Parser-only circular HATCH chain for a repaired area. Each entry is [center X, center Y, start radial X, start radial Y, signed sweep], in project metres and radians. */
             source_arcs?: number[][];
         };
@@ -5869,8 +5906,9 @@ export interface components {
             label: string;
             distance_m: number;
             overlap_m2: number | null;
-            /** @description Repaired plot. The adopted polygon governs distance and overlap. Original circular chain even-odd signed distance is diagnostic only. Null means no reliable comparison. */
+            /** @description The adopted polygon governs distance and crown overlap. Original centre distance is diagnostic. Null means no reliable comparison. Earlier readers supplied only repaired-plot summaries. */
             boundary_review?: {
+                detail?: components["schemas"]["BoundaryDetail"];
                 source_arc_count: number;
                 source_distance_m: number | null;
             };

@@ -14920,6 +14920,153 @@ components:
       - listed
       - credited
       additionalProperties: false
+    BoundaryPrimitive:
+      type: array
+      items:
+        type: number
+      minItems: 4
+      maxItems: 7
+      oneOf:
+      - minItems: 4
+        maxItems: 4
+      - minItems: 6
+        maxItems: 6
+      - minItems: 7
+        maxItems: 7
+      description: A line [ax,ay,bx,by], circular arc [ax,ay,bx,by,cx,cy,signedSweep] or a closed ellipse [cx,cy,ux,uy,vx,vy]. Project metres, radians.
+    SourceBoundary:
+      type: object
+      properties:
+        paths:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: "#/components/schemas/BoundaryPrimitive"
+            maxItems: 2048
+            minItems: 1
+          maxItems: 64
+        included:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          maxItems: 64
+        source_arc_count:
+          type: integer
+          minimum: 0
+        reason:
+          type:
+          - string
+          - "null"
+        contacts:
+          type:
+          - integer
+          - "null"
+          minimum: 0
+        contact_xy:
+          type:
+          - array
+          - "null"
+          items:
+            type: number
+          maxItems: 2
+          minItems: 2
+      required:
+      - paths
+      - included
+      - source_arc_count
+      - reason
+      - contacts
+      - contact_xy
+      additionalProperties: false
+      description: Parser-only source records, fill-rule loop indices and topology. No source side when included is empty. Contacts count edge pairs, not construction defects.
+    BoundaryWitness:
+      type: object
+      properties:
+        loop_idx:
+          type: integer
+          minimum: 0
+        edge_idx:
+          type: integer
+          minimum: 0
+        segment:
+          $ref: "#/components/schemas/BoundaryPrimitive"
+        xy:
+          $ref: "#/components/schemas/Vec2"
+      required:
+      - loop_idx
+      - edge_idx
+      - segment
+      - xy
+      additionalProperties: false
+      description: Zero based original loop and edge indices, primitive and closest point. Adopted indices flatten polygon rings in API order.
+    BoundaryDetail:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - measured
+          - review
+          - unavailable
+        relation:
+          type: string
+          enum:
+          - different
+          - consistent
+          - indeterminate
+        reason:
+          type:
+          - string
+          - "null"
+        contacts:
+          type:
+          - integer
+          - "null"
+          minimum: 0
+        contact_xy:
+          type:
+          - array
+          - "null"
+          items:
+            type: number
+          maxItems: 2
+          minItems: 2
+        nearest_source:
+          type:
+          - object
+          - "null"
+          properties:
+            loop_idx:
+              type: integer
+              minimum: 0
+            edge_idx:
+              type: integer
+              minimum: 0
+            segment:
+              $ref: "#/components/schemas/BoundaryPrimitive"
+            xy:
+              $ref: "#/components/schemas/Vec2"
+          required:
+          - loop_idx
+          - edge_idx
+          - segment
+          - xy
+          additionalProperties: false
+          description: Zero based original loop and edge indices, primitive and closest point. Adopted indices flatten polygon rings in API order.
+        nearest_adopted:
+          $ref: "#/components/schemas/BoundaryWitness"
+      required:
+      - status
+      - relation
+      - reason
+      - contacts
+      - contact_xy
+      - nearest_source
+      - nearest_adopted
+      additionalProperties: false
+      description: A different centre side is always reported, including diagnostic parity on a self-crossing source. Review does not certify intent. Unavailable implies no signed source distance.
     SiteArea:
       type: object
       properties:
@@ -14989,6 +15136,8 @@ components:
           minItems: 0
         repaired:
           type: boolean
+        source_boundary:
+          $ref: "#/components/schemas/SourceBoundary"
         source_arcs:
           description: Parser-only circular HATCH chain for a repaired area. Each entry is [center X, center Y, start radial X, start radial Y, signed sweep], in project metres and radians.
           type: array
@@ -27407,13 +27556,14 @@ components:
           - number
           - 'null'
         boundary_review:
-          description: Repaired plot. The adopted polygon governs distance and overlap. Original circular chain even-odd signed distance is diagnostic only. Null means no reliable comparison.
+          description: The adopted polygon governs distance and crown overlap. Original centre distance is diagnostic. Null means no reliable comparison. Earlier readers supplied only repaired-plot summaries.
           type: object
           properties:
+            detail:
+              $ref: "#/components/schemas/BoundaryDetail"
             source_arc_count:
               type: integer
               minimum: 0
-              maximum: 512
             source_distance_m:
               type:
               - number

@@ -250,6 +250,39 @@ def _inspect(report):
         yield KeepTogether(group)
 
 
+def _centre_mm(x):
+    if x is None:
+        return "판독 보류"
+    if x == 0:
+        return "0.000 / 접촉"
+    mm = x * 1000
+    side = "안" if x < 0 else "밖"
+    number = f"{mm:+.3f}" if abs(mm) >= 0.001 else f"{mm:+.3g}"
+    return f"{number} / {side}"
+
+
+def _boundary_rows(review):
+    # Only print diagnostics frozen with this decision. Never infer them
+    # from today's layers, even for an identical drawing and displacement.
+    for key, name in (("before", "시작"), ("after", "후보")):
+        for plot in review["comparison"][key]["plots"]:
+            check = plot.get("boundary_review") or {}
+            if not (detail := check.get("detail")):
+                continue
+            label = {
+                "different": "경계 판정 다름",
+                "consistent": "안팎 일치",
+                "indeterminate": "판정 보류",
+            }[detail["relation"]]
+            yield [
+                name,
+                f"{plot['drawing']}/{plot['path']}",
+                _centre_mm(check["source_distance_m"]),
+                _centre_mm(plot["distance_m"]),
+                label + ("\n" + detail["reason"] if detail["reason"] else ""),
+            ]
+
+
 def _tree(report):
     tree = report["tree"]
     impact = report["impact"]
@@ -320,6 +353,21 @@ def _tree(report):
                 Spacer(1, 4),
             ]
         )
+        if evidence := list(_boundary_rows(d["review"])):
+            yield CondPageBreak(78)
+            yield _p(
+                f"교목 중심 경계 비교 · 검토 {move['base_review_context_id']}", 8, TEAL
+            )
+            yield _p(
+                "수관 면적과 별개입니다. 채택 다각형이 설계 검토의 기준입니다.",
+                8,
+                MUTED,
+            )
+            yield _grid(
+                ["위치", "경계", "원문 mm", "채택 mm", "판정과 검토 사유"],
+                [38, 92, 86, 86, 198],
+                evidence,
+            )
 
 
 def _trace(report):

@@ -179,7 +179,7 @@ def test_api_requires_independent_control_before_any_file_access(client):
     assert res.status_code == 422 and res.json()["code"] == "SITE_FRAME_REQUIRED"
 
 
-@pytest.mark.parametrize("reader", [1, site_editions.CURRENT])
+@pytest.mark.parametrize("reader", range(1, site_editions.CURRENT + 1))
 def test_api_rechecks_access_after_parsing_and_on_warm_cache(
     client, tmp_path, monkeypatch, reader
 ):

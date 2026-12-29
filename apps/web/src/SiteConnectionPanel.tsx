@@ -214,9 +214,10 @@ export function SiteConnectionPanel({
       {current.available_reader && (
         <p data-testid="reader-update">
           저장 판본은 {current.dependencies?.reader}입니다. 새 판독기{' '}
-          {current.available_reader}는 맞춤선의 표시점과 제어점을 구분합니다.
-          같은 도면으로 ‘도면 역할 확인’ 후 저장 없이 비교할 수 있습니다.
-          연결하면 새 검토 판본이 생기며 이전 승인과 발급본은 그대로 유지됩니다.
+          {current.available_reader}는 맞춤선의 표시점과 제어점을 구분하고 교목
+          중심에서 원문과 채택 경계의 판정을 따로 보여줍니다. 같은 도면으로
+          ‘도면 역할 확인’ 후 저장 없이 비교할 수 있습니다. 연결하면 새 검토
+          판본이 생기며 이전 승인과 발급본은 그대로 유지됩니다.
         </p>
       )}
       {hint &&
