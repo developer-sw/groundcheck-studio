@@ -66,6 +66,7 @@
 | GET | /projects/{project_id}/scenes/{scene_revision_id} | Get immutable canonical scene | — | SceneRevision | 200 |
 | GET | /projects/{project_id}/scenes/{revision_id}/facades | Review CAD facade support for a fixed scene | — | FacadeReview | 200 |
 | GET | /projects/{project_id}/scenes/{revision_id}/building-lines | Inspect placed original paths and measured exterior support | — | BuildingLineReview | 200 |
+| GET | /projects/{project_id}/scenes/{revision_id}/building-details | Inspect exterior evidence pinned to the saved drawing assignment | binding_sha256, branch_id, review_context_id | BuildingDetailReview | 200 |
 | GET | /projects/{project_id}/scenes/{revision_id}/landscape-binding | Recover exact saved drawing evidence or explain why review is needed | branch_id, review_context_id | SiteConnection | 200 |
 | POST | /projects/{project_id}/scenes/{revision_id}/landscape-binding | Check the four roles or create a new immutable connection decision | SiteLinkRequest | SiteLinkResponse | 200 |
 | GET | /projects/{project_id}/scenes/{revision_id}/landscape | Read a confirmed assignment or explicitly compare a candidate without approval rights | green, primary, planting, facility, branch_id, review_context_id, comparison | SiteStudy | 200 |

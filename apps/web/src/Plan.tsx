@@ -4,6 +4,8 @@ import { SitePlan } from './SitePlan'
 import { TreeMovePlan } from './TreeGraphics'
 import { SunPlan } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
+import { CampusPlan } from './CampusPlan'
+import { useCampus } from './campusEvidence'
 import { useFacade } from './FacadeWorkspace'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ZonePlan } from './ZoneViews'
@@ -301,6 +303,9 @@ export function Plan({
     (sun && sun.model.mode !== 'zones') ||
     (landscape?.on && landscape.display.hide)
   const facade = useFacade()
+  const campus=useCampus()
+  const study=campus?.study
+  useLayoutEffect(()=>{if(study?.aim){setPan([0,0]);setZoom(1)}},[study?.aim])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
@@ -333,6 +338,7 @@ export function Plan({
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const allBounds = useMemo(() => geometryBounds(entities), [entities])
   const bounds =
+    study?.aim ??
     solarFocus ??
     landscape?.focus ??
     highlightedBounds(focus, entities) ??
@@ -498,6 +504,7 @@ export function Plan({
         ref={ref}
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
+        data-exterior-id={campus?.hit?.id}
         data-site-id={landscape?.active?.id ?? ''}
         data-band={facade?.focus ?? ''}
         data-visible-objects={visible.length}
@@ -555,7 +562,7 @@ export function Plan({
               </Group>
             </Layer>
           )}
-          <Layer>
+          <Layer listening={!study} opacity={study?.mode==="plane"?.27:1}>
             <Group
               x={width / 2 - sceneX * scale}
               y={height / 2 + sceneY * scale}
@@ -712,6 +719,7 @@ export function Plan({
               </Group>
             </Group>
           </Layer>
+          {campus?.available&&<CampusPlan c={campus} x={width/2-bounds.cx*scale} y={height/2+bounds.cy*scale} width={width} height={height} scale={scale} listen={tool==='select'&&!placing}/>}
           {landscape?.on && landscape.moving && (
             <Layer>
               <Group
@@ -728,7 +736,7 @@ export function Plan({
             </Layer>
           )}
         </Stage>
-        {showCaption && !placing && anchor && guide && (
+        {!study && showCaption && !placing && anchor && guide && (
           <span
             className="map-caption"
             style={{
@@ -773,7 +781,7 @@ export function Plan({
         {guide && locationOnlyFacility(guide) && (
           <span>시설 위치 기호 · 실제 형상 미확인 · </span>
         )}
-        {placing
+        {study?'도면 XY · 외곽 최소점 기준 · 실선을 누르면 원문 확인':placing
           ? '평면도를 클릭해 배치할 위치 선택'
           : guide?.height_zones
             ? '구역·경계 선택 · 청록 실선은 공통선, 주황 점선은 추정 연장, 보라색은 수정선'

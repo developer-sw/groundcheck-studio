@@ -12,6 +12,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { facadeQuery } from './siteQueries'
 import { useUI, type FacadePart, type Entity } from './model'
+import { CampusContext, useCampusEvidence } from './campusEvidence'
+import { CampusTools,CampusProof } from './CampusTools'
 import './facade.css'
 
 const BuildingLineDesk = lazy(() => import('./BuildingLineDesk'))
@@ -93,6 +95,7 @@ export function FacadeWorkspace({
   const result = useQuery({ ...facadeQuery(project, revision), enabled })
   const data =
     result.data?.scene_revision_id === revision ? result.data : undefined
+  const campus=useCampusEvidence(project,revision,entities,data,available&&!preview)
   const withheldFor = (b: Domain['FacadeBuilding']) =>
     Math.max(0, ...(b.pilotis ?? []).map((n) => n.withheld_floors))
   const visibleIds = entities.map((e) => e.entity_id).join(',')
@@ -161,6 +164,7 @@ export function FacadeWorkspace({
   }
   return (
     <Presentation.Provider value={context}>
+      <CampusContext.Provider value={campus}>
       {openLines && desk === key && (
         <Suspense fallback={<span role="status">원선 검토 열기…</span>}>
           <BuildingLineDesk
@@ -168,7 +172,7 @@ export function FacadeWorkspace({
             project={project}
             revision={revision}
             entities={entities}
-            initial={selected}
+            initial={campus.b?.id??selected}
             band={focus}
             onClose={() => setDesk(undefined)}
           />
@@ -323,8 +327,10 @@ export function FacadeWorkspace({
           )}
         </section>
       )}
+      <CampusTools c={campus}/>
       {children}
-      {active && (
+      <CampusProof c={campus}/>
+      {active && !campus.study && (
         <aside
           className="facade-info"
           data-testid="facade-info"
@@ -462,6 +468,7 @@ export function FacadeWorkspace({
           </details>
         </aside>
       )}
+      </CampusContext.Provider>
     </Presentation.Provider>
   )
 }

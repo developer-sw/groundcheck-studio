@@ -223,7 +223,7 @@ export function DetailExport({
                 confirm(undefined)
               }}
             />
-            검토용 건물 원선 포함 · 기준면에 별도 선 노드
+            검토용 건물 원선 포함 · 기준면에 별도 선 노드{include&&" · 외부 원선과 점자블록 기호 포함"}
           </label>
           {showLines && !lines.isError && (
             <p role="status">

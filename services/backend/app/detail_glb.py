@@ -168,7 +168,7 @@ def _anchors(snap, buildings):
     return sorted(records, key=lambda a: a["evidence_id"])
 
 
-def glb(snap, facades, site=None, *, lines=None):
+def glb(snap, facades, site=None, *, lines=None, exterior=None):
     """Encode the approved CAD design only, independent of the transient view."""
     scene = snap["docs"]["scene"]
     context = snap["context"]
@@ -180,6 +180,20 @@ def glb(snap, facades, site=None, *, lines=None):
         or scene["scene_revision_id"] != revision
         or facades["scene_revision_id"] != revision
         or (lines is not None) != ("building_lines" in manifest)
+        or (exterior is not None) != ("exterior" in manifest)
+        or (
+            exterior is not None
+            and (
+                not lines
+                or not site
+                or exterior["project_id"] != snap["project_id"]
+                or exterior["scene_revision_id"] != revision
+                or exterior["review_context_id"] != context["review_context_id"]
+                or exterior["binding_sha256"] != site.get("binding_sha256")
+                or exterior["edition"] != manifest["exterior"]["edition"]
+                or exterior["drawings"] != site["drawings"][:2]
+            )
+        )
         or (
             lines is not None
             and (
@@ -246,6 +260,10 @@ def glb(snap, facades, site=None, *, lines=None):
                     "이 판본에 내보낼 수 있는 건물 원선이 없습니다.",
                 )
             add_lines(doc, items, lines)
+        if exterior is not None:
+            from .detail_exterior import add_exterior
+
+            add_exterior(doc, exterior, lines)
         return doc.encode()
     except (GEOSException, OverflowError, ValueError) as exc:
         raise Problem(

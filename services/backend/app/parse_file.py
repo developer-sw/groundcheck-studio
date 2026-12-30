@@ -22,6 +22,10 @@ def main(kind, source, output, version):
             from .site_roles import read_sheet
 
             result = read_sheet(Path(source))
+        elif kind == "exterior_plan" and version == 1:
+            from .adapters.exterior_plan import read
+
+            result = read(Path(source))
         elif kind == "site_study" and version in READERS.values():
             from .site_parser import read_study
 

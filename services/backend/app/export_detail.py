@@ -5,6 +5,7 @@ the geometry from those same immutable inputs, never from the active branch.
 """
 
 from . import (
+    building_details,
     building_lines,
     cad_units,
     facade_review,
@@ -100,6 +101,21 @@ def pin(db, project, actor, snap, request, proof):
             for v in group
         }
         files.update(plan["sources"])
+        if site:
+            ids = [d["source_version_id"] for d in site["drawings"][:2]]
+            origins = building_lines.lineage(db, project, ids)
+            identity["exterior"] = {
+                "edition": building_details.EDITION,
+                "binding_sha256": site["binding_sha256"],
+                "originals": [origins.get(i, []) for i in ids],
+            }
+            files.update(
+                {
+                    r["source_version_id"]: r["sha256"]
+                    for group in origins.values()
+                    for r in group
+                }
+            )
         known = {r["source_version_id"] for r in snap["source_versions"]}
         snap["sources_used"] = sorted(set(snap["sources_used"]) | files.keys())
         snap["source_versions"].extend(
@@ -187,11 +203,37 @@ def render(snap, actor):
         or digest(snap["docs"]["scene"]) != pin["scene_sha256"]
     ):
         review_snapshot.mismatch()
-    data = glb(snap, facades, site, lines=lines) if lines else glb(snap, facades, site)
+    options = {"lines": lines} if lines else {}
+    if "exterior" in pin:
+        proof = pin["exterior"]
+        if not site or not lines or proof["edition"] != building_details.EDITION:
+            review_snapshot.mismatch()
+        exterior = building_details.review(
+            project,
+            revision,
+            actor,
+            snap["branch_id"],
+            pin["review_context_id"],
+            site["binding_sha256"],
+        )
+        if proof != {
+            k: exterior[k] for k in ("edition", "binding_sha256", "originals")
+        }:
+            review_snapshot.mismatch()
+        options["exterior"] = exterior
+    data = glb(snap, facades, site, **options)
     omissions = [
         "검토 모형 · 원문 외관의 창호·난간 깊이와 재질, 미확인 하단의 상대 지면 및 가정 층고는 표시용입니다.",
         "보류 구간과 비교도 추가 식재, 임시 편집·일조·주석은 제외됩니다.",
     ]
+    if "exterior" in pin:
+        omissions.append(
+            "외부 원선·점형 기호는 상대 지면 선입니다. 문자는 메타데이터로 보존하며 개방·기둥·돌기 높이는 미확인입니다."
+        )
+        if exterior["warnings"]:
+            omissions.append(
+                "판독 보류 경계가 있습니다. 외부 평면 근거의 warnings에서 확인하세요."
+            )
     if lines:
         omissions.append(
             "원선은 건물 기준면의 별도 선 노드입니다. 원문으로 입증되지 않은 수직 형상은 생성하지 않습니다."

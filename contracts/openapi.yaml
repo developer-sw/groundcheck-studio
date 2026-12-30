@@ -4621,6 +4621,102 @@ paths:
         in: path
         required: true
         schema: *id001
+  /projects/{project_id}/scenes/{revision_id}/building-details:
+    get:
+      operationId: get_scene_building_details
+      tags:
+      - scene
+      summary: Inspect exterior placements and finite boundaries on a saved drawing assignment
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildingDetailReview'
+        '400':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Context conflict or idempotency payload mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '412':
+          description: Branch ETag mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid domain input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '428':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: *id001
+      - name: revision_id
+        in: path
+        required: true
+        schema: *id001
+      - name: binding_sha256
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      - name: branch_id
+        in: query
+        required: false
+        schema: *id001
+      - name: review_context_id
+        in: query
+        required: false
+        schema: *id001
   /projects/{project_id}/contexts/{review_context_id}:
     get:
       operationId: get_context
@@ -15174,6 +15270,506 @@ components:
       - scene_revision_id
       - edition
       - buildings
+      additionalProperties: false
+    ExteriorRelation:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+        distance_m:
+          type: number
+        reason:
+          type: string
+          enum:
+          - crosses
+          - near
+          - projection
+          - linked
+          - text
+          - partial
+      required:
+      - entity_id
+      - distance_m
+      - reason
+      additionalProperties: false
+    ExteriorPlacement:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        definition_id:
+          type: string
+          minLength: 1
+        block_handle:
+          type: string
+          minLength: 1
+        base:
+          $ref: "#/components/schemas/Vec3"
+        insert:
+          $ref: "#/components/schemas/Vec3"
+        extrusion:
+          $ref: "#/components/schemas/Vec3"
+        scale:
+          $ref: "#/components/schemas/Vec3"
+        rotation_deg:
+          type: number
+        matrix:
+          type: array
+          items:
+            type: number
+          minItems: 16
+          maxItems: 16
+        cell:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          minItems: 2
+          maxItems: 2
+      required:
+      - handle
+      - definition_id
+      - block_handle
+      - base
+      - insert
+      - extrusion
+      - scale
+      - rotation_deg
+      - matrix
+      additionalProperties: false
+    ExteriorEdge:
+      type: object
+      properties:
+        start:
+          $ref: "#/components/schemas/Vec2"
+        end:
+          $ref: "#/components/schemas/Vec2"
+        center:
+          $ref: "#/components/schemas/Vec2"
+        radius_m:
+          type: number
+        sweep_rad:
+          type: number
+        bulge:
+          type: number
+      required:
+      - start
+      - end
+      additionalProperties: false
+    ExteriorStroke:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - base
+          - green
+        id:
+          type: string
+          minLength: 1
+        handle:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        relations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorRelation"
+          minItems: 1
+        kind:
+          type: string
+          enum:
+          - LINE
+          - LWPOLYLINE
+          - ARC
+          - CIRCLE
+          - HATCH
+        closed:
+          type: boolean
+        extrusion:
+          $ref: "#/components/schemas/Vec3"
+        loop:
+          type: integer
+          minimum: 0
+        boundaries:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorEdge"
+          minItems: 1
+      required:
+      - role
+      - id
+      - handle
+      - layer
+      - relations
+      - kind
+      - closed
+      - extrusion
+      - boundaries
+      - edges
+      additionalProperties: false
+    ExteriorGrid:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        frame_handle:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        chain:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorPlacement"
+          minItems: 1
+        placement:
+          $ref: "#/components/schemas/Vec2"
+        transform:
+          type: array
+          items:
+            type: number
+          minItems: 16
+          maxItems: 16
+        corners:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 4
+          maxItems: 4
+        dots:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+                minLength: 1
+              center:
+                $ref: "#/components/schemas/Vec2"
+              radius_m:
+                type: number
+            required:
+            - handle
+            - center
+            - radius_m
+            additionalProperties: false
+          minItems: 4
+        relations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorRelation"
+          minItems: 1
+      required:
+      - id
+      - frame_handle
+      - layer
+      - chain
+      - placement
+      - transform
+      - corners
+      - dots
+      - relations
+      additionalProperties: false
+    ExteriorNote:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - base
+          - green
+        id:
+          type: string
+          minLength: 1
+        handle:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        relations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorRelation"
+          minItems: 1
+        kind:
+          type: string
+          enum:
+          - TEXT
+          - MTEXT
+        text:
+          type: string
+          minLength: 1
+        point:
+          $ref: "#/components/schemas/Vec2"
+        insert:
+          $ref: "#/components/schemas/Vec2"
+        align_end:
+          $ref: "#/components/schemas/Vec2"
+        alignment:
+          type: string
+          minLength: 1
+        approximate_bounds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 0
+      required:
+      - role
+      - id
+      - handle
+      - layer
+      - relations
+      - kind
+      - text
+      - point
+      - insert
+      - alignment
+      - approximate_bounds
+      additionalProperties: false
+    ExteriorJoin:
+      type: object
+      properties:
+        part:
+          type: string
+          enum:
+          - line
+          - arc
+        path_id:
+          type: string
+          minLength: 1
+        point:
+          $ref: "#/components/schemas/Vec2"
+        nearest:
+          $ref: "#/components/schemas/Vec2"
+        gap_m:
+          type: number
+        vertex_gap_m:
+          type: number
+      required:
+      - part
+      - path_id
+      - point
+      - nearest
+      - gap_m
+      - vertex_gap_m
+      additionalProperties: false
+    ExteriorProfile:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          minLength: 1
+        axis:
+          type: string
+          enum:
+          - X
+          - Y
+        straight_range:
+          $ref: "#/components/schemas/Vec2"
+        sides:
+          type: array
+          items:
+            type: object
+            properties:
+              line:
+                type: string
+                minLength: 1
+              arc:
+                type: string
+                minLength: 1
+              connections:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExteriorJoin"
+                minItems: 0
+            required:
+            - line
+            - arc
+            - connections
+            additionalProperties: false
+          minItems: 2
+          maxItems: 2
+      required:
+      - entity_id
+      - axis
+      - straight_range
+      - sides
+      additionalProperties: false
+    ExteriorMatch:
+      type: object
+      properties:
+        base_id:
+          type: string
+          minLength: 1
+        base_edge:
+          type: integer
+          minimum: 0
+        green_id:
+          type: string
+          minLength: 1
+        green_edge:
+          type: integer
+          minimum: 0
+        start:
+          type: number
+        stop:
+          type: number
+        green_from:
+          type: number
+        green_to:
+          type: number
+        reversed:
+          type: boolean
+        length_m:
+          type: number
+        other_m:
+          type: number
+        residual_m:
+          type: number
+        offset_m:
+          type: number
+      required:
+      - base_id
+      - base_edge
+      - green_id
+      - green_edge
+      - start
+      - stop
+      - green_from
+      - green_to
+      - reversed
+      - length_m
+      - other_m
+      - residual_m
+      - offset_m
+      additionalProperties: false
+    BuildingDetailReview:
+      type: object
+      properties:
+        project_id:
+          type: string
+          minLength: 1
+        scene_revision_id:
+          type: string
+          minLength: 1
+        branch_id:
+          type: string
+          minLength: 1
+        review_context_id:
+          type: string
+          minLength: 1
+        edition:
+          type: string
+          minLength: 1
+        binding_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        calibration_id:
+          type: string
+          minLength: 1
+        matrix:
+          type: array
+          items:
+            type: number
+          minItems: 9
+          maxItems: 9
+        drawings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteDrawing"
+          minItems: 2
+          maxItems: 2
+        originals:
+          type: array
+          items:
+            type: array
+            items:
+              type: object
+              properties:
+                source_version_id:
+                  type: string
+                  minLength: 1
+                sha256:
+                  type: string
+                  minLength: 1
+                conversion_id:
+                  type: string
+                  minLength: 1
+              required:
+              - source_version_id
+              - sha256
+              - conversion_id
+              additionalProperties: false
+            minItems: 0
+          minItems: 2
+          maxItems: 2
+        xrefs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorPlacement"
+          minItems: 1
+        paths:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorStroke"
+          minItems: 0
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorGrid"
+          minItems: 0
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorNote"
+          minItems: 0
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorProfile"
+          minItems: 0
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorMatch"
+          minItems: 0
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+      required:
+      - project_id
+      - scene_revision_id
+      - review_context_id
+      - edition
+      - binding_sha256
+      - calibration_id
+      - matrix
+      - drawings
+      - originals
+      - xrefs
+      - paths
+      - tiles
+      - notes
+      - profiles
+      - matches
+      - warnings
       additionalProperties: false
     FacadeReview:
       type: object

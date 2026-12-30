@@ -161,6 +161,31 @@ def get_scene_building_lines(project_id: str, revision_id: str, actor: Actor):
         return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
 
 
+@router.get(
+    "/scenes/{revision_id}/building-details", operation_id="get_scene_building_details"
+)
+def get_scene_building_details(
+    request: Request,
+    project_id: str,
+    revision_id: str,
+    actor: Actor,
+    binding_sha256: Annotated[str, Query(pattern="^[a-f0-9]{64}$")],
+    branch_id: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+    review_context_id: Annotated[
+        str | None, Query(min_length=1, max_length=120)
+    ] = None,
+):
+    from . import building_details
+
+    _unique_selection(request)
+    if len(request.query_params.getlist("binding_sha256")) != 1:
+        raise Problem(422, "INVALID_INPUT", "한 도면 연결만 지정하세요.")
+    data = building_details.review(
+        project_id, revision_id, actor, branch_id, review_context_id, binding_sha256
+    )
+    return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
+
+
 @router.post("/cad/conversions", status_code=201)
 def register_conversion(project_id: str, actor: Actor, key: Key, doc: Document):
     return mutate(

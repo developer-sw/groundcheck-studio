@@ -4,6 +4,8 @@ import { plantingEye } from './siteSight'
 import { SunModel } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
 import { Facades, ContactShadows } from './Facades'
+import { useCampus } from './campusEvidence'
+import { CampusModel } from './CampusModel'
 import { useFacade, type FacadeSegment } from './FacadeWorkspace'
 import { ZoneBody } from './ZoneViews'
 import {
@@ -26,6 +28,7 @@ import {
   Group as ThreeGroup,
   Matrix4,
   OrthographicCamera,
+  Plane,
   Path,
   Shape,
   Vector3,
@@ -692,6 +695,9 @@ export function Model({
     (sun && sun.model.mode !== 'zones') ||
     (landscape?.on && landscape.display.hide)
   const facade = useFacade()
+  const campus=useCampus(), review=campus?.study, evidence=campus?.b
+  const inspection=useMemo(()=>review?.aim?{direction:review.aim.direction}:undefined,[review?.aim])
+  const clip=useMemo(()=>review?.mode==='cut'&&evidence?[new Plane(new Vector3(0,-1,0),evidence.base+review.cut)]:undefined,[review?.mode,review?.cut,evidence])
   const dressing = !!facade?.active
   const [cameraStudy, focusStudy] = useState<{
     name: string
@@ -838,6 +844,11 @@ export function Model({
     top = elevation + width * 0.34
     bottom = elevation - width * 0.34
   }
+  if(review){
+    const a=review.aim
+    bounds={cx:a.cx-origin[0],cy:a.cy-origin[1],width:a.width,height:a.height}
+    bottom=a.low;top=a.high
+  }
   const label = useRef<HTMLSpanElement>(null)
   const selectedGroup = useRef<ThreeGroup>(null)
   const selectedTree =
@@ -849,6 +860,8 @@ export function Model({
           <span className="view-tag dark">3D</span>입체 모델
         </h2>
         <div className="mini-tools">
+          {review&&<span className="cv-mini"><b>{evidence?.entity.label}</b> · {review.mode==='shell'?'승인 본체':review.mode==='cut'?'단면 검토 · Z +'+Number(review.cut.toFixed(3))+' m':'원문 평면 · 가림 해제'}</span>}
+          {!review&&<>
           {e?.cad_class === 'building' && (
             <button
               aria-pressed={isolated}
@@ -958,11 +971,13 @@ export function Model({
           >
             시점 초기화
           </button>
+          </>}
         </div>
       </div>
       <div
         className="model viewport"
         data-testid="model"
+        data-exterior-id={campus?.hit?.id}
         data-site-id={landscape?.active?.id ?? ''}
         data-band={facade?.focus ?? ''}
         data-mode={dressing ? 'facade' : 'height'}
@@ -995,11 +1010,12 @@ export function Model({
               </p>
             }
           >
-            {landscape?.on && <Landscape3D state={landscape} origin={origin} />}
+            {landscape?.on && !review && <Landscape3D state={landscape} origin={origin} />}
+            {campus?.available&&<CampusModel c={campus} origin={origin}/> }
             {sun && <SunModel sun={sun} origin={origin} />}
             {dressing ? (
               <>
-                {!sun && !solarFocus && !hideBuildings && !isolated && (
+                {!review && !sun && !solarFocus && !hideBuildings && !isolated && (
                   <ContactShadows
                     entities={entities}
                     origin={origin}
@@ -1017,11 +1033,11 @@ export function Model({
                   intensity={0.78}
                   color="#d6edff"
                 />
-                {!hideBuildings && (
+                {!hideBuildings && (!review || review.mode==="shell") && (
                   <Facades
                     inspection={facade}
                     origin={origin}
-                    solo={isolated ? (selected ?? undefined) : undefined}
+                    solo={evidence?.id ?? (isolated ? (selected ?? undefined) : undefined)}
                   />
                 )}
               </>
@@ -1060,7 +1076,8 @@ export function Model({
             )}
             {batches.ordinary.map((item) => {
               if (hideBuildings && item.kind === 'building') return null
-              if (isolated && item.entity_id !== selected) return null
+              if(review&&(item.entity_id!==review.entity||review.mode==='plane'))return null
+              if (!review && isolated && item.entity_id !== selected) return null
               const mesh = meshes.byEntity.get(item.entity_id)
               const color = focus?.entity_ids.includes(item.entity_id)
                 ? '#f4a064'
@@ -1074,12 +1091,14 @@ export function Model({
                   ref={item.entity_id === selected ? selectedGroup : undefined}
                   onClick={(event) => {
                     event.stopPropagation()
-                    if (event.delta < 5) select(item.entity_id)
+                    if (!review && event.delta < 5) select(item.entity_id)
                   }}
                 >
                   {item.height_zones ? (
                     <ZoneBody
                       cladding={dressing}
+                      inspection={!!review}
+                      clip={clip}
                       entity={item}
                       origin={origin}
                     />
@@ -1097,7 +1116,8 @@ export function Model({
                             : '#dedbd2'
                           : color
                       }
-                      active={item.entity_id === selected}
+                      active={!review&&item.entity_id === selected}
+                      clip={clip}
                     />
                   )}
                 </group>
@@ -1115,14 +1135,14 @@ export function Model({
             )}
             <CameraRig
               lenses={landscape?.lenses}
-              study={study?.target}
+              study={inspection??study?.target}
               bounds={bounds}
               angle={angle}
               reset={reset}
               bottom={bottom}
               top={top}
             />
-            {e && (
+            {e && !review && (
               <CursorCaption
                 e={e}
                 origin={origin}
@@ -1134,7 +1154,7 @@ export function Model({
             )}
           </Canvas>
         </ModelBoundary>
-        {e && (
+        {e && !review && (
           <span
             key={e.entity_id}
             ref={label}
@@ -1158,7 +1178,7 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
-        {e?.height_zones ? (
+        {review?<span>{review.mode==="plane"?"원문 위치 확인 · 건물과 식재 가림 해제":"임시 단면·원선 강조는 저장본에 반영되지 않습니다."} · </span>:e?.height_zones ? (
           <span data-testid="stepped-height-note">
             구역별 가정 ·{' '}
             {e.height_zones.zones
