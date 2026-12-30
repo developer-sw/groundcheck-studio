@@ -134,6 +134,12 @@ def test_export_is_explicit_indexed_and_version_pinned(client):
     source = client.get(
         project + "/scenes/" + request["scene_revision_id"] + "/building-lines"
     ).json()
+    walls = client.get(
+        project
+        + "/scenes/"
+        + request["scene_revision_id"]
+        + "/building-lines?wall_review=true"
+    ).json()
     ordinary = run(client, project, body)["job_id"]
     request["building_lines"] = False
     assert run(client, project, body)["job_id"] == ordinary
@@ -181,6 +187,33 @@ def test_export_is_explicit_indexed_and_version_pinned(client):
                         rtol=0,
                     )
     assert not by_id
+    assert "wall_edition" not in basic.info["detail_manifest"]
+    assert "plan_encoding" not in basic.info["detail_manifest"]
+    assert result.info["detail_manifest"]["plan_encoding"] == "cad-plan-f32-v1"
+    assert result.info["detail_manifest"]["wall_edition"] == "wall-review-v1"
+    sheets = {row["entity_id"]: row["wall_review"] for row in walls["buildings"]}
+    for node in nodes:
+        extras = node["extras"]
+        assert extras["wall_review"] == sheets[extras["entity_id"]]
+    expected = {
+        level["id"]: (key, stack, level)
+        for key, sheet in sheets.items()
+        for stack in sheet["stacks"]
+        for level in stack["levels"]
+        if level["display"] == "assumed"
+    }
+    assert expected
+    for node in result.doc["nodes"]:
+        meta = node["extras"]
+        if meta["kind"] == "facade_floor":
+            key, stack, level = expected.pop(meta["storey_id"])
+            assert meta["entity_id"] == key
+            assert meta["piece_id"] == stack["piece_id"]
+            assert meta["hand"] == stack["hand"]
+            assert meta["source_path_id"] == stack["path_id"]
+            for field in ("floor", "bottom_m", "top_m"):
+                assert meta[field] == level[field]
+    assert not expected
 
 
 def test_scale_audit_and_policy_are_rechecked_on_cache_hits(client, monkeypatch):

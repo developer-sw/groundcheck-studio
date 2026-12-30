@@ -43,3 +43,50 @@ export function siteResponses(project, context, data, comparison = false) {
     },
   }
 }
+
+// These drawings exercise landscape or sun interactions. They contain no
+// adjacent building details. Only answer the request for the pinned basis.
+export function emptyBuildingDetails(url, link) {
+  assert.equal(link.status, 'linked')
+  const {
+    project_id,
+    branch_id,
+    scene_revision_id,
+    review_context_id,
+    calibration_id,
+    matrix,
+  } = link
+  assert.equal(
+    url.pathname,
+    '/api/v1/projects/' +
+      project_id +
+      '/scenes/' +
+      scene_revision_id +
+      '/building-details',
+  )
+  assert.equal([...url.searchParams].length, 3)
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    branch_id,
+    review_context_id,
+    binding_sha256: link.proof_sha256,
+  })
+  return {
+    project_id,
+    branch_id,
+    scene_revision_id,
+    review_context_id,
+    calibration_id,
+    matrix,
+    binding_sha256: link.proof_sha256,
+    edition: 'cad-exterior-plan-v3',
+    drawings: link.drawings.slice(0, 2),
+    originals: [[], []],
+    paths: [],
+    tiles: [],
+    notes: [],
+    profiles: [],
+    matches: [],
+    xrefs: [],
+    warnings: [],
+  }
+}

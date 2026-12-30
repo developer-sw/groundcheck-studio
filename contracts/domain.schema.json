@@ -19304,9 +19304,415 @@
       ],
       "additionalProperties": false
     },
+    "WallReference": {
+      "type": "object",
+      "properties": {
+        "path_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "near"
+          ]
+        },
+        "start_m": {
+          "type": "number"
+        },
+        "end_m": {
+          "type": "number"
+        },
+        "offset_m": {
+          "type": "number"
+        },
+        "angle_deg": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "path_id",
+        "edge",
+        "state",
+        "start_m",
+        "end_m",
+        "offset_m",
+        "angle_deg"
+      ],
+      "additionalProperties": false
+    },
+    "WallSeam": {
+      "type": "object",
+      "properties": {
+        "boundary_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wall": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "tops_m": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallReference"
+          },
+          "minItems": 0
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start_m": {
+                "type": "number"
+              },
+              "end_m": {
+                "type": "number"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "direct",
+                  "near",
+                  "gap"
+                ]
+              }
+            },
+            "required": [
+              "start_m",
+              "end_m",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "boundary_id",
+        "wall",
+        "zones",
+        "tops_m",
+        "references",
+        "spans"
+      ],
+      "additionalProperties": false
+    },
+    "WallCorner": {
+      "type": "object",
+      "properties": {
+        "path_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "support": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "indices": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "delta_m": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "fronts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "edge": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "point": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "delta_m": {
+                "$ref": "#/$defs/Vec2"
+              }
+            },
+            "required": [
+              "path_id",
+              "edge",
+              "at",
+              "point",
+              "delta_m"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "path_id",
+        "edge",
+        "support",
+        "indices",
+        "delta_m",
+        "fronts"
+      ],
+      "additionalProperties": false
+    },
+    "WallStorey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "floor": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bottom_m": {
+          "type": "number"
+        },
+        "top_m": {
+          "type": "number"
+        },
+        "display": {
+          "type": "string",
+          "enum": [
+            "assumed",
+            "withheld",
+            "held"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "floor",
+        "bottom_m",
+        "top_m",
+        "display"
+      ],
+      "additionalProperties": false
+    },
+    "WallStack": {
+      "type": "object",
+      "properties": {
+        "path_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "band_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "piece_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zone_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "supports": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "wall": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "normal": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "hand": {
+          "type": "integer",
+          "enum": [
+            -1,
+            1
+          ]
+        },
+        "label_handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label_floors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "label_axis": {
+          "type": "string",
+          "enum": [
+            "X",
+            "Y"
+          ]
+        },
+        "label_fraction": {
+          "type": "number"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallStorey"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "path_id",
+        "band_id",
+        "piece_id",
+        "zone_id",
+        "supports",
+        "wall",
+        "normal",
+        "hand",
+        "label_axis",
+        "levels"
+      ],
+      "additionalProperties": false
+    },
+    "WallReview": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outline": {
+          "type": "object",
+          "properties": {
+            "points": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "minItems": 2
+            },
+            "closed": {
+              "type": "boolean"
+            },
+            "curved_edges": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "points",
+            "closed",
+            "curved_edges"
+          ],
+          "additionalProperties": false
+        },
+        "thresholds": {
+          "type": "object",
+          "properties": {
+            "direct_m": {
+              "type": "number"
+            },
+            "near_m": {
+              "type": "number"
+            },
+            "angle_deg": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "direct_m",
+            "near_m",
+            "angle_deg"
+          ],
+          "additionalProperties": false
+        },
+        "corners": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallCorner"
+          },
+          "minItems": 0
+        },
+        "seams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallSeam"
+          },
+          "minItems": 0
+        },
+        "stacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WallStack"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "edition",
+        "thresholds",
+        "corners",
+        "seams",
+        "stacks"
+      ],
+      "additionalProperties": false
+    },
     "BuildingLineSet": {
       "type": "object",
       "properties": {
+        "wall_review": {
+          "$ref": "#/$defs/WallReview"
+        },
         "entity_id": {
           "type": "string",
           "minLength": 1

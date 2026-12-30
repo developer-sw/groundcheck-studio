@@ -141,7 +141,37 @@ def _paths(item, version, tolerance):
     yield 0, closed, [], edges, warnings
 
 
-def read(source, version, definitions):
+def _outline(item):
+    """Return WCS control vertices in entity order, before display cleanup."""
+    if item.dxftype() == "LWPOLYLINE":
+        values = item.get_points("xyb")
+        z = item.dxf.elevation
+    elif (
+        item.dxftype() == "POLYLINE" and item.is_2d_polyline and not item.dxf.flags & 6
+    ):
+        values = [
+            (p.dxf.location.x, p.dxf.location.y, p.dxf.bulge) for p in item.vertices
+        ]
+        z = item.dxf.elevation.z
+    else:
+        return
+    if not 1 < len(values) <= MAX_POINTS:
+        return
+    ocs = item.ocs()
+    vertices = [ocs.to_wcs(Vec3(x, y, z)) for x, y, _ in values]
+    _finite(vertices)
+    return {
+        "points": [[v.x, v.y] for v in vertices],
+        "closed": bool(item.is_closed),
+        "curved_edges": [
+            i
+            for i, v in enumerate(values)
+            if v[2] and (item.is_closed or i + 1 < len(values))
+        ],
+    }
+
+
+def read(source, version, definitions, *, outlines=None):
     doc = ezdxf.readfile(source, errors="strict")
     _, factor = drawing_units(doc.header.get("$INSUNITS", 0))
     tolerance, _ = _metric_or_preview_tolerances(doc, factor)
@@ -184,4 +214,23 @@ def read(source, version, definitions):
             except (Unsupported, ezdxf.DXFError, ArithmeticError, IndexError):
                 held.append(item.dxf.handle)
         found[did] = {"block": block.block.dxf.handle, "paths": paths, "held": held}
-    return found
+    if outlines is None:
+        return found
+    raw = {}
+    # Only literal model-space handles may be read this way. A definition
+    # vertex without its complete INSERT chain is not a world-space corner.
+    owner = doc.modelspace().block_record_handle
+    for handle in outlines:
+        item = doc.entitydb.get(handle)
+        if item is None or item.dxf.owner != owner:
+            continue
+        try:
+            line = _outline(item)
+        except (Unsupported, ezdxf.DXFError, ArithmeticError, IndexError):
+            continue
+        if line:
+            total += len(line["points"])
+            if total > MAX_DISPLAY_VERTICES:
+                raise ValueError("DXF_RESOURCE_LIMIT")
+            raw[handle] = line
+    return {"blocks": found, "outlines": raw}

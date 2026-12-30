@@ -36,7 +36,12 @@ def main(kind, source, output, version):
             ids = json.loads(
                 Path(source).with_name("definitions.json").read_text("utf8")
             )
-            result = read(source, version, set(ids))
+            if isinstance(ids, dict):
+                result = read(
+                    source, version, set(ids["blocks"]), outlines=set(ids["outlines"])
+                )
+            else:
+                result = read(source, version, set(ids))
         elif kind == "facade_index" and version in INSTANCE_READERS:
             from .adapters.dxf_instances import facade_index
 

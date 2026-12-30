@@ -6,6 +6,8 @@ import { useSun, useSunCamera } from './sunContext'
 import { Facades, ContactShadows } from './Facades'
 import { useCampus } from './campusEvidence'
 import { CampusModel } from './CampusModel'
+import { useWall } from './wallStudy'
+import { WallModel } from './WallModel'
 import { useFacade, type FacadeSegment } from './FacadeWorkspace'
 import { ZoneBody } from './ZoneViews'
 import {
@@ -139,7 +141,7 @@ function CameraRig({
       .copy(controls.target)
       .add(
         new Vector3(...(study?.direction ?? angles[angle])).multiplyScalar(
-          Math.max(width, height, top - bottom) * 1.5,
+          Math.max(width, height, top - bottom, 1) * 1.5,
         ),
       )
     camera.lookAt(controls.target)
@@ -695,9 +697,23 @@ export function Model({
     (sun && sun.model.mode !== 'zones') ||
     (landscape?.on && landscape.display.hide)
   const facade = useFacade()
-  const campus=useCampus(), review=campus?.study, evidence=campus?.b
-  const inspection=useMemo(()=>review?.aim?{direction:review.aim.direction}:undefined,[review?.aim])
-  const clip=useMemo(()=>review?.mode==='cut'&&evidence?[new Plane(new Vector3(0,-1,0),evidence.base+review.cut)]:undefined,[review?.mode,review?.cut,evidence])
+  const campus = useCampus(),
+    review = campus?.study,
+    evidence = campus?.b
+  const walls = useWall(),
+    tracking = walls?.study
+  const aim = review?.aim ?? walls?.lens
+  const inspection = useMemo(
+    () => (aim ? { direction: aim.direction } : undefined),
+    [aim],
+  )
+  const clip = useMemo(
+    () =>
+      review?.mode === 'cut' && evidence
+        ? [new Plane(new Vector3(0, -1, 0), evidence.base + review.cut)]
+        : undefined,
+    [review?.mode, review?.cut, evidence],
+  )
   const dressing = !!facade?.active
   const [cameraStudy, focusStudy] = useState<{
     name: string
@@ -792,7 +808,8 @@ export function Model({
     setReset((n) => n + 1)
   }, [landscape?.focus, solarFocus])
   const e = local.find((obj) => obj.entity_id === selected)
-  const isolated = isolate && e?.kind === 'building' && e.entity_id === focusId
+  const isolated =
+    !tracking && isolate && e?.kind === 'building' && e.entity_id === focusId
   const region = e?.height_zones?.zones.find((z) => z.zone_id === zone)
   const edge =
     e?.height_zones?.boundaries.findIndex((b) => b.boundary_id === boundary) ??
@@ -844,10 +861,16 @@ export function Model({
     top = elevation + width * 0.34
     bottom = elevation - width * 0.34
   }
-  if(review){
-    const a=review.aim
-    bounds={cx:a.cx-origin[0],cy:a.cy-origin[1],width:a.width,height:a.height}
-    bottom=a.low;top=a.high
+  if (aim) {
+    const a = aim
+    bounds = {
+      cx: a.cx - origin[0],
+      cy: a.cy - origin[1],
+      width: a.width,
+      height: a.height,
+    }
+    bottom = a.low
+    top = a.high
   }
   const label = useRef<HTMLSpanElement>(null)
   const selectedGroup = useRef<ThreeGroup>(null)
@@ -860,124 +883,157 @@ export function Model({
           <span className="view-tag dark">3D</span>입체 모델
         </h2>
         <div className="mini-tools">
-          {review&&<span className="cv-mini"><b>{evidence?.entity.label}</b> · {review.mode==='shell'?'승인 본체':review.mode==='cut'?'단면 검토 · Z +'+Number(review.cut.toFixed(3))+' m':'원문 평면 · 가림 해제'}</span>}
-          {!review&&<>
-          {e?.cad_class === 'building' && (
-            <button
-              aria-pressed={isolated}
-              onClick={() => {
-                focusStudy(undefined)
-                setIsolate(!isolated)
-                setFocusId(e.entity_id)
-              }}
-            >
-              이 동만
-            </button>
+          {review && (
+            <span className="cv-mini">
+              <b>{evidence?.entity.label}</b> ·{' '}
+              {review.mode === 'shell'
+                ? '승인 본체'
+                : review.mode === 'cut'
+                  ? '단면 검토 · Z +' + Number(review.cut.toFixed(3)) + ' m'
+                  : '원문 평면 · 가림 해제'}
+            </span>
           )}
-          {dressing && section && (
-            <select
-              aria-label="외관 시점"
-              value={study?.name ?? ''}
-              onChange={(ev) => {
-                const name = ev.target.value
-                if (!name) {
+          {tracking && (
+            <span className="cv-mini">
+              {walls?.building?.entity.label ?? '단지'} ·{' '}
+              {walls?.hit?.label ?? '지지면 선택'}
+            </span>
+          )}
+          {!review && !tracking && (
+            <>
+              {e?.cad_class === 'building' && (
+                <button
+                  aria-pressed={isolated}
+                  onClick={() => {
+                    focusStudy(undefined)
+                    setIsolate(!isolated)
+                    setFocusId(e.entity_id)
+                  }}
+                >
+                  이 동만
+                </button>
+              )}
+              {dressing && section && (
+                <select
+                  aria-label="외관 시점"
+                  value={study?.name ?? ''}
+                  onChange={(ev) => {
+                    const name = ev.target.value
+                    if (!name) {
+                      focusStudy(undefined)
+                      return
+                    }
+                    landscape?.remember?.()
+                    setIsolate(true)
+                    setFocusId(section.entity)
+                    focusStudy({
+                      name,
+                      entity: section.entity,
+                      revision: revisionId,
+                      target: studyView(name, section),
+                    })
+                    setReset((n) => n + 1)
+                  }}
+                >
+                  <option value="">외관 시점</option>
+                  {[
+                    '외관 정면',
+                    '외관 사선',
+                    '외관 후면',
+                    '구간 확대',
+                    '구간 사선',
+                    '저층 사선',
+                  ].map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              )}
+              {entities.some(
+                (item) => item.cad_class === 'building' || item.height_zones,
+              ) && (
+                <select
+                  aria-label="입체 시점"
+                  value={study ? '' : angle}
+                  onChange={(ev) => (
+                    focusStudy(undefined),
+                    setAngle(ev.target.value as keyof typeof angles)
+                  )}
+                >
+                  {study && (
+                    <option value="" disabled>
+                      기본 시점
+                    </option>
+                  )}
+                  {Object.keys(angles)
+                    .filter((a) => a !== '광선' || sun || solarFocus)
+                    .map((a) => (
+                      <option key={a}>{a}</option>
+                    ))}
+                </select>
+              )}
+              {walls?.enabled && (
+                <button
+                  type="button"
+                  data-testid="wall-start"
+                  title={
+                    walls.settling
+                      ? '시점 복귀를 위해 도면 연결을 확인 중입니다.'
+                      : '저장한 외벽의 원선과 층별 지지 범위 확인'
+                  }
+                  disabled={walls.settling}
+                  onClick={walls.enter}
+                >
+                  외벽·층 추적{walls.settling ? '…' : ''}
+                </button>
+              )}
+              {facade?.openLines && (
+                <button
+                  type="button"
+                  title="한 동의 평면 원선과 외벽 구간 대조"
+                  onClick={facade.openLines}
+                >
+                  원선 검토
+                </button>
+              )}
+              {(!!bundleIds?.length ||
+                entities.some((e) => e.cad_class === 'background')) && (
+                <button aria-pressed={background} onClick={toggleBackground}>
+                  배경
+                </button>
+              )}
+              {e && (
+                <button
+                  onClick={() => {
+                    focusStudy(undefined)
+                    setFocusId(e.entity_id)
+                    setReset((n) => n + 1)
+                  }}
+                >
+                  선택 맞춤
+                </button>
+              )}
+              <button
+                className="text-tool"
+                onClick={() => {
+                  setAllExtent(false)
                   focusStudy(undefined)
-                  return
-                }
-                landscape?.remember?.()
-                setIsolate(true)
-                setFocusId(section.entity)
-                focusStudy({
-                  name,
-                  entity: section.entity,
-                  revision: revisionId,
-                  target: studyView(name, section),
-                })
-                setReset((n) => n + 1)
-              }}
-            >
-              <option value="">외관 시점</option>
-              {[
-                '외관 정면',
-                '외관 사선',
-                '외관 후면',
-                '구간 확대',
-                '구간 사선',
-                '저층 사선',
-              ].map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
+                  setAngle('사선')
+                  setIsolate(false)
+                  setFocusId(null)
+                  setReset((n) => n + 1)
+                }}
+              >
+                시점 초기화
+              </button>
+            </>
           )}
-          {entities.some(
-            (item) => item.cad_class === 'building' || item.height_zones,
-          ) && (
-            <select
-              aria-label="입체 시점"
-              value={study ? '' : angle}
-              onChange={(ev) => (
-                focusStudy(undefined),
-                setAngle(ev.target.value as keyof typeof angles)
-              )}
-            >
-              {study && (
-                <option value="" disabled>
-                  기본 시점
-                </option>
-              )}
-              {Object.keys(angles)
-                .filter((a) => a !== '광선' || sun || solarFocus)
-                .map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-            </select>
-          )}
-          {facade?.openLines && (
-            <button
-              type="button"
-              title="한 동의 평면 원선과 외벽 구간 대조"
-              onClick={facade.openLines}
-            >
-              원선 검토
-            </button>
-          )}
-          {(!!bundleIds?.length ||
-            entities.some((e) => e.cad_class === 'background')) && (
-            <button aria-pressed={background} onClick={toggleBackground}>
-              배경
-            </button>
-          )}
-          {e && (
-            <button
-              onClick={() => {
-                focusStudy(undefined)
-                setFocusId(e.entity_id)
-                setReset((n) => n + 1)
-              }}
-            >
-              선택 맞춤
-            </button>
-          )}
-          <button
-            className="text-tool"
-            onClick={() => {
-              setAllExtent(false)
-              focusStudy(undefined)
-              setAngle('사선')
-              setIsolate(false)
-              setFocusId(null)
-              setReset((n) => n + 1)
-            }}
-          >
-            시점 초기화
-          </button>
-          </>}
         </div>
       </div>
       <div
         className="model viewport"
         data-testid="model"
         data-exterior-id={campus?.hit?.id}
+        {...walls?.data}
         data-site-id={landscape?.active?.id ?? ''}
         data-band={facade?.focus ?? ''}
         data-mode={dressing ? 'facade' : 'height'}
@@ -1010,18 +1066,28 @@ export function Model({
               </p>
             }
           >
-            {landscape?.on && !review && <Landscape3D state={landscape} origin={origin} />}
-            {campus?.available&&<CampusModel c={campus} origin={origin}/> }
+            {landscape?.on && !review && !walls?.solo && (
+              <Landscape3D state={landscape} origin={origin} />
+            )}
+            {walls && tracking && <WallModel w={walls} origin={origin} />}
+            {!tracking && campus?.available && (
+              <CampusModel c={campus} origin={origin} />
+            )}
             {sun && <SunModel sun={sun} origin={origin} />}
             {dressing ? (
               <>
-                {!review && !sun && !solarFocus && !hideBuildings && !isolated && (
-                  <ContactShadows
-                    entities={entities}
-                    origin={origin}
-                    landscaped={landscape?.on}
-                  />
-                )}
+                {!review &&
+                  !walls?.solo &&
+                  !sun &&
+                  !solarFocus &&
+                  !hideBuildings &&
+                  !isolated && (
+                    <ContactShadows
+                      entities={entities}
+                      origin={origin}
+                      landscaped={landscape?.on}
+                    />
+                  )}
                 <hemisphereLight args={['#fafdff', '#c6cdcf', 1.78]} />
                 <directionalLight
                   position={[-60, 79, 45]}
@@ -1033,13 +1099,20 @@ export function Model({
                   intensity={0.78}
                   color="#d6edff"
                 />
-                {!hideBuildings && (!review || review.mode==="shell") && (
-                  <Facades
-                    inspection={facade}
-                    origin={origin}
-                    solo={evidence?.id ?? (isolated ? (selected ?? undefined) : undefined)}
-                  />
-                )}
+                {!tracking?.bare &&
+                  !hideBuildings &&
+                  (!review || review.mode === 'shell') && (
+                    <Facades
+                      inspection={facade}
+                      origin={origin}
+                      passive={!!tracking}
+                      solo={
+                        walls?.solo ??
+                        evidence?.id ??
+                        (isolated ? (selected ?? undefined) : undefined)
+                      }
+                    />
+                  )}
               </>
             ) : (
               <>
@@ -1052,7 +1125,7 @@ export function Model({
                 />
               </>
             )}
-            {!isolated && background && !!bundleIds?.length && (
+            {!walls?.solo && !isolated && background && !!bundleIds?.length && (
               <ModelCadBackground
                 projectId={projectId}
                 entities={backgroundEntities}
@@ -1060,14 +1133,14 @@ export function Model({
                 origin={origin}
               />
             )}
-            {!isolated && !!batches.instances.length && (
+            {!walls?.solo && !isolated && !!batches.instances.length && (
               <CadInstances3D
                 entities={batches.instances}
                 selected={selected}
                 select={select}
               />
             )}
-            {!isolated && !!batches.lines.length && (
+            {!walls?.solo && !isolated && !!batches.lines.length && (
               <ReferenceLines3D
                 entities={batches.lines}
                 selected={selected}
@@ -1076,8 +1149,14 @@ export function Model({
             )}
             {batches.ordinary.map((item) => {
               if (hideBuildings && item.kind === 'building') return null
-              if(review&&(item.entity_id!==review.entity||review.mode==='plane'))return null
-              if (!review && isolated && item.entity_id !== selected) return null
+              if (
+                review &&
+                (item.entity_id !== review.entity || review.mode === 'plane')
+              )
+                return null
+              if (walls?.solo && item.entity_id !== walls.solo) return null
+              if (!review && isolated && item.entity_id !== selected)
+                return null
               const mesh = meshes.byEntity.get(item.entity_id)
               const color = focus?.entity_ids.includes(item.entity_id)
                 ? '#f4a064'
@@ -1091,13 +1170,15 @@ export function Model({
                   ref={item.entity_id === selected ? selectedGroup : undefined}
                   onClick={(event) => {
                     event.stopPropagation()
-                    if (!review && event.delta < 5) select(item.entity_id)
+                    if (walls && tracking)
+                      walls.model(event, item.entity_id, origin)
+                    else if (!review && event.delta < 5) select(item.entity_id)
                   }}
                 >
                   {item.height_zones ? (
                     <ZoneBody
                       cladding={dressing}
-                      inspection={!!review}
+                      inspection={!!review || !!tracking}
                       clip={clip}
                       entity={item}
                       origin={origin}
@@ -1111,12 +1192,14 @@ export function Model({
                       e={item}
                       color={
                         dressing && item.cad_class === 'building'
-                          ? item.entity_id === selected
+                          ? !tracking && item.entity_id === selected
                             ? '#e4d7ba'
                             : '#dedbd2'
                           : color
                       }
-                      active={!review&&item.entity_id === selected}
+                      active={
+                        !tracking && !review && item.entity_id === selected
+                      }
                       clip={clip}
                     />
                   )}
@@ -1134,15 +1217,15 @@ export function Model({
               <AlternativeModelOverlay diff={differences} origin={origin} />
             )}
             <CameraRig
-              lenses={landscape?.lenses}
-              study={inspection??study?.target}
+              lenses={landscape?.lenses ?? walls?.lenses}
+              study={inspection ?? study?.target}
               bounds={bounds}
               angle={angle}
               reset={reset}
               bottom={bottom}
               top={top}
             />
-            {e && !review && (
+            {e && !review && !tracking && (
               <CursorCaption
                 e={e}
                 origin={origin}
@@ -1154,7 +1237,7 @@ export function Model({
             )}
           </Canvas>
         </ModelBoundary>
-        {e && !review && (
+        {e && !review && !tracking && (
           <span
             key={e.entity_id}
             ref={label}
@@ -1178,7 +1261,14 @@ export function Model({
         </span>
       </div>
       <footer className="view-foot">
-        {review?<span>{review.mode==="plane"?"원문 위치 확인 · 건물과 식재 가림 해제":"임시 단면·원선 강조는 저장본에 반영되지 않습니다."} · </span>:e?.height_zones ? (
+        {review ? (
+          <span>
+            {review.mode === 'plane'
+              ? '원문 위치 확인 · 건물과 식재 가림 해제'
+              : '임시 단면·원선 강조는 저장본에 반영되지 않습니다.'}{' '}
+            ·{' '}
+          </span>
+        ) : e?.height_zones ? (
           <span data-testid="stepped-height-note">
             구역별 가정 ·{' '}
             {e.height_zones.zones

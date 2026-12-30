@@ -12,8 +12,10 @@ from . import (
     generation_inputs,
     review_snapshot,
     site_review,
+    wall_review,
 )
 from .building_height import resolve_building
+from .detail_lines import PLAN_ENCODING
 from .store import Problem, connect, digest
 
 
@@ -95,6 +97,8 @@ def pin(db, project, actor, snap, request, proof):
     if request.get("building_lines"):
         plan = _plan_inputs(db, project, scene)
         identity["building_lines"] = plan
+        identity["wall_edition"] = wall_review.EDITION
+        identity["plan_encoding"] = PLAN_ENCODING
         files = {
             v["source_version_id"]: v["sha256"]
             for group in plan["originals"].values()
@@ -151,7 +155,11 @@ def render(snap, actor):
 
     project = snap["project_id"]
     pin = snap["detail_manifest"]
-    if GENERATOR != pin["generator"]:
+    if (
+        GENERATOR != pin["generator"]
+        or pin.get("wall_edition", wall_review.EDITION) != wall_review.EDITION
+        or pin.get("plan_encoding", PLAN_ENCODING) != PLAN_ENCODING
+    ):
         raise Problem(
             409,
             "ENGINE_VERSION_CHANGED",
@@ -169,7 +177,9 @@ def render(snap, actor):
                 != pin["building_lines"]
             ):
                 review_snapshot.mismatch()
-            lines = building_lines.review(db, project, revision, facades)
+            lines = building_lines.review(
+                db, project, revision, facades, include_walls="wall_edition" in pin
+            )
             if (
                 _plan_inputs(db, project, snap["docs"]["scene"])
                 != pin["building_lines"]

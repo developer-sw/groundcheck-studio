@@ -13,6 +13,7 @@ import { SiteConnectionPanel, reopenSaved } from './SiteConnectionPanel'
 import { useUI, type Entity, type CameraCommand } from './model'
 import {
   LandscapeContext,
+  SiteSettling,
   siteItems,
   limits,
   reviewFrame,
@@ -739,7 +740,11 @@ function SiteSession({
             if (active) zoom(reviewFrame(points ?? [active.xy]))
           }}
         >
-          {children}
+          <SiteSettling.Provider
+            value={resolved.query.isPending || (!!binding && query.isPending)}
+          >
+            {children}
+          </SiteSettling.Provider>
         </TreeDesk>
       </SunWorkspace>
       {state && on && (

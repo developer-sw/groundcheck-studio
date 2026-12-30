@@ -5,6 +5,8 @@ import { TreeMovePlan } from './TreeGraphics'
 import { SunPlan } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
 import { CampusPlan } from './CampusPlan'
+import { useWall } from './wallStudy'
+import { WallPlan } from './WallPlan'
 import { useCampus } from './campusEvidence'
 import { useFacade } from './FacadeWorkspace'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -303,9 +305,17 @@ export function Plan({
     (sun && sun.model.mode !== 'zones') ||
     (landscape?.on && landscape.display.hide)
   const facade = useFacade()
-  const campus=useCampus()
-  const study=campus?.study
-  useLayoutEffect(()=>{if(study?.aim){setPan([0,0]);setZoom(1)}},[study?.aim])
+  const campus = useCampus()
+  const study = campus?.study
+  const walls = useWall(),
+    tracking = walls?.study
+  const inspection = study?.aim ?? walls?.planLens
+  useLayoutEffect(() => {
+    if (inspection) {
+      setPan([0, 0])
+      setZoom(1)
+    }
+  }, [inspection])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
@@ -338,7 +348,7 @@ export function Plan({
   const focused = focusId && entities.find((e) => e.entity_id === focusId)
   const allBounds = useMemo(() => geometryBounds(entities), [entities])
   const bounds =
-    study?.aim ??
+    inspection ??
     solarFocus ??
     landscape?.focus ??
     highlightedBounds(focus, entities) ??
@@ -374,7 +384,7 @@ export function Plan({
   const scale = fit * zoom
   const ox = width / 2 - bounds.cx * scale + pan[0],
     oy = height / 2 + bounds.cy * scale + pan[1]
-  const lenses = landscape?.lenses
+  const lenses = landscape?.lenses ?? walls?.lenses
   useLayoutEffect(() => {
     if (!lenses || !width || !height) return
     lenses.plan = {
@@ -505,6 +515,7 @@ export function Plan({
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
         data-exterior-id={campus?.hit?.id}
+        {...walls?.data}
         data-site-id={landscape?.active?.id ?? ''}
         data-band={facade?.focus ?? ''}
         data-visible-objects={visible.length}
@@ -562,14 +573,17 @@ export function Plan({
               </Group>
             </Layer>
           )}
-          <Layer listening={!study} opacity={study?.mode==="plane"?.27:1}>
+          <Layer
+            listening={!study && !tracking}
+            opacity={study?.mode === 'plane' ? 0.27 : 1}
+          >
             <Group
               x={width / 2 - sceneX * scale}
               y={height / 2 + sceneY * scale}
               scaleX={scale}
               scaleY={scale}
             >
-              {landscape?.on && (
+              {landscape?.on && !walls?.solo && (
                 <Group x={-origin[0]} y={origin[1]}>
                   <SitePlan
                     state={landscape}
@@ -585,7 +599,8 @@ export function Plan({
                 </Group>
               )}
               {visible.map(({ e }) =>
-                hideBuildings && e.kind === 'building' ? null : (
+                (hideBuildings && e.kind === 'building') ||
+                (walls?.solo && e.entity_id !== walls.solo) ? null : (
                   <Group
                     key={e.entity_id}
                     id={e.entity_id}
@@ -643,22 +658,26 @@ export function Plan({
                   </Group>
                 ),
               )}
-              {!hideBuildings && facade?.active && facade.source && (
-                <Line
-                  name="facade-source"
-                  points={facade.source.points.flatMap(([x, y]) => [
-                    x - origin[0],
-                    origin[1] - y,
-                  ])}
-                  closed
-                  fill={facade.current ? '#ffa34077' : '#ab72bd55'}
-                  stroke={facade.current ? '#ec6600' : '#73337e'}
-                  dash={facade.current ? undefined : [5 / scale, 3 / scale]}
-                  strokeWidth={(facade.current ? 1.2 : 2.5) / scale}
-                  listening={false}
-                />
-              )}
+              {!tracking &&
+                !hideBuildings &&
+                facade?.active &&
+                facade.source && (
+                  <Line
+                    name="facade-source"
+                    points={facade.source.points.flatMap(([x, y]) => [
+                      x - origin[0],
+                      origin[1] - y,
+                    ])}
+                    closed
+                    fill={facade.current ? '#ffa34077' : '#ab72bd55'}
+                    stroke={facade.current ? '#ec6600' : '#73337e'}
+                    dash={facade.current ? undefined : [5 / scale, 3 / scale]}
+                    strokeWidth={(facade.current ? 1.2 : 2.5) / scale}
+                    listening={false}
+                  />
+                )}
               {!hideBuildings &&
+                !tracking &&
                 facade?.active &&
                 facade.segments.map((s) => {
                   const { piece, band } = s
@@ -719,7 +738,29 @@ export function Plan({
               </Group>
             </Group>
           </Layer>
-          {campus?.available&&<CampusPlan c={campus} x={width/2-bounds.cx*scale} y={height/2+bounds.cy*scale} width={width} height={height} scale={scale} listen={tool==='select'&&!placing}/>}
+          {walls && tracking && (
+            <WallPlan
+              w={walls}
+              x={ox - pan[0]}
+              y={oy - pan[1]}
+              pan={pan}
+              width={width}
+              height={height}
+              scale={scale}
+              listen={tool === 'select' && !placing}
+            />
+          )}
+          {!tracking && campus?.available && (
+            <CampusPlan
+              c={campus}
+              x={width / 2 - bounds.cx * scale}
+              y={height / 2 + bounds.cy * scale}
+              width={width}
+              height={height}
+              scale={scale}
+              listen={tool === 'select' && !placing}
+            />
+          )}
           {landscape?.on && landscape.moving && (
             <Layer>
               <Group
@@ -736,7 +777,7 @@ export function Plan({
             </Layer>
           )}
         </Stage>
-        {!study && showCaption && !placing && anchor && guide && (
+        {!tracking && !study && showCaption && !placing && anchor && guide && (
           <span
             className="map-caption"
             style={{
@@ -781,13 +822,17 @@ export function Plan({
         {guide && locationOnlyFacility(guide) && (
           <span>시설 위치 기호 · 실제 형상 미확인 · </span>
         )}
-        {study?'도면 XY · 외곽 최소점 기준 · 실선을 누르면 원문 확인':placing
-          ? '평면도를 클릭해 배치할 위치 선택'
-          : guide?.height_zones
-            ? '구역·경계 선택 · 청록 실선은 공통선, 주황 점선은 추정 연장, 보라색은 수정선'
-            : disabled
-              ? '객체를 눌러 선택 · 휠로 확대 및 축소'
-              : '드래그로 객체 이동 · 휠로 확대 및 축소'}
+        {tracking
+          ? '색 선은 승인 외벽 투영 · 자주색 점선은 원문 · 주황색은 선택 구간'
+          : study
+            ? '도면 XY · 외곽 최소점 기준 · 실선을 누르면 원문 확인'
+            : placing
+              ? '평면도를 클릭해 배치할 위치 선택'
+              : guide?.height_zones
+                ? '구역·경계 선택 · 청록 실선은 공통선, 주황 점선은 추정 연장, 보라색은 수정선'
+                : disabled
+                  ? '객체를 눌러 선택 · 휠로 확대 및 축소'
+                  : '드래그로 객체 이동 · 휠로 확대 및 축소'}
       </footer>
     </section>
   )

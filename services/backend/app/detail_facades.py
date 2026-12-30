@@ -243,7 +243,21 @@ def _piece(doc, band, piece, withheld, pivot):
     return main, doc.mesh(piece["piece_id"], repeated), offset
 
 
-def add_facades(doc, rows, buildings):
+def _storey(stack, index):
+    if not stack:
+        return {}
+    level = stack["levels"][index]
+    valid(level["floor"] == index + 1 and level["display"] == "assumed")
+    return {
+        "storey_id": level["id"],
+        "bottom_m": level["bottom_m"],
+        "top_m": level["top_m"],
+        "source_path_id": stack["path_id"],
+        "hand": stack["hand"],
+    }
+
+
+def add_facades(doc, rows, buildings, *, stacks=None):
     warnings = []
     cost = 0
     for row in rows:
@@ -287,6 +301,9 @@ def add_facades(doc, rows, buildings):
                 },
             )
             for piece, mesh, offset in floors:
+                stack = (stacks or {}).get(
+                    (entity["entity_id"], band["band_id"], piece["piece_id"])
+                )
                 for i in range(withheld, piece["floors"]):
                     position = offset.tolist()
                     position[1] += (i - withheld) * piece["floor_height_m"]
@@ -300,6 +317,7 @@ def add_facades(doc, rows, buildings):
                             "band_id": band["band_id"],
                             "piece_id": piece["piece_id"],
                             "floor": i + 1,
+                            **_storey(stack, i),
                         },
                         parent=parent,
                     )

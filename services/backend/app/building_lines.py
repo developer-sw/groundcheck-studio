@@ -12,6 +12,7 @@ from . import (
     facade_review,
     import_jobs,
     source_objects,
+    wall_review,
 )
 from .adapters import INSTANCE_READERS
 from .building_height import resolve_building
@@ -27,7 +28,9 @@ _views = ParseCache(budget=12 * 1024 * 1024, limit=8)
 
 
 @lru_cache(maxsize=4)
-def _read(project, source, sha, storage_key, reader, definitions, edition):
+def _read(
+    project, source, sha, storage_key, reader, definitions, edition, outlines=None
+):
     # Cache only immutable source coordinates in this layer. Recheck source
     # access before looking up a placed and versioned result in _views.
     data = source_objects.get_blob(storage_key)
@@ -35,7 +38,13 @@ def _read(project, source, sha, storage_key, reader, definitions, edition):
         raise Problem(503, "STORAGE_INTEGRITY", "Source hash mismatch.")
     try:
         return import_jobs.parse_isolated(
-            None, "building_lines", data, reader, definitions=definitions
+            None,
+            "building_lines",
+            data,
+            reader,
+            definitions=definitions
+            if outlines is None
+            else {"blocks": definitions, "outlines": outlines},
         )
     except ValueError as exc:
         raise Problem(
@@ -130,9 +139,19 @@ def _provenance(ref, insert, block, asset_sha, originals):
 
 
 def _resolve(
-    project, entities, buildings, groups, refs, pending, originals, assets, anchors
+    project,
+    entities,
+    buildings,
+    groups,
+    refs,
+    pending,
+    originals,
+    assets,
+    anchors,
+    sheets=None,
 ):
     remaining = MAX_PAIRS
+    review_budget = wall_review.Budget()
     points_left = 2 * MAX_EDGES
     for (sid, reader), ids in pending.items():
         raw, sha = assets[sid, reader]
@@ -157,7 +176,18 @@ def _resolve(
             reader,
             tuple(sorted({i["definition_id"] for i in placements.values()})),
             EDITION,
+            tuple(
+                sorted(
+                    {refs[eid]["handle"] for eid in placements if refs[eid]["handle"]}
+                )
+            )
+            if sheets is not None
+            else None,
         )
+        outlines = {}
+        if sheets is not None:
+            outlines = blocks["outlines"]
+            blocks = blocks["blocks"]
         for eid, insert in placements.items():
             row = buildings[eid]
             block = blocks.get(insert["definition_id"])
@@ -201,9 +231,18 @@ def _resolve(
                 if cad_facades.band_id(eid, insert, b["handle"]) == b["band_id"]
             }
             remaining -= analyze(entities[eid], paths, bands, pair_budget=remaining)
+            if sheets is not None:
+                row["wall_review"] = wall_review.inspect(
+                    row,
+                    entities[eid],
+                    sheets[eid],
+                    outlines.get(ref["handle"]),
+                    {b["band_id"]: b for b in bands.values()},
+                    review_budget,
+                )
 
 
-def review(db, project, revision, facades=None):
+def review(db, project, revision, facades=None, *, include_walls=False):
     entities = {
         e["entity_id"]: e
         for e in scene(db, project, revision, reuse_validation=True)["entities"]
@@ -264,6 +303,7 @@ def review(db, project, revision, facades=None):
     if facades is None:
         key = (
             EDITION,
+            wall_review.EDITION if include_walls else None,
             project,
             revision,
             digest(
@@ -296,6 +336,9 @@ def review(db, project, revision, facades=None):
             originals,
             assets,
             anchors,
+            {b["entity_id"]: b for b in facades["buildings"]}
+            if include_walls
+            else None,
         )
     except EvidenceLimit as exc:
         raise Problem(

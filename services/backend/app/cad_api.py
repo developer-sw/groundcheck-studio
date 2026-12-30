@@ -151,13 +151,17 @@ def get_scene_facades(
 @router.get(
     "/scenes/{revision_id}/building-lines", operation_id="get_scene_building_lines"
 )
-def get_scene_building_lines(project_id: str, revision_id: str, actor: Actor):
+def get_scene_building_lines(
+    project_id: str, revision_id: str, actor: Actor, wall_review: bool = False
+):
     from . import building_lines, generation_inputs
 
     with connect() as db:
         authorize(db, project_id, actor)
         generation_inputs.authorize_resource(db, project_id, "scene", revision_id)
-        data = building_lines.review(db, project_id, revision_id)
+        data = building_lines.review(
+            db, project_id, revision_id, include_walls=wall_review
+        )
         return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
 
 

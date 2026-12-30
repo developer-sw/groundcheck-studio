@@ -12,7 +12,18 @@ export type Note = Domain['ExteriorNote']
 export type Edge = Domain['ExteriorEdge']
 export type Profile = Domain['ExteriorProfile']
 export type Aim = Focus & { direction: XYZ; low: number; high: number }
-export type Pick = { id: string; edge?: number }
+// One green edge may meet more than one finite stretch of a base path.
+// The overlap index lives only within this immutable survey and view.
+export type Pick = { id: string; edge?: number; overlap?: number }
+export type Match = Survey['matches'][number] & { overlap: number }
+export function matchesPick(mark: Pick, hit?: Pick) {
+  return mark.id === hit?.id && mark.overlap === hit.overlap
+}
+export const greenPick = (m: Match): Pick => ({
+  id: m.green_id,
+  edge: m.green_edge,
+  overlap: m.overlap,
+})
 export type Mark = Pick & { points: XY[]; ink: string; dashed?: boolean }
 export type Topic = 'tiles' | 'projection' | 'passage' | 'site'
 export type Mode = 'shell' | 'cut' | 'plane'
@@ -244,6 +255,7 @@ export function exteriorIndex(
   facades?: Domain['FacadeReview'],
 ) {
   const paths = new Map(data.paths.map((p) => [p.id, p]))
+  const overlaps = data.matches.map((m, overlap) => ({ ...m, overlap }))
   const tiles = new Map(data.tiles.map((t) => [t.id, t]))
   const notes = new Map(data.notes.map((n) => [n.id, n]))
   const shapes = new Map(
@@ -285,6 +297,10 @@ export function exteriorIndex(
     const profiles = data.profiles.filter((p) => p.entity_id === id)
     const grids = gridGroups(data.tiles.filter(related))
     const strokes = data.paths.filter(related)
+    const baseIds = new Set(
+      strokes.filter((p) => p.role === 'base').map((p) => p.id),
+    )
+    const pairs = overlaps.filter((m) => baseIds.has(m.base_id))
     const resolved = resolveBuilding(entity)
     const base = model?.base_m ?? resolved.baseM ?? 0
     const height = model
@@ -303,6 +319,7 @@ export function exteriorIndex(
         extensions,
         grids,
         strokes,
+        pairs,
         labels,
         pilotis,
         profiles,
@@ -329,7 +346,7 @@ export type Library = ReturnType<typeof exteriorIndex>
 export type Block = Library['buildings'][number]
 
 export function linework(index: Library, b: Block, state: Study) {
-  const { paths, shapes, data } = index
+  const { paths, shapes } = index
   const profile = b.profiles[state.profile]
   const through = new Set(profile?.sides.flatMap((s) => [s.line, s.arc]))
   const nearby = new Set(
@@ -338,7 +355,7 @@ export function linework(index: Library, b: Block, state: Study) {
   const pilot = state.topic === 'passage'
   const chosen = state.hits[state.index]?.id
   const linked = new Set(
-    data.matches.filter((m) => m.green_id === chosen).map((m) => m.base_id),
+    b.pairs.filter((m) => m.green_id === chosen).map((m) => m.base_id),
   )
   const strokes = b.strokes.filter((path) => {
     if (path.role === 'green') return false
@@ -355,7 +372,7 @@ export function linework(index: Library, b: Block, state: Study) {
     )
   })
   const shown = new Set(strokes.map((v) => v.id))
-  const matches = data.matches.filter((m) => shown.has(m.base_id))
+  const matches = b.pairs.filter((m) => shown.has(m.base_id))
   const marks: Mark[] = []
   const used = new Set(
     strokes.filter((p) => p.kind !== 'HATCH').map((p) => p.handle),
@@ -388,8 +405,7 @@ export function linework(index: Library, b: Block, state: Study) {
     for (const m of matches) {
       const e = paths.get(m.green_id)!.edges[m.green_edge]
       marks.push({
-        id: m.green_id,
-        edge: m.green_edge,
+        ...greenPick(m),
         ink: ink.green,
         dashed: true,
         points: sample(e, m.green_from, m.green_to),
@@ -399,13 +415,14 @@ export function linework(index: Library, b: Block, state: Study) {
 }
 
 export function nearby(hits: Mark[], point: XY, pixelsPerMetre: number) {
-  const best = new Map<string, Pick & { score: number }>()
+  const best = new Map<string | number, Pick & { score: number }>()
   for (const m of hits) {
     const list = m.points
+    const key = m.overlap ?? m.id
     for (let j = 1; j < list.length; j++) {
       const score = distance(point, list[j - 1], list[j]) * pixelsPerMetre
-      if (score > 6 || score >= (best.get(m.id)?.score ?? Infinity)) continue
-      best.set(m.id, { id: m.id, edge: m.edge, score })
+      if (score > 6 || score >= (best.get(key)?.score ?? Infinity)) continue
+      best.set(key, { id: m.id, edge: m.edge, overlap: m.overlap, score })
     }
   }
   return Array.from(best.values()).sort((a, b) => a.score - b.score)
@@ -415,16 +432,25 @@ export function pickPlane(
   marks: Mark[],
   xy: XY,
   scale: number,
+  overlay?: string,
 ): Pick[] {
   const grid = b.grids
     .flatMap((g) => g.items)
     .filter((t) => contains(xy, t.corners))
-  if (grid.length) return grid.map((t) => ({ id: t.id }))
   const lines = nearby(marks, xy, scale)
   const parts = b.parts.filter(
     (p) =>
       contains(xy, p.rings[0]) &&
       !p.rings.slice(1).some((r) => contains(xy, r)),
   )
-  return [...lines, ...parts.map((p) => ({ id: p.id }))]
+  // A label or grid has first refusal, but must not swallow a coincident
+  // stroke. Preserve edge IDs for each source behind the visible overlay.
+  const hits = [
+    ...grid.map((t) => ({ id: t.id })),
+    ...lines,
+    ...parts.map((p) => ({ id: p.id })),
+  ]
+  return overlay
+    ? [{ id: overlay }, ...hits.filter((v) => v.id !== overlay)]
+    : hits
 }

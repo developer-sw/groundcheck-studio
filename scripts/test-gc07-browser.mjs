@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
+import {
+  emptyBuildingDetails,
+  isolatedStudio,
+  siteResponses,
+} from './site-browser-fixtures.mjs'
 
 const baseURL = process.env.STUDIO_TEST_URL
 isolatedStudio(baseURL)
@@ -311,6 +315,12 @@ await context.route('**/*', async (route) => {
   if (url.origin !== baseURL) return route.abort()
   if (!url.pathname.startsWith('/api/') && req.method() === 'GET')
     return route.continue()
+  if (req.method() === 'GET' && url.pathname.endsWith('/building-details')) {
+    const link = endpoints.get(
+      url.pathname.replace(/building-details$/, 'landscape-binding'),
+    )
+    return route.fulfill({ json: emptyBuildingDetails(url, link) })
+  }
   if (req.method() === 'GET' && endpoints.has(url.pathname))
     return route.fulfill({
       json: endpoints.get(url.pathname),

@@ -17,7 +17,9 @@ import type { Campus } from './campusEvidence'
 import {
   close,
   ink,
+  matchesPick,
   pickPlane,
+  type Pick,
   type Grid,
   type Mark,
   type Note,
@@ -89,6 +91,23 @@ function Flat({
     </mesh>
   )
 }
+// A sprite is camera-facing. Its intersection belongs to the label, so
+// look up the hit on the actual review plane for the candidates underneath.
+function pickOverlay(
+  e: ThreeEvent<MouseEvent>,
+  c: Campus,
+  origin: XY,
+  id: string,
+) {
+  if (!c.b || c.study?.mode !== 'plane') return false
+  const p = e.intersections.find(
+    (hit) => hit.object.name === 'exterior-hit-plane',
+  )?.point
+  if (!p) return false
+  const xy: XY = [p.x + origin[0], origin[1] - p.z]
+  c.select(pickPlane(c.b, c.marks, xy, e.camera.zoom, id), 'model')
+  return true
+}
 function Pins({
   note,
   active,
@@ -146,7 +165,8 @@ function Pins({
         onClick={(e) => {
           if (e.delta < 5) {
             e.stopPropagation()
-            c.showNote(note.id, 'model')
+            if (!pickOverlay(e, c, origin, note.id))
+              c.showNote(note.id, 'model')
           }
         }}
       >
@@ -257,7 +277,8 @@ function GridLayer({
           const tile = grids[Math.floor(ev.faceIndex / 2)]
           if (tile) {
             ev.stopPropagation()
-            c.findGrid(tile.id, 'model')
+            if (!pickOverlay(ev, c, origin, tile.id))
+              c.findGrid(tile.id, 'model')
           }
         }}
       >
@@ -335,16 +356,17 @@ function Ink({
   marks: Mark[]
   origin: XY
   level: number
-  active?: string
+  active?: Pick
   obscured: boolean
 }) {
   const geometry = useMemo(() => {
     const points: number[] = [],
       colors: number[] = [],
-      refs: { id: string; start: number; end: number; edge?: number }[] = []
+      refs: (Pick & { start: number; end: number })[] = []
     for (const m of marks) {
-      if (!m.ink && m.id !== active) continue
-      const tint = new Color(m.id === active ? ink.active : m.ink)
+      const selected = matchesPick(m, active)
+      if (!m.ink && !selected) continue
+      const tint = new Color(selected ? ink.active : m.ink)
       const start = points.length / 6
       for (let j = 1; j < m.points.length; j++) {
         points.push(
@@ -353,7 +375,13 @@ function Ink({
         )
         colors.push(tint.r, tint.g, tint.b, tint.r, tint.g, tint.b)
       }
-      refs.push({ id: m.id, start, end: points.length / 6, edge: m.edge })
+      refs.push({
+        id: m.id,
+        start,
+        end: points.length / 6,
+        edge: m.edge,
+        overlap: m.overlap,
+      })
     }
     return { p: new Float32Array(points), c: new Float32Array(colors), refs }
   }, [marks, active, origin, level])
@@ -362,7 +390,7 @@ function Ink({
   const accent = useMemo(() => {
     const vertices: number[] = []
     for (const r of geometry.refs)
-      if (r.id === active)
+      if (matchesPick(r, active))
         for (let i = 6 * r.start; i < 6 * r.end; i++)
           vertices.push(geometry.p[i])
     if (!vertices.length) return
@@ -508,7 +536,7 @@ function Review({ c, origin }: { c: Campus; origin: XY }) {
         marks={marks}
         origin={origin}
         level={level}
-        active={c.hit?.id}
+        active={c.hit}
       />
       <mesh
         name="exterior-hit-plane"

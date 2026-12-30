@@ -19,7 +19,7 @@ from . import (
 from .parse_cache import ParseCache
 from .store import Problem, checked, connect, digest
 
-EDITION = "cad-exterior-plan-v2"
+EDITION = "cad-exterior-plan-v3"
 _cache = ParseCache(budget=16 * 1024 * 1024, limit=8)
 
 

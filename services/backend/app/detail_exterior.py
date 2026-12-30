@@ -16,7 +16,7 @@ def _key(a, b):
     return tuple(round(value, 9) for value in (*a, *b))
 
 
-def _datum_edges(review):
+def _datum_edges(review, unavailable):
     index = {}
     for building in review.get("buildings", []):
         if building["base_m"] != 0:
@@ -24,6 +24,11 @@ def _datum_edges(review):
         for path in building["paths"]:
             for edge in path["edges"]:
                 if edge["curved"] or len(edge["points"]) != 2:
+                    continue
+                key = (building["entity_id"], path["id"], edge["index"])
+                if key in unavailable:
+                    # The building-local float32 pair vanished. The site frame
+                    # can still represent this segment using its own origin.
                     continue
                 a, b = edge["points"]
                 source = {
@@ -37,12 +42,12 @@ def _datum_edges(review):
     return index
 
 
-def add_exterior(doc, evidence, review=None):
+def add_exterior(doc, evidence, review=None, *, unavailable=()):
     # A single edge pool for the whole placement set. Preserve reversed and
     # shared tile / hatch boundaries by reference rather than double drawing.
     vertices, indices, vertex_ids, segments = [], [], {}, {}
     origin = doc.origin
-    existing = _datum_edges(review or {})
+    existing = _datum_edges(review or {}, unavailable)
 
     def vertex(pt):
         # Index the decoded glTF representation. Two distinct doubles can

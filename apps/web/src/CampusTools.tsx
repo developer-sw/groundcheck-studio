@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Campus } from './campusEvidence'
+import { intervalDistance } from './campusDistance'
 import { box, type Block, type Topic } from './campusGeometry'
 import { formatXY, metres, mm } from './buildingLines'
 import type { XY } from './model'
@@ -118,10 +119,7 @@ function Ruler({ c }: { c: Campus }) {
           {mm(delta)}
         </span>
       )}
-      <button
-        aria-pressed={s.green}
-        onClick={() => update({ green: !s.green })}
-      >
+      <button aria-pressed={s.green} onClick={c.toggleGreen}>
         녹지 대조
       </button>
       <span>평면 경로 간격 · 개방 범위 미확정</span>
@@ -165,6 +163,11 @@ function Guide({ c, b }: { c: Campus; b: Block }) {
             </button>
           ))}
         </span>
+        {s.topic !== 'passage' && (s.green || c.matches.length > 0) && (
+          <button aria-pressed={s.green} onClick={c.toggleGreen}>
+            녹지 대조
+          </button>
+        )}
         <button onClick={() => c.refocus()} disabled={!c.hit}>
           선택 확대
         </button>
@@ -255,6 +258,7 @@ export function CampusTools({ c }: { c: Campus }) {
       data-mode={s?.mode}
       data-index={s?.index}
       data-edge={c.hit?.edge}
+      data-overlap={c.hit?.overlap}
     >
       {b && s ? (
         <Guide c={c} b={b} />
@@ -389,7 +393,17 @@ function SheetProof({ c }: { c: Campus }) {
     h = c.path,
     label = c.note
   const rel = (t ?? h ?? label)?.relations
-  const v = h?.edges[c.hit?.edge ?? 0]
+  const edge = c.hit?.edge ?? (h?.edges.length === 1 ? 0 : undefined)
+  const v = edge == null ? undefined : h?.edges[edge]
+  const match =
+    c.segment?.overlap == null ? undefined : d.matches[c.segment.overlap]
+  const gap = useMemo(
+    () =>
+      match && v
+        ? intervalDistance(v, match.green_from, match.green_to, b.shape)
+        : null,
+    [match, v, b.shape],
+  )
   const target = d.drawings[h?.role === 'green' ? 1 : 0]
   const sources = d.originals[h?.role === 'green' ? 1 : 0]
   const [text, query] = useState('')
@@ -452,12 +466,33 @@ function SheetProof({ c }: { c: Campus }) {
           <strong>
             {h.handle} · {h.kind} · {h.layer}
           </strong>
-          {h.closed ? '폐합' : '열림'} · 변 {(c.hit?.edge ?? 0) + 1}/
-          {h.edges.length}
+          {h.closed ? '폐합' : '열림'} ·{' '}
+          {edge == null
+            ? '경로 전체 · ' + h.edges.length + '변'
+            : '변 ' + (edge + 1) + '/' + h.edges.length}
+          {c.segment && (
+            <span>
+              공통 구간 ({formatXY(local(c.segment.points[0], b.origin))}) → (
+              {formatXY(
+                local(c.segment.points[c.segment.points.length - 1], b.origin),
+              )}
+              ) m
+            </span>
+          )}
+          {match && (
+            <strong
+              className="cv-key"
+              data-testid="common-distance"
+              data-distance-m={gap}
+            >
+              선택 구간 → {b.entity.label} 본체 평면 최단거리{' '}
+              {gap == null ? '계산 보류' : '약 ' + metres(gap)}
+            </strong>
+          )}
           {v && (
             <span>
-              ({formatXY(local(v.start, b.origin))}) → (
-              {formatXY(local(v.end, b.origin))}) m
+              {match && '원문 변 전체 '}({formatXY(local(v.start, b.origin))}) →
+              ({formatXY(local(v.end, b.origin))}) m
             </span>
           )}
           {v?.sweep_rad && (
@@ -497,7 +532,8 @@ function SheetProof({ c }: { c: Campus }) {
                   text: '주변 문자',
                 }[r.reason]
               }{' '}
-              · 본체까지 {mm(r.distance_m)}
+              · {h ? '원문 경로 전체' : t ? '테두리 면' : '문자 기준점'}에서
+              본체까지 {mm(r.distance_m)}
             </span>
           ))}
           {rel.length > 1 && <b>복수 동 후보 · 귀속 보류</b>}
@@ -510,13 +546,12 @@ function SheetProof({ c }: { c: Campus }) {
             녹색 점선은 겹치는 부분입니다. 해치와 폴리선은 각각 추적합니다. 부분
             대응을 연장하지 않습니다.
           </p>
-          {shared.map((m, i) => (
-            <div key={i} className="cv-row">
+          {shared.map((m) => (
+            <div key={m.overlap} className="cv-row">
               <button
-                onClick={() => {
-                  c.update({ green: true })
-                  c.select([{ id: m.green_id, edge: m.green_edge }])
-                }}
+                data-pair={m.overlap}
+                aria-pressed={m.overlap === c.hit?.overlap}
+                onClick={() => c.selectOverlap(m)}
               >
                 {c.library!.paths.get(m.base_id)?.handle} ↔{' '}
                 {c.library!.paths.get(m.green_id)?.handle} · 변{' '}
@@ -598,10 +633,7 @@ function SheetProof({ c }: { c: Campus }) {
             <button
               key={x.id}
               aria-pressed={c.hit?.id === x.id}
-              onClick={() => {
-                if (x.role === 'green') c.update({ green: true })
-                c.select([{ id: x.id }], 'search')
-              }}
+              onClick={() => c.search(x.id)}
             >
               {x.handle} · {x.layer} · {'text' in x ? x.text : x.kind}
             </button>

@@ -48,6 +48,9 @@ export type Landscape = {
   moving?: boolean
   pick: (item: Item) => void
 }
+// While a saved drawing set is loading the outside camera and the selection
+// scope may still change. A missing/unlinked set is a stable state, too.
+export const SiteSettling = createContext(false)
 export const LandscapeContext = createContext<Landscape | null>(null)
 export const useLandscape = () => useContext(LandscapeContext)
 export const roleNames = {

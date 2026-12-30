@@ -15,6 +15,7 @@ import { useUI, type Entity, type XY } from './model'
 import {
   box,
   exteriorIndex,
+  greenPick,
   linework,
   measure,
   type Aim,
@@ -22,6 +23,7 @@ import {
   type Block,
   type Topic,
   type Pick,
+  type Match,
   type Entry,
 } from './campusGeometry'
 
@@ -115,14 +117,21 @@ export function useCampusEvidence(
         ),
       )
       if (
+        !site ||
+        result.edition !== 'cad-exterior-plan-v3' ||
         result.project_id !== project ||
         result.scene_revision_id !== revision ||
         result.branch_id !== branch ||
         result.review_context_id !== context ||
         result.binding_sha256 !== only ||
-        result.calibration_id !== site?.calibration_id ||
+        result.calibration_id !== site.calibration_id ||
+        result.matrix.length !== site.matrix.length ||
+        !result.matrix.every((value, i) => value === site.matrix[i]) ||
+        result.drawings.length !== 2 ||
         !result.drawings.every(
           (d, i) =>
+            d.role === (i === 0 ? 'base' : 'green') &&
+            d.role === site.drawings[i]?.role &&
             d.source_version_id === site.drawings[i]?.source_version_id &&
             d.sha256 === site.drawings[i]?.sha256,
         )
@@ -242,20 +251,66 @@ export function useCampusEvidence(
     if (!hits.length) return
     const index =
       study &&
+      study.from === from &&
       hits.length === study.hits.length &&
       hits.every(
-        (v, i) => v.id === study.hits[i].id && v.edge === study.hits[i].edge,
+        (v, i) =>
+          v.id === study.hits[i].id &&
+          v.edge === study.hits[i].edge &&
+          v.overlap === study.hits[i].overlap,
       )
         ? (study.index + 1) % hits.length
         : 0
     update({ hits, index, from })
   }
+  function selectOverlap(m: Match, from: Entry = 'guide') {
+    update({ green: true })
+    select([greenPick(m)], from)
+  }
+  function search(id: string) {
+    if (!b || !library) return
+    if (library.paths.get(id)?.role !== 'green') {
+      select([{ id }], 'search')
+      return
+    }
+    // Prefer the measured passage itself, then a visible match, then
+    // another confirmed overlap for this building. Never infer edge zero.
+    const candidates = b.pairs.filter((m) => m.green_id === id)
+    const choice =
+      (study?.topic === 'passage' &&
+        candidates.find((m) =>
+          profile?.sides.some(
+            (s) => s.arc === m.base_id || s.line === m.base_id,
+          ),
+        )) ||
+      matches.find((m) => m.green_id === id) ||
+      candidates[0]
+    if (choice) selectOverlap(choice, 'search')
+  }
+  function toggleGreen() {
+    if (!study?.green) return update({ green: true })
+    // Do not retain a cycle entry for strokes that are no longer visible.
+    update({
+      green: false,
+      hits: hit && hit.overlap == null ? [hit] : [],
+      index: 0,
+    })
+  }
+  const segment =
+    hit?.overlap == null
+      ? undefined
+      : marks.find((m) => m.overlap === hit.overlap)
   function refocus() {
     if (!study || !b || !library) return
     const points =
       tile?.corners ??
       (note?.approximate_bounds.length ? note.approximate_bounds : undefined) ??
-      (path ? library.shapes.get(path.id)?.[hit?.edge ?? 0] : undefined) ??
+      segment?.points ??
+      (path?.role === 'base'
+        ? hit?.edge == null
+          ? library.shapes.get(path.id)?.flat()
+          : library.shapes.get(path.id)?.[hit.edge]
+        : undefined) ??
       b.parts.find((v) => v.id === hit?.id)?.rings[0]
     if (!points?.length) return
     update({
@@ -335,6 +390,10 @@ export function useCampusEvidence(
     enter,
     back,
     select,
+    selectOverlap,
+    search,
+    toggleGreen,
+    segment,
     update,
     refocus,
     findGrid,

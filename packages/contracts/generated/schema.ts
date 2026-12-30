@@ -3009,7 +3009,86 @@ export interface components {
                 conversion_id: string;
             }[];
         };
+        WallReference: {
+            path_id: string;
+            edge: number;
+            /** @enum {string} */
+            state: "direct" | "near";
+            start_m: number;
+            end_m: number;
+            offset_m: number;
+            angle_deg: number;
+        };
+        WallSeam: {
+            boundary_id: string;
+            wall: components["schemas"]["Vec2"][];
+            zones: string[];
+            tops_m: components["schemas"]["Vec2"];
+            references: components["schemas"]["WallReference"][];
+            spans: {
+                start_m: number;
+                end_m: number;
+                /** @enum {string} */
+                state: "direct" | "near" | "gap";
+            }[];
+        };
+        WallCorner: {
+            path_id: string;
+            edge: number;
+            support: number;
+            indices: number[];
+            delta_m: components["schemas"]["Vec2"][];
+            fronts: {
+                path_id: string;
+                edge: number;
+                at: number;
+                point: components["schemas"]["Vec2"];
+                delta_m: components["schemas"]["Vec2"];
+            }[];
+        };
+        WallStorey: {
+            id: string;
+            floor: number;
+            bottom_m: number;
+            top_m: number;
+            /** @enum {string} */
+            display: "assumed" | "withheld" | "held";
+        };
+        WallStack: {
+            path_id: string;
+            band_id: string;
+            piece_id: string;
+            zone_id: string | null;
+            supports: number[];
+            wall: components["schemas"]["Vec2"][];
+            normal: components["schemas"]["Vec2"];
+            /** @enum {integer} */
+            hand: -1 | 1;
+            label_handle?: string;
+            label_floors?: number;
+            /** @enum {string} */
+            label_axis: "X" | "Y";
+            label_fraction?: number;
+            levels: components["schemas"]["WallStorey"][];
+        };
+        WallReview: {
+            edition: string;
+            outline?: {
+                points: components["schemas"]["Vec2"][];
+                closed: boolean;
+                curved_edges: number[];
+            };
+            thresholds: {
+                direct_m: number;
+                near_m: number;
+                angle_deg: number;
+            };
+            corners: components["schemas"]["WallCorner"][];
+            seams: components["schemas"]["WallSeam"][];
+            stacks: components["schemas"]["WallStack"][];
+        };
         BuildingLineSet: {
+            wall_review?: components["schemas"]["WallReview"];
             entity_id: string;
             version_id: string;
             base_m: number;
@@ -12331,7 +12410,9 @@ export interface operations {
     };
     get_scene_building_lines: {
         parameters: {
-            query?: never;
+            query?: {
+                wall_review?: boolean;
+            };
             header?: never;
             path: {
                 project_id: string;

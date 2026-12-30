@@ -56,9 +56,18 @@ export function axes([x, y]: XY) {
   return Math.abs(x) > Math.abs(y) ? (x > 0 ? '+X' : '−X') : y > 0 ? '+Y' : '−Y'
 }
 
-export function buildingLinesQuery(project: string, revision: string) {
+export function buildingLinesQuery(
+  project: string,
+  revision: string,
+  walls = false,
+) {
   return queryOptions({
-    queryKey: ['building-lines', project, revision],
+    queryKey: [
+      'building-lines',
+      project,
+      revision,
+      walls ? 'wall-review-v1' : 'paths',
+    ],
     retry: false,
     gcTime: 90_000,
     refetchOnWindowFocus: false,
@@ -67,13 +76,29 @@ export function buildingLinesQuery(project: string, revision: string) {
         await api.GET(
           '/projects/{project_id}/scenes/{revision_id}/building-lines',
           {
-            params: { path: { project_id: project, revision_id: revision } },
+            params: {
+              path: { project_id: project, revision_id: revision },
+              query: walls ? { wall_review: true } : undefined,
+            },
             signal,
           },
         ),
       )
-      if (data.project_id !== project || data.scene_revision_id !== revision)
-        throw new Error('요청한 프로젝트나 장면 판본과 원선 응답이 다릅니다.')
+      if (
+        data.project_id !== project ||
+        data.scene_revision_id !== revision ||
+        data.edition !== 'cad-plan-lines-v2'
+      )
+        throw new Error('프로젝트·장면 판본·원선 판독 버전을 다시 확인하세요.')
+      if (
+        walls &&
+        data.buildings.some(
+          (b) => b.source && b.wall_review?.edition !== 'wall-review-v1',
+        )
+      )
+        throw new Error(
+          '이 빌드에서는 외벽 근거의 판독 버전을 확인할 수 없습니다.',
+        )
       return data
     },
   })

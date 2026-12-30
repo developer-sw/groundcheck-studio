@@ -3,11 +3,11 @@
 import numpy as np
 from shapely.errors import GEOSException
 
-from . import export_geometry
+from . import export_geometry, wall_review
 from .building_height import resolve_building
 from .detail_facades import add_facades
 from .detail_ground import add_ground
-from .detail_lines import add_lines
+from .detail_lines import PLAN_ENCODING, add_lines
 from .detail_mesh import MAX_BYTES, Document, require_budget, valid
 from .detail_objects import fixtures, trees
 from .store import Problem
@@ -182,6 +182,22 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
         or (lines is not None) != ("building_lines" in manifest)
         or (exterior is not None) != ("exterior" in manifest)
         or (
+            "plan_encoding" in manifest
+            and (lines is None or manifest["plan_encoding"] != PLAN_ENCODING)
+        )
+        or (
+            "wall_edition" in manifest
+            and (not lines or manifest["wall_edition"] != wall_review.EDITION)
+        )
+        or (
+            lines is not None
+            and any(
+                b.get("wall_review", {}).get("edition") != manifest.get("wall_edition")
+                for b in lines["buildings"]
+                if b.get("source") or "wall_review" in b
+            )
+        )
+        or (
             exterior is not None
             and (
                 not lines
@@ -239,7 +255,12 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
     doc = Document(GENERATOR, [(x0 + x1) / 2, (y0 + y1) / 2], metadata)
     try:
         doc.scene["extras"]["buildings"] = [_building(doc, e) for e in items.values()]
-        add_facades(doc, facades["buildings"], items)
+        stacks = {
+            (b["entity_id"], s["band_id"], s["piece_id"]): s
+            for b in (lines or {}).get("buildings", [])
+            for s in b.get("wall_review", {}).get("stacks", [])
+        }
+        add_facades(doc, facades["buildings"], items, stacks=stacks)
         if site is not None:
             layers = site["layers"]
             require_budget(len(layers["trees"]) + len(layers["fixtures"]) <= 15000)
@@ -250,6 +271,7 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
                 **add_ground(doc, layers),
             }
             fixtures(doc, layers)
+        unavailable = set()
         if lines is not None:
             if items.keys() != {b["entity_id"] for b in lines["buildings"]}:
                 raise Problem(409, "SNAPSHOT_MISMATCH", "원선과 출력 건물이 다릅니다.")
@@ -259,11 +281,11 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
                     "NO_PLAN_LINES",
                     "이 판본에 내보낼 수 있는 건물 원선이 없습니다.",
                 )
-            add_lines(doc, items, lines)
+            unavailable = add_lines(doc, items, lines)
         if exterior is not None:
             from .detail_exterior import add_exterior
 
-            add_exterior(doc, exterior, lines)
+            add_exterior(doc, exterior, lines, unavailable=unavailable)
         return doc.encode()
     except (GEOSException, OverflowError, ValueError) as exc:
         raise Problem(

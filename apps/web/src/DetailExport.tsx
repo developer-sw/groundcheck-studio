@@ -223,7 +223,8 @@ export function DetailExport({
                 confirm(undefined)
               }}
             />
-            검토용 건물 원선 포함 · 기준면에 별도 선 노드{include&&" · 외부 원선과 점자블록 기호 포함"}
+            검토용 건물 원선 포함 · 기준면에 별도 선 노드
+            {include && ' · 외부 원선과 점자블록 기호 포함'}
           </label>
           {showLines && !lines.isError && (
             <p role="status">
@@ -232,7 +233,7 @@ export function DetailExport({
                 : traces
                   ? '경로 ' +
                     traces +
-                    '개 · 변별 원문 연결 포함. 선택 강조와 임시 단면은 제외합니다.'
+                    '개 · 원선과 변, 단차 구간, 층별 근거 ID를 연결합니다. 선택 강조와 임시 단면은 제외합니다.'
                   : '이 판본에는 출력할 수 있는 건물 원선이 없습니다.'}
             </p>
           )}

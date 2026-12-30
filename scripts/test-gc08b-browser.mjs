@@ -4,7 +4,11 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
+import {
+  emptyBuildingDetails,
+  isolatedStudio,
+  siteResponses,
+} from './site-browser-fixtures.mjs'
 
 export function observeRenderer() {
   window.__THREE_DEVTOOLS__ = new EventTarget()
@@ -602,6 +606,12 @@ async function run() {
         status: 503,
         json: { code: 'STORAGE_UNAVAILABLE', message: '합성 도면 조회 실패' },
       })
+    if (u.pathname.endsWith('/building-details')) {
+      const link = docs.get(
+        u.pathname.replace(/building-details$/, 'landscape-binding'),
+      )
+      return route.fulfill({ json: emptyBuildingDetails(u, link) })
+    }
     if (!docs.has(u.pathname)) {
       errors.push(u.pathname)
       return route.abort()

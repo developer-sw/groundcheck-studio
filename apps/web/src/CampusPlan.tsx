@@ -12,7 +12,15 @@ import {
 import type { KonvaEventObject } from 'konva/lib/Node'
 import type { XY } from './model'
 import type { Campus } from './campusEvidence'
-import { box, ink, pickPlane, type Grid, type Mark } from './campusGeometry'
+import {
+  box,
+  ink,
+  matchesPick,
+  pickPlane,
+  type Grid,
+  type Mark,
+  type Pick,
+} from './campusGeometry'
 
 const xy = ([x, y]: XY) => [x, -y]
 const path = (rings: XY[][]) =>
@@ -40,18 +48,19 @@ function DotArray({ t, active }: { t: Grid; active: boolean }) {
 }
 function SourceStrokes({
   marks,
-  id,
+  hit,
   px,
 }: {
   marks: Mark[]
-  id?: string
+  hit?: Pick
   px: number
 }) {
   const paths = useMemo(() => {
     const batches = new Map<string, string[]>()
     for (const m of marks) {
-      if (!m.ink && m.id !== id) continue
-      const key = m.id === id ? 'active' : m.ink + (m.dashed ? 'd' : '')
+      const selected = matchesPick(m, hit)
+      if (!m.ink && !selected) continue
+      const key = selected ? 'active' : m.ink + (m.dashed ? 'd' : '')
       const group = batches.get(key) ?? []
       group.push('M' + m.points.map((p) => xy(p).join(' ')).join(' L'))
       batches.set(key, group)
@@ -59,7 +68,7 @@ function SourceStrokes({
     return Array.from(batches, ([k, d]) => ({ k, d: d.join(' ') })).sort(
       (a, b) => Number(a.k === 'active') - Number(b.k === 'active'),
     )
-  }, [marks, id])
+  }, [marks, hit])
   return (
     <Group listening={false}>
       {paths.map(({ k, d }) => (
@@ -173,6 +182,15 @@ export function CampusPlan({
     e.cancelBubble = true
     c.select(pickPlane(b, c.marks, [local.x, -local.y], scale), 'plan')
   }
+  function overlay(e: KonvaEventObject<Event>, id: string) {
+    if (!listen || !study || !b) return false
+    // Both marker groups live under the same world transform. The text
+    // anchor or tile centre may be far from the actual pointer position.
+    const p = e.currentTarget.getParent()?.getRelativePointerPosition()
+    if (!p) return false
+    c.select(pickPlane(b, c.marks, [p.x, -p.y], scale, id), 'plan')
+    return true
+  }
   const notes =
     visible && study.topic === 'passage'
       ? b.labels.filter(
@@ -236,7 +254,7 @@ export function CampusPlan({
                 listening={false}
               />
             ))}
-            <SourceStrokes marks={c.marks} id={hit?.id} px={px} />
+            <SourceStrokes marks={c.marks} hit={hit} px={px} />
             <Profile c={c} px={px} />
           </>
         )}
@@ -257,7 +275,7 @@ export function CampusPlan({
           const active = t.id === hit?.id
           const select = (e: KonvaEventObject<Event>) => {
             e.cancelBubble = true
-            c.findGrid(t.id, 'plan')
+            if (!overlay(e, t.id)) c.findGrid(t.id, 'plan')
           }
           return (
             <Group key={t.id} onClick={select} onTap={select}>
@@ -281,7 +299,7 @@ export function CampusPlan({
           const active = n.id === hit?.id
           const select = (e: KonvaEventObject<Event>) => {
             e.cancelBubble = true
-            c.showNote(n.id, 'plan')
+            if (!overlay(e, n.id)) c.showNote(n.id, 'plan')
           }
           return (
             <Group

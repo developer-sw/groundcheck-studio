@@ -4,7 +4,11 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
+import {
+  emptyBuildingDetails,
+  isolatedStudio,
+  siteResponses,
+} from './site-browser-fixtures.mjs'
 
 const baseURL = process.env.STUDIO_TEST_URL
 const productionQA = baseURL === 'http://127.0.0.1:28326'
@@ -248,6 +252,10 @@ await ctx.route('**/*', (route) => {
       url.searchParams.get('review_context_id') === nextContext
         ? replacement
         : current
+    if (path === archive + '/building-details')
+      return route.fulfill({
+        json: emptyBuildingDetails(url, stored.connection),
+      })
     if (path === archive + '/landscape-binding')
       return route.fulfill({ json: stored.connection })
     if (path === archive + '/landscape') {

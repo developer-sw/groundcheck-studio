@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
-import { isolatedStudio, siteResponses } from './site-browser-fixtures.mjs'
+import {
+  emptyBuildingDetails,
+  isolatedStudio,
+  siteResponses,
+} from './site-browser-fixtures.mjs'
 
 const baseURL = process.env.STUDIO_TEST_URL
 isolatedStudio(baseURL)
@@ -100,6 +104,15 @@ await context.route('**/*', (route) => {
   const req = route.request(),
     url = new URL(req.url())
   if (url.origin !== baseURL) return route.abort()
+  if (
+    endpoint &&
+    req.method() === 'GET' &&
+    url.pathname ===
+      endpoint.slice(0, -'/landscape'.length) + '/building-details'
+  )
+    return route.fulfill({
+      json: emptyBuildingDetails(url, responses.connection),
+    })
   if (req.method() === 'GET' && url.pathname === endpoint + '-binding') {
     assert.deepEqual(Object.fromEntries(url.searchParams), scope)
     return route.fulfill({ json: responses.connection })

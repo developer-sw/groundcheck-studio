@@ -31,6 +31,8 @@ type Scope = {
   entities: Entity[]
   initial: string | null
   band: string | null
+  guided?: { path: string; support: number }
+  shared?: boolean
   onClose: () => void
 }
 const views = { front: '앞면', opposite: '반대편', side: '측면', top: '위에서' }
@@ -50,9 +52,10 @@ function Comparison({
   entity,
   drawing,
   band,
+  guided,
   project,
   revision,
-}: Pick<Scope, 'band' | 'project' | 'revision'> & {
+}: Pick<Scope, 'guided' | 'band' | 'project' | 'revision'> & {
   entity: Entity
   drawing: Drawing
 }) {
@@ -69,6 +72,12 @@ function Comparison({
   ).data?.buildings.find((b) => b.entity_id === entity.entity_id)
   const [mode, setMode] = useState<Mode>('shell')
   const [capture, setCapture] = useState<Capture | undefined>(() => {
+    if (guided) {
+      const path = paths.find((p) => p.id === guided.path)
+      const link = path?.supports[guided.support]
+      if (path && link)
+        return { hits: [target(path, link.edge, link)], index: 0 }
+    }
     const path = band && paths.find((p) => p.band_id === band)
     return path ? { hits: [target(path)], index: 0 } : undefined
   })
@@ -326,6 +335,8 @@ export default function BuildingLineDesk({
   entities,
   initial,
   band,
+  guided,
+  shared = false,
   onClose,
 }: Scope) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -334,7 +345,12 @@ export default function BuildingLineDesk({
     node.showModal()
     return () => node.close()
   }, [])
-  const query = useQuery(buildingLinesQuery(project, revision))
+  // The campus already owns validation of the same immutable response.
+  // Switching the query key on a transient hit would clear that hit again.
+  const query = useQuery({
+    ...buildingLinesQuery(project, revision, shared),
+    enabled: !shared,
+  })
   const [id, setId] = useState(initial)
   const rows = (query.data?.buildings ?? [])
     .flatMap((d) => {
@@ -410,6 +426,7 @@ export default function BuildingLineDesk({
               entity={current.e}
               drawing={current.d}
               band={current.e.entity_id === initial ? band : null}
+              guided={current.e.entity_id === initial ? guided : undefined}
             />
           </>
         ) : (
