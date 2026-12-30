@@ -73,6 +73,17 @@
 
 원문 경계 전체는 서버의 판독 자료로 관리하고 교목 이동 결과에는 관련 구간과 판정 근거를 기록한다. JSON과 PDF의 교목 보고서는 결정에 저장된 거리와 보류 사유를 사용한다. 판정 근거가 없는 옛 행에 최신 값을 소급해 채우지 않는다. 상세 GLB는 고정된 장면의 도면과 교목 위치를 내보낸다. 검토 중에만 나타나는 최근접점 표식과 경고 카드는 포함하지 않는다.
 
+## 같은 위치에 겹친 도면 근거 확인
+
+일반 단지의 평면 또는 입체에서 조경 기호, 영역 내부, 경계선을 누른다. 앞에 보이는 수목이나 시설을 먼저 고른다. 같은 지점을 다시 누르거나 **다음 후보**로 그 아래의 원문을 찾는다. 후보 버튼에는 도면 경로가 표시된다. **조경 전체**에서 레이어 하나를 고르면 해당 레이어만 검토할 수 있다. 건물이 가린 곳은 시점을 바꿔 확인한다.
+
+- 양쪽 보기는 같은 배치 ID로 한 곳만 강조한다. 주차 원문에서 부호 있는 축척과 내부 표식을 확인할 수 있다. 삽입점을 공유해도 별개의 배치다. 기호 수만으로 주차 대수를 판정하지 않는다.
+- 녹지는 **해치 겹쳐 보기**, 상세 구역은 **건축 기준 겹쳐 보기**로 원선과 대조한다. 원선은 실선, 대조선은 파란 파선이다. 같은 지점에서도 승인 외곽, 채움, 원문 획 폭은 서로 다를 수 있다. 대조 결과로 도면을 자동 정렬하거나 수량을 더하지 않는다.
+- **진행 방향과 구간별 원선**에서 원호의 방향과 타원 축, 길이가 0인 현과 매우 짧은 현을 구별한다. 보정된 녹지나 열린 선은 실제 원선을 따라 선택한다. 보류 사유는 별도로 남는다. 불안정한 원호 중심보다 실제 유효 구간을 우선 확인한다.
+- 레이어, 시점, 조경 판본이 바뀌면 후보를 비운다. 원문 대조선, 후보 순서와 선택 표시는 보고서나 발급 형상에 들어가지 않는다.
+
+서버는 기존 판독기에 검토 자료를 요청한 경우에만 `layers.plan_review`를 덧붙인다. 판독 한도를 넘거나 유일한 대응을 찾지 못하면 사유를 표시한다. 파일 재반입, 승인 경계 교체, 해석기 판본 갱신은 필요 없다. 브라우저는 평면과 입체가 공유하는 공간 색인에서 현재 표시 대상을 좁힌 후 실제 경로와 구멍을 검사한다. 화면 클릭 여유 폭은 원문 정합 공차나 설계 거리 기준으로 쓰지 않는다.
+
 ## 공개 회귀시험
 
 실제 자료가 없는 격리 테스트 환경에서 실행한다. [로컬 실행](local-development.md)의 개발 DB·객체 저장소와 테스트 주소를 먼저 확인한다.
@@ -83,6 +94,8 @@ pytest의 임시 스키마와 브라우저가 사용하는 서비스 DB는 별�
 python -m pytest -q services/backend/tests/test_site_role_evidence.py services/backend/tests/test_landscape_links.py
 python -m pytest -q services/backend/tests/test_tree_concurrency.py services/backend/tests/test_export_detail_lifecycle.py
 python -m pytest -q services/backend/tests/test_fitted_paths.py services/backend/tests/test_source_boundary.py services/backend/tests/test_site_review.py
+python -m pytest -q services/backend/tests/test_site_ink.py
+node scripts/test-site-picking.mjs
 node --experimental-strip-types scripts/test-boundary-focus.mjs
 python tools/validate_contracts.py
 npm.cmd run test:contracts

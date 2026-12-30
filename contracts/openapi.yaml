@@ -16576,6 +16576,222 @@ components:
       - inside_detail
       - lines
       additionalProperties: false
+    SiteInkEdge:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - line
+          - arc
+          - ellipse
+          - zero
+          - tiny
+        start:
+          $ref: "#/components/schemas/Vec2"
+        end:
+          $ref: "#/components/schemas/Vec2"
+        center:
+          $ref: "#/components/schemas/Vec2"
+        radius_m:
+          type: number
+        sweep_rad:
+          type: number
+        bulge:
+          type: number
+        chord_units:
+          type: number
+        major:
+          $ref: "#/components/schemas/Vec2"
+        minor:
+          $ref: "#/components/schemas/Vec2"
+        start_rad:
+          type: number
+        ratio:
+          type: number
+      required:
+      - kind
+      - start
+      - end
+      additionalProperties: false
+      description: Start/end and axes in calibrated metres. Signed traversal in radians. chord_units is measured before calibration. Zero and tiny raw chords stay distinct. No implicit closing arc.
+    SiteInkTrace:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        normal:
+          $ref: "#/components/schemas/Vec3"
+        closed:
+          type: boolean
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteInkEdge"
+          minItems: 0
+          maxItems: 2048
+        stroke_m:
+          type: number
+        issues:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+      required:
+      - handle
+      - kind
+      - layer
+      - normal
+      - closed
+      - edges
+      - issues
+      additionalProperties: false
+    SiteInkAlignment:
+      type: object
+      properties:
+        translation_m:
+          $ref: "#/components/schemas/Vec2"
+        max_vertex_m:
+          type: number
+        residual_m:
+          type: number
+        midpoint_m:
+          type: number
+        worst_edge:
+          type: integer
+          minimum: 0
+        base_edge:
+          type: integer
+          minimum: 0
+        reversed:
+          type: boolean
+      required:
+      - translation_m
+      - max_vertex_m
+      - residual_m
+      - midpoint_m
+      - worst_edge
+      - base_edge
+      - reversed
+      additionalProperties: false
+      description: Candidate comparison only. Signed translation is from BASE to the detail. No coordinate in either drawing is adjusted.
+    SiteInkArea:
+      type: object
+      properties:
+        drawing:
+          type: string
+          enum:
+          - green
+          - facility
+        path:
+          type: string
+          minLength: 1
+        source:
+          $ref: "#/components/schemas/SiteInkTrace"
+        hatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteInkTrace"
+          minItems: 0
+        base:
+          $ref: "#/components/schemas/SiteInkTrace"
+        compare:
+          $ref: "#/components/schemas/SiteInkAlignment"
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - drawing
+      - path
+      - source
+      - hatches
+      additionalProperties: false
+    SiteSymbolChild:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        chain:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorPlacement"
+          minItems: 0
+        closed:
+          type: boolean
+      required:
+      - handle
+      - kind
+      - layer
+      - chain
+      - closed
+      additionalProperties: false
+    SiteSymbol:
+      type: object
+      properties:
+        path:
+          type: string
+          minLength: 1
+        layer:
+          type: string
+          minLength: 1
+        insert:
+          $ref: "#/components/schemas/ExteriorPlacement"
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteSymbolChild"
+          minItems: 0
+          maxItems: 48
+      required:
+      - path
+      - layer
+      - insert
+      - children
+      additionalProperties: false
+    SitePlanReview:
+      type: object
+      properties:
+        edition:
+          type: string
+          minLength: 1
+        areas:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteInkArea"
+          minItems: 0
+        symbols:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteSymbol"
+          minItems: 0
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+      required:
+      - edition
+      - areas
+      - symbols
+      - warnings
+      additionalProperties: false
+      description: Read-only model-space references, addressed by drawing and full placement path. Child order follows the displayed lines. Hatches, companion outlines and symbols are not additional quantities or approval geometry.
     SiteLayers:
       type: object
       properties:
@@ -16667,6 +16883,8 @@ components:
           items:
             $ref: "#/components/schemas/SolarBearing"
           minItems: 0
+        plan_review:
+          $ref: "#/components/schemas/SitePlanReview"
       required:
       - trees
       - differences

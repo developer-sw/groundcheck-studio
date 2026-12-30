@@ -3358,6 +3358,72 @@ export interface components {
             inside_detail: boolean;
             lines: components["schemas"]["Vec2"][][];
         };
+        /** @description Start/end and axes in calibrated metres. Signed traversal in radians. chord_units is measured before calibration. Zero and tiny raw chords stay distinct. No implicit closing arc. */
+        SiteInkEdge: {
+            /** @enum {string} */
+            kind: "line" | "arc" | "ellipse" | "zero" | "tiny";
+            start: components["schemas"]["Vec2"];
+            end: components["schemas"]["Vec2"];
+            center?: components["schemas"]["Vec2"];
+            radius_m?: number;
+            sweep_rad?: number;
+            bulge?: number;
+            chord_units?: number;
+            major?: components["schemas"]["Vec2"];
+            minor?: components["schemas"]["Vec2"];
+            start_rad?: number;
+            ratio?: number;
+        };
+        SiteInkTrace: {
+            handle: string;
+            kind: string;
+            layer: string;
+            normal: components["schemas"]["Vec3"];
+            closed: boolean;
+            edges: components["schemas"]["SiteInkEdge"][];
+            stroke_m?: number;
+            issues: string[];
+        };
+        /** @description Candidate comparison only. Signed translation is from BASE to the detail. No coordinate in either drawing is adjusted. */
+        SiteInkAlignment: {
+            translation_m: components["schemas"]["Vec2"];
+            max_vertex_m: number;
+            residual_m: number;
+            midpoint_m: number;
+            worst_edge: number;
+            base_edge: number;
+            reversed: boolean;
+        };
+        SiteInkArea: {
+            /** @enum {string} */
+            drawing: "green" | "facility";
+            path: string;
+            source: components["schemas"]["SiteInkTrace"];
+            hatches: components["schemas"]["SiteInkTrace"][];
+            base?: components["schemas"]["SiteInkTrace"];
+            compare?: components["schemas"]["SiteInkAlignment"];
+            reason?: string;
+        };
+        SiteSymbolChild: {
+            handle: string;
+            kind: string;
+            layer: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+            closed: boolean;
+        };
+        SiteSymbol: {
+            path: string;
+            layer: string;
+            insert: components["schemas"]["ExteriorPlacement"];
+            children: components["schemas"]["SiteSymbolChild"][];
+        };
+        /** @description Read-only model-space references, addressed by drawing and full placement path. Child order follows the displayed lines. Hatches, companion outlines and symbols are not additional quantities or approval geometry. */
+        SitePlanReview: {
+            edition: string;
+            areas: components["schemas"]["SiteInkArea"][];
+            symbols: components["schemas"]["SiteSymbol"][];
+            warnings: string[];
+        };
         SiteLayers: {
             trees: components["schemas"]["SiteTree"][];
             differences: components["schemas"]["SiteDifference"][];
@@ -3379,6 +3445,7 @@ export interface components {
             }[];
             ground_notes: string[];
             bearings?: components["schemas"]["SolarBearing"][];
+            plan_review?: components["schemas"]["SitePlanReview"];
         };
         SiteDrawing: {
             /** @enum {string} */

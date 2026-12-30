@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import type { XY } from './model'
+import { edgeOnly, edgeMarker } from './siteInk'
 
 export type Site = Domain['SiteStudy']
 export type Area = Domain['SiteArea']
@@ -15,11 +16,38 @@ export type Item = {
   tree?: Tree
   area?: Area
   fixture?: Fixture
+  ink?: Domain['SiteInkArea']
+  symbol?: Domain['SiteSymbol']
   diff?: Difference
   side?: 'left' | 'right'
 }
 export type Focus = { cx: number; cy: number; width: number; height: number }
+export const layerLabels = {
+  tree: '교목',
+  green: '지반 녹지',
+  parking: '주차 기호',
+  detail: '상세 구역',
+  facility: '시설 기호',
+  bed: '식재·포장·수경',
+}
+export type SiteLayer = keyof typeof layerLabels
+export const areaLayer = (a: Area): SiteLayer =>
+  a.kind === 'detail'
+    ? 'detail'
+    : a.kind === 'natural' || a.kind === 'artificial'
+      ? 'green'
+      : 'bed'
+export const fixtureLayer = (f: Fixture): SiteLayer =>
+  f.kind === 'parking' ? 'parking' : 'facility'
+export function layerOf(i: Item): SiteLayer {
+  return i.area
+    ? areaLayer(i.area)
+    : i.fixture
+      ? fixtureLayer(i.fixture)
+      : 'tree'
+}
 export type Display = {
+  layer?: SiteLayer
   compare: boolean
   solo: boolean
   hide: boolean
@@ -32,7 +60,11 @@ type SurfaceView = ReturnType<typeof import('./siteSurface').surfaceView>
 type PlanPose = { x: number; y: number; scale: number }
 type OrbitPose = { position: number[]; target: number[]; zoom: number }
 type Lens<P> = { read: () => P; write: (pose: P) => void }
-export type ViewLenses = { plan?: Lens<PlanPose>; orbit?: Lens<OrbitPose> }
+export type ViewLenses = {
+  plan?: Lens<PlanPose>
+  orbit?: Lens<OrbitPose>
+  moved?: () => void
+}
 export type Landscape = {
   lenses?: ViewLenses
   remember?: () => void
@@ -47,6 +79,10 @@ export type Landscape = {
   on: boolean
   moving?: boolean
   pick: (item: Item) => void
+  overlay: boolean
+  toggleOverlay: () => void
+  ink: import('./siteInk').InkSegment[]
+  pointAt: (input: import('./sitePicking').SurfaceClick) => boolean
 }
 // While a saved drawing set is loading the outside camera and the selection
 // scope may still change. A missing/unlinked set is a stable state, too.
@@ -140,6 +176,12 @@ export function interior(poly: XY[][]): XY {
   return best
 }
 export function siteItems({ layers: l }: Site) {
+  const ink = new Map(
+    l.plan_review?.areas.map((q) => [q.drawing + '/' + q.path, q] as const),
+  )
+  const symbols = new Map(
+    l.plan_review?.symbols.map((q) => [q.path, q] as const),
+  )
   const diffs = new Map(
     l.differences.flatMap((d) => d.left.map((p) => [p, d] as const)),
   )
@@ -169,6 +211,7 @@ export function siteItems({ layers: l }: Site) {
       xy: f.xy,
       path: f.path,
       fixture: f,
+      symbol: symbols.get(f.path),
     })
   for (const a of l.areas) {
     const p = a.polygons
@@ -178,14 +221,19 @@ export function siteItems({ layers: l }: Site) {
           b = limits(y[0])
         return b.width * b.height - a.width * a.height
       })[0]
-    if (p && a.kind !== 'site')
-      items.push({
-        id: a.drawing + '/' + a.path,
+    if (p && a.kind !== 'site') {
+      const id = a.drawing + '/' + a.path
+      const entry: Item = {
+        id,
         label: a.label,
         xy: interior(p),
         path: a.path,
         area: a,
-      })
+        ink: ink.get(id),
+      }
+      if (edgeOnly(entry)) entry.xy = edgeMarker(entry)
+      items.push(entry)
+    }
   }
   return items
 }
@@ -198,9 +246,12 @@ export function rawXY(m: number[], p: XY): XY {
 }
 export function targets(
   items: Item[],
-  display: Pick<Display, 'compare' | 'solo'>,
+  display: Pick<Display, 'compare' | 'solo' | 'layer'>,
 ) {
   return items.filter(
-    (v) => (display.compare || v.side !== 'right') && (!display.solo || v.diff),
+    (v) =>
+      (!display.layer || layerOf(v) === display.layer) &&
+      (display.compare || v.side !== 'right') &&
+      (!display.solo || v.diff),
   )
 }

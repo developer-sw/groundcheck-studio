@@ -18,6 +18,9 @@ import {
   limits,
   reviewFrame,
   roleNames,
+  layerLabels,
+  layerOf,
+  type SiteLayer,
   rawXY,
   type Site,
   type Item,
@@ -26,6 +29,9 @@ import {
   type Landscape,
   type ViewLenses,
 } from './siteModel'
+import { useSiteHits, SiteCandidates } from './SiteCandidates'
+import { edgeOnly, selectedInk } from './siteInk'
+import { SiteInkPanel } from './SiteInkPanel'
 import { surfaceView } from './siteSurface'
 import { surroundings } from './siteSight'
 import './site.css'
@@ -153,6 +159,7 @@ function SiteSession({
   }
   function back() {
     if (!previous || previous.scope !== scope) return
+    hits.clear()
     // Let the two canvas roots finish fitting the restored selection before
     // reapplying manual pan, zoom and orbit. A newer navigation supersedes it.
     const pose = previous
@@ -253,6 +260,12 @@ function SiteSession({
     sourceIdentity === previousSource.current
       ? items.find((x) => x.id === chosen)
       : undefined
+  const [showPair, comparePair] = useState<Item>()
+  const overlay = !!active && active === showPair
+  useLayoutEffect(() => {
+    comparePair(undefined)
+  }, [active])
+  const ink = useMemo(() => selectedInk(active, overlay), [active, overlay])
   const near = useMemo(
     () =>
       active?.tree ? surroundings(active.xy, entities).nearest : undefined,
@@ -301,13 +314,22 @@ function SiteSession({
     select(null)
   }
   function pick(x: Item) {
+    hits.clear()
+    activate(x)
+  }
+  function activate(x: Item) {
     if (returning.current) {
       cancelAnimationFrame(returning.current)
       returning.current = 0
     }
     choose(x.id)
     select(null)
-    if (x.diff) show((s) => ({ ...s, compare: true }))
+    if (x.diff || opts.layer)
+      show((s) => ({
+        ...s,
+        layer: s.layer === layerOf(x) ? s.layer : undefined,
+        compare: s.compare || !!x.diff,
+      }))
   }
   function locate(x: Item) {
     remember()
@@ -362,6 +384,15 @@ function SiteSession({
     if (pts.length) return limits(pts)
   }, [layers?.areas, home])
   const display = rayView && searchHide ? { ...opts, hide: false } : opts
+  const hits = useSiteHits(
+    site,
+    items,
+    display,
+    on && !editing,
+    lenses,
+    active,
+    activate,
+  )
   // The calibrated drawing set pins all static geometry. A newly
   // committed tree does not invalidate paving, beds, symbols or fixtures.
   const sourceKey = useMemo(
@@ -380,12 +411,12 @@ function SiteSession({
   )
   const bases = useMemo(() => ({ whole: {}, close: {} }), [sourceKey])
   const ground = useMemo(
-    () => site && surfaceView(site, undefined, bases.whole),
-    [layers, bases],
+    () => site && surfaceView(site, undefined, bases.whole, display.layer),
+    [layers, bases, display.layer],
   )
   const tile = useMemo(
-    () => site && focus && surfaceView(site, focus, bases.close),
-    [layers, focus, bases],
+    () => site && focus && surfaceView(site, focus, bases.close, display.layer),
+    [layers, focus, bases, display.layer],
   )
   const state =
     site && ground
@@ -403,6 +434,10 @@ function SiteSession({
           near: !!focus,
           on,
           pick,
+          pointAt: hits.pointAt,
+          ink,
+          overlay,
+          toggleOverlay: () => comparePair(overlay ? undefined : active),
         }
       : null
   return (
@@ -435,7 +470,13 @@ function SiteSession({
             <button
               type="button"
               aria-pressed={!!site && on}
-              onClick={() => toggle(!on)}
+              onClick={() => {
+                if (on) {
+                  choose('')
+                  edit(false)
+                }
+                toggle(!on)
+              }}
             >
               조경
             </button>
@@ -554,7 +595,7 @@ function SiteSession({
                             ? true
                             : !prev[k],
                         ...(k === 'solo' && !prev.solo
-                          ? { compare: true }
+                          ? { compare: true, layer: undefined }
                           : k === 'compare' && prev.compare
                             ? { solo: false }
                             : {}),
@@ -573,6 +614,27 @@ function SiteSession({
                   </button>
                 ),
               )}
+              <select
+                className="site-layer"
+                aria-label="조경 레이어 보기"
+                title="선택한 레이어만 표시합니다"
+                disabled={!on || editing}
+                value={opts.layer ?? ''}
+                onChange={(e) => {
+                  const layer = (e.target.value || undefined) as
+                    | SiteLayer
+                    | undefined
+                  if (active && layer && layerOf(active) !== layer) choose('')
+                  show((prev) => ({ ...prev, solo: false, layer }))
+                }}
+              >
+                <option value="">조경 전체</option>
+                {Object.entries(layerLabels).map(([key, title]) => (
+                  <option value={key} key={key}>
+                    {title}만
+                  </option>
+                ))}
+              </select>
               <input
                 aria-label="조경 검색"
                 type="search"
@@ -747,6 +809,14 @@ function SiteSession({
           </SiteSettling.Provider>
         </TreeDesk>
       </SunWorkspace>
+      {active && hits.stack && (
+        <SiteCandidates
+          stack={hits.stack}
+          active={active}
+          select={activate}
+          close={hits.clear}
+        />
+      )}
       {state && on && (
         <Panel
           state={state}
@@ -813,8 +883,14 @@ function Panel({
             />
           )}
           <span>
-            {a ? '구역 내 표시점' : f ? '표시 중심' : '배치점'}　XY{' '}
-            {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}
+            {a
+              ? edgeOnly(x)
+                ? '원선 표시점'
+                : '구역 내 표시점'
+              : f
+                ? '표시 중심'
+                : '배치점'}
+            　XY {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}
             {rawXY(site.matrix, x.xy)
               .map((v) => v.toFixed(4))
               .join(' / ')}
@@ -882,9 +958,11 @@ function Panel({
                 .join(' / ')}{' '}
               · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''} ·{' '}
               {m(f.width_m)} × {m(f.depth_m)} ·{' '}
-              {f.inside_detail ? '상세 구역 안' : '상세 구역 밖'} · 높이 가정
+              {f.inside_detail ? '상세 구역 안' : '상세 구역 밖'} ·{' '}
+              {f.kind === 'parking' ? '평면 기호' : '높이 가정'}
             </p>
           )}
+          <SiteInkPanel state={state} />
           {d && (
             <>
               {!t && (

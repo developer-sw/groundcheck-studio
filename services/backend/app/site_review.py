@@ -19,6 +19,7 @@ from . import (
     source_objects,
 )
 from .access import authorize
+from .site_editions import PLAN_VIEW
 from .site_lineage import ROLES
 from .store import Problem, checked, connect, scene
 
@@ -86,6 +87,7 @@ def _layers(project, files, matrix, reader_version=1):
     data = io.BytesIO()
     with ZipFile(data, "w", compression=ZIP_STORED) as bundle:
         bundle.writestr("matrix", json.dumps(matrix))
+        bundle.writestr("plan_review", PLAN_VIEW)
         for role, (_, sha, key) in zip(ROLES, files, strict=True):
             raw = source_objects.get_blob(key)
             if hashlib.sha256(raw).hexdigest() != sha:
@@ -319,6 +321,7 @@ def review(
     branch_id=None,
     context_id=None,
     include_receipts=False,
+    include_plan=False,
     comparison=False,
 ):
     from .site_regions import strip_curves
@@ -370,6 +373,10 @@ def review(
             )
             receipts = [row["receipt"] for row in rows]
     layers = positioned(strip_curves(layers), positions(trail))
+    # Read-only cursor evidence is not part of approved geometry or
+    # historic reports and exports. strip_curves returns a fresh mapping.
+    if not include_plan:
+        layers.pop("plan_review", None)
     return {
         **({"excluded_tree_moves": excluded} if excluded else {}),
         **({"tree_moves": trail} if trail else {}),

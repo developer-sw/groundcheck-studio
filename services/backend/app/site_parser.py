@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import ezdxf
 
-from .site_editions import CURRENT
+from .site_editions import CURRENT, PLAN_VIEW
 
 
 def registration(doc, scale):
@@ -34,12 +34,16 @@ def registration(doc, scale):
 def read_study(source: Path, *, reader_version=CURRENT):
     from .site_bearings import read_bearings
     from .site_ground import read_ground
+    from .site_ink import PlanReview
     from .site_trees import extract_trees
 
     roles = ("base", "green", "primary", "planting", "facility")
     paths = {role: source.parent / (role + ".dxf") for role in roles}
     with ZipFile(source) as z:
         matrix = json.loads(z.read("matrix"))
+        inspect_plan = "plan_review" in z.namelist() and z.read(
+            "plan_review"
+        ) == PLAN_VIEW.encode("ascii")
         for role, path in paths.items():
             path.write_bytes(z.read(role))
     scale = math.hypot(matrix[0], matrix[3])
@@ -83,6 +87,9 @@ def read_study(source: Path, *, reader_version=CURRENT):
     def ground_reader(path):
         return shared.pop(path) if path in shared else registered(path)
 
+    # A process already serving a prior contract may launch a fresh
+    # parser. Return the previous shape until the caller opts in.
+    evidence = PlanReview(matrix) if inspect_plan else None
     ground = read_ground(
         paths["base"],
         paths["green"],
@@ -90,10 +97,12 @@ def read_study(source: Path, *, reader_version=CURRENT):
         paths["facility"],
         matrix,
         reader=ground_reader,
+        evidence=evidence,
         reader_version=reader_version,
     )
     return {
         **trees,
         **ground,
+        **({"plan_review": evidence.result()} if evidence else {}),
         "bearings": [item for role in roles for item in bearings[role]],
     }

@@ -1,21 +1,35 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import type Konva from 'konva'
+import { edgeOnly, pathsOf } from './siteInk'
+import type { Item } from './siteModel'
 import { Group, Image, Line, Shape, Circle } from 'react-konva'
 import type { XY } from './model'
 import { keyOf, radius, targets, type Focus, type Landscape } from './siteModel'
 import { useSurface } from './siteSurface'
 
+function surfaceOrder(i: Item) {
+  if (i.area?.kind === 'detail') return 0
+  if (i.area?.drawing === 'green') return 1
+  if (i.fixture) return 3
+  return 2
+}
 export function SitePlan({
   state,
   scale,
   viewport,
   enabled,
+  cursorAt,
 }: {
+  cursorAt: (
+    stage: Konva.Stage,
+    stamp: number,
+  ) => { x: number; y: number } | null
   state: Landscape
   scale: number
   viewport: Focus
   enabled: boolean
 }) {
-  const { items, display, active, pick } = state
+  const { items, display, active, pointAt } = state
   const { canvas, span, left, top, annotated } = useSurface(
     state.ground,
     display.raw,
@@ -27,10 +41,10 @@ export function SitePlan({
     display.elevation,
   )
   const { cx, cy, width, height } = viewport
-  const { compare, solo, raw } = display
+  const { compare, solo, raw, layer } = display
   const points = useMemo(
-    () => targets(items, { compare, solo }),
-    [items, compare, solo],
+    () => targets(items, { compare, solo, layer }),
+    [items, compare, solo, layer],
   )
   // Cull only the symbols and their hit regions, never the analysis inputs
   // or the selected marker. A canopy can straddle the edge of the viewport.
@@ -40,7 +54,7 @@ export function SitePlan({
         if (i.area) return false
         const extent = i.tree
           ? radius(i.tree, raw)
-          : (i.fixture?.width_m ?? 0.8) / 2
+          : Math.hypot(i.fixture?.width_m ?? 0.8, i.fixture?.depth_m ?? 0) / 2
         const margin = extent + 5 / scale
         return (
           Math.abs(i.xy[0] - cx) <= width / 2 + margin &&
@@ -49,10 +63,25 @@ export function SitePlan({
       }),
     [points, raw, scale, cx, cy, width, height],
   )
-  const latestPick = useRef(pick)
+  const frame = useRef<Konva.Group>(null)
+  const latestPick = useRef(pointAt)
   useLayoutEffect(() => {
-    latestPick.current = pick
-  }, [pick])
+    latestPick.current = pointAt
+  }, [pointAt])
+  function press(ev: Konva.KonvaEventObject<Event>, front?: Item) {
+    const stage = ev.target.getStage()
+    const cursor = stage && cursorAt(stage, ev.evt.timeStamp)
+    if (!cursor || !frame.current) return
+    const q = frame.current.getAbsoluteTransform().copy().invert().point(cursor)
+    ev.cancelBubble = true
+    latestPick.current({
+      view: 'plan',
+      cursor: [cursor.x, cursor.y],
+      pixelsPerMetre: scale,
+      ground: [q.x, -q.y],
+      front,
+    })
+  }
   // Selection changes should not rebind thousands of Konva listeners.
   const hitTargets = useMemo(
     () =>
@@ -68,11 +97,8 @@ export function SitePlan({
             y={-i.xy[1]}
             radius={Math.max(2.2 / scale, i.tree ? radius(i.tree, raw) : 0.4)}
             fill="#00000000"
-            onClick={(ev) => {
-              ev.cancelBubble = true
-              latestPick.current(i)
-            }}
-            onTap={() => latestPick.current(i)}
+            onClick={(ev) => press(ev, i)}
+            onTap={(ev) => press(ev, i)}
           />
         )),
     [symbols, scale, raw],
@@ -81,7 +107,7 @@ export function SitePlan({
   const contrast = display.compare
   const picked = active?.diff
   return (
-    <Group listening={enabled}>
+    <Group ref={frame} listening={enabled}>
       <Image
         image={canvas}
         name={annotated ? 'ground-levels' : 'ground'}
@@ -103,35 +129,43 @@ export function SitePlan({
         />
       )}
       {points
-        .filter(
-          (t) =>
-            t.area &&
-            ['shrub', 'groundcover', 'water', 'paving'].includes(t.area.kind),
-        )
-        .map((t) => (
+        .filter((i) => i.area || i.fixture?.kind === 'parking')
+        .sort((a, b) => surfaceOrder(a) - surfaceOrder(b))
+        .map((i) => (
           <Shape
-            key={t.id}
+            key={i.id}
             name="landscape-region"
-            id={t.id}
-            fill={t === active ? '#f79d3188' : '#00000000'}
-            stroke={t === active ? '#b94717' : 'transparent'}
-            strokeWidth={2 / scale}
+            id={i.id}
+            fill={
+              i === active && i.area && i.area.kind !== 'detail'
+                ? '#f79d3188'
+                : '#00000000'
+            }
+            fillRule="evenodd"
+            fillEnabled={
+              !edgeOnly(i) &&
+              (!i.symbol || i.symbol.children.some((c) => c.closed))
+            }
+            stroke="transparent"
+            strokeWidth={
+              i.area?.kind === 'water' ? 0.32 : i.area ? 0.12 : 0.115
+            }
+            hitStrokeWidth={Math.max(
+              i.area?.kind === 'water' ? 0.32 : 0.12,
+              2 / scale,
+            )}
             sceneFunc={(c, s) => {
               c.beginPath()
-              for (const poly of t.area!.polygons)
-                for (const ring of poly) {
-                  ring.forEach(([x, y], i) =>
-                    i ? c.lineTo(x, -y) : c.moveTo(x, -y),
-                  )
-                  c.closePath()
-                }
+              for (const ring of pathsOf(i)) {
+                ring.forEach(([x, y], j) =>
+                  j ? c.lineTo(x, -y) : c.moveTo(x, -y),
+                )
+                if (i.area && !edgeOnly(i)) c.closePath()
+              }
               c.fillStrokeShape(s)
             }}
-            onClick={(ev) => {
-              ev.cancelBubble = true
-              pick(t)
-            }}
-            onTap={() => pick(t)}
+            onClick={(ev) => press(ev)}
+            onTap={(ev) => press(ev)}
           />
         ))}
       {symbols
@@ -149,11 +183,8 @@ export function SitePlan({
             fill="#a868353b"
             stroke="#73462d"
             strokeWidth={0.85 / scale}
-            onClick={(ev) => {
-              ev.cancelBubble = true
-              pick(i)
-            }}
-            onTap={() => pick(i)}
+            onClick={(ev) => press(ev, i)}
+            onTap={(ev) => press(ev, i)}
           />
         ))}
       <Shape
@@ -215,6 +246,23 @@ export function SitePlan({
             listening={false}
           />
         ))}
+      {active && (active.area || active.fixture) && (
+        <Group listening={false} name="site-outline">
+          {state.ink.map(({ points: q, paired }, j) => (
+            <Line
+              key={j}
+              points={q.flatMap(line)}
+              name={paired ? 'paired-edge' : 'active-edge'}
+              stroke={
+                paired ? '#0968a6' : edgeOnly(active) ? '#b73574' : '#c94907'
+              }
+              strokeWidth={(paired ? 2.75 : 3.2) / scale}
+              dash={paired ? [6 / scale, 6 / scale] : undefined}
+              lineJoin="round"
+            />
+          ))}
+        </Group>
+      )}
       {hitTargets}
       {points
         .filter((i) => i === active || (i.diff && contrast))
@@ -227,6 +275,7 @@ export function SitePlan({
           return (
             <Group
               key={i.id}
+              name={on ? 'site-selection-marker' : undefined}
               x={x}
               y={y}
               scaleX={1 / scale}

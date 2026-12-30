@@ -1,6 +1,9 @@
 import { useLayoutEffect } from 'react'
 import {
   keyOf,
+  areaLayer,
+  fixtureLayer,
+  type SiteLayer,
   limits,
   palette,
   radius,
@@ -27,12 +30,17 @@ type Backdrop = { raster?: HTMLCanvasElement; extent?: string }
 // The full and close views each own at most one unlabelled base. Never draw
 // tree shadows or toggle labels on that base. Each revision composites a
 // separate image, so changing the camera cannot alter an archived drawing.
-export function surfaceView(site: Site, focus?: Focus, base?: Backdrop) {
+export function surfaceView(
+  site: Site,
+  focus?: Focus,
+  base?: Backdrop,
+  layer?: SiteLayer,
+) {
   const drawings = new Map<boolean, ReturnType<typeof paint>>()
   return (raw: boolean) => {
     let drawing = drawings.get(raw)
     if (!drawing) {
-      drawing = paint(site, raw, focus, undefined, base)
+      drawing = paint(site, raw, focus, undefined, base, layer)
       drawings.set(raw, drawing)
     }
     return drawing
@@ -147,6 +155,7 @@ function paint(
   focus?: Focus,
   target?: HTMLCanvasElement,
   base?: Backdrop,
+  layer?: SiteLayer,
 ) {
   const l = site.layers
   const outer = l.areas.find((a) => a.kind === 'site')
@@ -168,12 +177,29 @@ function paint(
   const left = (focus ?? extent).cx - span / 2,
     top = (focus ?? extent).cy + span / 2
   const frame = JSON.stringify([canvas.width, span, left, top])
-  const reusable = !raw && base
+  const reusable = !raw && !layer && base
   const existing = reusable && base.extent === frame && base.raster
   if (existing) {
     ctx.drawImage(existing, 0, 0)
   } else {
-    paintGround(ctx, l, raw, scale, left, top, span)
+    paintGround(
+      ctx,
+      layer
+        ? {
+            ...l,
+            lines: [],
+            areas: l.areas.filter(
+              (a) => a.kind === 'site' || areaLayer(a) === layer,
+            ),
+            fixtures: l.fixtures.filter((f) => fixtureLayer(f) === layer),
+          }
+        : l,
+      raw,
+      scale,
+      left,
+      top,
+      span,
+    )
     if (reusable) {
       const raster = document.createElement('canvas')
       raster.width = raster.height = canvas.width
@@ -183,7 +209,7 @@ function paint(
     }
   }
   ctx.setTransform(scale, 0, 0, -scale, -left * scale, top * scale)
-  if (!raw)
+  if (!raw && (!layer || layer === 'tree'))
     for (const t of l.trees) {
       const r = radius(t)
       if (!r) continue
@@ -205,7 +231,7 @@ function paint(
     hasLabels: labelLayer.hasLabels,
     annotate(on: boolean) {
       labelLayer.annotate(on, () => {
-        paint(site, raw, focus, canvas, base)
+        paint(site, raw, focus, canvas, base, layer)
       })
     },
   }

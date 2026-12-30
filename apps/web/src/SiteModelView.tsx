@@ -27,6 +27,10 @@ import {
   type Item,
   type Landscape,
 } from './siteModel'
+import { edgeOnly } from './siteInk'
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { useSurface } from './siteSurface'
 import { DistantTrees } from './DistantTrees'
 import { TreeMoveModel } from './TreeGraphics'
@@ -92,7 +96,7 @@ function Batch({
   kind: Shape
   parts: Part[]
   detail: boolean
-  pick: Landscape['pick']
+  pick: (item: Item, ev: ThreeEvent<MouseEvent>) => void
 }) {
   const mesh = useMemo(() => {
     const g = geometry(kind, detail)
@@ -126,7 +130,7 @@ function Batch({
       onClick={(ev: ThreeEvent<MouseEvent>) => {
         if (ev.delta < 5 && ev.instanceId !== undefined) {
           ev.stopPropagation()
-          pick(parts[ev.instanceId].item)
+          pick(parts[ev.instanceId].item, ev)
         }
       }}
     />
@@ -395,6 +399,62 @@ function markerBase(item: Item) {
       return 2.6
   }
 }
+// Only the two currently inspected strokes get screen-space line width.
+// Keep depth testing and disable picking: the highlight is not a new facility.
+function InkModel({
+  state,
+  origin,
+  paired = false,
+}: {
+  state: Landscape
+  origin: XY
+  paired?: boolean
+}) {
+  const { ink, active } = state
+  const mesh = useMemo(() => {
+    const coords: number[] = []
+    if (!active) return
+    const z = (active.area?.height_m ?? 0) + (paired ? 0.075 : 0.07)
+    const add = ([x, y]: XY) => coords.push(x - origin[0], z, origin[1] - y)
+    for (const path of ink) {
+      if (path.paired !== paired) continue
+      const q = path.points
+      for (let j = 1; j < q.length; j++) {
+        if (Math.hypot(q[j][0] - q[j - 1][0], q[j][1] - q[j - 1][1]) <= 1e-10)
+          continue
+        add(q[j - 1])
+        add(q[j])
+      }
+    }
+    if (!coords.length) return
+    const geo = new LineSegmentsGeometry().setPositions(coords)
+    const mat = new LineMaterial({
+      color: paired ? 0x0968a6 : edgeOnly(active) ? 0xb73574 : 0xc94907,
+      linewidth: paired ? 2.6 : 3,
+      toneMapped: false,
+      depthWrite: false,
+      transparent: true,
+      dashed: paired,
+      dashSize: 0.13,
+      gapSize: 0.13,
+    })
+    const line = new LineSegments2(geo, mat)
+    if (paired) line.computeLineDistances()
+    line.raycast = () => {}
+    line.name = (paired ? 'site-companion/' : 'site-outline/') + active.id
+    line.renderOrder = paired ? 10 : 9
+    return line
+  }, [active, ink, origin, paired])
+  useLayoutEffect(
+    () => () => {
+      mesh?.geometry.dispose()
+      mesh?.material.dispose()
+    },
+    [mesh],
+  )
+  return mesh ? <primitive object={mesh} /> : null
+}
+
 function Tile({ state, origin }: { state: Landscape; origin: XY }) {
   const { canvas, span, left, top, annotated } = useSurface(
     state.tile!,
@@ -424,7 +484,7 @@ export function Landscape3D({
   state: Landscape
   origin: XY
 }) {
-  const { items, display, active, pick } = state
+  const { items, display, active, pointAt } = state
   const [level, set] = useState(0),
     previous = useRef(0)
   const detail = level === 2
@@ -466,10 +526,11 @@ export function Landscape3D({
   )
   const texture = useGroundTexture(state.ground, canvas, annotated)
   const visible = display.compare,
-    solo = display.solo
+    solo = display.solo,
+    layer = display.layer
   const shown = useMemo(
-    () => targets(items, { compare: visible, solo }),
-    [items, visible, solo],
+    () => targets(items, { compare: visible, solo, layer }),
+    [items, visible, solo, layer],
   )
   const batches = useMemo(
     () => compose(shown, level, origin),
@@ -480,25 +541,52 @@ export function Landscape3D({
     z,
     origin[1] - y,
   ]
-  function surfaceHit(ev: ThreeEvent<MouseEvent>) {
+  function pick(front: Item | undefined, ev: ThreeEvent<MouseEvent>) {
     if (ev.delta >= 5) return
-    const xy: XY = [ev.point.x + origin[0], origin[1] - ev.point.z]
-    const item =
-      shown.find(
-        (i) => i.fixture && Math.hypot(i.xy[0] - xy[0], i.xy[1] - xy[1]) < 0.34,
-      ) ??
-      shown
-        .filter((i) => i.area)
-        .reverse()
-        .find((i) =>
-          i.area?.polygons.some(
-            (p) =>
-              contains(xy, p[0]) && !p.slice(1).some((r) => contains(xy, r)),
-          ),
-        )
-    if (item) {
+    // Use the real sorted event ray. Once a building or an edit handle
+    // intervenes, no ground behind it can enter the candidates.
+    let xy: XY | undefined
+    for (const hit of ev.intersections) {
+      if (hit.object.name === 'site-plan') {
+        let pt = hit.point
+        if (state.near) {
+          const near = ev.ray.direction.y
+          if (near < -1e-6) {
+            const t = (-0.008 - ev.ray.origin.y) / near
+            const tile = state.tile?.(display.raw)
+            const w = ev.ray.at(t, pt.clone())
+            const x = w.x + origin[0],
+              y = origin[1] - w.z
+            if (
+              tile &&
+              t >= 0 &&
+              x >= tile.left &&
+              x <= tile.left + tile.span &&
+              y <= tile.top &&
+              y >= tile.top - tile.span
+            )
+              pt = w
+          }
+        }
+        xy = [pt.x + origin[0], origin[1] - pt.z]
+        break
+      }
+      const name = hit.eventObject.name
+      if (!name.startsWith('landscape-') && !name.startsWith('site-mark/'))
+        break
+    }
+    const density =
+      ev.camera.zoom * Math.max(0.02, Math.abs(ev.ray.direction.y))
+    if (
+      pointAt({
+        view: 'model',
+        cursor: [ev.clientX, ev.clientY],
+        ground: xy,
+        pixelsPerMetre: density,
+        front,
+      })
+    ) {
       ev.stopPropagation()
-      pick(item)
     }
   }
   return (
@@ -510,7 +598,7 @@ export function Landscape3D({
         name="site-plan"
         rotation-x={-Math.PI / 2}
         position={point([left + span / 2, top - span / 2], -0.018)}
-        onClick={surfaceHit}
+        onClick={(ev) => pick(undefined, ev)}
       >
         <planeGeometry args={[span, span]} />
         <meshBasicMaterial map={texture} alphaTest={0.12} side={DoubleSide} />
@@ -524,12 +612,8 @@ export function Landscape3D({
         active?.diff?.leaders.map((l) => (
           <Leader key={l.path} points={l.points.map((p) => point(p, 0.1))} />
         ))}
-      {active?.area?.polygons.flat().map((r, i) => (
-        <Leader
-          key={i}
-          points={r.map((p) => point(p, (active.area?.height_m ?? 0) + 0.07))}
-        />
-      ))}
+      <InkModel state={state} origin={origin} />
+      {state.overlay && <InkModel state={state} origin={origin} paired />}
       {shown
         .filter((i) => i === active || (i.diff && display.compare))
         .map((i) => {
@@ -544,11 +628,15 @@ export function Landscape3D({
               onClick={(ev) => {
                 if (ev.delta < 5) {
                   ev.stopPropagation()
-                  pick(i)
+                  pick(i, ev)
                 }
               }}
             >
-              <mesh rotation-x={-Math.PI / 2} position-y={0.13}>
+              <mesh
+                raycast={() => {}}
+                rotation-x={-Math.PI / 2}
+                position-y={0.13}
+              >
                 <ringGeometry args={[0.64, 0.75, 36]} />
                 <meshBasicMaterial
                   color={right ? '#ec5519' : '#005dcd'}

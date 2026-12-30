@@ -165,7 +165,10 @@ function CameraRig({
     controls.minZoom = camera.zoom * 0.35
     controls.maxZoom = camera.zoom * 8
     controls.maxPolarAngle = Math.PI * 0.5
-    const redraw = () => invalidate()
+    const redraw = () => {
+      lenses?.moved?.()
+      invalidate()
+    }
     if (lenses)
       lenses.orbit = {
         read: () => ({
@@ -184,6 +187,7 @@ function CameraRig({
           invalidate()
         },
       }
+    lenses?.moved?.()
     controls.addEventListener('change', redraw)
     controls.update()
     invalidate()

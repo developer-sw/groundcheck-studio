@@ -11,6 +11,7 @@ from shapely.errors import GEOSException
 
 from .adapters.dxf import MAX_NESTING, MAX_POINTS, Unsupported
 from .adapters.dxf_instances import MAX_INSTANCES, _placements, _vertices
+from .adapters.exterior_plan import _step
 from .site_editions import CURRENT, cad_reader
 from .site_regions import SAGITTA_M, area
 from .source_spatial import project_xy
@@ -109,9 +110,9 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
             child = item.block()
             if not child or child.block.is_xref:
                 continue
-            for _, m, _ in _placements(item, MAX_INSTANCES):
+            for cell, m, _ in _placements(item, MAX_INSTANCES):
                 transform = Matrix44(m)
-                for path in _definition(
+                for path, info in _definition(
                     child,
                     tolerance,
                     (*seen, block.name),
@@ -121,7 +122,13 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
                     count += len(path)
                     if count > MAX_POINTS:
                         raise ValueError("DXF_RESOURCE_LIMIT")
-                    yield list(transform.transform_vertices(path))
+                    yield (
+                        list(transform.transform_vertices(path)),
+                        {
+                            **info,
+                            "chain": [_step(item, child, cell, m), *info["chain"]],
+                        },
+                    )
         elif item.dxftype() in _STROKES:
             try:
                 pts = _stroke(item, tolerance, reader_version)
@@ -135,7 +142,16 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
             if count > MAX_POINTS:
                 raise ValueError("DXF_RESOURCE_LIMIT")
             if len(pts) > 1:
-                yield pts
+                yield (
+                    pts,
+                    {
+                        "handle": item.dxf.handle,
+                        "kind": item.dxftype(),
+                        "layer": item.dxf.layer,
+                        "chain": [],
+                        "closed": bool(getattr(item, "is_closed", False)),
+                    },
+                )
 
 
 def _dimensions(block, tolerance, reader_version, notes):
@@ -144,27 +160,27 @@ def _dimensions(block, tolerance, reader_version, notes):
     )
     if not paths:
         return None
-    pts = [v for ps in paths for v in ps]
+    pts = [v for ps, _ in paths for v in ps]
     x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
     y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
     if not x1 > x0 or not y1 > y0:
         return None
     ranked = sorted(
         paths,
-        key=lambda row: sum(a.distance(b) for a, b in itertools.pairwise(row)),
+        key=lambda row: sum(a.distance(b) for a, b in itertools.pairwise(row[0])),
         reverse=True,
     )
     display = []
     budget = 420
-    for path in ranked[:48]:
+    for path, info in ranked[:48]:
         if len(path) > budget:
             continue
-        display.append(path)
+        display.append((path, info))
         budget -= len(path)
     return [(x0 + x1) / 2, (y0 + y1) / 2, 0], x1 - x0, y1 - y0, display
 
 
-def _symbols(base, frame, detail, tolerance, reader_version, notes):
+def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence):
     definitions = {}
     placed = []
     for e in base.modelspace().query("INSERT"):
@@ -207,9 +223,16 @@ def _symbols(base, frame, detail, tolerance, reader_version, notes):
                 "reflected": u[0] * v[1] - u[1] * v[0] < 0,
                 "inside_detail": bool(detail.covers(Point(xy))),
                 "lines": [
-                    [_project(frame, t.transform(p)) for p in line] for line in paths
+                    [_project(frame, t.transform(p)) for p in line] for line, _ in paths
                 ],
             }
+            if evidence is not None:
+                evidence.symbol(
+                    item["path"],
+                    layer,
+                    _step(e, block, cell, values),
+                    [info for _, info in paths],
+                )
             placed.append((name, layer, item))
     return placed
 
@@ -304,14 +327,19 @@ def _compare(fixtures, rows, links, notes):
         )
 
 
-def read_plan(base, facility, matrix, notes, *, reader_version=CURRENT):
+def read_plan(base, facility, matrix, notes, *, reader_version=CURRENT, evidence=None):
     tolerance = 0.015 / math.hypot(matrix[0], matrix[3])
     items = _details(facility, matrix, notes, reader_version)
+    if evidence is not None:
+        evidence.details(facility, base, items)
     detail = union_all(
         [Polygon(p[0], p[1:]) for item in items for p in item["polygons"]]
     )
-    placed = _symbols(base, matrix, detail, tolerance, reader_version, notes)
+    placed = _symbols(base, matrix, detail, tolerance, reader_version, notes, evidence)
     fixtures, links = _bind(placed, facility, matrix)
+    if evidence is not None:
+        ids = {item["path"] for item in fixtures}
+        evidence.symbols = [q for q in evidence.symbols if q["path"] in ids]
     _compare(fixtures, _rows(facility), links, notes)
     lines = []
     levels = []

@@ -130,6 +130,7 @@ def get_scene_landscape(
             context_id=review_context_id,
             comparison=comparison,
             include_receipts=True,
+            include_plan=True,
         ),
         headers={"Cache-Control": "private, no-store"},
     )

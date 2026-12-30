@@ -20,6 +20,7 @@
 .site-actions button,
 .site-bind button,
 .site-actions input,
+.site-layer,
 .site-bind select {
   font: inherit;
   font-size: 12px;
@@ -128,4 +129,42 @@
 }
 .site-proof p {
   margin: 4px 0;
+}
+
+.campus .site-candidates {
+  order: -3;
+  margin-top: 6px;
+}
+.site-ink {
+  margin: 6px 0;
+  padding-top: 6px;
+  border-top: 1px solid #d8e6e2;
+  font-variant-numeric: tabular-nums;
+}
+.site-ink .site-caution {
+  color: #813c10;
+}
+.site-ink ol {
+  line-height: 1.6;
+  padding-left: 25px;
+}
+.site-ink li + li {
+  margin-top: 4px;
+}
+.site-candidates {
+  background: #f0f7f5;
+  border-color: #96bdb1;
+  gap: 6px;
+}
+.site-candidates > strong {
+  color: #174944;
+  margin-right: 4px;
+}
+.site-candidates small {
+  color: #476361;
+  font-size: 12px;
+}
+.site-layer {
+  height: 29px;
+  max-width: 10rem;
 }

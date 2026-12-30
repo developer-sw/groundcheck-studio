@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { Color } from 'three'
 import type { XY } from './model'
-import { type Item, type Landscape, keyOf, radius } from './siteModel'
+import { type Item, keyOf, radius } from './siteModel'
 
 // Orthographic point sprites retain the individual picking index. The top-down
 // silhouette uses crown width, the elevation silhouette also includes the stem.
@@ -50,7 +50,7 @@ export function DistantTrees({
 }: {
   items: Item[]
   origin: XY
-  pick: Landscape['pick']
+  pick: (item: Item, ev: ThreeEvent<MouseEvent>) => void
 }) {
   const pixels = useThree((s) => s.size.height * s.viewport.dpr)
   const uniforms = useMemo(() => ({ pixels: { value: pixels } }), [pixels])
@@ -89,7 +89,7 @@ export function DistantTrees({
       onClick={(ev) => {
         if (ev.delta < 5 && ev.index != null) {
           ev.stopPropagation()
-          pick(batch.sources[ev.index])
+          pick(batch.sources[ev.index], ev)
         }
       }}
     >

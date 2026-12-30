@@ -318,6 +318,21 @@ export function Plan({
   }, [inspection])
   const [tool, setTool] = useState<'select' | 'pan'>('select')
   const drag = useRef<{ id: string; commit: typeof move } | null>(null)
+  const released = useRef<PointerEvent | null>(null)
+  function siteCursor(stage: Konva.Stage, stamp: number) {
+    const pos = stage.getPointerPosition()
+    const up = released.current
+    // Chrome's compatibility mouseup floors the coordinates. On a
+    // fit-to-campus view one CSS pixel can cross a narrow bed. Retain
+    // the primary pointer release of this same click only.
+    if (!pos || !up || Math.abs(up.timeStamp - stamp) > 32) return pos
+    const rect = stage.container().getBoundingClientRect()
+    const x = ((up.clientX - rect.left) * stage.width()) / rect.width
+    const y = ((up.clientY - rect.top) * stage.height()) / rect.height
+    return Math.abs(x - pos.x) < 1.01 && Math.abs(y - pos.y) < 1.01
+      ? { x, y }
+      : pos
+  }
   const [focusId, setFocusId] = useState<string | null>(null)
   const [allExtent, setAllExtent] = useState(false)
   const [localBackground, setLocalBackground] = useState(true)
@@ -387,6 +402,7 @@ export function Plan({
   const lenses = landscape?.lenses ?? walls?.lenses
   useLayoutEffect(() => {
     if (!lenses || !width || !height) return
+    lenses.moved?.()
     lenses.plan = {
       read: () => ({
         x: bounds.cx - pan[0] / scale,
@@ -459,7 +475,24 @@ export function Plan({
     const pointer = stage?.getPointerPosition()
     if (placing && !disabled && pointer)
       pick([(pointer.x - ox) / scale, (oy - pointer.y) / scale])
-    else if (e.target === stage && tool === 'select') select(null)
+    else if (e.target === stage && tool === 'select' && !placing) {
+      const cursor = siteCursor(stage, e.evt.timeStamp)
+      if (
+        landscape?.on &&
+        !study &&
+        !tracking &&
+        !walls?.solo &&
+        cursor &&
+        landscape.pointAt({
+          view: 'plan',
+          cursor: [cursor.x, cursor.y],
+          ground: [(cursor.x - ox) / scale, (oy - cursor.y) / scale],
+          pixelsPerMetre: scale,
+        })
+      )
+        return
+      select(null)
+    }
   }
 
   return (
@@ -514,6 +547,12 @@ export function Plan({
         ref={ref}
         className={`plan viewport ${tool === 'pan' ? 'panning' : ''}`}
         data-testid="plan"
+        onPointerUpCapture={(event) => {
+          released.current = event.isPrimary ? event.nativeEvent : null
+        }}
+        onPointerDownCapture={() => {
+          released.current = null
+        }}
         data-exterior-id={campus?.hit?.id}
         {...walls?.data}
         data-site-id={landscape?.active?.id ?? ''}
@@ -586,6 +625,7 @@ export function Plan({
               {landscape?.on && !walls?.solo && (
                 <Group x={-origin[0]} y={origin[1]}>
                   <SitePlan
+                    cursorAt={siteCursor}
                     state={landscape}
                     scale={scale}
                     viewport={{

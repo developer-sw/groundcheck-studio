@@ -336,6 +336,7 @@ def read_ground(
     matrix: list[float],
     *,
     reader=ezdxf.readfile,
+    evidence=None,
     reader_version=CURRENT,
 ) -> dict:
     if (
@@ -353,10 +354,19 @@ def read_ground(
     ):
         raise ValueError("CAD_UNITS_REQUIRED")
     notes = []
-    areas = _green(reader(green), matrix, notes, reader_version=reader_version)
+    sheet = reader(green)
+    areas = _green(sheet, matrix, notes, reader_version=reader_version)
+    if evidence is not None:
+        evidence.green(sheet, areas)
+    del sheet
     areas += _planting(reader(planting), matrix, notes, reader_version=reader_version)
     plan = read_plan(
-        reader(base), reader(facility), matrix, notes, reader_version=reader_version
+        reader(base),
+        reader(facility),
+        matrix,
+        notes,
+        reader_version=reader_version,
+        evidence=evidence,
     )
     areas += plan.pop("areas")
     notes.append(
