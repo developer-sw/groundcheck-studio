@@ -367,6 +367,7 @@ def read_ground(
         notes,
         reader_version=reader_version,
         evidence=evidence,
+        render=evidence is not None,
     )
     areas += plan.pop("areas")
     notes.append(

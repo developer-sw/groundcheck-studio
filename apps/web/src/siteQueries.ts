@@ -107,6 +107,7 @@ export function siteQuery(
       contextId,
       proof,
       comparison,
+      'site_ink/2',
     ],
     enabled: !!binding,
     retry: false,

@@ -32,6 +32,7 @@ import {
 import { useSiteHits, SiteCandidates } from './SiteCandidates'
 import { edgeOnly, selectedInk } from './siteInk'
 import { SiteInkPanel } from './SiteInkPanel'
+import { CanopyEvidence } from './CanopyEvidence'
 import { surfaceView } from './siteSurface'
 import { surroundings } from './siteSight'
 import './site.css'
@@ -159,6 +160,7 @@ function SiteSession({
   }
   function back() {
     if (!previous || previous.scope !== scope) return
+    suspended.current = undefined
     hits.clear()
     // Let the two canvas roots finish fitting the restored selection before
     // reapplying manual pan, zoom and orbit. A newer navigation supersedes it.
@@ -260,6 +262,13 @@ function SiteSession({
     sourceIdentity === previousSource.current
       ? items.find((x) => x.id === chosen)
       : undefined
+  // Hiding a layer removes its hit stack, highlights and URL immediately.
+  // Restore only the exact placement that is still in this reading. A new
+  // selection, review, or source list supersedes the suspended placement.
+  const suspended = useRef<Item | undefined>(undefined)
+  useLayoutEffect(() => {
+    suspended.current = undefined
+  }, [scope, items, selected, sourceIdentity])
   const [showPair, comparePair] = useState<Item>()
   const overlay = !!active && active === showPair
   useLayoutEffect(() => {
@@ -302,6 +311,7 @@ function SiteSession({
     zoom(undefined)
   }, [camera])
   function reset() {
+    suspended.current = undefined
     cancelAnimationFrame(returning.current)
     returning.current = 0
     bookmark(undefined)
@@ -472,8 +482,13 @@ function SiteSession({
               aria-pressed={!!site && on}
               onClick={() => {
                 if (on) {
+                  suspended.current = active
                   choose('')
                   edit(false)
+                } else {
+                  const last = suspended.current
+                  suspended.current = undefined
+                  if (!selected && last && items.includes(last)) choose(last.id)
                 }
                 toggle(!on)
               }}
@@ -956,12 +971,20 @@ function Panel({
               {rawXY(site.matrix, f.origin)
                 .map((v) => v.toFixed(3))
                 .join(' / ')}{' '}
-              · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''} ·{' '}
-              {m(f.width_m)} × {m(f.depth_m)} ·{' '}
-              {f.inside_detail ? '상세 구역 안' : '상세 구역 밖'} ·{' '}
-              {f.kind === 'parking' ? '평면 기호' : '높이 가정'}
+              {f.kind !== 'pergola' && (
+                <>
+                  {' '}
+                  · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''} ·{' '}
+                  {m(f.width_m)} × {m(f.depth_m)}
+                </>
+              )}{' '}
+              · {f.inside_detail ? '상세 구역 안' : '상세 구역 밖'} ·{' '}
+              {f.kind === 'parking' || f.kind === 'pergola'
+                ? '평면 기호'
+                : '높이 가정'}
             </p>
           )}
+          {f?.kind === 'pergola' && <CanopyEvidence item={f} site={site} />}
           <SiteInkPanel state={state} />
           {d && (
             <>

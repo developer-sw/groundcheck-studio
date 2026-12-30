@@ -4,7 +4,7 @@ from .adapters import DXF_INSTANCES
 
 # Feature negotiation for the isolated parser only. This does not
 # select a different approved geometry or change a binding signature.
-PLAN_VIEW = "site_ink/1"
+PLAN_VIEW = "site_ink/2"
 
 FITTED = 2
 BOUNDARY = 3

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import type { XY } from './model'
-import { edgeOnly, edgeMarker } from './siteInk'
+import { edgeOnly, edgeMarker } from './siteInk.ts'
 
 export type Site = Domain['SiteStudy']
 export type Area = Domain['SiteArea']

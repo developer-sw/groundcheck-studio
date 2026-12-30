@@ -80,9 +80,18 @@
 - 양쪽 보기는 같은 배치 ID로 한 곳만 강조한다. 주차 원문에서 부호 있는 축척과 내부 표식을 확인할 수 있다. 삽입점을 공유해도 별개의 배치다. 기호 수만으로 주차 대수를 판정하지 않는다.
 - 녹지는 **해치 겹쳐 보기**, 상세 구역은 **건축 기준 겹쳐 보기**로 원선과 대조한다. 원선은 실선, 대조선은 파란 파선이다. 같은 지점에서도 승인 외곽, 채움, 원문 획 폭은 서로 다를 수 있다. 대조 결과로 도면을 자동 정렬하거나 수량을 더하지 않는다.
 - **진행 방향과 구간별 원선**에서 원호의 방향과 타원 축, 길이가 0인 현과 매우 짧은 현을 구별한다. 보정된 녹지나 열린 선은 실제 원선을 따라 선택한다. 보류 사유는 별도로 남는다. 불안정한 원호 중심보다 실제 유효 구간을 우선 확인한다.
-- 레이어, 시점, 조경 판본이 바뀌면 후보를 비운다. 원문 대조선, 후보 순서와 선택 표시는 보고서나 발급 형상에 들어가지 않는다.
+- 멀리서 선택 위치를 찾을 때 입체 표식 주위에 작은 고리가 나타난다. 이 고리는 원문 위치를 찾기 위한 화면 표시다. 클릭 범위와 실제 형상, 시설 높이는 그대로다.
+- 레이어, 시점, 조경 판본이 바뀌면 후보를 비운다. **조경**을 껐다 켜면 같은 판본과 원문에서 마지막으로 고른 한 배치만 다시 강조한다. 숨긴 동안 건물을 선택하거나 단지로 복귀한 경우에는 이전 배치를 다시 고르지 않는다. 원문 대조선, 후보 순서와 선택 표시는 보고서나 발급 형상에 들어가지 않는다.
 
 서버는 기존 판독기에 검토 자료를 요청한 경우에만 `layers.plan_review`를 덧붙인다. 판독 한도를 넘거나 유일한 대응을 찾지 못하면 사유를 표시한다. 파일 재반입, 승인 경계 교체, 해석기 판본 갱신은 필요 없다. 브라우저는 평면과 입체가 공유하는 공간 색인에서 현재 표시 대상을 좁힌 후 실제 경로와 구멍을 검사한다. 화면 클릭 여유 폭은 원문 정합 공차나 설계 거리 기준으로 쓰지 않는다.
+
+## 파고라 기호와 입체 표현 대조
+
+평면 또는 입체에서 기호를 고르고 **파고라 판독 근거**를 확인한다. 인출선이 직접 가리킨 배치와 같은 정의에서 추정한 배치를 구분한다. 수량표는 종이 공간의 별도 증거다. 상세 안팎은 기호 중심 기준이고, 표 수량으로 모형 배치를 더하거나 제거하지 않는다.
+
+- 블록 기준점과 중첩, 부호 있는 축척과 회전, 프로젝트 보정을 적용한 뒤 실제로 닫힌 수평 직사각형의 첫 변에서 축을 구한다. 기울기·전단·누락된 자식 등으로 외곽 하나를 판독할 수 없으면 입체를 보류한다. 회전 전후의 축 정렬 상자 크기를 부재 치수로 쓰지 않는다.
+- 기호의 외곽과 내부 선은 평면 근거다. 기둥과 지붕 살은 외곽 안에 넣은 표시 가정이다. 높이와 구조, 재료, 의자·차양·지붕 돌출은 상세도·정면도·단면도나 시방서를 받아야 판정할 수 있다. 접촉은 시공 간섭 판정이 아니다.
+- 표시용 판독은 `site_ink/2`, 부재 배치는 `symbol-roof/1`, 새 상세 GLB는 `groundcheck-detail-v2`로 구분한다. 같은 장면의 이전 발급물은 기존 기록으로 다시 연다. 사용 중인 API와 워커를 같은 소스로 맞추고 웹 빌드를 바꾼 뒤 상세 GLB를 새로 요청한다. 원문 강조, 후보 순서와 레이어 분리는 저장·출력하지 않는다.
 
 ## 공개 회귀시험
 
@@ -94,7 +103,7 @@ pytest의 임시 스키마와 브라우저가 사용하는 서비스 DB는 별�
 python -m pytest -q services/backend/tests/test_site_role_evidence.py services/backend/tests/test_landscape_links.py
 python -m pytest -q services/backend/tests/test_tree_concurrency.py services/backend/tests/test_export_detail_lifecycle.py
 python -m pytest -q services/backend/tests/test_fitted_paths.py services/backend/tests/test_source_boundary.py services/backend/tests/test_site_review.py
-python -m pytest -q services/backend/tests/test_site_ink.py
+python -m pytest -q services/backend/tests/test_site_ink.py services/backend/tests/test_site_canopy.py
 node scripts/test-site-picking.mjs
 node --experimental-strip-types scripts/test-boundary-focus.mjs
 python tools/validate_contracts.py
@@ -103,4 +112,6 @@ npm.cmd run typecheck
 npm.cmd run build
 ```
 
-브라우저 검증은 별도 개발 서버와 합성 시나리오를 사용한다. 기존 프로젝트에 시험 자료를 반입하지 않는다. `scripts/test-gc06-browser.mjs`는 합성 프로젝트를 생성한다. `test-gc07-browser.mjs`, `test-gc08-browser.mjs`, `test-gc08b-browser.mjs`는 모의 응답을 사용한다. 도면 지문 보존, 정확한 과거 맥락과 발급 워커 검증은 실제 저장소를 사용하는 백엔드 시험과 분리해 기록한다.
+연결 도면 회귀시험은 반사 주차 기호와 판독 가능한 파고라가 있는 **별도 로컬 QA**에서 실행한다. 환경변수 `GC_CAMPUS_QA_URL`에 `http://127.0.0.1:<port>/?project=<project>&branch=<branch>`를 지정하고 `node scripts/test-campus-landscape.mjs`를 실행한다. 이 시험은 Chrome에서 로컬 읽기 요청만 허용한다. 검색으로 화면을 맞춘 뒤 선택을 해제하고 평면과 상부 입체를 직접 눌러 ID, 원문, 판본, 가정 표시와 레이어 전환을 확인한다.
+
+아래 합성 브라우저 검증은 별도 개발 서버와 합성 시나리오를 사용한다. 기존 프로젝트에 시험 자료를 반입하지 않는다. `scripts/test-gc06-browser.mjs`는 합성 프로젝트를 생성한다. `test-gc07-browser.mjs`, `test-gc08-browser.mjs`, `test-gc08b-browser.mjs`는 모의 응답을 사용한다. 도면 지문 보존, 정확한 과거 맥락과 발급 워커 검증은 실제 저장소를 사용하는 백엔드 시험과 분리해 기록한다.

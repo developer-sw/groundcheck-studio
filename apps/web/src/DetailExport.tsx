@@ -4,6 +4,7 @@ import type { Domain } from '@groundcheck/contracts'
 import { api, read } from './api'
 import { resolveBuilding } from './buildingHeight'
 import { buildingLinesQuery } from './buildingLines'
+import { inDetailExport, canopyOf } from './siteCanopy'
 import { canFit } from './FacadeWorkspace'
 import { siteQuery, useSiteConnection } from './siteQueries'
 
@@ -118,9 +119,8 @@ export function DetailExport({
   const trees = layers?.trees.filter(
     (t) => (t.height_m ?? 0) > 0 && (t.width_m || t.symbol_m || 0) > 0,
   )
-  const fixtures = layers?.fixtures.filter(
-    (f) => !f.inside_detail && f.kind !== 'parking' && f.kind !== 'other',
-  )
+  const fixtures = layers?.fixtures.filter(inDetailExport)
+  const roofs = layers?.fixtures.filter((f) => f.kind === 'pergola')
   return (
     <div
       className="detail-export"
@@ -187,9 +187,17 @@ export function DetailExport({
                   표면 원문 <b>{layers.areas.length}</b>개
                 </span>
                 <span>
-                  상세 경계 밖 시설 <b>{fixtures?.length}</b>개
+                  시설 입체 기호 <b>{fixtures?.length}</b>개
                 </span>
               </div>
+              {!!roofs?.length && (
+                <p>
+                  파고라 평면 기호 {roofs.length}곳 중 원선과 대응하는{' '}
+                  {roofs.filter((f) => canopyOf(f)).length}곳을 입체로
+                  표시합니다. 상세 구역 안의 기호도 포함하며, 수량표와 별도로
+                  대조하세요.
+                </p>
+              )}
               <ul>
                 {drawing.drawings.map((v) => (
                   <li key={v.role}>

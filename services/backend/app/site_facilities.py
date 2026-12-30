@@ -9,6 +9,7 @@ from ezdxf.math import Matrix44
 from shapely import Point, Polygon, union_all
 from shapely.errors import GEOSException
 
+from . import site_canopy
 from .adapters.dxf import MAX_NESTING, MAX_POINTS, Unsupported
 from .adapters.dxf_instances import MAX_INSTANCES, _placements, _vertices
 from .adapters.exterior_plan import _step
@@ -100,7 +101,9 @@ def _rows(doc):
     return result
 
 
-def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None):
+def _definition(
+    block, tolerance, seen=(), *, reader_version=CURRENT, notes=None, skipped=None
+):
     """Evaluate nested symbol strokes once before placement and thin only display paths."""
     if block.name in seen or len(seen) >= MAX_NESTING:
         raise ValueError("DXF_RESOURCE_LIMIT")
@@ -109,6 +112,8 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
         if item.dxftype() == "INSERT":
             child = item.block()
             if not child or child.block.is_xref:
+                if skipped is not None:
+                    skipped.add(item.dxf.handle)
                 continue
             for cell, m, _ in _placements(item, MAX_INSTANCES):
                 transform = Matrix44(m)
@@ -118,6 +123,7 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
                     (*seen, block.name),
                     reader_version=reader_version,
                     notes=notes,
+                    skipped=skipped,
                 ):
                     count += len(path)
                     if count > MAX_POINTS:
@@ -133,6 +139,8 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
             try:
                 pts = _stroke(item, tolerance, reader_version)
             except Unsupported as exc:
+                if skipped is not None:
+                    skipped.add(item.dxf.handle)
                 if reader_version != 1 and notes is not None:
                     notes.append(
                         f"시설 정의 {block.name}/{item.dxf.handle} 판독 보류 · {exc}"
@@ -152,11 +160,21 @@ def _definition(block, tolerance, seen=(), *, reader_version=CURRENT, notes=None
                         "closed": bool(getattr(item, "is_closed", False)),
                     },
                 )
+        elif skipped is not None:
+            # Unknown children may extend beyond a visible rectangle.
+            skipped.add(item.dxf.handle)
 
 
 def _dimensions(block, tolerance, reader_version, notes):
+    skipped = set()
     paths = list(
-        _definition(block, tolerance, reader_version=reader_version, notes=notes)
+        _definition(
+            block,
+            tolerance,
+            reader_version=reader_version,
+            notes=notes,
+            skipped=skipped,
+        )
     )
     if not paths:
         return None
@@ -177,10 +195,11 @@ def _dimensions(block, tolerance, reader_version, notes):
             continue
         display.append((path, info))
         budget -= len(path)
-    return [(x0 + x1) / 2, (y0 + y1) / 2, 0], x1 - x0, y1 - y0, display
+    complete = len(display) == len(paths) and not skipped
+    return [(x0 + x1) / 2, (y0 + y1) / 2, 0], x1 - x0, y1 - y0, display, complete
 
 
-def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence):
+def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence, frames):
     definitions = {}
     placed = []
     for e in base.modelspace().query("INSERT"):
@@ -201,7 +220,7 @@ def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence):
             definitions[name] = _dimensions(block, tolerance, reader_version, notes)
         if not definitions[name]:
             continue
-        center, w, d, paths = definitions[name]
+        center, w, d, paths, complete = definitions[name]
         for cell, values, origin in _placements(e, MAX_INSTANCES - len(placed)):
             t = Matrix44(values)
             xy = _project(frame, t.transform(center))
@@ -226,6 +245,16 @@ def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence):
                     [_project(frame, t.transform(p)) for p in line] for line, _ in paths
                 ],
             }
+            if frames is not None and kind in (None, "pergola") and complete:
+                # A tilted plate can have a rectangular projection. Do not
+                # turn that projection into evidence of a horizontal frame.
+                z = [t.transform(p).z for line, _ in paths for p in line]
+                if (max(z) - min(z)) * math.hypot(frame[0], frame[3]) <= 1e-7:
+                    fit = site_canopy.footprint(
+                        base, item["lines"], [info for _, info in paths]
+                    )
+                    if fit:
+                        frames[item["path"]] = fit
             if evidence is not None:
                 evidence.symbol(
                     item["path"],
@@ -237,15 +266,23 @@ def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence):
     return placed
 
 
-def _bind(placed, doc, matrix):
+def _bind(placed, doc, matrix, frames, detail, rows):
     """Infer a role for a repeated anonymous block only from local leader support."""
     labels = list(doc.modelspace().query("TEXT"))
     links = defaultdict(list)
+    arrows = defaultdict(list)
+    anchors = site_canopy.text_anchors(labels) if frames is not None else {}
     if labels:
         for lead in doc.modelspace().query("LEADER"):
             if len(lead.vertices) < 2:
                 continue
             text = min(labels, key=lambda t: t.dxf.insert.distance(lead.vertices[-1]))
+            if frames is not None:
+                caption = site_canopy.local_caption(lead.vertices[-1], anchors)
+                if caption is not None and _type(caption.dxf.text) == "pergola":
+                    text = caption
+                elif _type(text.dxf.text) == "pergola":
+                    continue
             label = text.dxf.text.strip()
             kind = _type(label)
             if kind not in {"bench", "pergola"}:
@@ -255,18 +292,28 @@ def _bind(placed, doc, matrix):
             for name, layer, symbol in placed:
                 if symbol["kind"] and symbol["kind"] != kind:
                     continue
-                w, d = symbol["width_m"], symbol["depth_m"]
-                x, y = [a - b for a, b in zip(tip, symbol["xy"], strict=True)]
-                a = math.radians(symbol["angle_deg"])
+                basis = symbol
+                if frames is not None and kind == "pergola":
+                    fit = frames.get(symbol["path"])
+                    if not fit:
+                        continue
+                    basis = fit[0]
+                w, d = basis["width_m"], basis["depth_m"]
+                x, y = [a - b for a, b in zip(tip, basis["xy"], strict=True)]
+                a = math.radians(basis["angle_deg"])
                 u, v = (
                     x * math.cos(a) + y * math.sin(a),
                     y * math.cos(a) - x * math.sin(a),
                 )
                 if abs(u) <= w / 2 and abs(v) <= d / 2:
-                    near.append((name, label, lead.dxf.handle, text.dxf.handle))
+                    near.append((name, symbol["path"]))
             if len(near) == 1:
-                name, *ref = near[0]
-                links[name].append(ref)
+                name, path = near[0]
+                links[name].append((label, lead.dxf.handle, text.dxf.handle))
+                if frames is not None and kind == "pergola":
+                    arrows[name].append(
+                        site_canopy.annotation(path, lead, text, anchors, tip)
+                    )
     fixtures = []
     for name, layer, item in placed:
         refs = links[name]
@@ -277,6 +324,14 @@ def _bind(placed, doc, matrix):
                 continue
             item["kind"] = "other"
             item["label"] = layer.rsplit("$0$", 1)[-1]
+        if frames is not None and item["kind"] == "pergola":
+            site_canopy.annotate(
+                item,
+                frames.get(item["path"]),
+                detail,
+                arrows[name],
+                rows.get("pergola", ()),
+            )
         fixtures.append(item)
     return fixtures, links
 
@@ -327,7 +382,9 @@ def _compare(fixtures, rows, links, notes):
         )
 
 
-def read_plan(base, facility, matrix, notes, *, reader_version=CURRENT, evidence=None):
+def read_plan(
+    base, facility, matrix, notes, *, reader_version=CURRENT, evidence=None, render=True
+):
     tolerance = 0.015 / math.hypot(matrix[0], matrix[3])
     items = _details(facility, matrix, notes, reader_version)
     if evidence is not None:
@@ -335,12 +392,16 @@ def read_plan(base, facility, matrix, notes, *, reader_version=CURRENT, evidence
     detail = union_all(
         [Polygon(p[0], p[1:]) for item in items for p in item["polygons"]]
     )
-    placed = _symbols(base, matrix, detail, tolerance, reader_version, notes, evidence)
-    fixtures, links = _bind(placed, facility, matrix)
+    frames = {} if render else None
+    rows = _rows(facility)
+    placed = _symbols(
+        base, matrix, detail, tolerance, reader_version, notes, evidence, frames
+    )
+    fixtures, links = _bind(placed, facility, matrix, frames, detail, rows)
     if evidence is not None:
         ids = {item["path"] for item in fixtures}
         evidence.symbols = [q for q in evidence.symbols if q["path"] in ids]
-    _compare(fixtures, _rows(facility), links, notes)
+    _compare(fixtures, rows, links, notes)
     lines = []
     levels = []
     candidates = []

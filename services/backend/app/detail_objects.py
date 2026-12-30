@@ -170,7 +170,7 @@ def trees(doc, layers):
     return held
 
 
-def _fixture_mesh(doc, kind, w, d, reflected):
+def _fixture_mesh(doc, kind, w, d, reflected, members):
     # Local +v in plan maps to -Z. Respect mirroring without passing a
     # negative node scale through loaders with different culling behaviour.
     parts = Parts()
@@ -188,16 +188,19 @@ def _fixture_mesh(doc, kind, w, d, reflected):
         parts.box((0, 0.68, -d * 0.43), (w, 0.41, 0.08), wood)
         for sign in [-1, 1]:
             parts.box((sign * w * 0.37, 0.21, 0), (0.09, 0.42, d * 0.8), metal)
+    elif kind == "pergola":
+        for role, (u, v, height), (length, span, thickness) in members:
+            parts.box(
+                (u, height, -v),
+                (length, thickness, span),
+                wood if role == "roof" else metal,
+            )
     else:
         for i in [-1, 1]:
             for j in [-1, 1]:
                 parts.box((i * w * 0.41, 1.22, j * d * 0.41), (0.13, 2.44, 0.13), metal)
-        if kind == "pergola":
-            for k in range(10):
-                parts.box(((k - 4.5) * w / 10, 2.51, 0), (w * 0.075, 0.14, d), wood)
-        else:
-            parts.box((0, 2.5, 0), (w, 0.12, d), "#78878a")
-            parts.box((0, 0.6, 0), (w * 0.82, 1.2, d * 0.7), "#9da5a2")
+        parts.box((0, 2.5, 0), (w, 0.12, d), "#78878a")
+        parts.box((0, 0.6, 0), (w * 0.82, 1.2, d * 0.7), "#9da5a2")
     basis = np.diag([1, 1, -1 if reflected else 1])
     return doc.mesh(
         kind,
@@ -209,14 +212,21 @@ def fixtures(doc, layers):
     shared = {}
     for item in layers["fixtures"]:
         kind = item["kind"]
-        if item["inside_detail"] or kind not in (
-            "table",
-            "bench",
-            "pergola",
-            "recycle",
-        ):
+        members = ()
+        if kind == "pergola":
+            # A dashed detail extent is not a deletion or a second model.
+            canopy = item.get("canopy")
+            if not canopy or not canopy.get("frame") or canopy["display"] != "assumed":
+                continue
+            members = tuple(
+                (m["role"], tuple(m["centre"]), tuple(m["size"]))
+                for m in canopy["members"]
+            )
+            if not members:
+                continue
+        elif item["inside_detail"] or kind not in ("table", "bench", "recycle"):
             continue
-        key = (kind, item["width_m"], item["depth_m"], item["reflected"])
+        key = (kind, item["width_m"], item["depth_m"], item["reflected"], members)
         if key not in shared:
             shared[key] = _fixture_mesh(doc, *key)
         attrs = {k: v for k, v in item.items() if k != "lines"}

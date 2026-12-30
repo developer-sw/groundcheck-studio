@@ -12,7 +12,7 @@ from .detail_mesh import MAX_BYTES, Document, require_budget, valid
 from .detail_objects import fixtures, trees
 from .store import Problem
 
-GENERATOR = "groundcheck-detail-v1"
+GENERATOR = "groundcheck-detail-v2"
 
 
 def _building(doc, entity):
@@ -248,6 +248,7 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
         "display_assumptions": [
             "Review model only. Use adopted storey assumptions and a relative zero datum when no surveyed elevation is known.",
             "Architectural finishes, glazing, railings, growth forms and facility silhouettes are illustrative.",
+            "Roof axes follow placed plan outlines. Posts, slats, materials and vertical dimensions are display assumptions, not scheduled quantities.",
             "Ground labels are not a terrain survey. No lighting, tree comparisons or temporary view controls are baked.",
         ],
         "site": None,

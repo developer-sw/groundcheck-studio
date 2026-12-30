@@ -16523,6 +16523,139 @@ components:
       - refs
       - repaired
       additionalProperties: false
+    SiteRoofFrame:
+      type: object
+      properties:
+        corners:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 4
+          maxItems: 4
+        handle:
+          type: string
+          minLength: 1
+        chain:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExteriorPlacement"
+          minItems: 0
+      required:
+      - corners
+      - handle
+      - chain
+      additionalProperties: false
+      description: Four original corners in traversal order, in calibrated project metres. The first edge gives the U axis after all placements.
+    SiteRoofMember:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - post
+          - roof
+        centre:
+          $ref: "#/components/schemas/Vec3"
+        size:
+          $ref: "#/components/schemas/Vec3"
+      required:
+      - role
+      - centre
+      - size
+      additionalProperties: false
+      description: Display assumption only. Local U, V, up in metres. Relative to the placed symbol centre at zero datum.
+    SiteRoofLeader:
+      type: object
+      properties:
+        path:
+          type: string
+          minLength: 1
+        leader:
+          type: string
+          minLength: 1
+        tip:
+          $ref: "#/components/schemas/Vec2"
+        label:
+          type: string
+          minLength: 1
+        text:
+          type: string
+          minLength: 1
+        note:
+          type: string
+          minLength: 1
+        note_text:
+          type: string
+          minLength: 1
+      required:
+      - path
+      - leader
+      - tip
+      - label
+      - text
+      additionalProperties: false
+      description: Facility drawing. The arrow directly supports only the specified placement path. Other instances share the definition.
+    SiteRoofRow:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+        value:
+          type: integer
+          minimum: 0
+        label:
+          type: string
+          minLength: 1
+        cell:
+          type: string
+          minLength: 1
+      required:
+      - text
+      - value
+      - label
+      - cell
+      additionalProperties: false
+    SiteCanopy:
+      type: object
+      properties:
+        edition:
+          type: string
+          minLength: 1
+        display:
+          type: string
+          enum:
+          - assumed
+          - withheld
+        reason:
+          type: string
+          minLength: 1
+        frame:
+          $ref: "#/components/schemas/SiteRoofFrame"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteRoofMember"
+          minItems: 0
+          maxItems: 64
+        leaders:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteRoofLeader"
+          minItems: 0
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteRoofRow"
+          minItems: 0
+      required:
+      - edition
+      - display
+      - members
+      - leaders
+      - schedule
+      additionalProperties: false
+      description: Plan envelope from a complete placed outline. Structural members, heights and materials are illustrative. No schedule reconciliation is implied.
     SiteFixture:
       type: object
       properties:
@@ -16563,6 +16696,8 @@ components:
               $ref: "#/components/schemas/Vec2"
             minItems: 2
           minItems: 0
+        canopy:
+          $ref: "#/components/schemas/SiteCanopy"
       required:
       - path
       - kind

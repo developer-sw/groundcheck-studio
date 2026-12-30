@@ -1,5 +1,6 @@
 import { contains, limits, targets, type Item, type Display } from './siteModel'
 import type { XY } from './model'
+import { canopyOf } from './siteCanopy'
 import { edgeOnly, pathsOf } from './siteInk'
 
 export type SurfaceClick = {
@@ -123,7 +124,9 @@ export function buildHitIndex(
       )
         continue
       const area = item.area,
-        parking = item.fixture?.kind === 'parking'
+        parking = item.fixture?.kind === 'parking',
+        roof = item.fixture?.kind === 'pergola',
+        frame = canopyOf(item.fixture)?.frame
       // Match the actual plan strokes (CSS pixels and drawing metres).
       const halfInk = area
         ? area.kind === 'water'
@@ -143,15 +146,20 @@ export function buildHitIndex(
               contains(p, poly[0]) &&
               !poly.slice(1).some((hole) => contains(p, hole)),
           )
-        : parking &&
-          paths.some(
-            (line, j) =>
-              item.symbol?.children[j]?.closed !== false &&
-              closed(line) &&
-              contains(p, line),
-          )
+        : frame
+          ? contains(p, frame.corners)
+          : parking &&
+            paths.some(
+              (line, j) =>
+                item.symbol?.children[j]?.closed !== false &&
+                closed(line) &&
+                contains(p, line),
+            )
       const symbol =
-        !area && !parking && Math.hypot(item.xy[0] - x, item.xy[1] - y) < 0.34
+        !area &&
+        !parking &&
+        !roof &&
+        Math.hypot(item.xy[0] - x, item.xy[1] - y) < 0.34
       if (!ink && !inside && !symbol) continue
       const detail = area?.kind === 'detail'
       const c: Choice = {

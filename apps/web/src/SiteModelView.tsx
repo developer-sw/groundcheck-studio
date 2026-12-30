@@ -28,6 +28,7 @@ import {
   type Landscape,
 } from './siteModel'
 import { edgeOnly } from './siteInk'
+import { canopyOf, memberTop } from './siteCanopy'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
@@ -229,7 +230,12 @@ function compose(items: Item[], level: number, origin: XY) {
       const f = it.fixture,
         { width_m: w, depth_m: d } = f,
         rot = (f.angle_deg * Math.PI) / 180
-      if (f.kind === 'parking' || f.kind === 'other' || level === 0) continue
+      if (
+        f.kind === 'parking' ||
+        f.kind === 'other' ||
+        (level === 0 && f.kind !== 'pergola')
+      )
+        continue
       const block = (
         u: number,
         v: number,
@@ -255,7 +261,16 @@ function compose(items: Item[], level: number, origin: XY) {
       }
       const wood = '#ba8153',
         metal = '#424f50'
-      if (f.kind === 'table') {
+      if (f.kind === 'pergola') {
+        const c = canopyOf(f)
+        if (!c) continue
+        for (const {
+          role,
+          centre: [u, v, mid],
+          size: [length, span, height],
+        } of c.members)
+          block(u, v, mid, length, height, span, role === 'roof' ? wood : metal)
+      } else if (f.kind === 'table') {
         block(0, 0, 0.4, 0.18, 0.8, 0.18, metal, 'round')
         block(0, 0, 0.82, w * 0.52, 0.1, d * 0.52, wood, 'round')
         for (let i = 0; i < 4; i++) {
@@ -287,15 +302,11 @@ function compose(items: Item[], level: number, origin: XY) {
         for (const i of [-1, 1])
           block(i * w * 0.37, 0, 0.21, 0.09, 0.42, d * 0.8, metal)
       } else {
-        const pergola = f.kind === 'pergola'
         for (const i of [-1, 1])
           for (const j of [-1, 1])
             block(i * w * 0.41, j * d * 0.41, 1.22, 0.13, 2.44, 0.13, metal)
-        if (pergola && detail)
-          for (let k = 0; k < 10; k++)
-            block(((k - 4.5) * w) / 10, 0, 2.51, w * 0.075, 0.14, d, wood)
-        else block(0, 0, 2.5, w, 0.12, d, pergola ? wood : '#78878a')
-        if (!pergola) block(0, 0, 0.6, w * 0.82, 1.2, d * 0.7, '#9da5a2')
+        block(0, 0, 2.5, w, 0.12, d, '#78878a')
+        block(0, 0, 0.6, w * 0.82, 1.2, d * 0.7, '#9da5a2')
       }
     } else if (detail && it.area?.kind === 'shrub' && it.area.height_m) {
       const h = it.area.height_m
@@ -392,12 +403,46 @@ function markerBase(item: Item) {
     case 'parking':
     case 'other':
       return 0
+    case 'pergola':
+      return memberTop(item.fixture)
     case 'table':
     case 'bench':
       return 0.9
     default:
       return 2.6
   }
+}
+const pointerRadius = 0.33
+// The world-sized pointer can contribute just one pixel at campus scale.
+// Keep its centre, depth and pick behaviour. The thin screen-space surround
+// is only a locator, independent of the measured footprint and scene geometry.
+function DistanceRing({ height, color }: { height: number; color: string }) {
+  const ring = useRef<Group>(null)
+  useFrame(({ camera }) => {
+    const node = ring.current
+    if (!node) return
+    // In the orthographic studio one world metre spans zoom CSS pixels.
+    node.visible = camera.zoom > 0 && camera.zoom * 2 * pointerRadius < 10
+    if (!node.visible) return
+    node.quaternion.copy(camera.quaternion)
+    node.scale.setScalar(1 / camera.zoom)
+  })
+  return (
+    <group ref={ring} name="site-distance-ring" position-y={height}>
+      <mesh raycast={() => {}} renderOrder={4}>
+        <ringGeometry args={[3, 7, 40]} />
+        <meshBasicMaterial color="#fff" depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh raycast={() => {}} renderOrder={5}>
+        <ringGeometry args={[4, 6, 40]} />
+        <meshBasicMaterial
+          color={color}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  )
 }
 // Only the two currently inspected strokes get screen-space line width.
 // Keep depth testing and disable picking: the highlight is not a new facility.
@@ -425,6 +470,23 @@ function InkModel({
         add(q[j - 1])
         add(q[j])
       }
+    }
+    // Keep the source strokes on the ground. Only the measured outline is
+    // repeated at roof level, so internal symbols do not become beams.
+    const frame = canopyOf(active.fixture)?.frame
+    if (frame && !paired) {
+      const top = memberTop(active.fixture) + 0.018
+      frame.corners.forEach(([x, y], i) => {
+        const [u, v] = frame.corners[(i + 1) % frame.corners.length]
+        coords.push(
+          x - origin[0],
+          top,
+          origin[1] - y,
+          u - origin[0],
+          top,
+          origin[1] - v,
+        )
+      })
     }
     if (!coords.length) return
     const geo = new LineSegmentsGeometry().setPositions(coords)
@@ -619,7 +681,7 @@ export function Landscape3D({
         .map((i) => {
           const right = i.side === 'right',
             chosen = active === i,
-            h = markerBase(i)
+            pointerY = markerBase(i) + 0.72
           return (
             <group
               key={i.id}
@@ -657,13 +719,19 @@ export function Landscape3D({
               )}
               {chosen && (
                 <mesh
-                  position-y={h + 0.72}
+                  position-y={pointerY}
                   rotation-x={Math.PI}
                   raycast={() => {}}
                 >
-                  <coneGeometry args={[0.33, 0.63, 6]} />
+                  <coneGeometry args={[pointerRadius, 0.63, 6]} />
                   <meshBasicMaterial color={right ? '#ff7519' : '#0363b3'} />
                 </mesh>
+              )}
+              {chosen && (
+                <DistanceRing
+                  height={pointerY}
+                  color={right ? '#b74308' : '#0053ac'}
+                />
               )}
             </group>
           )

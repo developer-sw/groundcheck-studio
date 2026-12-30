@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type Konva from 'konva'
+import { canopyOf } from './siteCanopy'
 import { edgeOnly, pathsOf } from './siteInk'
 import type { Item } from './siteModel'
 import { Group, Image, Line, Shape, Circle } from 'react-konva'
@@ -129,7 +130,12 @@ export function SitePlan({
         />
       )}
       {points
-        .filter((i) => i.area || i.fixture?.kind === 'parking')
+        .filter(
+          (i) =>
+            i.area ||
+            i.fixture?.kind === 'parking' ||
+            i.fixture?.kind === 'pergola',
+        )
         .sort((a, b) => surfaceOrder(a) - surfaceOrder(b))
         .map((i) => (
           <Shape
@@ -143,8 +149,10 @@ export function SitePlan({
             }
             fillRule="evenodd"
             fillEnabled={
-              !edgeOnly(i) &&
-              (!i.symbol || i.symbol.children.some((c) => c.closed))
+              i.fixture?.kind === 'pergola'
+                ? !!canopyOf(i.fixture)
+                : !edgeOnly(i) &&
+                  (!i.symbol || i.symbol.children.some((c) => c.closed))
             }
             stroke="transparent"
             strokeWidth={
@@ -156,11 +164,12 @@ export function SitePlan({
             )}
             sceneFunc={(c, s) => {
               c.beginPath()
-              for (const ring of pathsOf(i)) {
+              const roof = canopyOf(i.fixture)?.frame
+              for (const ring of roof ? [roof.corners] : pathsOf(i)) {
                 ring.forEach(([x, y], j) =>
                   j ? c.lineTo(x, -y) : c.moveTo(x, -y),
                 )
-                if (i.area && !edgeOnly(i)) c.closePath()
+                if (roof || (i.area && !edgeOnly(i))) c.closePath()
               }
               c.fillStrokeShape(s)
             }}
@@ -169,7 +178,12 @@ export function SitePlan({
           />
         ))}
       {symbols
-        .filter((i) => i.fixture && i.fixture.kind !== 'parking')
+        .filter(
+          (i) =>
+            i.fixture &&
+            i.fixture.kind !== 'parking' &&
+            i.fixture.kind !== 'pergola',
+        )
         .map((i) => (
           <Circle
             key={i.id}

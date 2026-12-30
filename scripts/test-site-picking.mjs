@@ -11,6 +11,8 @@ const app = await createServer({
   server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 })
+const { memberTop, inDetailExport } =
+  await app.ssrLoadModule('/src/siteCanopy.ts')
 const { projected } = await app.ssrLoadModule('/src/siteInk.ts')
 const { buildHitIndex, repeatIndex } = await app
   .ssrLoadModule('/src/sitePicking.ts')
@@ -146,4 +148,36 @@ test('review a source edge without closing it across a display repair', () => {
   assert.deepEqual(query(hit, [3, 4]), ['held'])
   assert.deepEqual(query(hit, [2, 2]), [])
   assert.deepEqual(query(hit, [5, 2]), [])
+})
+
+test('an oriented roof is not a circular marker or its bounding box', () => {
+  const vertices = [
+    [0, -2],
+    [2, 0],
+    [0, 2],
+    [-2, 0],
+  ]
+  const f = {
+    kind: 'pergola',
+    inside_detail: true,
+    lines: [[...vertices, vertices[0]]],
+    canopy: {
+      display: 'assumed',
+      frame: { corners: vertices },
+      members: [{ role: 'roof', centre: [0, 0, 1.8], size: [1, 2, 0.2] }],
+    },
+  }
+  const g = { id: 'cover', fixture: f, xy: [0, 0] }
+  const hit = buildHitIndex([g], {})
+  assert.deepEqual(query(hit, [1.5, 0]), ['cover'])
+  assert.deepEqual(query(hit, [1.5, 1.5]), [])
+  assert.deepEqual(query(hit, [-1, 1]), ['cover'])
+  assert(inDetailExport(f))
+  assert(Math.abs(memberTop(f) - 1.9) < 1e-12)
+  const pending = { ...f, canopy: { display: 'withheld', members: [] } }
+  assert(!inDetailExport(pending))
+  const blocked = buildHitIndex([{ ...g, fixture: pending }], {})
+  assert.deepEqual(query(blocked, [0, 0]), [])
+  assert.deepEqual(query(blocked, [1, 1]), ['cover'])
+  assert(!inDetailExport({ ...f, kind: 'bench' }))
 })

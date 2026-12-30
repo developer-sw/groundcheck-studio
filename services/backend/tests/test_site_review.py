@@ -230,8 +230,10 @@ def test_api_rechecks_access_after_parsing_and_on_warm_cache(
         assert job is None and kind == "site_study" and version == reader
         calls.append(kind)
         with ZipFile(io.BytesIO(data)) as z:
-            assert sorted(z.namelist()) == sorted([*site_review.ROLES, "matrix", "plan_review"])
-            assert z.read("plan_review") == b"site_ink/1"
+            assert sorted(z.namelist()) == sorted(
+                [*site_review.ROLES, "matrix", "plan_review"]
+            )
+            assert z.read("plan_review") == b"site_ink/2"
             assert json.loads(z.read("matrix")) == MM
             inputs = []
             for name in ("primary", "planting"):

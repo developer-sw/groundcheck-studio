@@ -3344,6 +3344,46 @@ export interface components {
             /** @description Parser-only circular HATCH chain for a repaired area. Each entry is [center X, center Y, start radial X, start radial Y, signed sweep], in project metres and radians. */
             source_arcs?: number[][];
         };
+        /** @description Four original corners in traversal order, in calibrated project metres. The first edge gives the U axis after all placements. */
+        SiteRoofFrame: {
+            corners: components["schemas"]["Vec2"][];
+            handle: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+        };
+        /** @description Display assumption only. Local U, V, up in metres. Relative to the placed symbol centre at zero datum. */
+        SiteRoofMember: {
+            /** @enum {string} */
+            role: "post" | "roof";
+            centre: components["schemas"]["Vec3"];
+            size: components["schemas"]["Vec3"];
+        };
+        /** @description Facility drawing. The arrow directly supports only the specified placement path. Other instances share the definition. */
+        SiteRoofLeader: {
+            path: string;
+            leader: string;
+            tip: components["schemas"]["Vec2"];
+            label: string;
+            text: string;
+            note?: string;
+            note_text?: string;
+        };
+        SiteRoofRow: {
+            text: string;
+            value: number;
+            label: string;
+            cell: string;
+        };
+        /** @description Plan envelope from a complete placed outline. Structural members, heights and materials are illustrative. No schedule reconciliation is implied. */
+        SiteCanopy: {
+            edition: string;
+            /** @enum {string} */
+            display: "assumed" | "withheld";
+            reason?: string;
+            frame?: components["schemas"]["SiteRoofFrame"];
+            members: components["schemas"]["SiteRoofMember"][];
+            leaders: components["schemas"]["SiteRoofLeader"][];
+            schedule: components["schemas"]["SiteRoofRow"][];
+        };
         SiteFixture: {
             path: string;
             /** @enum {string} */
@@ -3357,6 +3397,7 @@ export interface components {
             reflected: boolean;
             inside_detail: boolean;
             lines: components["schemas"]["Vec2"][][];
+            canopy?: components["schemas"]["SiteCanopy"];
         };
         /** @description Start/end and axes in calibrated metres. Signed traversal in radians. chord_units is measured before calibration. Zero and tiny raw chords stay distinct. No implicit closing arc. */
         SiteInkEdge: {
