@@ -8,6 +8,7 @@ import { Group, Image, Line, Shape, Circle } from 'react-konva'
 import type { XY } from './model'
 import { keyOf, radius, targets, type Focus, type Landscape } from './siteModel'
 import { AnnexPlan } from './AnnexPlan'
+import { EquipmentPlan } from './EquipmentPlan'
 import { useSurface } from './siteSurface'
 
 function surfaceOrder(i: Item) {
@@ -55,9 +56,12 @@ export function SitePlan({
     () =>
       points.filter((i) => {
         if (i.area || i.annex) return false
-        const extent = i.tree
-          ? radius(i.tree, raw)
-          : Math.hypot(i.fixture?.width_m ?? 0.8, i.fixture?.depth_m ?? 0) / 2
+        const bounds = i.equipment?.unit.bounds
+        const extent = bounds
+          ? Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) * 0.5
+          : i.tree
+            ? radius(i.tree, raw)
+            : Math.hypot(i.fixture?.width_m ?? 0.8, i.fixture?.depth_m ?? 0) / 2
         const margin = extent + 5 / scale
         return (
           Math.abs(i.xy[0] - cx) <= width / 2 + margin &&
@@ -180,6 +184,12 @@ export function SitePlan({
           />
         ))}
       <AnnexPlan items={points} scale={scale} press={press} />
+      <EquipmentPlan
+        state={state}
+        items={symbols}
+        scale={scale}
+        press={press}
+      />
       {symbols
         .filter(
           (i) =>
@@ -194,8 +204,8 @@ export function SitePlan({
             x={i.xy[0]}
             y={-i.xy[1]}
             radius={planSymbolRadius(i, scale, raw)}
-            fill="#a868353b"
-            stroke="#73462d"
+            fill={i.equipment ? '#fdf6debb' : '#a868353b'}
+            stroke={i.equipment ? '#254449' : '#73462d'}
             strokeWidth={0.85 / scale}
             onClick={(ev) => press(ev, i)}
             onTap={(ev) => press(ev, i)}
@@ -285,7 +295,7 @@ export function SitePlan({
             on = i === active,
             x = i.xy[0],
             y = -i.xy[1],
-            r = i.annex ? 7 : on ? 10 : 7
+            r = i.annex || i.equipment ? 7 : on ? 10 : 7
           return (
             <Group
               key={i.id}

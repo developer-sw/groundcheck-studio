@@ -388,11 +388,13 @@ function paintGround(
   }
   for (const l1 of l.lines)
     line(l1.points, raw ? '#3e5758' : '#6260548a', raw ? 0.12 : 0.095)
-  for (const f of l.fixtures)
+  for (const f of l.fixtures) {
+    if (f.kind === 'play' || f.kind === 'exercise') continue
     for (const pts of f.lines)
       line(
         pts,
         raw ? '#426275' : f.kind === 'parking' ? '#fff9eb' : '#6e5239',
         f.kind === 'parking' ? 0.115 : 0.095,
       )
+  }
 }

@@ -27,10 +27,10 @@ export function useSiteHits(
   active: Item | undefined,
   select: (i: Item) => void,
 ) {
-  const { compare, solo, layer, raw, hide, elevation } = display
+  const { compare, solo, layer, raw, hide, elevation, equipment } = display
   const index = useMemo(
-    () => buildHitIndex(items, { compare, solo, layer, raw }),
-    [items, compare, solo, layer, raw],
+    () => buildHitIndex(items, { compare, solo, layer, raw, equipment }),
+    [items, compare, solo, layer, raw, equipment],
   )
   const [stack, setStack] = useState<Stack>()
   const pending = useRef<Stack | undefined>(undefined)

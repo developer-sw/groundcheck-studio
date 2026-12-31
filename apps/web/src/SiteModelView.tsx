@@ -34,6 +34,8 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { AnnexModel } from './AnnexModel'
+import { EquipmentModel } from './EquipmentModel'
+import { drawingY } from './siteEquipment'
 import { useSurface } from './siteSurface'
 import { DistantTrees } from './DistantTrees'
 import { TreeMoveModel } from './TreeGraphics'
@@ -235,6 +237,8 @@ function compose(items: Item[], level: number, origin: XY) {
       if (
         f.kind === 'parking' ||
         f.kind === 'other' ||
+        f.kind === 'play' ||
+        f.kind === 'exercise' ||
         (level === 0 && f.kind !== 'pergola')
       )
         continue
@@ -303,7 +307,7 @@ function compose(items: Item[], level: number, origin: XY) {
         block(0, d * 0.43, 0.68, w, 0.41, 0.08, wood)
         for (const i of [-1, 1])
           block(i * w * 0.37, 0, 0.21, 0.09, 0.42, d * 0.8, metal)
-      } else {
+      } else if (f.kind === 'recycle') {
         for (const i of [-1, 1])
           for (const j of [-1, 1])
             block(i * w * 0.41, j * d * 0.41, 1.22, 0.13, 2.44, 0.13, metal)
@@ -410,8 +414,10 @@ function markerBase(item: Item) {
     case 'table':
     case 'bench':
       return 0.9
-    default:
+    case 'recycle':
       return 2.6
+    default:
+      return 0
   }
 }
 const pointerRadius = 0.33
@@ -651,11 +657,22 @@ export function Landscape3D({
     }
     const density =
       ev.camera.zoom * Math.max(0.02, Math.abs(ev.ray.direction.y))
+    // Only test plan ink after establishing a clear ray to the site.
+    // Its displacement from the ground is visible on inclined views.
+    let drawing: XY | undefined
+    if (xy && ev.ray.direction.y < -1e-6) {
+      const distance = (drawingY - ev.ray.origin.y) / ev.ray.direction.y
+      if (distance >= 0) {
+        const ink = ev.ray.at(distance, ev.ray.origin.clone())
+        drawing = [ink.x + origin[0], origin[1] - ink.z]
+      }
+    }
     if (
       pointAt({
         view: 'model',
         cursor: canvasPoint(ev, canvasElement.getBoundingClientRect()),
         ground: xy,
+        drawing,
         pixelsPerMetre: density,
         front,
       })
@@ -678,6 +695,7 @@ export function Landscape3D({
         <meshBasicMaterial map={texture} alphaTest={0.12} side={DoubleSide} />
       </mesh>
       <AnnexModel items={shown} origin={origin} />
+      <EquipmentModel state={state} items={shown} origin={origin} />
       <group ref={vegetation}>
         {Array.from(batches, ([name, g]) => (
           <Batch key={name} {...g} detail={detail} pick={pick} />
@@ -697,7 +715,7 @@ export function Landscape3D({
             pointerY = markerBase(i) + 0.72
           // The measured ink may be much smaller than a tree marker. Keep a
           // depth-tested screen-space ring with a hollow centre at every zoom.
-          if (i.annex)
+          if (i.annex || i.equipment)
             return (
               <group
                 key={i.id}

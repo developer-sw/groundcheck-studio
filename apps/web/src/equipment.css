@@ -1,0 +1,63 @@
+.site-review-row .equipment-jump {
+  width: 8.5rem;
+  max-width: 100%;
+  color: #174d55;
+  border-color: #82b2ae;
+}
+.site-review-row .site-review-actions {
+  flex-basis: min(100%, 31rem);
+}
+.equipment-panel {
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0;
+}
+.equipment-header,
+.equipment-safety,
+.equipment-note {
+  padding: 8px 12px;
+  background: #ecf4f5;
+  border-radius: 6px;
+  border-left: 3px solid #286671;
+}
+.equipment-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.equipment-safety {
+  background: #fff5eb;
+  border-color: #b65b32;
+  color: #64381f;
+}
+.equipment-panel button {
+  background: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: #19554f;
+  border: 1px solid #b6cfcb;
+  font-size: 12px;
+}
+.equipment-panel .site-actions {
+  padding-right: 0;
+}
+.equipment-panel button i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid white;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.equipment-note {
+  background: #fff5f8;
+  border-color: #cf245a;
+}
+.equipment-note strong {
+  color: #8b1436;
+}
+.equipment-panel details {
+  overflow: visible;
+}

@@ -337,6 +337,7 @@ def read_ground(
     *,
     reader=ezdxf.readfile,
     evidence=None,
+    annex=None,
     reader_version=CURRENT,
 ) -> dict:
     if (
@@ -367,6 +368,7 @@ def read_ground(
         notes,
         reader_version=reader_version,
         evidence=evidence,
+        annex=annex,
         render=evidence is not None,
     )
     areas += plan.pop("areas")

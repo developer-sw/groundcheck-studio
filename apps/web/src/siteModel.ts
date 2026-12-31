@@ -2,6 +2,12 @@ import { createContext, useContext } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import type { XY } from './model'
 import { edgeOnly, edgeMarker } from './siteInk.ts'
+import {
+  equipmentOf,
+  type Machine,
+  type InkMask,
+  type Trace,
+} from './siteEquipment.ts'
 
 export type Site = Domain['SiteStudy']
 export type Area = Domain['SiteArea']
@@ -16,13 +22,20 @@ export type Item = {
   tree?: Tree
   area?: Area
   fixture?: Fixture
+  equipment?: Machine
   annex?: Domain['AnnexItem']
   ink?: Domain['SiteInkArea']
   symbol?: Domain['SiteSymbol']
   diff?: Difference
   side?: 'left' | 'right'
 }
-export type Focus = { cx: number; cy: number; width: number; height: number }
+export type Focus = {
+  cx: number
+  cy: number
+  width: number
+  height: number
+  drawing?: boolean
+}
 export const layerLabels = {
   tree: '교목',
   green: '지반 녹지',
@@ -56,6 +69,7 @@ export type Display = {
   hide: boolean
   raw: boolean
   elevation: boolean
+  equipment?: InkMask
 }
 type SurfaceView = ReturnType<typeof import('./siteSurface').surfaceView>
 // Per mounted drawing session. Pose data contains numbers only. In
@@ -84,6 +98,10 @@ export type Landscape = {
   locate: (item: Item) => void
   pick: (item: Item) => void
   overlay: boolean
+  trace?: Trace
+  examine?: (source?: Trace, zoom?: boolean) => void
+  setEquipment?: (mask: InkMask) => void
+  focusBody?: () => void
   toggleOverlay: () => void
   ink: import('./siteInk').InkSegment[]
   pointAt: (input: import('./sitePicking').SurfaceClick) => boolean
@@ -180,6 +198,7 @@ export function interior(poly: XY[][]): XY {
   return best
 }
 export function siteItems({ layers: l }: Site) {
+  const machines = equipmentOf(l.annex?.equipment)
   const ink = new Map(
     l.plan_review?.areas.map((q) => [q.drawing + '/' + q.path, q] as const),
   )
@@ -215,6 +234,7 @@ export function siteItems({ layers: l }: Site) {
       xy: f.xy,
       path: f.path,
       fixture: f,
+      equipment: machines.get(f.path),
       symbol: symbols.get(f.path),
     })
   for (const a of l.areas) {

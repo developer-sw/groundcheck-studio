@@ -178,11 +178,21 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
     if annex or "annex" in manifest:
         from .detail_annex import appearance
         from .site_editions import ANNEX_VIEW
+        from .site_equipment import complete
 
         if (
             not annex
-            or annex["edition"] != ANNEX_VIEW
-            or manifest.get("annex_appearance") != appearance()
+            or annex.get("edition") != ANNEX_VIEW
+            or not complete(site["layers"])
+        ):
+            raise Problem(
+                503,
+                "SITE_PLAN_VERSION",
+                "부대시설 판독기와 발급 워커의 버전을 확인하세요.",
+            )
+
+        if (
+            manifest.get("annex_appearance") != appearance()
             or manifest.get("annex")
             != {
                 "edition": ANNEX_VIEW,

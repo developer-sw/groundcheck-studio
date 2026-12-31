@@ -21284,7 +21284,9 @@
             "pergola",
             "recycle",
             "parking",
-            "other"
+            "other",
+            "play",
+            "exercise"
           ]
         },
         "label": {
@@ -22166,6 +22168,643 @@
       ],
       "additionalProperties": false
     },
+    "EquipmentSpline": {
+      "type": "object",
+      "properties": {
+        "degree": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "knots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "controls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "weights": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "periodic": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "degree",
+        "knots",
+        "controls",
+        "weights",
+        "fit",
+        "periodic"
+      ],
+      "additionalProperties": false
+    },
+    "EquipmentBatch": {
+      "type": "object",
+      "properties": {
+        "layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "body",
+            "safety",
+            "label",
+            "hatch",
+            "dimension",
+            "axis"
+          ]
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "handles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 30000
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "maxItems": 30000
+        },
+        "vertices": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spline": {
+          "$ref": "#/$defs/EquipmentSpline"
+        }
+      },
+      "required": [
+        "layer",
+        "kind",
+        "role",
+        "closed",
+        "handles",
+        "counts",
+        "vertices"
+      ],
+      "additionalProperties": false,
+      "description": "Parallel handle and vertex-count arrays, one entry per source occurrence inside a definition. Vertices are base64 little-endian Float64 XYZ triples in unplaced block coordinates. Cumulative counts delimit independent paths. Never connect adjacent runs."
+    },
+    "EquipmentRecord": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 0
+        },
+        "depths": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "boundary_refs": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "minItems": 0
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flags": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parameters": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "normal": {
+          "$ref": "#/$defs/Vec3"
+        },
+        "widths_bulges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec3"
+          },
+          "minItems": 0
+        },
+        "vertex_handles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "indices": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "defaults": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "vertex_flags": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "tangents_deg": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minItems": 0
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec3"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 0
+        },
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 0
+        },
+        "hatch_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false,
+      "description": "Sparse source details. Hatch parts are loop counts in source order. Width triples are start width, end width and signed bulge at each original vertex, including the unused last entry of an open polyline."
+    },
+    "EquipmentHold": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "radius": {
+          "type": "number"
+        },
+        "angles": {
+          "$ref": "#/$defs/Vec2"
+        }
+      },
+      "required": [
+        "handle",
+        "kind",
+        "layer",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "EquipmentDefinition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "batches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentBatch"
+          },
+          "minItems": 0
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentRecord"
+          },
+          "minItems": 0
+        },
+        "held": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentHold"
+          },
+          "minItems": 0
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "batches",
+        "records",
+        "held",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "EquipmentFrame": {
+      "type": "object",
+      "properties": {
+        "drawing": {
+          "type": "string",
+          "enum": [
+            "base"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExteriorPlacement"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "transform": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 12,
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "drawing",
+        "path",
+        "names",
+        "chain",
+        "transform"
+      ],
+      "additionalProperties": false,
+      "description": "Model space. Row-major 3 by 4 affine transform from definition XYZ to calibrated metres, including every placement. Relative Z is not a member height."
+    },
+    "EquipmentCaption": {
+      "type": "object",
+      "properties": {
+        "leader": {
+          "type": "string",
+          "minLength": 1
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tip": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "play",
+            "exercise"
+          ]
+        },
+        "gap_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "leader",
+        "handle",
+        "label",
+        "tip",
+        "kind",
+        "gap_m"
+      ],
+      "additionalProperties": false,
+      "description": "Facility model-space leader and caption. A positive gap is proximity evidence only."
+    },
+    "EquipmentSafety": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "review",
+            "limit"
+          ]
+        },
+        "raw_m": {
+          "type": "number"
+        },
+        "unique_m": {
+          "type": "number"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "minItems": 2
+          },
+          "minItems": 0
+        },
+        "ends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClearanceEnd"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "state",
+        "raw_m"
+      ],
+      "additionalProperties": false,
+      "description": "Noded review copy of clearance linework. Not a safety certification or a collision test."
+    },
+    "EquipmentLabel": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "EquipmentUnit": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "play",
+            "exercise"
+          ]
+        },
+        "height_m": {
+          "type": "null"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentFrame"
+          },
+          "minItems": 1
+        },
+        "leaves": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentLabel"
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "bounds": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "z_range_m": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caption": {
+          "$ref": "#/$defs/EquipmentCaption"
+        },
+        "safety": {
+          "$ref": "#/$defs/EquipmentSafety"
+        },
+        "zone_relation": {
+          "type": "string",
+          "enum": [
+            "inside",
+            "contact",
+            "crossing",
+            "outside"
+          ]
+        },
+        "stroke_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "height_m",
+        "frames",
+        "leaves",
+        "labels",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "description": "One top-level model-space placement. Bounds are min X, min Y, max X, max Y of projected ink in metres. The zone is a bounding-box centre association, not a quantity decision."
+    },
+    "EquipmentPlan": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "definitions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentDefinition"
+          },
+          "minItems": 0,
+          "maxItems": 1024
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EquipmentUnit"
+          },
+          "minItems": 0,
+          "maxItems": 20000
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "edition",
+        "definitions",
+        "units",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "ClearanceEnd": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arc": {
+          "type": "boolean"
+        },
+        "t": {
+          "type": "number"
+        },
+        "gap_m": {
+          "type": "number"
+        },
+        "relation": {
+          "type": "string",
+          "enum": [
+            "gap",
+            "endpoint",
+            "interior",
+            "isolated"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "end",
+        "relation"
+      ],
+      "additionalProperties": false,
+      "description": "Nearest different source occurrence to each open end on the finite plan domain. Contact uses numeric roundoff only. A missing check does not establish a gap."
+    },
     "AnnexPlan": {
       "type": "object",
       "properties": {
@@ -22208,6 +22847,9 @@
             "$ref": "#/$defs/AnnexSign"
           },
           "minItems": 0
+        },
+        "equipment": {
+          "$ref": "#/$defs/EquipmentPlan"
         }
       },
       "required": [

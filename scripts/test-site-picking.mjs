@@ -368,3 +368,45 @@ test('mixed hit pixels cannot promote an unrelated plan symbol over the source u
   // A 3D ray can hit a canopy far above the ground-plane intersection.
   assert.deepEqual(which(tree, [0, 0], 'model'), ['canopy', 'lawn'])
 })
+
+test('an oblique ray can meet drawing ink in a different bucket from its ground point', () => {
+  const item = {
+    id: 'apparatus',
+    xy: [13, 0],
+    fixture: { kind: 'play' },
+    equipment: {
+      unit: { bounds: [12.5, -1, 13.5, 1] },
+      runs: [
+        {
+          batch: { role: 'body', counts: [2], handles: ['s'] },
+          points: new Float64Array([12.5, -1, 0, 12.5, 1, 0]),
+          starts: [0, 6],
+          parts: new Map(),
+        },
+        {
+          batch: { role: 'safety', counts: [2], handles: ['a'] },
+          points: new Float64Array([13.5, -1, 0, 13.5, 1, 0]),
+          starts: [0, 6],
+          parts: new Map(),
+        },
+      ],
+    },
+  }
+  const hit = buildHitIndex([item], {})
+  const ray = {
+    view: 'model',
+    ground: [11.99, 0],
+    drawing: [12.5, 0],
+    pixelsPerMetre: 400,
+  }
+  assert.deepEqual(
+    hit(ray).map((x) => x.item.id),
+    [item.id],
+  )
+  assert.deepEqual(hit({ ...ray, drawing: undefined }), [])
+  assert.deepEqual(hit({ ...ray, ground: undefined }), [])
+  assert.deepEqual(query(hit, [13.5, 0.5]), [item.id])
+  const filtered = buildHitIndex([item], { equipment: { safety: false } })
+  assert.deepEqual(query(filtered, [13.5, 0.5]), [])
+  assert.deepEqual(query(filtered, [12.5, 0.5]), [item.id])
+})

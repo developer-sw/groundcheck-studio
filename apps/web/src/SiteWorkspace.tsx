@@ -32,6 +32,16 @@ import {
 import { useSiteHits, SiteCandidates } from './SiteCandidates'
 import { edgeOnly, selectedInk } from './siteInk'
 import { AnnexPanel, AnnexShortcuts } from './AnnexPanel'
+import { EquipmentJumps, EquipmentPanel, SafetyToggle } from './EquipmentPanel'
+import {
+  machineBounds,
+  reviewSource,
+  bodyBounds,
+  tracePoints,
+  enabled as inkEnabled,
+  type Trace,
+  type InkMask,
+} from './siteEquipment'
 import { annexBasis, annexSearch } from './annexDrawing'
 import { SiteInkPanel } from './SiteInkPanel'
 import { CanopyEvidence } from './CanopyEvidence'
@@ -124,6 +134,7 @@ function SiteSession({
   const [search, find] = useState('')
   const [chosen, choose] = useState('')
   const [annexScope, setAnnexScope] = useState('')
+  const [leaf, setLeaf] = useState<Trace>()
   const [savedAnnex] = useState(() =>
     new URL(location.href).searchParams.get('siteBasis'),
   )
@@ -184,7 +195,7 @@ function SiteSession({
     show(pose.opts)
     autoHide(pose.searchHide)
     setAnnexScope(
-      items.find((i) => i.id === pose.chosen)?.annex ? currentAnnex : '',
+      reviewSource(items.find((i) => i.id === pose.chosen)) ? currentAnnex : '',
     )
     choose(pose.chosen)
     find('')
@@ -246,7 +257,8 @@ function SiteSession({
       // While the drawing was loading, the user may already have selected a
       // building. Never replace it with the URL's older landscape selection.
       if (!selected) {
-        if (item && (!item.annex || savedAnnex === currentAnnex)) locate(item)
+        if (item && (!reviewSource(item) || savedAnnex === currentAnnex))
+          locate(item)
         else if (archiveFallback) select(archiveFallback)
       }
       restore(null)
@@ -295,6 +307,7 @@ function SiteSession({
   const overlay = !!active && active === showPair
   useLayoutEffect(() => {
     comparePair(undefined)
+    setLeaf(undefined)
   }, [active])
   const ink = useMemo(() => selectedInk(active, overlay), [active, overlay])
   const near = useMemo(
@@ -356,7 +369,8 @@ function SiteSession({
       cancelAnimationFrame(returning.current)
       returning.current = 0
     }
-    setAnnexScope(x.annex ? currentAnnex : '')
+    setAnnexScope(reviewSource(x) ? currentAnnex : '')
+    setLeaf(undefined)
     choose(x.id)
     select(null)
     if (x.diff || opts.layer)
@@ -373,23 +387,56 @@ function SiteSession({
     pick(x)
     const pts = x.diff
       ? items.filter((t) => t.diff === x.diff).map((t) => t.xy)
-      : x.annex
-        ? x.annex.points
-        : x.area
-          ? x.area.polygons.flat(2)
-          : [x.xy]
+      : x.equipment?.unit.bounds
+        ? machineBounds(x.equipment)
+        : x.annex
+          ? x.annex.points
+          : x.area
+            ? x.area.polygons.flat(2)
+            : [x.xy]
     const b = limits(pts),
       span = Math.max(
-        x.annex && !x.annex.label ? 5 : 13,
+        x.equipment ? 3 : x.annex && !x.annex.label ? 5 : 13,
         b.width * 1.55,
         b.height * 1.55,
       )
-    zoom({ ...b, width: span, height: span })
+    zoom({ ...b, width: span, height: span, drawing: !!x.equipment })
     show((s) => ({
       ...s,
       hide: hide || (s.hide && !searchHide),
       solo: !!x.diff && s.solo,
     }))
+  }
+  const trace =
+    leaf && active?.equipment?.runs.includes(leaf.run) ? leaf : undefined
+  function setEquipment(mask: InkMask) {
+    if (
+      trace &&
+      (!inkEnabled(mask, trace.run.batch.role) ||
+        (trace.run.batch.role === 'safety' && mask.merged))
+    )
+      setLeaf(undefined)
+    show((s) => ({ ...s, equipment: mask }))
+  }
+  function examine(source?: Trace, close = false) {
+    if (!source) {
+      setLeaf(undefined)
+      return
+    }
+    if (!active?.equipment?.runs.includes(source.run)) return
+    const role = source.run.batch.role
+    if (
+      !inkEnabled(opts.equipment, role) ||
+      (role === 'safety' && opts.equipment?.merged)
+    )
+      setEquipment({ ...opts.equipment, [role]: true, merged: false })
+    setLeaf(source)
+    if (close) {
+      remember()
+      const b = limits(tracePoints(source))
+      const span = Math.max(0.3, b.width * 1.75, b.height * 1.75)
+      zoom({ ...b, width: span, height: span, drawing: true })
+    }
   }
   const layers = site?.layers
   const emptyResults = useMemo(() => {
@@ -465,6 +512,17 @@ function SiteSession({
           pick,
           locate,
           pointAt: hits.pointAt,
+          setEquipment,
+          focusBody: () => {
+            if (!active?.equipment) return
+            remember()
+            const b = limits(bodyBounds(active.equipment))
+            const span = Math.max(0.3, b.width * 1.25, b.height * 1.25)
+            setEquipment({ ...opts.equipment, body: true, hatch: true })
+            zoom({ ...b, width: span, height: span, drawing: true })
+          },
+          examine,
+          trace,
           ink,
           overlay,
           toggleOverlay: () => comparePair(overlay ? undefined : active),
@@ -788,6 +846,7 @@ function SiteSession({
             )}
             <div className="site-review-row">
               <AnnexShortcuts items={items} open={locate} />
+              <EquipmentJumps items={items} open={locate} />
               <div className="site-review-actions">
                 {!active ? (
                   <span className="site-review-hint">
@@ -839,6 +898,9 @@ function SiteSession({
                       >
                         근접 구간 겹치기
                       </button>
+                    )}
+                    {state && active.equipment?.unit.safety && (
+                      <SafetyToggle state={state} />
                     )}
                     <button onClick={() => locate(active)}>선택 확대</button>
                     {display.hide && (
@@ -1030,22 +1092,33 @@ function Panel({
               {rawXY(site.matrix, f.origin)
                 .map((v) => v.toFixed(3))
                 .join(' / ')}{' '}
-              {f.kind !== 'pergola' && (
-                <>
+              {x.equipment?.unit.bounds ? (
+                <span>
                   {' '}
-                  · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''} ·{' '}
-                  {m(f.width_m)} × {m(f.depth_m)}
-                </>
+                  · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''} ·
+                  도면 XY 범위{' '}
+                  {m(x.equipment.unit.bounds[2] - x.equipment.unit.bounds[0])} ×{' '}
+                  {m(x.equipment.unit.bounds[3] - x.equipment.unit.bounds[1])}
+                </span>
+              ) : (
+                f.kind !== 'pergola' && (
+                  <>
+                    {' '}
+                    · 회전 {f.angle_deg.toFixed(1)}° {f.reflected ? '반사' : ''}{' '}
+                    · {m(f.width_m)} × {m(f.depth_m)}
+                  </>
+                )
               )}{' '}
               · {f.inside_detail ? '상세 구역 안' : '상세 구역 밖'} ·{' '}
-              {f.kind === 'parking' || f.kind === 'pergola'
+              {x.equipment || f.kind === 'parking' || f.kind === 'pergola'
                 ? '평면 기호'
                 : '높이 가정'}
             </p>
           )}
           {f?.kind === 'pergola' && <CanopyEvidence item={f} site={site} />}
           <AnnexPanel state={state} />
-          <SiteInkPanel state={state} />
+          <EquipmentPanel state={state} />
+          {!x.equipment && <SiteInkPanel state={state} />}
           {d && (
             <>
               {!t && (

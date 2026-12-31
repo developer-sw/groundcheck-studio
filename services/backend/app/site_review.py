@@ -112,7 +112,13 @@ def _layers(project, files, matrix, reader_version=1):
     # understand a different optional archive member than this process.
     # Reject incomplete replies before lru_cache or export can reuse them.
     annex = result.get("annex")
-    if not annex or annex.get("edition") != ANNEX_VIEW:
+    from . import site_equipment
+
+    if (
+        not annex
+        or annex.get("edition") != ANNEX_VIEW
+        or not site_equipment.complete(result)
+    ):
         raise Problem(
             503,
             "SITE_PLAN_VERSION",

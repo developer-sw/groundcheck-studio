@@ -142,6 +142,9 @@ def _atlas(layers, bounds):
             joint="curve",
         )
     for fixture in layers["fixtures"]:
+        if fixture["kind"] in ("play", "exercise"):
+            # Issued separately as complete, addressable source paths.
+            continue
         parking = fixture["kind"] == "parking"
         for line in fixture["lines"]:
             draw.line(

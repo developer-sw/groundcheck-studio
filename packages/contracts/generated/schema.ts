@@ -3387,7 +3387,7 @@ export interface components {
         SiteFixture: {
             path: string;
             /** @enum {string} */
-            kind: "table" | "bench" | "pergola" | "recycle" | "parking" | "other";
+            kind: "table" | "bench" | "pergola" | "recycle" | "parking" | "other" | "play" | "exercise";
             label: string;
             xy: components["schemas"]["Vec2"];
             origin: components["schemas"]["Vec2"];
@@ -3568,6 +3568,132 @@ export interface components {
                 conversion_id: string;
             }[];
         };
+        EquipmentSpline: {
+            degree: number;
+            knots: number;
+            controls: number;
+            weights: number;
+            fit: number;
+            periodic: boolean;
+        };
+        /** @description Parallel handle and vertex-count arrays, one entry per source occurrence inside a definition. Vertices are base64 little-endian Float64 XYZ triples in unplaced block coordinates. Cumulative counts delimit independent paths. Never connect adjacent runs. */
+        EquipmentBatch: {
+            layer: string;
+            kind: string;
+            /** @enum {string} */
+            role: "body" | "safety" | "label" | "hatch" | "dimension" | "axis";
+            closed: boolean;
+            handles: string[];
+            counts: number[];
+            vertices: string;
+            spline?: components["schemas"]["EquipmentSpline"];
+        };
+        /** @description Sparse source details. Hatch parts are loop counts in source order. Width triples are start width, end width and signed bulge at each original vertex, including the unused last entry of an open polyline. */
+        EquipmentRecord: {
+            handle: string;
+            text?: string;
+            parts?: number[];
+            depths?: number[];
+            boundary_refs?: string[][];
+            pattern?: string;
+            flags?: number;
+            parameters?: components["schemas"]["Vec2"];
+            normal?: components["schemas"]["Vec3"];
+            widths_bulges?: components["schemas"]["Vec3"][];
+            vertex_handles?: string[];
+            indices?: number[];
+            defaults?: components["schemas"]["Vec2"];
+            vertex_flags?: number[];
+            tangents_deg?: (number | null)[];
+            strokes?: components["schemas"]["Vec3"][][];
+            faces?: number[][];
+            hatch_note?: string;
+        };
+        EquipmentHold: {
+            handle: string;
+            kind: string;
+            layer: string;
+            reason: string;
+            radius?: number;
+            angles?: components["schemas"]["Vec2"];
+        };
+        EquipmentDefinition: {
+            id: string;
+            name: string;
+            batches: components["schemas"]["EquipmentBatch"][];
+            records: components["schemas"]["EquipmentRecord"][];
+            held: components["schemas"]["EquipmentHold"][];
+            points: number;
+        };
+        /** @description Model space. Row-major 3 by 4 affine transform from definition XYZ to calibrated metres, including every placement. Relative Z is not a member height. */
+        EquipmentFrame: {
+            /** @enum {string} */
+            drawing: "base";
+            path: string;
+            names: string[];
+            chain: components["schemas"]["ExteriorPlacement"][];
+            transform: number[];
+        };
+        /** @description Facility model-space leader and caption. A positive gap is proximity evidence only. */
+        EquipmentCaption: {
+            leader: string;
+            handle: string;
+            label: string;
+            tip: components["schemas"]["Vec2"];
+            /** @enum {string} */
+            kind: "play" | "exercise";
+            gap_m: number;
+        };
+        /** @description Noded review copy of clearance linework. Not a safety certification or a collision test. */
+        EquipmentSafety: {
+            /** @enum {string} */
+            state: "review" | "limit";
+            raw_m: number;
+            unique_m?: number;
+            paths?: components["schemas"]["Vec2"][][];
+            ends?: components["schemas"]["ClearanceEnd"][];
+        };
+        EquipmentLabel: {
+            path: string;
+            text: string;
+        };
+        /** @description One top-level model-space placement. Bounds are min X, min Y, max X, max Y of projected ink in metres. The zone is a bounding-box centre association, not a quantity decision. */
+        EquipmentUnit: {
+            path: string;
+            /** @enum {string} */
+            kind: "play" | "exercise";
+            height_m: null;
+            frames: components["schemas"]["EquipmentFrame"][];
+            leaves: number;
+            labels: components["schemas"]["EquipmentLabel"][];
+            warnings: string[];
+            bounds?: number[];
+            z_range_m?: components["schemas"]["Vec2"];
+            zone?: string;
+            caption?: components["schemas"]["EquipmentCaption"];
+            safety?: components["schemas"]["EquipmentSafety"];
+            /** @enum {string} */
+            zone_relation?: "inside" | "contact" | "crossing" | "outside";
+            stroke_count?: number;
+        };
+        EquipmentPlan: {
+            edition: string;
+            definitions: components["schemas"]["EquipmentDefinition"][];
+            units: components["schemas"]["EquipmentUnit"][];
+            warnings: string[];
+        };
+        /** @description Nearest different source occurrence to each open end on the finite plan domain. Contact uses numeric roundoff only. A missing check does not establish a gap. */
+        ClearanceEnd: {
+            path: string;
+            end: number;
+            target?: string;
+            edge?: number;
+            arc?: boolean;
+            t?: number;
+            gap_m?: number;
+            /** @enum {string} */
+            relation: "gap" | "endpoint" | "interior" | "isolated";
+        };
         /** @description Supplemental read-only plan evidence in calibrated metres. Association candidates, hatching strokes and distance bands have no approval, quantity or height semantics. Not included in the approved reader signature. */
         AnnexPlan: {
             edition: string;
@@ -3576,6 +3702,7 @@ export interface components {
             warnings: string[];
             origins?: components["schemas"]["AnnexOrigin"][];
             schedule?: components["schemas"]["AnnexSign"][];
+            equipment?: components["schemas"]["EquipmentPlan"];
         };
         SiteLayers: {
             trees: components["schemas"]["SiteTree"][];

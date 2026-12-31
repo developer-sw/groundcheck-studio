@@ -195,12 +195,14 @@ def _fixture_mesh(doc, kind, w, d, reflected, members):
                 (length, thickness, span),
                 wood if role == "roof" else metal,
             )
-    else:
+    elif kind == "recycle":
         for i in [-1, 1]:
             for j in [-1, 1]:
                 parts.box((i * w * 0.41, 1.22, j * d * 0.41), (0.13, 2.44, 0.13), metal)
         parts.box((0, 2.5, 0), (w, 0.12, d), "#78878a")
         parts.box((0, 0.6, 0), (w * 0.82, 1.2, d * 0.7), "#9da5a2")
+    else:
+        raise ValueError("UNSUPPORTED_FURNITURE")
     basis = np.diag([1, 1, -1 if reflected else 1])
     return doc.mesh(
         kind,

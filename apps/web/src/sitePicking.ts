@@ -9,11 +9,13 @@ import {
 import type { XY } from './model'
 import { canopyOf } from './siteCanopy'
 import { edgeOnly, pathsOf } from './siteInk'
+import { machineBounds, nearMachine } from './siteEquipment'
 
 export type SurfaceClick = {
   view: 'plan' | 'model'
   cursor: XY
   ground?: XY
+  drawing?: XY
   pixelsPerMetre: number
   front?: Item
 }
@@ -88,6 +90,7 @@ const rank = {
 }
 /** Keep Konva's circle and the independent pointer check in the same units. */
 export function planSymbolRadius(item: Item, scale: number, raw = false) {
+  if (item.equipment) return Math.max(3.5 / scale, 0.045)
   if (item.fixture)
     return Math.max(3.5 / scale, Math.min(1.3, item.fixture.width_m / 2))
   return Math.max(2.2 / scale, item.tree ? radius(item.tree, raw) : 0.4)
@@ -98,15 +101,17 @@ export function planSymbolRadius(item: Item, scale: number, raw = false) {
 export function buildHitIndex(
   items: Item[],
   filter: Pick<Display, 'compare' | 'solo' | 'layer'> &
-    Partial<Pick<Display, 'raw'>>,
+    Partial<Pick<Display, 'raw' | 'equipment'>>,
 ) {
   const buckets = new Map<string, Region[]>(),
     large: Region[] = []
   const shown = targets(items, filter)
   for (const [order, item] of shown.entries()) {
     if (!item.fixture && !item.area && !item.annex) continue
-    const paths = pathsOf(item)
-    if (!paths.length) continue
+    const paths = item.equipment
+      ? [machineBounds(item.equipment)]
+      : pathsOf(item)
+    if (!paths.length || !paths[0]?.length) continue
     const bounds = limits(
       item.annex?.ribbon
         ? [...paths.flat(), ...item.annex.ribbon.ring]
@@ -137,7 +142,13 @@ export function buildHitIndex(
       }
   }
   const allowed = new Set(shown)
-  function hit({ view, front, ground: p, pixelsPerMetre }: SurfaceClick) {
+  function hit({
+    view,
+    front,
+    ground: p,
+    drawing,
+    pixelsPerMetre,
+  }: SurfaceClick) {
     // A blended hit-canvas pixel can decode to another registered shape.
     // Only accept a plan symbol whose drawn circle reaches the pointer.
     // An inclined 3D ray can legitimately hit a crown well away from its
@@ -156,16 +167,38 @@ export function buildHitIndex(
     if (!p || !p.every(Number.isFinite) || !(pixelsPerMetre > 0)) return choices
     const [x, y] = p
     const margin = Math.min(0.12, 1.25 / pixelsPerMetre)
-    const bin =
-      buckets.get(key(Math.floor(x / cell), Math.floor(y / cell))) ?? []
+    const binAt = ([u, v]: XY) =>
+      buckets.get(key(Math.floor(u / cell), Math.floor(v / cell)))
+    const bin = binAt(p)
+    const plane = drawing ?? p
+    const next = binAt(plane)
+    const regions =
+      bin === next
+        ? [...(bin ?? []), ...large]
+        : new Set([...(bin ?? []), ...(next ?? []), ...large])
     const hits: { c: Choice; priority: number; order: number }[] = []
-    for (const { item, paths, bounds, order } of [...bin, ...large]) {
+    for (const { item, paths, bounds, order } of regions) {
+      const point = item.equipment ? plane : p
       if (
         item === front ||
-        Math.abs(bounds.cx - x) > bounds.width / 2 + 0.4 ||
-        Math.abs(bounds.cy - y) > bounds.height / 2 + 0.4
+        Math.abs(bounds.cx - point[0]) > bounds.width / 2 + 0.4 ||
+        Math.abs(bounds.cy - point[1]) > bounds.height / 2 + 0.4
       )
         continue
+      if (item.equipment) {
+        const r = Math.min(0.25, 3 / pixelsPerMetre)
+        const symbol =
+          Math.hypot(item.xy[0] - point[0], item.xy[1] - point[1]) <=
+          Math.max(0.12, r)
+        const distance = nearMachine(item.equipment, point, r, filter.equipment)
+        if (symbol || Number.isFinite(distance))
+          hits.push({
+            c: { item, hit: symbol ? 'symbol' : 'edge' },
+            priority: symbol ? 29 : 28 - distance,
+            order,
+          })
+        continue
+      }
       if (item.annex) {
         // Source strokes are finite. The display tolerance is in CSS pixels,
         // not a closure rule or a replacement for measured CAD widths.

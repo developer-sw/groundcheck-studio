@@ -108,6 +108,7 @@ export function siteQuery(
       proof,
       comparison,
       'site_ink/2',
+      'plan_annex/5',
     ],
     enabled: !!binding,
     retry: false,
@@ -130,6 +131,8 @@ export function siteQuery(
         }),
       )
       if (
+        data.layers.annex?.edition !== 'plan_annex/5' ||
+        data.layers.annex?.equipment?.edition !== 'equipment/2' ||
         data.scene_revision_id !== revision ||
         (branchId && data.branch_id !== branchId) ||
         (contextId && data.review_context_id !== contextId) ||

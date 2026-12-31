@@ -1,5 +1,6 @@
 import { useLandscape, type ViewLenses } from './siteModel'
 import { Landscape3D } from './SiteModelView'
+import { drawingY } from './siteEquipment'
 import { plantingEye } from './siteSight'
 import { SunModel } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
@@ -853,7 +854,10 @@ export function Model({
   }
   if (landscape?.near && !solarFocus) {
     bottom = 0
-    top = 7
+    // An inspection of a few centimetres of plan ink must target the
+    // drawing plane. The vegetation framing range would bury the target
+    // below the lens centre and prevent a close oblique inspection.
+    top = landscape.focus?.drawing ? 2 * drawingY : 7
   } else if (study?.target.close) {
     const { width, center, elevation } = study.target.close
     bounds = {

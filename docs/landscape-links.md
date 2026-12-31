@@ -112,6 +112,19 @@
 
 API와 작업자가 서로 다른 원문 판독 판본을 읽으면 결과를 캐시에 넣기 전에 `SITE_PLAN_VERSION`으로 중단한다. 두 프로세스가 같은 코드인지 확인한 후 재시도한다. 상세 발급 입력에는 표시 방식과 대체 글꼴의 지문이 포함된다. 문자판을 만들 수 없을 때는 `metadata_only` 사유와 원문을 확인한다. 발급 완료된 과거 자료는 당시 파일로 열고, 최신 표시 방식이 필요하면 별도로 발급한다.
 
+## 놀이·운동시설의 개별 배치
+
+1. **놀이·운동시설**에서 구역이나 기구를 고른다. 모형 공간의 한 삽입이 선택 단위다. 공유 블록의 다른 배치를 강조하지 않는다. 구역은 표시 범위의 중심으로 찾고 실제 선이 안에 있는지, 경계에 닿거나 걸치는지 따로 검사한다. 경계 밖을 가리키는 인출선은 근접 후보로만 표시한다.
+2. **본체 확대**는 안전거리선을 제외한 외곽에 맞춘다. 부품 경로·핸들·레이어를 검색하고 **원선 확대**에서 삽입 단계별 기준점, 축척, 회전과 법선을 확인한다. 사선에서 전경의 나무가 먼저 잡히면 **다음 후보**를 사용한다. 원선, 강조선과 포인터 검사는 같은 표시 평면을 쓴다. 바닥과 분리한 화면 높이, 도면 Z, 실제 부재 높이를 구별한다.
+3. **안전거리선**을 켜거나 끈다. 기구 아래의 **겹침 정리본 보기**는 원선을 복사한 뒤 수치 격자에서 교차점과 중복을 정리한다. 서로 다른 원문의 끝점·유한 호 내부 접점·최근접 거리도 별도로 표시한다. 선이 닫혀도 안전 인증이나 시공 간섭 판정의 근거가 되지 않는다.
+
+### 판독과 검토용 상세 GLB
+
+- `layers.annex.equipment`는 기존 도면 조합의 읽기 전용 투영이다. 블록 정의마다 원문 종류와 역할별로 좌표를 묶는다. `vertices`의 little-endian Float64 XYZ를 풀고 `counts` 누적으로 핸들별 부분 배열을 얻는다. 각 `frame.transform`은 행 우선 3×4 행렬이다. 원본 판본과 모형 공간부터 프레임 경로, 말단 핸들, 구간 순서까지 함께 써야 배치가 유일해진다. 요약 기호는 원문 상세를 대신하지 않는다.
+- 가장 크게 놓인 배치에 맞춰 근사 공차를 정한다. 스플라인은 동차 제어점의 구간별 분할로 근사한다. 원문에 적합점만 남은 경우 변환본의 보간을 구별해야 한다. 일치하는 시작·끝 각의 원호는 보류한다. 열린 선의 마지막 bulge는 기록만 보존한다.
+- 상세 GLB에서 `equipment` 노드는 실제 한 배치를 나타낸다. `equipment_lines`의 `path`와 `batch`를 위 정의에 연결한다. 정점은 배치 변환을 이미 적용한 좌표이며 노드 변환과 장면 원점만 적용한다. 해치의 독립 경계는 `parts`를 따르고 길이 0인 현은 `zero_chords`에 남긴다. `equipment_pattern`은 무늬 선, `equipment_hatch`는 채움 면이다. 문자는 위치 근거로 남는다. 부재의 실측 높이, 일조 차폐물, 발주 수량으로 승격하지 않는다.
+- 앱과 작업자의 판독 판본이 다르거나 정의·배치가 잘린 경우 `SITE_PLAN_VERSION` 응답을 확인한다. 같은 빌드로 맞춘 다음 원본을 재조회한다. 표준 GLB는 기존 범위를 유지한다.
+
 ## 공개 회귀시험
 
 실제 자료가 없는 격리 테스트 환경에서 실행한다. [로컬 실행](local-development.md)의 개발 DB·객체 저장소와 테스트 주소를 먼저 확인한다.
@@ -124,6 +137,7 @@ python -m pytest -q services/backend/tests/test_tree_concurrency.py services/bac
 python -m pytest -q services/backend/tests/test_annex_plan.py services/backend/tests/test_annex_access.py services/backend/tests/test_site_review.py
 python -m pytest -q services/backend/tests/test_fitted_paths.py services/backend/tests/test_source_boundary.py services/backend/tests/test_site_review.py
 python -m pytest -q services/backend/tests/test_site_ink.py services/backend/tests/test_site_canopy.py services/backend/tests/test_annex_plan.py
+python -m pytest -q services/backend/tests/test_site_equipment.py
 node scripts/test-site-picking.mjs
 node --experimental-strip-types scripts/test-boundary-focus.mjs
 python tools/validate_contracts.py

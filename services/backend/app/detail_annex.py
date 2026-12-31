@@ -15,6 +15,7 @@ from shapely import constrained_delaunay_triangles, get_coordinates, orient_poly
 from shapely.geometry import Polygon
 
 from .annex_ink import key
+from .detail_equipment import add_equipment
 from .detail_mesh import require_budget, valid
 from .exterior_geometry import DISPLAY_M
 from .height_zones import TRANSFER_EPS_M
@@ -55,7 +56,7 @@ def _font_file():
 def appearance():
     font = _font_file()
     return {
-        "edition": "annex-paint/1",
+        "edition": "annex-paint/3",
         "font_sha256": hashlib.sha256(font).hexdigest() if font else None,
     }
 
@@ -258,6 +259,11 @@ def add_annex(doc, plan):
             )
     doc.scene["extras"]["site"]["annex"] = {
         **plan,
+        **(
+            {"equipment": add_equipment(doc, plan["equipment"])}
+            if "equipment" in plan
+            else {}
+        ),
         "appearance": appearance(),
         "metadata_only": withheld,
         "interpretation": "Relative plan evidence. Substitute label glyphs and hatch tints are display aids only. No proven height, quantity, door width or assigned use. No display elevation applied.",

@@ -9,7 +9,7 @@ from ezdxf.math import Matrix44
 from shapely import Point, Polygon, union_all
 from shapely.errors import GEOSException
 
-from . import site_canopy
+from . import site_canopy, site_equipment
 from .adapters.dxf import MAX_NESTING, MAX_POINTS, Unsupported
 from .adapters.dxf_instances import MAX_INSTANCES, _placements, _vertices
 from .adapters.exterior_plan import _step
@@ -199,12 +199,27 @@ def _dimensions(block, tolerance, reader_version, notes):
     return [(x0 + x1) / 2, (y0 + y1) / 2, 0], x1 - x0, y1 - y0, display, complete
 
 
-def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence, frames):
+def _symbols(
+    base,
+    frame,
+    detail,
+    tolerance,
+    reader_version,
+    notes,
+    evidence,
+    frames,
+    *,
+    equipment=False,
+):
     definitions = {}
     placed = []
     for e in base.modelspace().query("INSERT"):
         name, layer = e.dxf.name, e.dxf.layer
         kind = _type(name) or _type(layer)
+        if equipment and not kind:
+            kind = site_equipment.equipment_kind(
+                layer
+            ) or site_equipment.equipment_kind(name)
         block = e.block()
         if (
             not block
@@ -218,9 +233,17 @@ def _symbols(base, frame, detail, tolerance, reader_version, notes, evidence, fr
             continue
         if name not in definitions:
             definitions[name] = _dimensions(block, tolerance, reader_version, notes)
-        if not definitions[name]:
+        if not definitions[name] and kind not in site_equipment.KINDS:
             continue
-        center, w, d, paths, complete = definitions[name]
+        # A hatch-only / collinear symbol need not have a two-dimensional
+        # overview. Its evidence pass owns the final display bounds.
+        center, w, d, paths, complete = definitions[name] or (
+            block.block.dxf.base_point,
+            0,
+            0,
+            [],
+            False,
+        )
         for cell, values, origin in _placements(e, MAX_INSTANCES - len(placed)):
             t = Matrix44(values)
             xy = _project(frame, t.transform(center))
@@ -383,7 +406,15 @@ def _compare(fixtures, rows, links, notes):
 
 
 def read_plan(
-    base, facility, matrix, notes, *, reader_version=CURRENT, evidence=None, render=True
+    base,
+    facility,
+    matrix,
+    notes,
+    *,
+    reader_version=CURRENT,
+    evidence=None,
+    render=True,
+    annex=None,
 ):
     tolerance = 0.015 / math.hypot(matrix[0], matrix[3])
     items = _details(facility, matrix, notes, reader_version)
@@ -395,9 +426,30 @@ def read_plan(
     frames = {} if render else None
     rows = _rows(facility)
     placed = _symbols(
-        base, matrix, detail, tolerance, reader_version, notes, evidence, frames
+        base,
+        matrix,
+        detail,
+        tolerance,
+        reader_version,
+        notes,
+        evidence,
+        frames,
+        equipment=annex is not None,
     )
     fixtures, links = _bind(placed, facility, matrix, frames, detail, rows)
+    if annex is not None:
+        equipment = {
+            i["path"]: i for i in fixtures if i["kind"] in site_equipment.KINDS
+        }
+        annex.equipment = site_equipment.read_equipment(
+            base, facility, matrix, equipment, items, reader_version
+        )
+        drawn = {u["path"] for u in annex.equipment["units"] if "bounds" in u}
+        for key, fixture in equipment.items():
+            if key not in drawn:
+                notes.append(f"기구 {key} 원선 미확인 · 표시 보류")
+                fixtures.remove(fixture)
+        notes.extend(annex.equipment["warnings"])
     if evidence is not None:
         ids = {item["path"] for item in fixtures}
         evidence.symbols = [q for q in evidence.symbols if q["path"] in ids]

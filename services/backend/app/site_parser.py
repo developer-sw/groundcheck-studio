@@ -107,6 +107,7 @@ def read_study(source: Path, *, reader_version=CURRENT):
         matrix,
         reader=ground_reader,
         evidence=evidence,
+        annex=annex,
         reader_version=reader_version,
     )
     return {

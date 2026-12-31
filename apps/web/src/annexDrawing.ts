@@ -68,6 +68,9 @@ export function annexSearch(items: Item[], search: string) {
       i.tree?.block,
       i.annex && i.id,
       i.annex?.source.layer,
+      i.equipment?.unit.caption?.label,
+      i.equipment?.unit.zone,
+      i.equipment?.unit.labels.map((n) => n.text).join(' '),
     ].some((t) => t?.toLowerCase().includes(q)),
   )
   // Respect handle-only shortcuts even when a parent has many children.

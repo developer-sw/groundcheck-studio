@@ -99,7 +99,7 @@ export function edgeMarker(item: Item): XY {
   return at
 }
 export function selectedInk(item?: Item, paired = false): InkSegment[] {
-  if (!item) return []
+  if (!item || item.equipment) return []
   const q = item.ink
   const primary = q && projected(q.source)
   const direct = primary?.length

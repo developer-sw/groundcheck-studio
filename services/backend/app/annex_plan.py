@@ -11,6 +11,7 @@ from itertools import combinations
 
 from shapely.geometry import LineString, Point, Polygon
 
+from . import site_equipment
 from .adapters.exterior_plan import _project
 from .annex_access import access, green_names
 from .annex_distance import compare_band
@@ -160,6 +161,7 @@ class Collector:
         self.plants = []
         self.guard = []
         self.schedule = []
+        self.equipment = site_equipment.empty()
 
     def add(self, item, frame=None):
         if key(item) in self.items:
@@ -384,4 +386,5 @@ class Collector:
             "frames": list(self.frames.values()),
             "warnings": sorted(self.warnings),
             "schedule": self.schedule,
+            "equipment": self.equipment,
         }

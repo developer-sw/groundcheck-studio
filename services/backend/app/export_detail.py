@@ -167,9 +167,22 @@ def pin(db, project, actor, snap, request, proof):
 def render(snap, actor):
     from .detail_annex import appearance
     from .detail_glb import GENERATOR, glb
+    from .site_editions import ANNEX_VIEW
 
     project = snap["project_id"]
     pin = snap["detail_manifest"]
+    if "annex" in pin:
+        # A different font in an older saved receipt is independently
+        # diagnosable, even if the receipt predates explicit plan editions.
+        paint = pin.get("annex_appearance") or {}
+        if pin["annex"].get("edition") != ANNEX_VIEW and paint.get(
+            "font_sha256"
+        ) == appearance().get("font_sha256"):
+            raise Problem(
+                503,
+                "SITE_PLAN_VERSION",
+                "원선 판독기와 발급 워커를 동일 버전으로 맞춘 후 다시 시도하세요.",
+            )
     if (
         GENERATOR != pin["generator"]
         or pin.get("wall_edition", wall_review.EDITION) != wall_review.EDITION
