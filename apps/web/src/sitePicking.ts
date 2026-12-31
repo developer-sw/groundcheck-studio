@@ -12,16 +12,24 @@ export type SurfaceClick = {
 }
 export type Choice = {
   item: Item
-  hit: 'symbol' | 'edge' | 'inside' | 'outline'
+  hit: 'symbol' | 'edge' | 'inside' | 'outline' | 'label' | 'hatch'
 }
 export type Stack = {
   view: SurfaceClick['view']
   cursor: XY
   choices: Choice[]
+  via?: 'first' | 'repeat' | 'list'
 }
 
-function inInk(p: XY, line: XY[], r: number, close: boolean) {
+function inkDistance2(
+  p: XY,
+  line: XY[],
+  r: number,
+  close: boolean,
+  nearest = false,
+) {
   const [x, y] = p
+  let best = Infinity
   for (let j = close ? 0 : 1; j < line.length; j++) {
     const a = line[j === 0 ? line.length - 1 : j - 1],
       b = line[j]
@@ -40,9 +48,13 @@ function inInk(p: XY, line: XY[], r: number, close: boolean) {
       0,
       Math.min(1, (dx * u + dy * v) / (dx * dx + dy * dy || 1)),
     )
-    if ((u - dx * t) ** 2 + (v - dy * t) ** 2 <= r * r) return true
+    const distance = (u - dx * t) ** 2 + (v - dy * t) ** 2
+    if (distance <= r * r) {
+      if (!nearest) return distance
+      best = Math.min(best, distance)
+    }
   }
-  return false
+  return best
 }
 function closed(line: XY[]) {
   const [x, y] = line[0],
@@ -77,7 +89,7 @@ export function buildHitIndex(
     large: Region[] = []
   const shown = targets(items, filter)
   for (const [order, item] of shown.entries()) {
-    if (!item.fixture && !item.area) continue
+    if (!item.fixture && !item.area && !item.annex) continue
     const paths = pathsOf(item)
     if (!paths.length) continue
     const bounds = limits(paths.flat())
@@ -123,6 +135,27 @@ export function buildHitIndex(
         Math.abs(bounds.cy - y) > bounds.height / 2 + 0.4
       )
         continue
+      if (item.annex) {
+        // Source strokes are finite. The display tolerance is in CSS pixels,
+        // not a closure rule or a replacement for measured CAD widths.
+        const { label, hatch, source, area_m2 } = item.annex
+        const r =
+          Math.min(0.26, 2.6 / pixelsPerMetre) +
+          Math.min(0.12, (source.stroke_m ?? 0) / 2)
+        const distance2 = inkDistance2(p, paths[0], r, false, true)
+        const edge = Number.isFinite(distance2)
+        const inside =
+          (label || (hatch && area_m2 && source.closed)) &&
+          contains(p, paths[0])
+        const atText = label && Math.hypot(x - item.xy[0], y - item.xy[1]) <= r
+        if (edge || inside || atText) {
+          // Leave previously reachable surface hits ahead of a new overlap.
+          const priority = label ? -0.5 : edge ? -1 - distance2 : -3
+          const hit = label ? 'label' : edge ? 'edge' : 'hatch'
+          hits.push({ c: { item, hit }, priority, order })
+        }
+        continue
+      }
       const area = item.area,
         parking = item.fixture?.kind === 'parking',
         roof = item.fixture?.kind === 'pergola',
@@ -136,7 +169,9 @@ export function buildHitIndex(
           ? 0.0575
           : 0.0475
       const ink = paths.some((line) =>
-        inInk(p, line, halfInk + margin, !!area && !edgeOnly(item)),
+        Number.isFinite(
+          inkDistance2(p, line, halfInk + margin, !!area && !edgeOnly(item)),
+        ),
       )
       const inside = area
         ? !edgeOnly(item) &&

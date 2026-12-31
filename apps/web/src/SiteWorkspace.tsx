@@ -31,6 +31,8 @@ import {
 } from './siteModel'
 import { useSiteHits, SiteCandidates } from './SiteCandidates'
 import { edgeOnly, selectedInk } from './siteInk'
+import { AnnexPanel, AnnexShortcuts } from './AnnexPanel'
+import { annexBasis, annexSearch } from './annexDrawing'
 import { SiteInkPanel } from './SiteInkPanel'
 import { CanopyEvidence } from './CanopyEvidence'
 import { surfaceView } from './siteSurface'
@@ -121,6 +123,10 @@ function SiteSession({
   const [focus, zoom] = useState<Focus>()
   const [search, find] = useState('')
   const [chosen, choose] = useState('')
+  const [annexScope, setAnnexScope] = useState('')
+  const [savedAnnex] = useState(() =>
+    new URL(location.href).searchParams.get('siteBasis'),
+  )
   const [editing, edit] = useState(false)
   const [pending, restore] = useState(() =>
     new URL(location.href).searchParams.get('sitePick'),
@@ -177,6 +183,9 @@ function SiteSession({
     toggle(pose.on)
     show(pose.opts)
     autoHide(pose.searchHide)
+    setAnnexScope(
+      items.find((i) => i.id === pose.chosen)?.annex ? currentAnnex : '',
+    )
     choose(pose.chosen)
     find('')
     zoom(pose.focus)
@@ -222,6 +231,9 @@ function SiteSession({
       ? data
       : undefined
   const items = useMemo(() => (site ? siteItems(site) : []), [site?.layers])
+  const currentAnnex = site
+    ? [project, branchId, annexBasis(site)].join(':')
+    : ''
   // Archive links can request a landscape pick before we know its source.
   // An invalid link never starts the layer query. In that case waiting for
   // a layer error would leave both views without their building selection.
@@ -234,19 +246,28 @@ function SiteSession({
       // While the drawing was loading, the user may already have selected a
       // building. Never replace it with the URL's older landscape selection.
       if (!selected) {
-        if (item) locate(item)
+        if (item && (!item.annex || savedAnnex === currentAnnex)) locate(item)
         else if (archiveFallback) select(archiveFallback)
       }
       restore(null)
       return
     }
     const url = new URL(location.href)
+    url.searchParams.delete('siteBasis')
     if (chosen) {
+      if (annexScope) url.searchParams.set('siteBasis', annexScope)
       url.searchParams.set('sitePick', chosen)
       if (archiveFallback) url.searchParams.delete('entity')
     } else url.searchParams.delete('sitePick')
     history.replaceState(history.state, '', url)
-  }, [site, chosen, pending, archiveFallback, pickUnavailable])
+  }, [site, chosen, pending, archiveFallback, pickUnavailable, annexScope])
+  useEffect(() => {
+    if (site && chosen && annexScope && currentAnnex !== annexScope) {
+      choose('')
+      setAnnexScope('')
+      zoom(undefined)
+    }
+  }, [site, chosen, currentAnnex, annexScope])
   const filename = site?.drawings.find((d) => d.role === 'primary')?.name
   const sourceIdentity =
     binding &&
@@ -259,7 +280,8 @@ function SiteSession({
   // Handles are only unique on one sheet. Never paint a selected item or an
   // editable overlay at an old handle while adopting the next source set.
   const active =
-    sourceIdentity === previousSource.current
+    sourceIdentity === previousSource.current &&
+    (!annexScope || annexScope === currentAnnex)
       ? items.find((x) => x.id === chosen)
       : undefined
   // Hiding a layer removes its hit stack, highlights and URL immediately.
@@ -292,6 +314,8 @@ function SiteSession({
       restore(null)
       const url = new URL(location.href)
       url.searchParams.delete('sitePick')
+      url.searchParams.delete('siteBasis')
+      setAnnexScope('')
       history.replaceState(history.state, '', url)
     }
     previousSource.current = sourceIdentity
@@ -332,6 +356,7 @@ function SiteSession({
       cancelAnimationFrame(returning.current)
       returning.current = 0
     }
+    setAnnexScope(x.annex ? currentAnnex : '')
     choose(x.id)
     select(null)
     if (x.diff || opts.layer)
@@ -348,11 +373,17 @@ function SiteSession({
     pick(x)
     const pts = x.diff
       ? items.filter((t) => t.diff === x.diff).map((t) => t.xy)
-      : x.area
-        ? x.area.polygons.flat(2)
-        : [x.xy]
+      : x.annex
+        ? x.annex.points
+        : x.area
+          ? x.area.polygons.flat(2)
+          : [x.xy]
     const b = limits(pts),
-      span = Math.max(13, b.width * 1.55, b.height * 1.55)
+      span = Math.max(
+        x.annex && !x.annex.label ? 5 : 13,
+        b.width * 1.55,
+        b.height * 1.55,
+      )
     zoom({ ...b, width: span, height: span })
     show((s) => ({
       ...s,
@@ -373,19 +404,7 @@ function SiteSession({
       !layers.fixtures.length && '시설 기호',
     ].filter(Boolean)
   }, [layers])
-  const results = useMemo(
-    () =>
-      search.trim()
-        ? items
-            .filter((i) =>
-              [i.label, i.path, i.tree?.spec, i.tree?.block].some((t) =>
-                t?.toLowerCase().includes(search.trim().toLowerCase()),
-              ),
-            )
-            .slice(0, 14)
-        : [],
-    [items, search],
-  )
+  const results = useMemo(() => annexSearch(items, search), [items, search])
   const campus = useMemo(() => {
     if (!site) return
     const pts = site.layers.areas
@@ -444,6 +463,7 @@ function SiteSession({
           near: !!focus,
           on,
           pick,
+          locate,
           pointAt: hits.pointAt,
           ink,
           overlay,
@@ -488,7 +508,7 @@ function SiteSession({
                 } else {
                   const last = suspended.current
                   suspended.current = undefined
-                  if (!selected && last && items.includes(last)) choose(last.id)
+                  if (!selected && last && items.includes(last)) activate(last)
                 }
                 toggle(!on)
               }}
@@ -653,7 +673,7 @@ function SiteSession({
               <input
                 aria-label="조경 검색"
                 type="search"
-                placeholder="수종 · 시설 · 원문 검색"
+                placeholder="동 · 수종 · 시설 · 원문 검색"
                 onKeyDown={(ev) => {
                   if (ev.nativeEvent.isComposing) return
                   if (ev.key === 'Escape') find('')
@@ -729,6 +749,12 @@ function SiteSession({
                   locate(x)
                 }}
               >
+                {x.annex &&
+                  (x.annex.drawing === 'primary'
+                    ? '교목도 · '
+                    : x.annex.drawing === 'planting'
+                      ? '식재도 · '
+                      : '')}
                 {x.label} · {x.path}
               </button>
             ))}
@@ -743,6 +769,7 @@ function SiteSession({
                 원문에서 확인하세요.
               </strong>
             )}
+            <AnnexShortcuts items={items} open={locate} />
             <span>위치 차이</span>
             {layers.differences.map((d) => (
               <button
@@ -787,6 +814,16 @@ function SiteSession({
                     {editing ? '이동 취소' : '교목 이동 검토'}
                   </button>
                 )}
+                {active.annex?.band && (
+                  <button
+                    title="녹지 경계와 가까운 원선 구간을 양쪽 보기에 겹칩니다"
+                    type="button"
+                    aria-pressed={overlay}
+                    onClick={() => comparePair(overlay ? undefined : active)}
+                  >
+                    근접 구간 겹치기
+                  </button>
+                )}
                 <button onClick={() => locate(active)}>선택 확대</button>
                 {display.hide && (
                   <button
@@ -828,7 +865,7 @@ function SiteSession({
         <SiteCandidates
           stack={hits.stack}
           active={active}
-          select={activate}
+          select={hits.fromList}
           close={hits.clear}
         />
       )}
@@ -898,13 +935,17 @@ function Panel({
             />
           )}
           <span>
-            {a
-              ? edgeOnly(x)
-                ? '원선 표시점'
-                : '구역 내 표시점'
-              : f
-                ? '표시 중심'
-                : '배치점'}
+            {x.annex
+              ? x.annex.label
+                ? '문자 기준점'
+                : '선택 표시점'
+              : a
+                ? edgeOnly(x)
+                  ? '원선 표시점'
+                  : '구역 내 표시점'
+                : f
+                  ? '표시 중심'
+                  : '배치점'}
             　XY {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}
             {rawXY(site.matrix, x.xy)
               .map((v) => v.toFixed(4))
@@ -985,6 +1026,7 @@ function Panel({
             </p>
           )}
           {f?.kind === 'pergola' && <CanopyEvidence item={f} site={site} />}
+          <AnnexPanel state={state} />
           <SiteInkPanel state={state} />
           {d && (
             <>

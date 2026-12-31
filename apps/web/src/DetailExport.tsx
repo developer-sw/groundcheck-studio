@@ -190,6 +190,22 @@ export function DetailExport({
                   시설 입체 기호 <b>{fixtures?.length}</b>개
                 </span>
               </div>
+              {!!layers.annex?.items.length && (
+                <p data-testid="detail-annex">
+                  부대시설 대조 · 평면 원선{' '}
+                  {layers.annex.items.filter((v) => !v.label).length}개 · 해치
+                  면{' '}
+                  {
+                    layers.annex.items.filter(
+                      (v) => v.hatch && v.area_m2 && v.source.closed,
+                    ).length
+                  }
+                  개 · 문자 근거{' '}
+                  {layers.annex.items.filter((v) => v.label).length}건. 선을
+                  지원하는 뷰어에서 확인하세요. 문자는 정렬점과 원문으로
+                  기록하며 용도와 높이를 확정하지 않습니다.
+                </p>
+              )}
               {!!roofs?.length && (
                 <p>
                   파고라 평면 기호 {roofs.length}곳 중 원선과 대응하는{' '}

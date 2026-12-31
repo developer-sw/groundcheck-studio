@@ -181,3 +181,34 @@ test('an oriented roof is not a circular marker or its bounding box', () => {
   assert.deepEqual(query(blocked, [1, 1]), ['cover'])
   assert(!inDetailExport({ ...f, kind: 'bench' }))
 })
+
+test('new overlays keep existing hits and order finite strokes by distance', () => {
+  const path = (name, y) => ({
+    id: name,
+    xy: [2, y],
+    annex: {
+      category: 'open',
+      source: { closed: false },
+      points: [
+        [0, y],
+        [4, y],
+        [4, 3],
+      ],
+    },
+  })
+  const coverage = surface('bed', [[line(-1, -1, 9, 6)]])
+  const ink = [path('left', 0), path('right', 0.02), path('copy', 0.02)]
+  const hit = buildHitIndex([coverage, ...ink], {})
+  const only = buildHitIndex([coverage, ...ink], { layer: 'annex' })
+  assert.deepEqual(query(hit, [2, 0]), ['bed', 'left', 'copy', 'right'])
+  assert.deepEqual(query(only, [2, 0.02]), ['copy', 'right', 'left'])
+  assert.deepEqual(query(only, [2, 1.5]), [])
+  assert.deepEqual(query(only, [-0.06, 0]), [])
+  const previous = {
+    view: 'plan',
+    cursor: [1, 1],
+    choices: only({ ground: [2, 0.02], pixelsPerMetre: 100 }),
+  }
+  assert.equal(repeatIndex(previous, previous, 'copy'), 1)
+  assert.equal(repeatIndex(previous, { ...previous, view: 'model' }, 'copy'), 0)
+})

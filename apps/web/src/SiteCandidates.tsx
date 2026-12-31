@@ -56,9 +56,18 @@ export function useSiteHits(
       clear()
       return false
     }
-    const next = { view: q.view, cursor: q.cursor, choices }
+    const next: Stack = { view: q.view, cursor: q.cursor, choices }
     const start = repeatIndex(pending.current, next, active?.id ?? '')
     if (choices.length > 1) {
+      next.via =
+        pending.current &&
+        pending.current.view === next.view &&
+        Math.hypot(
+          pending.current.cursor[0] - q.cursor[0],
+          pending.current.cursor[1] - q.cursor[1],
+        ) <= 2
+          ? 'repeat'
+          : 'first'
       pending.current = next
       setStack(next)
     } else clear()
@@ -68,6 +77,13 @@ export function useSiteHits(
   return {
     clear,
     pointAt,
+    fromList: (item: Item) => {
+      if (pending.current) {
+        pending.current = { ...pending.current, via: 'list' }
+        setStack(pending.current)
+      }
+      select(item)
+    },
     stack:
       enabled && active && stack?.choices.some((c) => c.item === active)
         ? stack
@@ -79,6 +95,8 @@ const reasons: Record<Choice['hit'], string> = {
   edge: '경계',
   inside: '내부',
   outline: '구역 내',
+  label: '문자 범위',
+  hatch: '해치 내부',
 }
 export function SiteCandidates({
   stack,
@@ -100,7 +118,13 @@ export function SiteCandidates({
       className="site-box site-actions site-candidates"
     >
       <strong aria-live="polite">
-        {view === 'plan' ? '평면' : '입체'} · 같은 자리 {i + 1}/{choices.length}
+        {stack.via === 'list'
+          ? '후보 선택'
+          : stack.via === 'repeat'
+            ? '다시 누름'
+            : '첫 선택'}{' '}
+        · {view === 'plan' ? '평면' : '입체'} · 같은 자리 {i + 1}/
+        {choices.length}
       </strong>
       <button
         type="button"
@@ -117,6 +141,12 @@ export function SiteCandidates({
           onClick={() => select(item)}
           aria-pressed={active === item}
         >
+          {item.annex &&
+            (item.annex.drawing === 'primary'
+              ? '교목도 · '
+              : item.annex.drawing === 'planting'
+                ? '식재도 · '
+                : '')}
           {item.fixture?.kind === 'parking' ? '주차' : item.label} · {item.path}
         </button>
       ))}

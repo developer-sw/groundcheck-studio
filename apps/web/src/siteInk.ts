@@ -54,6 +54,14 @@ export function projected(t: Trace) {
 // Retain disjoint components and holes. A reflected stall is already in
 // world coordinates. Its independently closed marks are ink, never holes.
 export function pathsOf(item: Item) {
+  if (item.annex) {
+    const { label, points } = item.annex
+    if (!label) return [points]
+    const corners = label.extent.length
+      ? label.extent
+      : label.approximate_bounds
+    return corners.length ? [[...corners, corners[0]]] : [points]
+  }
   if (item.ink && edgeOnly(item)) {
     let paths = held.get(item.ink.source)
     if (!paths) {
@@ -100,6 +108,9 @@ export function selectedInk(item?: Item, paired = false): InkSegment[] {
         .filter((p) => p.length >= 2)
         .map((r) => (item.area && !edgeOnly(item) ? [...r, r[0]] : r))
   const lines = direct.map((points) => ({ points, paired: false }))
+  if (paired && item.annex?.band)
+    for (const points of item.annex.band.spans)
+      lines.push({ points, paired: true })
   if (paired && q)
     for (const other of q.base ? [q.base] : q.hatches) {
       for (const points of projected(other))

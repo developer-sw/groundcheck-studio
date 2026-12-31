@@ -16,6 +16,7 @@ export type Item = {
   tree?: Tree
   area?: Area
   fixture?: Fixture
+  annex?: Domain['AnnexItem']
   ink?: Domain['SiteInkArea']
   symbol?: Domain['SiteSymbol']
   diff?: Difference
@@ -29,6 +30,7 @@ export const layerLabels = {
   detail: '상세 구역',
   facility: '시설 기호',
   bed: '식재·포장·수경',
+  annex: '부대시설과 접근선',
 }
 export type SiteLayer = keyof typeof layerLabels
 export const areaLayer = (a: Area): SiteLayer =>
@@ -40,6 +42,7 @@ export const areaLayer = (a: Area): SiteLayer =>
 export const fixtureLayer = (f: Fixture): SiteLayer =>
   f.kind === 'parking' ? 'parking' : 'facility'
 export function layerOf(i: Item): SiteLayer {
+  if (i.annex) return 'annex'
   return i.area
     ? areaLayer(i.area)
     : i.fixture
@@ -78,6 +81,7 @@ export type Landscape = {
   display: Display
   on: boolean
   moving?: boolean
+  locate: (item: Item) => void
   pick: (item: Item) => void
   overlay: boolean
   toggleOverlay: () => void
@@ -234,6 +238,20 @@ export function siteItems({ layers: l }: Site) {
       if (edgeOnly(entry)) entry.xy = edgeMarker(entry)
       items.push(entry)
     }
+  }
+  for (const annex of l.annex?.items ?? []) {
+    const { drawing, path, points, title } = annex
+    const item: Item = {
+      id: drawing + '/' + path,
+      path,
+      label: title,
+      annex,
+      xy: points[0],
+    }
+    if (!annex.label)
+      item.xy =
+        annex.hatch && annex.area_m2 ? interior([points]) : edgeMarker(item)
+    items.push(item)
   }
   return items
 }

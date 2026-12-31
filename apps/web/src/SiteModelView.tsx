@@ -32,6 +32,7 @@ import { canopyOf, memberTop } from './siteCanopy'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
+import { AnnexModel } from './AnnexModel'
 import { useSurface } from './siteSurface'
 import { DistantTrees } from './DistantTrees'
 import { TreeMoveModel } from './TreeGraphics'
@@ -665,6 +666,7 @@ export function Landscape3D({
         <planeGeometry args={[span, span]} />
         <meshBasicMaterial map={texture} alphaTest={0.12} side={DoubleSide} />
       </mesh>
+      <AnnexModel items={shown} origin={origin} />
       <group ref={vegetation}>
         {Array.from(batches, ([name, g]) => (
           <Batch key={name} {...g} detail={detail} pick={pick} />

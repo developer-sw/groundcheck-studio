@@ -174,6 +174,25 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
     context = snap["context"]
     revision = context["scene_revision_id"]
     manifest = snap["detail_manifest"]
+    annex = site["layers"].get("annex") if site else None
+    if annex or "annex" in manifest:
+        from .site_editions import ANNEX_VIEW
+
+        if (
+            not annex
+            or annex["edition"] != ANNEX_VIEW
+            or manifest.get("annex")
+            != {
+                "edition": ANNEX_VIEW,
+                "binding_sha256": site.get("binding_sha256"),
+                "origins": annex.get("origins"),
+            }
+            or site["drawings"] != manifest.get("source_versions")
+            or site.get("review_context_id") != context["review_context_id"]
+        ):
+            raise Problem(
+                409, "SNAPSHOT_MISMATCH", "부대시설 원문과 출력 판본이 다릅니다."
+            )
     if (
         manifest["generator"] != GENERATOR
         or manifest["scene_revision_id"] != revision
@@ -267,11 +286,17 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
             require_budget(len(layers["trees"]) + len(layers["fixtures"]) <= 15000)
             doc.scene["extras"]["site"] = {
                 **{k: site[k] for k in ("calibration_id", "matrix", "drawings")},
-                "layers": {k: v for k, v in layers.items() if k != "trees"},
+                "layers": {
+                    k: v for k, v in layers.items() if k not in ("trees", "annex")
+                },
                 "held_trees": trees(doc, layers),
                 **add_ground(doc, layers),
             }
             fixtures(doc, layers)
+            if annex:
+                from .detail_annex import add_annex
+
+                add_annex(doc, annex)
         unavailable = set()
         if lines is not None:
             if items.keys() != {b["entity_id"] for b in lines["buildings"]}:

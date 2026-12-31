@@ -19,7 +19,7 @@ from . import (
     source_objects,
 )
 from .access import authorize
-from .site_editions import PLAN_VIEW
+from .site_editions import ANNEX_VIEW, PLAN_VIEW
 from .site_lineage import ROLES
 from .store import Problem, checked, connect, scene
 
@@ -88,6 +88,7 @@ def _layers(project, files, matrix, reader_version=1):
     with ZipFile(data, "w", compression=ZIP_STORED) as bundle:
         bundle.writestr("matrix", json.dumps(matrix))
         bundle.writestr("plan_review", PLAN_VIEW)
+        bundle.writestr("annex", ANNEX_VIEW)
         for role, (_, sha, key) in zip(ROLES, files, strict=True):
             raw = source_objects.get_blob(key)
             if hashlib.sha256(raw).hexdigest() != sha:
@@ -312,6 +313,21 @@ def pins(db, project, revision, actor, binding, proof):
     }
 
 
+def annex_basis(db, project, drawings, binding):
+    """Order originals by the authenticated role set, never by filename."""
+    from .building_lines import lineage
+
+    origins = lineage(db, project, [r["source_version_id"] for r in drawings])
+    return {
+        "edition": ANNEX_VIEW,
+        "binding_sha256": binding,
+        "origins": [
+            {"drawing": d["role"], "originals": origins.get(d["source_version_id"], [])}
+            for d in drawings
+        ],
+    }
+
+
 def review(
     project,
     revision,
@@ -322,6 +338,7 @@ def review(
     context_id=None,
     include_receipts=False,
     include_plan=False,
+    include_annex=False,
     comparison=False,
 ):
     from .site_regions import strip_curves
@@ -342,6 +359,10 @@ def review(
     # Re-authorize after the potentially long parse without holding a DB connection.
     with connect() as db:
         data.recheck(db, actor)
+        if (include_plan or include_annex) and "annex" in layers:
+            annex = annex_basis(db, project, _drawings(records), proof.sha)
+        else:
+            annex = None
         excluded = []
         trail = (
             []
@@ -377,6 +398,11 @@ def review(
     # historic reports and exports. strip_curves returns a fresh mapping.
     if not include_plan:
         layers.pop("plan_review", None)
+    if annex:
+        # The shared parser cache contains no actor-specific lineage.
+        layers["annex"] = {**layers["annex"], "origins": annex["origins"]}
+    else:
+        layers.pop("annex", None)
     return {
         **({"excluded_tree_moves": excluded} if excluded else {}),
         **({"tree_moves": trail} if trail else {}),

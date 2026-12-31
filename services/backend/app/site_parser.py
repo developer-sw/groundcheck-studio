@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import ezdxf
 
-from .site_editions import CURRENT, PLAN_VIEW
+from .site_editions import ANNEX_VIEW, CURRENT, PLAN_VIEW
 
 
 def registration(doc, scale):
@@ -32,6 +32,7 @@ def registration(doc, scale):
 
 
 def read_study(source: Path, *, reader_version=CURRENT):
+    from .annex_plan import Collector
     from .site_bearings import read_bearings
     from .site_ground import read_ground
     from .site_ink import PlanReview
@@ -44,11 +45,17 @@ def read_study(source: Path, *, reader_version=CURRENT):
         inspect_plan = "plan_review" in z.namelist() and z.read(
             "plan_review"
         ) == PLAN_VIEW.encode("ascii")
+        inspect_annex = (
+            inspect_plan
+            and "annex" in z.namelist()
+            and z.read("annex") == ANNEX_VIEW.encode("ascii")
+        )
         for role, path in paths.items():
             path.write_bytes(z.read(role))
     scale = math.hypot(matrix[0], matrix[3])
     refs = set()
     bearings = {}
+    annex = Collector(matrix) if inspect_annex else None
 
     def registered(path, doc=None):
         # Inspect the very same document consumed by the ground reader.
@@ -61,6 +68,8 @@ def read_study(source: Path, *, reader_version=CURRENT):
             if len(refs) > 1:
                 raise ValueError("CAD_XREF_MISMATCH")
         bearings[role] = read_bearings(doc, role, matrix)
+        if annex:
+            annex.read(role, doc)
         return doc
 
     # Valid text has identical strict, survey and replacement decodes. When
@@ -104,5 +113,6 @@ def read_study(source: Path, *, reader_version=CURRENT):
         **trees,
         **ground,
         **({"plan_review": evidence.result()} if evidence else {}),
+        **({"annex": annex.result(evidence.areas)} if annex else {}),
         "bearings": [item for role in roles for item in bearings[role]],
     }

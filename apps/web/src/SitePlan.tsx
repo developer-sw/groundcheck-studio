@@ -6,6 +6,7 @@ import type { Item } from './siteModel'
 import { Group, Image, Line, Shape, Circle } from 'react-konva'
 import type { XY } from './model'
 import { keyOf, radius, targets, type Focus, type Landscape } from './siteModel'
+import { AnnexPlan } from './AnnexPlan'
 import { useSurface } from './siteSurface'
 
 function surfaceOrder(i: Item) {
@@ -52,7 +53,7 @@ export function SitePlan({
   const symbols = useMemo(
     () =>
       points.filter((i) => {
-        if (i.area) return false
+        if (i.area || i.annex) return false
         const extent = i.tree
           ? radius(i.tree, raw)
           : Math.hypot(i.fixture?.width_m ?? 0.8, i.fixture?.depth_m ?? 0) / 2
@@ -177,6 +178,7 @@ export function SitePlan({
             onTap={(ev) => press(ev)}
           />
         ))}
+      <AnnexPlan items={points} scale={scale} press={press} />
       {symbols
         .filter(
           (i) =>
@@ -260,7 +262,7 @@ export function SitePlan({
             listening={false}
           />
         ))}
-      {active && (active.area || active.fixture) && (
+      {active && (active.area || active.fixture || active.annex) && (
         <Group listening={false} name="site-outline">
           {state.ink.map(({ points: q, paired }, j) => (
             <Line

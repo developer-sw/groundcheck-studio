@@ -94,32 +94,43 @@ def pin(db, project, actor, snap, request, proof):
         "building_count": len(buildings),
         "scope": "campus" if site else "buildings",
     }
+    files = {}
+    if site:
+        identity["annex"] = site_review.annex_basis(
+            db, project, site["drawings"], site["binding_sha256"]
+        )
+        files.update(
+            {
+                row["source_version_id"]: row["sha256"]
+                for origin in identity["annex"]["origins"]
+                for row in origin["originals"]
+            }
+        )
     if request.get("building_lines"):
         plan = _plan_inputs(db, project, scene)
         identity["building_lines"] = plan
         identity["wall_edition"] = wall_review.EDITION
         identity["plan_encoding"] = PLAN_ENCODING
-        files = {
-            v["source_version_id"]: v["sha256"]
-            for group in plan["originals"].values()
-            for v in group
-        }
+        files.update(
+            {
+                v["source_version_id"]: v["sha256"]
+                for group in plan["originals"].values()
+                for v in group
+            }
+        )
         files.update(plan["sources"])
         if site:
             ids = [d["source_version_id"] for d in site["drawings"][:2]]
-            origins = building_lines.lineage(db, project, ids)
+            origins = {
+                k: v["originals"]
+                for k, v in zip(ids, identity["annex"]["origins"][:2], strict=True)
+            }
             identity["exterior"] = {
                 "edition": building_details.EDITION,
                 "binding_sha256": site["binding_sha256"],
                 "originals": [origins.get(i, []) for i in ids],
             }
-            files.update(
-                {
-                    r["source_version_id"]: r["sha256"]
-                    for group in origins.values()
-                    for r in group
-                }
-            )
+    if files:
         known = {r["source_version_id"] for r in snap["source_versions"]}
         snap["sources_used"] = sorted(set(snap["sources_used"]) | files.keys())
         snap["source_versions"].extend(
@@ -196,6 +207,7 @@ def render(snap, actor):
             ids,
             branch_id=snap["branch_id"],
             context_id=pin["review_context_id"],
+            include_annex="annex" in pin,
         )
         basis = {k: site[k] for k in ("calibration_id", "matrix", "drawings")}
         if "landscape_binding" in snap:
@@ -236,6 +248,10 @@ def render(snap, actor):
         "검토 모형 · 원문 외관의 창호·난간 깊이와 재질, 미확인 하단의 상대 지면 및 가정 층고는 표시용입니다.",
         "보류 구간과 비교도 추가 식재, 임시 편집·일조·주석은 제외됩니다.",
     ]
+    if "annex" in pin:
+        omissions.append(
+            "부대시설 후보는 상대 지면의 원선·해치입니다. 문자 위치는 용도 확정이나 물량 근거가 아닙니다. 선을 지원하는 뷰어에서 확인하세요."
+        )
     if "exterior" in pin:
         omissions.append(
             "외부 원선·점형 기호는 상대 지면 선입니다. 문자는 메타데이터로 보존하며 개방·기둥·돌기 높이는 미확인입니다."

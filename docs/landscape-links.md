@@ -93,6 +93,16 @@
 - 기호의 외곽과 내부 선은 평면 근거다. 기둥과 지붕 살은 외곽 안에 넣은 표시 가정이다. 높이와 구조, 재료, 의자·차양·지붕 돌출은 상세도·정면도·단면도나 시방서를 받아야 판정할 수 있다. 접촉은 시공 간섭 판정이 아니다.
 - 표시용 판독은 `site_ink/2`, 부재 배치는 `symbol-roof/1`, 새 상세 GLB는 `groundcheck-detail-v2`로 구분한다. 같은 장면의 이전 발급물은 기존 기록으로 다시 연다. 사용 중인 API와 워커를 같은 소스로 맞추고 웹 빌드를 바꾼 뒤 상세 GLB를 새로 요청한다. 원문 강조, 후보 순서와 레이어 분리는 저장·출력하지 않는다.
 
+## 부대시설 원문을 찾고 내보내기
+
+일반 단지에서 시설명 버튼이나 **조경 검색**을 이용한다. **부대시설과 접근선**만 남기면 수목과 겹친 선을 찾기 쉽다. 양쪽 보기에서 같은 원문에 표시가 생기는지 확인하고, **조경 선택 해제** 후 선을 직접 누른다. 후보를 바꾼 경우 **첫 선택**, **다시 누름**, **후보 선택**의 표시가 달라진다. **단지 복귀**로 위치와 필터를 되돌린다.
+
+- 건축 기준의 원선은 블록별 기준점, 부호 있는 축척·회전, 누적 배치와 승인된 좌표 변환을 거친다. 모형 공간의 유효 배치만 검사하고 참조 도면의 파일 경로를 열지 않는다. 레이어와 정렬점에 근거한 이름은 후보로 남긴다. 해치의 경계 참조와 문자 근처의 도형은 근거의 종류가 다르다.
+- 경로 시작·끝 좌표가 같아도 폐합 표시는 원문 그대로 남는다. 중심선은 벽 두께를 확정하지 않는다. 해치 무늬선과 내부 경계는 수량을 늘리지 않는다. 교목도와 식재도의 선은 도서별로 추적한다.
+- **근접 구간 겹치기**는 직선 외곽 중 녹지 원선까지의 평면 거리가 15 mm 이내인 부분을 표시한다. 선분·유한 원호와 양 끝의 거리 구간을 구하고 중복을 제외한다. 거리띠는 시공 허용오차가 아니다. 평행선 간격이나 접근선 끝점 간격으로 유효 폭을 추정하지 않는다.
+- API의 선택적 `layers.annex`는 불변 원문을 판본별로 다시 읽은 결과다. 프로젝트·분기·장면·검토 맥락·연결 증명과 함께 도면 역할과 전체 경로를 확인한다. 당시 연결되지 않은 DWG 변환 이력은 추정해서 추가하지 않는다. 동일 핸들을 다른 조합으로 이월하지 않는다.
+- **검토용 상세 GLB**의 연결 도면에 포함된 원선은 LINES, 판독 가능한 해치 면은 TRIANGLES로 전달한다. 선 표시를 지원하지 않는 뷰어는 해치 면만 보일 수 있다. `scene.extras.site.annex`에 원문, 문자와 정렬점, 해석 상태가 남는다. 선 묶음의 `extras.segments`는 선분 단위의 시작 위치·원선 수·무늬선 수와 원문 ID를 연결한다. 지면 겹침을 피하는 화면 간격은 내보내지 않는다. 기존 표준 GLB와 채택 장면, 일조, 수량은 이 대조 자료를 입력으로 사용하지 않는다.
+
 ## 공개 회귀시험
 
 실제 자료가 없는 격리 테스트 환경에서 실행한다. [로컬 실행](local-development.md)의 개발 DB·객체 저장소와 테스트 주소를 먼저 확인한다.
@@ -103,7 +113,7 @@ pytest의 임시 스키마와 브라우저가 사용하는 서비스 DB는 별�
 python -m pytest -q services/backend/tests/test_site_role_evidence.py services/backend/tests/test_landscape_links.py
 python -m pytest -q services/backend/tests/test_tree_concurrency.py services/backend/tests/test_export_detail_lifecycle.py
 python -m pytest -q services/backend/tests/test_fitted_paths.py services/backend/tests/test_source_boundary.py services/backend/tests/test_site_review.py
-python -m pytest -q services/backend/tests/test_site_ink.py services/backend/tests/test_site_canopy.py
+python -m pytest -q services/backend/tests/test_site_ink.py services/backend/tests/test_site_canopy.py services/backend/tests/test_annex_plan.py
 node scripts/test-site-picking.mjs
 node --experimental-strip-types scripts/test-boundary-focus.mjs
 python tools/validate_contracts.py

@@ -21636,6 +21636,430 @@
       "additionalProperties": false,
       "description": "Read-only model-space references, addressed by drawing and full placement path. Child order follows the displayed lines. Hatches, companion outlines and symbols are not additional quantities or approval geometry."
     },
+    "AnnexFrame": {
+      "type": "object",
+      "properties": {
+        "drawing": {
+          "type": "string",
+          "enum": [
+            "base",
+            "green",
+            "primary",
+            "planting",
+            "facility"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExteriorPlacement"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "drawing",
+        "path",
+        "chain",
+        "names"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexText": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alignment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "insert": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "align_end": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "approximate_bounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 0
+        },
+        "nominal_m": {
+          "type": "number"
+        },
+        "angle_rad": {
+          "type": "number"
+        },
+        "extent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 0
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "text",
+        "alignment",
+        "point",
+        "insert",
+        "approximate_bounds",
+        "nominal_m",
+        "angle_rad",
+        "extent",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexFill": {
+      "type": "object",
+      "properties": {
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "associative": {
+          "type": "boolean"
+        },
+        "loop_flags": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary": {
+          "type": "string",
+          "enum": [
+            "edges",
+            "polyline"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 0
+        },
+        "reciprocal": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "references",
+        "associative",
+        "loop_flags",
+        "boundary",
+        "pattern",
+        "strokes",
+        "reciprocal"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexLink": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "distance_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "target",
+        "relation"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexBand": {
+      "type": "object",
+      "properties": {
+        "threshold_m": {
+          "type": "number"
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "threshold_m",
+        "length_m",
+        "paths",
+        "spans"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexItem": {
+      "type": "object",
+      "properties": {
+        "drawing": {
+          "type": "string",
+          "enum": [
+            "base",
+            "green",
+            "primary",
+            "planting",
+            "facility"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "outline",
+            "hatch",
+            "rim",
+            "axis",
+            "open",
+            "label",
+            "approach",
+            "plant"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/SiteInkTrace"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 1
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexLink"
+          },
+          "minItems": 0
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "area_m2": {
+          "type": "number"
+        },
+        "repeated": {
+          "type": "boolean"
+        },
+        "hatch": {
+          "$ref": "#/$defs/AnnexFill"
+        },
+        "label": {
+          "$ref": "#/$defs/AnnexText"
+        },
+        "band": {
+          "$ref": "#/$defs/AnnexBand"
+        },
+        "widths": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 0
+        },
+        "reactors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "drawing",
+        "path",
+        "title",
+        "category",
+        "source",
+        "points",
+        "links",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "description": "One model-space occurrence. Use drawing, path, source version and site binding together. The source flag, terminal equality, measured area and hatch relationship are independent. Text placement is evidence, never an assignment."
+    },
+    "AnnexOrigin": {
+      "type": "object",
+      "properties": {
+        "drawing": {
+          "type": "string",
+          "enum": [
+            "base",
+            "green",
+            "primary",
+            "planting",
+            "facility"
+          ]
+        },
+        "originals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_version_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "conversion_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "source_version_id",
+              "sha256",
+              "conversion_id"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "drawing",
+        "originals"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexPlan": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexFrame"
+          },
+          "minItems": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexItem"
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "origins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexOrigin"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "edition",
+        "frames",
+        "items",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "description": "Supplemental read-only plan evidence in calibrated metres. Association candidates, hatching strokes and distance bands have no approval, quantity or height semantics. Not included in the approved reader signature."
+    },
     "SiteLayers": {
       "type": "object",
       "properties": {
@@ -21762,6 +22186,9 @@
         },
         "plan_review": {
           "$ref": "#/$defs/SitePlanReview"
+        },
+        "annex": {
+          "$ref": "#/$defs/AnnexPlan"
         }
       },
       "required": [

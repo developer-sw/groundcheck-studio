@@ -3465,6 +3465,85 @@ export interface components {
             symbols: components["schemas"]["SiteSymbol"][];
             warnings: string[];
         };
+        AnnexFrame: {
+            /** @enum {string} */
+            drawing: "base" | "green" | "primary" | "planting" | "facility";
+            path: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+            names: string[];
+        };
+        AnnexText: {
+            text: string;
+            alignment: string;
+            point: components["schemas"]["Vec2"];
+            insert: components["schemas"]["Vec2"];
+            align_end?: components["schemas"]["Vec2"];
+            approximate_bounds: components["schemas"]["Vec2"][];
+            nominal_m: number;
+            angle_rad: number;
+            extent: components["schemas"]["Vec2"][];
+            style: string;
+        };
+        AnnexFill: {
+            references: string[];
+            associative: boolean;
+            loop_flags: number;
+            /** @enum {string} */
+            boundary: "edges" | "polyline";
+            pattern: string;
+            strokes: components["schemas"]["Vec2"][][];
+            reciprocal: boolean;
+        };
+        AnnexLink: {
+            target: string;
+            relation: string;
+            distance_m?: number;
+        };
+        AnnexBand: {
+            threshold_m: number;
+            length_m: number;
+            paths: string[];
+            spans: components["schemas"]["Vec2"][][];
+        };
+        /** @description One model-space occurrence. Use drawing, path, source version and site binding together. The source flag, terminal equality, measured area and hatch relationship are independent. Text placement is evidence, never an assignment. */
+        AnnexItem: {
+            /** @enum {string} */
+            drawing: "base" | "green" | "primary" | "planting" | "facility";
+            path: string;
+            frame?: string;
+            title: string;
+            /** @enum {string} */
+            category: "outline" | "hatch" | "rim" | "axis" | "open" | "label" | "approach" | "plant";
+            source: components["schemas"]["SiteInkTrace"];
+            points: components["schemas"]["Vec2"][];
+            links: components["schemas"]["AnnexLink"][];
+            notes: string[];
+            length_m?: number;
+            area_m2?: number;
+            repeated?: boolean;
+            hatch?: components["schemas"]["AnnexFill"];
+            label?: components["schemas"]["AnnexText"];
+            band?: components["schemas"]["AnnexBand"];
+            widths?: number[][];
+            reactors?: string[];
+        };
+        AnnexOrigin: {
+            /** @enum {string} */
+            drawing: "base" | "green" | "primary" | "planting" | "facility";
+            originals: {
+                source_version_id: string;
+                sha256: string;
+                conversion_id: string;
+            }[];
+        };
+        /** @description Supplemental read-only plan evidence in calibrated metres. Association candidates, hatching strokes and distance bands have no approval, quantity or height semantics. Not included in the approved reader signature. */
+        AnnexPlan: {
+            edition: string;
+            frames: components["schemas"]["AnnexFrame"][];
+            items: components["schemas"]["AnnexItem"][];
+            warnings: string[];
+            origins?: components["schemas"]["AnnexOrigin"][];
+        };
         SiteLayers: {
             trees: components["schemas"]["SiteTree"][];
             differences: components["schemas"]["SiteDifference"][];
@@ -3487,6 +3566,7 @@ export interface components {
             ground_notes: string[];
             bearings?: components["schemas"]["SolarBearing"][];
             plan_review?: components["schemas"]["SitePlanReview"];
+            annex?: components["schemas"]["AnnexPlan"];
         };
         SiteDrawing: {
             /** @enum {string} */
