@@ -21852,6 +21852,141 @@
       ],
       "additionalProperties": false
     },
+    "AnnexRun": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 3
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "pitch_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "paths",
+        "length_m",
+        "pitch_m"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexCell": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alignment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point": {
+          "$ref": "#/$defs/Vec2"
+        }
+      },
+      "required": [
+        "handle",
+        "text",
+        "alignment",
+        "point"
+      ],
+      "additionalProperties": false
+    },
+    "AnnexSign": {
+      "type": "object",
+      "properties": {
+        "drawing": {
+          "type": "string",
+          "const": "facility"
+        },
+        "layout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexCell"
+          },
+          "minItems": 3
+        },
+        "symbol": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "name": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "spec": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "count": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "unit": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "note": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "placements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "drawing",
+        "layout",
+        "headers",
+        "name",
+        "count",
+        "unit",
+        "placements"
+      ],
+      "additionalProperties": false,
+      "description": "Paper-space coordinates are never calibrated as site positions. A count is a quantity of signs. Placements are exact model-space text matches only, never assigned entrances."
+    },
+    "AnnexRibbon": {
+      "type": "object",
+      "properties": {
+        "ends_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "ring": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 3
+        }
+      },
+      "required": [
+        "ends_m",
+        "ring"
+      ],
+      "additionalProperties": false,
+      "description": "Finite CAD stroke on a single original edge, with butt ends. Plan ink only, not a closed area, path clearance or a three-dimensional object."
+    },
     "AnnexItem": {
       "type": "object",
       "properties": {
@@ -21887,7 +22022,14 @@
             "open",
             "label",
             "approach",
-            "plant"
+            "plant",
+            "direction",
+            "repeat",
+            "enclosure",
+            "diagonal",
+            "flank",
+            "detail",
+            "placed"
           ]
         },
         "source": {
@@ -21930,6 +22072,13 @@
         "label": {
           "$ref": "#/$defs/AnnexText"
         },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexRun"
+          },
+          "minItems": 0
+        },
         "band": {
           "$ref": "#/$defs/AnnexBand"
         },
@@ -21944,6 +22093,9 @@
             "maxItems": 2
           },
           "minItems": 0
+        },
+        "ribbon": {
+          "$ref": "#/$defs/AnnexRibbon"
         },
         "reactors": {
           "type": "array",
@@ -22047,6 +22199,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/AnnexOrigin"
+          },
+          "minItems": 0
+        },
+        "schedule": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexSign"
           },
           "minItems": 0
         }

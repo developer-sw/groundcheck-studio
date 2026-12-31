@@ -176,11 +176,13 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
     manifest = snap["detail_manifest"]
     annex = site["layers"].get("annex") if site else None
     if annex or "annex" in manifest:
+        from .detail_annex import appearance
         from .site_editions import ANNEX_VIEW
 
         if (
             not annex
             or annex["edition"] != ANNEX_VIEW
+            or manifest.get("annex_appearance") != appearance()
             or manifest.get("annex")
             != {
                 "edition": ANNEX_VIEW,

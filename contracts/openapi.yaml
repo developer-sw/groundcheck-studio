@@ -17088,6 +17088,105 @@ components:
       - paths
       - spans
       additionalProperties: false
+    AnnexRun:
+      type: object
+      properties:
+        paths:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 3
+        length_m:
+          type: number
+        pitch_m:
+          type: number
+      required:
+      - paths
+      - length_m
+      - pitch_m
+      additionalProperties: false
+    AnnexCell:
+      type: object
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        text:
+          type: string
+          minLength: 1
+        alignment:
+          type: string
+          minLength: 1
+        point:
+          $ref: "#/components/schemas/Vec2"
+      required:
+      - handle
+      - text
+      - alignment
+      - point
+      additionalProperties: false
+    AnnexSign:
+      type: object
+      properties:
+        drawing:
+          type: string
+          const: facility
+        layout:
+          type: string
+          minLength: 1
+        headers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnnexCell"
+          minItems: 3
+        symbol:
+          $ref: "#/components/schemas/AnnexCell"
+        name:
+          $ref: "#/components/schemas/AnnexCell"
+        spec:
+          $ref: "#/components/schemas/AnnexCell"
+        count:
+          $ref: "#/components/schemas/AnnexCell"
+        unit:
+          $ref: "#/components/schemas/AnnexCell"
+        note:
+          $ref: "#/components/schemas/AnnexCell"
+        placements:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 0
+      required:
+      - drawing
+      - layout
+      - headers
+      - name
+      - count
+      - unit
+      - placements
+      additionalProperties: false
+      description: Paper-space coordinates are never calibrated as site positions. A count is a quantity of signs. Placements are exact model-space text matches only, never assigned entrances.
+    AnnexRibbon:
+      type: object
+      properties:
+        ends_m:
+          type: array
+          items:
+            type: number
+          minItems: 2
+          maxItems: 2
+        ring:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vec2"
+          minItems: 3
+      required:
+      - ends_m
+      - ring
+      additionalProperties: false
+      description: Finite CAD stroke on a single original edge, with butt ends. Plan ink only, not a closed area, path clearance or a three-dimensional object.
     AnnexItem:
       type: object
       properties:
@@ -17119,6 +17218,13 @@ components:
           - label
           - approach
           - plant
+          - direction
+          - repeat
+          - enclosure
+          - diagonal
+          - flank
+          - detail
+          - placed
         source:
           $ref: "#/components/schemas/SiteInkTrace"
         points:
@@ -17147,6 +17253,11 @@ components:
           $ref: "#/components/schemas/AnnexFill"
         label:
           $ref: "#/components/schemas/AnnexText"
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnnexRun"
+          minItems: 0
         band:
           $ref: "#/components/schemas/AnnexBand"
         widths:
@@ -17158,6 +17269,8 @@ components:
             minItems: 2
             maxItems: 2
           minItems: 0
+        ribbon:
+          $ref: "#/components/schemas/AnnexRibbon"
         reactors:
           type: array
           items:
@@ -17236,6 +17349,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AnnexOrigin"
+          minItems: 0
+        schedule:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnnexSign"
           minItems: 0
       required:
       - edition

@@ -1,4 +1,11 @@
-import { contains, limits, targets, type Item, type Display } from './siteModel'
+import {
+  contains,
+  limits,
+  radius,
+  targets,
+  type Item,
+  type Display,
+} from './siteModel'
 import type { XY } from './model'
 import { canopyOf } from './siteCanopy'
 import { edgeOnly, pathsOf } from './siteInk'
@@ -79,11 +86,19 @@ const rank = {
   shrub: 5,
   groundcover: 6,
 }
+/** Keep Konva's circle and the independent pointer check in the same units. */
+export function planSymbolRadius(item: Item, scale: number, raw = false) {
+  if (item.fixture)
+    return Math.max(3.5 / scale, Math.min(1.3, item.fixture.width_m / 2))
+  return Math.max(2.2 / scale, item.tree ? radius(item.tree, raw) : 0.4)
+}
+
 // A small world-space index is shared by Konva and Three. A query checks
 // paths in one bucket, not the CAD documents, texture colours or scene mesh.
 export function buildHitIndex(
   items: Item[],
-  filter: Pick<Display, 'compare' | 'solo' | 'layer'>,
+  filter: Pick<Display, 'compare' | 'solo' | 'layer'> &
+    Partial<Pick<Display, 'raw'>>,
 ) {
   const buckets = new Map<string, Region[]>(),
     large: Region[] = []
@@ -92,7 +107,11 @@ export function buildHitIndex(
     if (!item.fixture && !item.area && !item.annex) continue
     const paths = pathsOf(item)
     if (!paths.length) continue
-    const bounds = limits(paths.flat())
+    const bounds = limits(
+      item.annex?.ribbon
+        ? [...paths.flat(), ...item.annex.ribbon.ring]
+        : paths.flat(),
+    )
     const { cx, cy, width, height } = bounds
     const row = { item, paths, bounds, order }
     const x = Math.floor((cx - width / 2 - 0.4) / cell),
@@ -118,7 +137,19 @@ export function buildHitIndex(
       }
   }
   const allowed = new Set(shown)
-  function hit({ front, ground: p, pixelsPerMetre }: SurfaceClick) {
+  function hit({ view, front, ground: p, pixelsPerMetre }: SurfaceClick) {
+    // A blended hit-canvas pixel can decode to another registered shape.
+    // Only accept a plan symbol whose drawn circle reaches the pointer.
+    // An inclined 3D ray can legitimately hit a crown well away from its
+    // ground intersection, so keep the mesh/instance hit in that view.
+    if (front && view === 'plan') {
+      if (!p || !p.every(Number.isFinite) || !(pixelsPerMetre > 0)) return []
+      const reach = planSymbolRadius(front, pixelsPerMetre, filter.raw)
+      const stroke = front.fixture ? 0.85 / 2 : 0
+      const d = Math.hypot(front.xy[0] - p[0], front.xy[1] - p[1])
+      if (d > reach + (stroke + Math.SQRT1_2) / pixelsPerMetre)
+        front = undefined
+    }
     const choices: Choice[] = []
     if (front && allowed.has(front))
       choices.push({ item: front, hit: 'symbol' })
@@ -138,11 +169,17 @@ export function buildHitIndex(
       if (item.annex) {
         // Source strokes are finite. The display tolerance is in CSS pixels,
         // not a closure rule or a replacement for measured CAD widths.
-        const { label, hatch, source, area_m2 } = item.annex
+        const { label, hatch, source, area_m2, ribbon } = item.annex
         const r =
           Math.min(0.26, 2.6 / pixelsPerMetre) +
-          Math.min(0.12, (source.stroke_m ?? 0) / 2)
-        const distance2 = inkDistance2(p, paths[0], r, false, true)
+          (ribbon ? 0 : Math.min(0.12, (source.stroke_m ?? 0) / 2))
+        const axis = inkDistance2(p, paths[0], r, false, true)
+        const distance2 =
+          !ribbon || Number.isFinite(axis)
+            ? axis
+            : contains(p, ribbon.ring)
+              ? 0
+              : inkDistance2(p, ribbon.ring, r, true, true)
         const edge = Number.isFinite(distance2)
         const inside =
           (label || (hatch && area_m2 && source.closed)) &&
@@ -213,23 +250,34 @@ export function buildHitIndex(
   return hit
 }
 
+// Pointer state belongs to the canvas, even when a panel or the page moves.
+export function canvasPoint(
+  event: Pick<MouseEvent, 'clientX' | 'clientY'>,
+  bounds: Pick<DOMRect, 'left' | 'top'>,
+): XY {
+  return [event.clientX - bounds.left, event.clientY - bounds.top]
+}
+
+export function samePick(previous: Stack | undefined, next: Stack) {
+  return (
+    !!previous &&
+    previous.view === next.view &&
+    Math.hypot(
+      previous.cursor[0] - next.cursor[0],
+      previous.cursor[1] - next.cursor[1],
+    ) <= 2 &&
+    next.choices.length > 0 &&
+    previous.choices.length === next.choices.length &&
+    next.choices.every((c, i) => c.item === previous.choices[i].item)
+  )
+}
+
 export function repeatIndex(
   previous: Stack | undefined,
   next: Stack,
   chosen: string,
 ) {
-  if (
-    !previous ||
-    previous.view !== next.view ||
-    Math.hypot(
-      previous.cursor[0] - next.cursor[0],
-      previous.cursor[1] - next.cursor[1],
-    ) > 2 ||
-    !next.choices.length ||
-    previous.choices.length !== next.choices.length ||
-    next.choices.some((c, i) => c.item !== previous.choices[i].item)
-  )
-    return 0
+  if (!samePick(previous, next)) return 0
   return (
     (next.choices.findIndex((c) => c.item.id === chosen) + 1) %
     next.choices.length

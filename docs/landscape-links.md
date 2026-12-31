@@ -101,7 +101,16 @@
 - 경로 시작·끝 좌표가 같아도 폐합 표시는 원문 그대로 남는다. 중심선은 벽 두께를 확정하지 않는다. 해치 무늬선과 내부 경계는 수량을 늘리지 않는다. 교목도와 식재도의 선은 도서별로 추적한다.
 - **근접 구간 겹치기**는 직선 외곽 중 녹지 원선까지의 평면 거리가 15 mm 이내인 부분을 표시한다. 선분·유한 원호와 양 끝의 거리 구간을 구하고 중복을 제외한다. 거리띠는 시공 허용오차가 아니다. 평행선 간격이나 접근선 끝점 간격으로 유효 폭을 추정하지 않는다.
 - API의 선택적 `layers.annex`는 불변 원문을 판본별로 다시 읽은 결과다. 프로젝트·분기·장면·검토 맥락·연결 증명과 함께 도면 역할과 전체 경로를 확인한다. 당시 연결되지 않은 DWG 변환 이력은 추정해서 추가하지 않는다. 동일 핸들을 다른 조합으로 이월하지 않는다.
-- **검토용 상세 GLB**의 연결 도면에 포함된 원선은 LINES, 판독 가능한 해치 면은 TRIANGLES로 전달한다. 선 표시를 지원하지 않는 뷰어는 해치 면만 보일 수 있다. `scene.extras.site.annex`에 원문, 문자와 정렬점, 해석 상태가 남는다. 선 묶음의 `extras.segments`는 선분 단위의 시작 위치·원선 수·무늬선 수와 원문 ID를 연결한다. 지면 겹침을 피하는 화면 간격은 내보내지 않는다. 기존 표준 GLB와 채택 장면, 일조, 수량은 이 대조 자료를 입력으로 사용하지 않는다.
+- **검토용 상세 GLB**는 원선을 LINES로, 판독 가능한 해치 면·원문 획의 폭·표시용 문자판을 TRIANGLES로 전달한다. 선을 지원하지 않는 뷰어에서는 윤곽과 중심선이 빠진다. `scene.extras.site.annex`에 원문, 문자와 정렬점, 해석 상태가 남는다. 선 묶음의 `extras.segments`는 선분 단위의 시작 위치·원선 수·무늬선 수와 원문 ID를 연결한다. 투명 재질을 사용해 지면과 같은 높이에서 그린다. 화면에서만 사용하는 높이 보정은 내보내지 않는다. 기존 표준 GLB와 채택 장면, 일조, 수량은 이 대조 자료를 입력으로 사용하지 않는다.
+
+### 독립 배치와 출입부 근거
+
+1. **부대시설 바로 찾기**에서 표기를 고른 뒤 **판본 · 블록 배치 · 원문 정밀도**를 연다. 문자 삽입점, 정렬점과 화면상의 추정 범위를 구별한다. 주변 윤곽, 내부 대각선과 겹친 녹지는 각각 다른 원문이다. 인접 근거로 오갈 수 있으나 표기만으로 시설 용도를 지정하지 않는다.
+2. **독립 블록**에서는 같은 배치의 원선 목록을 이용한다. 화면 한 픽셀보다 짧은 선이나 완전히 포개진 선도 전체 삽입 경로와 원문별로 선택할 수 있다. 주변 선과의 거리는 변환 후의 유한한 도형으로 계산한다. 추가로 찾는 끝점의 1 mm 범위는 인접 후보를 표시하는 조건이다. 원문을 이동하거나 연결하지 않는다.
+3. **출입부 대조**에서 동을 선택한다. 장면·원문·보정과 행렬이 일치하는 건축 원선 중 개구 관련 레이어를 표시한다. 외곽에서 1 m 이내인 접근선과 지시선, 해치, 점자와 문자는 따로 확인한다. 검색 범위 밖 또는 판독되지 않은 레이어가 있을 수 있으므로 미발견은 부재의 증명이 아니다. 방향 문자 주변 반복선의 개수와 간격만으로 계단 수, 높이, 지하 연결을 정하지 않는다.
+4. **출입부 표지 수량표**는 시설물도의 종이 공간에서 읽은 표와 비고를 보여 준다. 같은 이름의 모형 문자도 설치점으로 확정하지 않는다. 출입구 수와 유효 폭은 문 상세·단면 및 통행면 근거가 필요하다.
+
+API와 작업자가 서로 다른 원문 판독 판본을 읽으면 결과를 캐시에 넣기 전에 `SITE_PLAN_VERSION`으로 중단한다. 두 프로세스가 같은 코드인지 확인한 후 재시도한다. 상세 발급 입력에는 표시 방식과 대체 글꼴의 지문이 포함된다. 문자판을 만들 수 없을 때는 `metadata_only` 사유와 원문을 확인한다. 발급 완료된 과거 자료는 당시 파일로 열고, 최신 표시 방식이 필요하면 별도로 발급한다.
 
 ## 공개 회귀시험
 
@@ -112,6 +121,7 @@ pytest의 임시 스키마와 브라우저가 사용하는 서비스 DB는 별�
 ```powershell
 python -m pytest -q services/backend/tests/test_site_role_evidence.py services/backend/tests/test_landscape_links.py
 python -m pytest -q services/backend/tests/test_tree_concurrency.py services/backend/tests/test_export_detail_lifecycle.py
+python -m pytest -q services/backend/tests/test_annex_plan.py services/backend/tests/test_annex_access.py services/backend/tests/test_site_review.py
 python -m pytest -q services/backend/tests/test_fitted_paths.py services/backend/tests/test_source_boundary.py services/backend/tests/test_site_review.py
 python -m pytest -q services/backend/tests/test_site_ink.py services/backend/tests/test_site_canopy.py services/backend/tests/test_annex_plan.py
 node scripts/test-site-picking.mjs

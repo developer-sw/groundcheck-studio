@@ -25,7 +25,7 @@ export const greenPick = (m: Match): Pick => ({
   overlap: m.overlap,
 })
 export type Mark = Pick & { points: XY[]; ink: string; dashed?: boolean }
-export type Topic = 'tiles' | 'projection' | 'passage' | 'site'
+export type Topic = 'tiles' | 'projection' | 'passage' | 'site' | 'entry'
 export type Mode = 'shell' | 'cut' | 'plane'
 export type Entry = 'plan' | 'model' | 'guide' | 'search'
 export type Study = {
@@ -362,6 +362,7 @@ export function linework(index: Library, b: Block, state: Study) {
     const kind = reason(path, b.id)
     return (
       state.topic === 'site' ||
+      state.topic === 'entry' ||
       chosen === path.id ||
       linked.has(path.id) ||
       (pilot

@@ -168,3 +168,36 @@
   height: 29px;
   max-width: 10rem;
 }
+
+/* Keep both canvases stationary when the first hit opens selection controls.
+   All source text, including a long nested occurrence, is in the proof panel. */
+.site-review-row,
+.site-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px 9px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.site-review-row {
+  flex: 1 0 100%;
+  max-width: 100%;
+}
+.site-review-actions {
+  flex: 1 1 min(100%, 42rem);
+  justify-content: flex-end;
+  min-height: 31px;
+  max-width: 100%;
+}
+.site-review-actions .site-selection,
+.site-review-hint {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #275650;
+}
+.site-review-hint {
+  text-align: right;
+}

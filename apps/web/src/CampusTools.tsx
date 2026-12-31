@@ -5,12 +5,14 @@ import { box, type Block, type Topic } from './campusGeometry'
 import { formatXY, metres, mm } from './buildingLines'
 import type { XY } from './model'
 import './campusEvidence.css'
+import { EntranceProof, EntranceMenu } from './CampusEntrances'
 
 const topics = {
   projection: '돌출부',
   tiles: '점자블록',
   passage: '필로티 표기',
   site: '주변 원선',
+  entry: '출입부 대조',
 }
 const modes = { shell: '승인 본체', plane: '원문 평면', cut: '수평 단면' }
 const from = {
@@ -24,6 +26,7 @@ const number = (v: number) => Number(v.toFixed(6))
 const itemLabel = (c: Campus) =>
   c.tile?.chain.map((v) => v.handle).join(' / ') ||
   c.path?.handle ||
+  c.opening?.handle ||
   c.note?.handle ||
   (c.reference ? c.reference.zone.floors + '층 구역' : '')
 function passageHeight(b: Block) {
@@ -286,6 +289,7 @@ export function CampusTools({ c }: { c: Campus }) {
               {library.buildings.map((block) =>
                 choice(block, 'passage', block.pilotis.length),
               )}
+              <EntranceMenu c={c} />
               <select
                 aria-label="동별 주변 원선"
                 value=""
@@ -649,6 +653,7 @@ export function CampusProof({ c }: { c: Campus }) {
   return (
     <section key={b.id} className="cv-proof" data-testid="campus-proof">
       {s.topic === 'passage' && <Passage c={c} b={b} />}
+      {s.topic === 'entry' && <EntranceProof c={c} b={b} />}
       <SheetProof c={c} />
     </section>
   )

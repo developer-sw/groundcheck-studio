@@ -96,6 +96,9 @@ def pin(db, project, actor, snap, request, proof):
     }
     files = {}
     if site:
+        from .detail_annex import appearance
+
+        identity["annex_appearance"] = appearance()
         identity["annex"] = site_review.annex_basis(
             db, project, site["drawings"], site["binding_sha256"]
         )
@@ -162,6 +165,7 @@ def pin(db, project, actor, snap, request, proof):
 
 
 def render(snap, actor):
+    from .detail_annex import appearance
     from .detail_glb import GENERATOR, glb
 
     project = snap["project_id"]
@@ -170,6 +174,7 @@ def render(snap, actor):
         GENERATOR != pin["generator"]
         or pin.get("wall_edition", wall_review.EDITION) != wall_review.EDITION
         or pin.get("plan_encoding", PLAN_ENCODING) != PLAN_ENCODING
+        or ("annex" in pin and pin.get("annex_appearance") != appearance())
     ):
         raise Problem(
             409,
@@ -250,7 +255,7 @@ def render(snap, actor):
     ]
     if "annex" in pin:
         omissions.append(
-            "부대시설 후보는 상대 지면의 원선·해치입니다. 문자 위치는 용도 확정이나 물량 근거가 아닙니다. 선을 지원하는 뷰어에서 확인하세요."
+            "부대시설 후보는 상대 지면의 원선·해치입니다. 문자 위치·대체 글꼴은 용도나 물량을 확정하지 않습니다. 문자 표시 보류는 metadata_only, 선과 해치는 선·투명 재질 지원 뷰어에서 확인하세요."
         )
     if "exterior" in pin:
         omissions.append(

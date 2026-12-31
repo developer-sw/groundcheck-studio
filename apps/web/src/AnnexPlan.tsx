@@ -25,12 +25,24 @@ export const AnnexPlan = memo(function AnnexPlan({
       {rows.map((row) =>
         row.hatch && row.source.closed && row.area_m2 ? (
           <Line
-            key={row.path}
+            key={row.drawing + '/' + row.path}
             name="annex-fill"
             id={row.drawing + '/' + row.path}
             points={row.points.flatMap(plane)}
             closed
             fill="#f4d5a1"
+          />
+        ) : null,
+      )}
+      {rows.map((row) =>
+        row.ribbon ? (
+          <Line
+            key={row.drawing + '/' + row.path}
+            name="annex-ink"
+            id={'width/' + row.drawing + '/' + row.path}
+            points={row.ribbon.ring.flatMap(plane)}
+            closed
+            fill={shade[row.category]}
           />
         ) : null,
       )}
@@ -63,11 +75,12 @@ export const AnnexPlan = memo(function AnnexPlan({
               row.category === 'axis' ? [0.32, 0.09, 0.065, 0.09] : undefined
             }
             strokeWidth={Math.max(
-              row.source.stroke_m ?? 0,
+              row.ribbon ? 0 : (row.source.stroke_m ?? 0),
               inkWidth(row) / scale,
             )}
             hitStrokeWidth={
-              Math.min(0.52, 5.2 / scale) + (row.source.stroke_m ?? 0)
+              Math.min(0.52, 5.2 / scale) +
+              (row.ribbon ? 0 : (row.source.stroke_m ?? 0))
             }
           />
         )
@@ -77,7 +90,7 @@ export const AnnexPlan = memo(function AnnexPlan({
         if (!box || box.height * scale < 6) return null
         return (
           <Text
-            key={row.path}
+            key={row.drawing + '/' + row.path}
             id={row.drawing + '/' + row.path}
             name="annex-note"
             x={box.center[0]}

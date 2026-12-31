@@ -14,7 +14,8 @@ const app = await createServer({
 const { memberTop, inDetailExport } =
   await app.ssrLoadModule('/src/siteCanopy.ts')
 const { projected } = await app.ssrLoadModule('/src/siteInk.ts')
-const { buildHitIndex, repeatIndex } = await app
+const { entryEvidence } = await app.ssrLoadModule('/src/entranceEvidence.ts')
+const { buildHitIndex, repeatIndex, canvasPoint, samePick } = await app
   .ssrLoadModule('/src/sitePicking.ts')
   .finally(() => app.close())
 const line = (x, y, w, h) => [
@@ -211,4 +212,159 @@ test('new overlays keep existing hits and order finite strokes by distance', () 
   }
   assert.equal(repeatIndex(previous, previous, 'copy'), 1)
   assert.equal(repeatIndex(previous, { ...previous, view: 'model' }, 'copy'), 0)
+})
+
+test('separate opening strokes, plan hatches and indicators, reject stale associations', () => {
+  const matrix = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+  const ref = {
+    source_version_id: 's',
+    source_sha256: 'd',
+    matrix,
+    calibration_id: 'c',
+  }
+  const set = { project_id: 'p', scene_revision_id: 'revision' }
+  const frame = {
+    ...set,
+    drawings: [{ role: 'base', source_version_id: 's', sha256: 'd' }],
+    matrix,
+    calibration_id: 'c',
+  }
+  const stroke = {
+    role: 'base',
+    layer: 'C-plan',
+    kind: 'LINE',
+    relations: [{ entity_id: 'building', distance_m: 0 }],
+  }
+  const fill = { ...stroke, kind: 'HATCH' }
+  const tower = {
+    id: 'building',
+    strokes: [stroke, fill, { ...stroke, role: 'green' }],
+    labels: [],
+    grids: [],
+    pilotis: [],
+  }
+  const source = (diff = {}, meta = {}) =>
+    entryEvidence(tower, frame, {
+      ...set,
+      ...meta,
+      buildings: [
+        {
+          entity_id: 'building',
+          source: { ...ref, ...diff },
+          paths: [
+            {
+              layer: 'A-OPEN',
+              id: 'cross',
+              edges: [
+                {
+                  index: 0,
+                  points: [
+                    [1, 2],
+                    [2, 3],
+                  ],
+                },
+              ],
+            },
+            { layer: 'reopened', id: 'other', edges: [] },
+          ],
+        },
+      ],
+    })
+  const matches = source()
+  assert.deepEqual(matches.plan, [stroke])
+  assert.deepEqual(matches.fills, [fill])
+  assert.deepEqual(
+    matches.marks.map((i) => i.id),
+    ['cross'],
+  )
+  for (const dirty of [
+    { matrix: matrix.slice(1) },
+    { matrix: [...matrix.slice(0, -1), 2] },
+    { calibration_id: 'different' },
+    { source_version_id: 'different' },
+    { source_sha256: 'x' },
+  ]) {
+    assert.deepEqual(source(dirty).opened, [])
+  }
+  assert.equal(source({}, { scene_revision_id: 'old' }).source, undefined)
+  assert.equal(source({}, { project_id: 'other' }).source, undefined)
+})
+
+test('use the finite shape of a wide taper in hit testing', () => {
+  const mark = {
+    id: 'taper',
+    xy: [0, 0],
+    annex: {
+      category: 'placed',
+      points: [
+        [0, 0],
+        [1, 0],
+      ],
+      source: { closed: false },
+      ribbon: {
+        ends_m: [2, 0],
+        ring: [
+          [0, 1],
+          [1, 0],
+          [0, -1],
+        ],
+      },
+    },
+  }
+  const hit = buildHitIndex([mark], {})
+  assert.deepEqual(query(hit, [0.2, 0.7]), ['taper'])
+  assert.deepEqual(query(hit, [0.8, 0.7]), [])
+  assert.deepEqual(query(hit, [-0.08, 0]), [])
+})
+
+test('keep one surface position across viewport shifts and report only real repeats', () => {
+  const item = { id: 'detail/outer' }
+  const choices = [{ item }, { item: { id: 'detail/inner' } }]
+  const a = {
+    view: 'model',
+    cursor: canvasPoint({ clientX: 224, clientY: 119 }, { left: 120, top: 52 }),
+    choices,
+  }
+  const b = {
+    view: 'model',
+    cursor: canvasPoint(
+      { clientX: 224, clientY: 170 },
+      { left: 120, top: 103 },
+    ),
+    choices,
+  }
+  assert.deepEqual(a.cursor, [104, 67])
+  assert.equal(samePick(a, b), true)
+  assert.equal(repeatIndex(a, b, item.id), 1)
+  assert.equal(samePick(a, { ...b, choices: choices.slice().reverse() }), false)
+  assert.equal(
+    repeatIndex(a, { ...b, choices: choices.slice().reverse() }, item.id),
+    0,
+  )
+  assert.equal(samePick(a, { ...b, cursor: [104, 118] }), false)
+})
+
+test('mixed hit pixels cannot promote an unrelated plan symbol over the source under the pointer', () => {
+  const ring = surface('lawn', [[line(-10, -10, 20, 20)]])
+  const tree = { id: 'canopy', xy: [-8, 5], tree: { width_m: 2, symbol_m: 4 } }
+  const compared = { id: 'alternative', xy: [20, 12], side: 'right', diff: {} }
+  const lamp = {
+    id: 'lamp',
+    xy: [5, 6],
+    fixture: { kind: 'light', width_m: 0.4 },
+  }
+  const which = (front, ground, view = 'plan', raw = false) =>
+    buildHitIndex([tree, compared, lamp, ring], { compare: true, raw })({
+      view,
+      ground,
+      front,
+      pixelsPerMetre: 20,
+    }).map((c) => c.item.id)
+  for (const distant of [tree, compared, lamp])
+    assert.deepEqual(which(distant, [0, 0]), ['lawn'])
+  assert.deepEqual(which(tree, [-8, 5]), ['canopy', 'lawn'])
+  assert.deepEqual(which(tree, [-6.3, 5]), ['lawn'])
+  assert.deepEqual(which(tree, [-6.3, 5], 'plan', true), ['canopy', 'lawn'])
+  // A 3D ray can hit a canopy far above the ground-plane intersection.
+  assert.deepEqual(which(tree, [0, 0], 'model'), ['canopy', 'lawn'])
 })

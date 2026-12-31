@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   buildHitIndex,
   repeatIndex,
+  samePick,
   type SurfaceClick,
   type Stack,
   type Choice,
@@ -28,8 +29,8 @@ export function useSiteHits(
 ) {
   const { compare, solo, layer, raw, hide, elevation } = display
   const index = useMemo(
-    () => buildHitIndex(items, { compare, solo, layer }),
-    [items, compare, solo, layer],
+    () => buildHitIndex(items, { compare, solo, layer, raw }),
+    [items, compare, solo, layer, raw],
   )
   const [stack, setStack] = useState<Stack>()
   const pending = useRef<Stack | undefined>(undefined)
@@ -59,15 +60,7 @@ export function useSiteHits(
     const next: Stack = { view: q.view, cursor: q.cursor, choices }
     const start = repeatIndex(pending.current, next, active?.id ?? '')
     if (choices.length > 1) {
-      next.via =
-        pending.current &&
-        pending.current.view === next.view &&
-        Math.hypot(
-          pending.current.cursor[0] - q.cursor[0],
-          pending.current.cursor[1] - q.cursor[1],
-        ) <= 2
-          ? 'repeat'
-          : 'first'
+      next.via = samePick(pending.current, next) ? 'repeat' : 'first'
       pending.current = next
       setStack(next)
     } else clear()

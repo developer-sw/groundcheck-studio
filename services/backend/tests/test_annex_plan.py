@@ -128,6 +128,9 @@ def test_detail_lines_are_segments_and_do_not_bridge_open_ends():
             if meta["kind"] == "annex_hatch":
                 caps.add(meta["id"])
                 continue
+            if meta["kind"] == "annex_label":
+                assert meta["display_only"]
+                continue
             assert primitive["mode"] == 1
             acc = doc.doc["accessors"][primitive["attributes"]["POSITION"]]
             view = doc.doc["bufferViews"][acc["bufferView"]]
@@ -171,3 +174,74 @@ def test_no_name_by_nearest_and_no_fusing_independent_placements():
     label.set_placement((-0.05, 1))
     held = plan(doc)
     assert len(held["items"]) == 1 and not held["items"][0]["links"]
+
+
+def test_detail_plane_survives_opaque_ground_and_marks_substitute_glyphs():
+    import io
+
+    from PIL import Image
+
+    from services.backend.app.detail_annex import add_annex
+    from services.backend.app.detail_mesh import Document
+
+    raw = plan(placed()[0])
+    doc = Document("test", [45, 62], {})
+    doc.scene["extras"]["site"] = {}
+    land = doc.material("other layer")
+    add_annex(doc, raw)
+    assert "alphaMode" not in doc.doc["materials"][land]
+    labels = []
+    for node in doc.doc["nodes"]:
+        for pr in doc.doc["meshes"][node["mesh"]]["primitives"]:
+            mat = doc.doc["materials"][pr["material"]]
+            assert mat["alphaMode"] == "BLEND"
+            assert node["translation"][1] == 0
+            if pr["extras"]["kind"] != "annex_label":
+                continue
+            labels.append(pr["extras"])
+            assert "TEXCOORD_0" in pr["attributes"]
+            texture = mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            source = doc.doc["textures"][texture]["source"]
+            image = doc.doc["images"][source]
+            data = doc.doc["bufferViews"][image["bufferView"]]
+            start = data["byteOffset"]
+            buf = doc.data[start : start + data["byteLength"]]
+            assert Image.open(io.BytesIO(buf)).getextrema()[3] == (0, 255)
+    (note,) = [x for x in raw["items"] if "label" in x]
+    meta = doc.scene["extras"]["site"]["annex"]
+    assert meta["items"] == raw["items"]
+    if meta["appearance"]["font_sha256"] is None:
+        assert not labels and meta["metadata_only"]
+    else:
+        assert len(labels) == 1 and labels[0]["id"] == "base/" + note["path"]
+        assert labels[0]["display_only"] is True
+        assert not meta["metadata_only"]
+
+
+def test_detail_without_substitute_font_keeps_source_and_explicit_notice(monkeypatch):
+    from services.backend.app import detail_annex
+    from services.backend.app.detail_mesh import Document
+
+    monkeypatch.setattr(detail_annex, "_font_file", lambda: None)
+    raw = plan(placed()[0])
+    doc = Document("test", [45, 62], {})
+    doc.scene["extras"]["site"] = {}
+    detail_annex.add_annex(doc, raw)
+    meta = doc.scene["extras"]["site"]["annex"]
+    (note,) = [x for x in raw["items"] if "label" in x]
+    assert meta["metadata_only"] == {"base/" + note["path"]: "font_unavailable"}
+    assert note in meta["items"]
+
+
+def test_new_drawing_material_fingerprint_is_checked_before_replay():
+    from services.backend.app import detail_annex, detail_glb, export_detail
+    from services.backend.app.store import Problem
+
+    identity = {
+        "generator": detail_glb.GENERATOR,
+        "annex": {"binding_sha256": "same-drawing"},
+        "annex_appearance": {**detail_annex.appearance(), "font_sha256": "different"},
+    }
+    with pytest.raises(Problem) as fault:
+        export_detail.render({"project_id": "p", "detail_manifest": identity}, "editor")
+    assert fault.value.code == "ENGINE_VERSION_CHANGED"

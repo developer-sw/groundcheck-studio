@@ -9,6 +9,8 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read } from './api'
+import { entryEvidence } from './entranceEvidence'
+import { buildingLinesQuery } from './buildingLines'
 import { useLandscape, type ViewLenses } from './siteModel'
 import { useSun, useSunCamera } from './sunContext'
 import { useUI, type Entity, type XY } from './model'
@@ -34,6 +36,13 @@ type Home = {
 }
 const empty = { marks: [], matches: [] }
 function frame(b: Block, topic: Topic, cluster: number): Aim {
+  if (topic === 'entry')
+    return {
+      ...box(b.shape[0], 3),
+      low: 0,
+      high: 0.4,
+      direction: [0.1, 2, 0.24],
+    }
   const ext = b.extensions[cluster]
   const grid = b.grids[cluster]
   if (topic === 'tiles' && grid)
@@ -186,7 +195,7 @@ export function useCampusEvidence(
         : undefined,
     [study?.topic, profile, library, b, study?.ordinate],
   )
-  const { marks, matches } = useMemo(
+  const { marks: exterior, matches } = useMemo(
     () => (study && library && b ? linework(library, b, study) : empty),
     [
       study?.topic,
@@ -198,7 +207,29 @@ export function useCampusEvidence(
       study?.index,
     ],
   )
+  const entryMode = study?.topic === 'entry'
+  const entryQuery = useQuery({
+    ...buildingLinesQuery(project, revision),
+    enabled: entryMode,
+    staleTime: 60000,
+  })
+  const entrance = useMemo(
+    () =>
+      entryMode && library && b
+        ? entryEvidence(
+            b,
+            library.data,
+            entryQuery.isError ? undefined : entryQuery.data,
+          )
+        : undefined,
+    [b, entryMode, entryQuery.data, entryQuery.isError, library],
+  )
+  const marks = useMemo(
+    () => (entrance ? [...exterior, ...entrance.marks] : exterior),
+    [exterior, entrance],
+  )
   const hit = study?.hits[study.index]
+  const opening = hit && entrance?.opened.find((v) => v.id === hit.id)
   const path = hit && library?.paths.get(hit.id)
   const tile = hit && library?.tiles.get(hit.id)
   const note = hit && library?.notes.get(hit.id)
@@ -234,7 +265,10 @@ export function useCampusEvidence(
       topic,
       cluster,
       aim: frame(block, topic, cluster),
-      mode: topic === 'tiles' || topic === 'projection' ? 'plane' : 'shell',
+      mode:
+        topic === 'tiles' || topic === 'projection' || topic === 'entry'
+          ? 'plane'
+          : 'shell',
       hits: initial ? [selection ?? { id: initial }] : [],
       index: 0,
       profile: 0,
@@ -304,6 +338,7 @@ export function useCampusEvidence(
     if (!study || !b || !library) return
     const points =
       tile?.corners ??
+      opening?.edges.flatMap((e) => e.points) ??
       (note?.approximate_bounds.length ? note.approximate_bounds : undefined) ??
       segment?.points ??
       (path?.role === 'base'
@@ -409,6 +444,9 @@ export function useCampusEvidence(
     ruler,
     profile,
     aim,
+    entrance,
+    entryQuery,
+    opening,
   }
 }
 export type Campus = ReturnType<typeof useCampusEvidence>

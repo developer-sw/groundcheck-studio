@@ -769,7 +769,6 @@ function SiteSession({
                 원문에서 확인하세요.
               </strong>
             )}
-            <AnnexShortcuts items={items} open={locate} />
             <span>위치 차이</span>
             {layers.differences.map((d) => (
               <button
@@ -787,57 +786,76 @@ function SiteSession({
                 미확정
               </span>
             )}
-            {active && (
-              <>
-                <strong className="site-selection" title={active.id}>
-                  {active.label} · {active.path}
-                </strong>
-                {near && (
-                  <span title="선택한 교목의 저장 위치에서 가장 가까운 건물 외곽까지의 평면 거리">
-                    저장 위치 ↔ {near.label} 외곽 {near.distance.toFixed(2)} m
+            <div className="site-review-row">
+              <AnnexShortcuts items={items} open={locate} />
+              <div className="site-review-actions">
+                {!active ? (
+                  <span className="site-review-hint">
+                    같은 곳을 다시 누르면 겹친 원문을 차례로 볼 수 있습니다.
                   </span>
+                ) : (
+                  <>
+                    <strong
+                      className="site-selection"
+                      title={active.label + ' · ' + active.id}
+                    >
+                      {active.label} · {active.path}
+                    </strong>
+                    {near && (
+                      <span title="선택한 교목의 저장 위치에서 가장 가까운 건물 외곽까지의 평면 거리">
+                        저장 위치 ↔ {near.label} 외곽{' '}
+                        {near.distance.toFixed(2)} m
+                      </span>
+                    )}
+                    {active.tree && canEdit && (
+                      <button
+                        data-testid="tree-move"
+                        aria-pressed={editing}
+                        onClick={() => {
+                          edit(!editing)
+                          if (!editing) {
+                            remember()
+                            show((v) => ({ ...v, solo: false, hide: false }))
+                            autoHide(false)
+                            zoom({
+                              ...limits([active.xy]),
+                              width: 8,
+                              height: 8,
+                            })
+                          }
+                        }}
+                      >
+                        {editing ? '이동 취소' : '교목 이동 검토'}
+                      </button>
+                    )}
+                    {active.annex?.band && (
+                      <button
+                        title="녹지 경계와 가까운 원선 구간을 양쪽 보기에 겹칩니다"
+                        type="button"
+                        aria-pressed={overlay}
+                        onClick={() =>
+                          comparePair(overlay ? undefined : active)
+                        }
+                      >
+                        근접 구간 겹치기
+                      </button>
+                    )}
+                    <button onClick={() => locate(active)}>선택 확대</button>
+                    {display.hide && (
+                      <button
+                        onClick={() => {
+                          autoHide(false)
+                          show((v) => ({ ...v, hide: false }))
+                        }}
+                      >
+                        건물 복원
+                      </button>
+                    )}
+                    <button onClick={() => choose('')}>조경 선택 해제</button>
+                  </>
                 )}
-                {active.tree && canEdit && (
-                  <button
-                    data-testid="tree-move"
-                    aria-pressed={editing}
-                    onClick={() => {
-                      edit(!editing)
-                      if (!editing) {
-                        remember()
-                        show((v) => ({ ...v, solo: false, hide: false }))
-                        autoHide(false)
-                        zoom({ ...limits([active.xy]), width: 8, height: 8 })
-                      }
-                    }}
-                  >
-                    {editing ? '이동 취소' : '교목 이동 검토'}
-                  </button>
-                )}
-                {active.annex?.band && (
-                  <button
-                    title="녹지 경계와 가까운 원선 구간을 양쪽 보기에 겹칩니다"
-                    type="button"
-                    aria-pressed={overlay}
-                    onClick={() => comparePair(overlay ? undefined : active)}
-                  >
-                    근접 구간 겹치기
-                  </button>
-                )}
-                <button onClick={() => locate(active)}>선택 확대</button>
-                {display.hide && (
-                  <button
-                    onClick={() => {
-                      autoHide(false)
-                      show((v) => ({ ...v, hide: false }))
-                    }}
-                  >
-                    건물 복원
-                  </button>
-                )}
-                <button onClick={() => choose('')}>조경 선택 해제</button>
-              </>
-            )}
+              </div>
+            </div>
           </div>
         )}
       </section>

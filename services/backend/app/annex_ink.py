@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Polygon
 
 from .adapters.dxf_instances import _placements
 from .adapters.exterior_plan import _note, _project, _read_path, _similarity, _step
-from .exterior_geometry import flatten, length
+from .exterior_geometry import curve, flatten, length
 from .site_ink import trace
 
 PATH_TYPES = {"LINE", "ARC", "CIRCLE", "LWPOLYLINE", "HATCH"}
@@ -86,7 +86,7 @@ def _shape(entity, m):
         return source
     sign = _similarity([m[0], m[3]], [m[1], m[4]])
     if entity.dxftype() in ("LWPOLYLINE", "HATCH"):
-        return trace(entity, m)
+        return trace(entity, m, centerline_only=False)
     source = _metadata(entity)
     for closed, edges, _ in _read_path(entity, m, sign):
         source["closed"] = bool(closed)
@@ -180,11 +180,13 @@ def _label(entity, m, item):
     # A second independent text extent can be inferred from stored origin
     # and right/centre justification. It is not a measured glyph outline.
     extent = []
-    if entity.dxftype() == "TEXT" and d.halign in (1, 2) and d.valign:
+    if entity.dxftype() == "TEXT" and (
+        (d.halign in (1, 2) and d.valign) or d.halign == 4
+    ):
         x, y = note["insert"]
         a, b = note["point"]
         ux, uy = math.cos(angle), math.sin(angle)
-        width = ((a - x) * ux + (b - y) * uy) * (2 if d.halign == 1 else 1)
+        width = ((a - x) * ux + (b - y) * uy) * (2 if d.halign in (1, 4) else 1)
         if width > 0:
             extent = [
                 [x + ux * i - uy * j, y + uy * i + ux * j]
@@ -201,6 +203,60 @@ def _label(entity, m, item):
     item["notes"].append(
         "문자 정렬점 · 글꼴 범위는 근사입니다. 구조물 또는 설치점이 아닙니다."
     )
+
+
+def _stroke(edge, start, end):
+    """Butt ends and concentric offsets. Never Buffer/round a measured end."""
+    if min(start, end) < 0 or max(start, end) <= 0:
+        return None
+    a, b = edge["start"], edge["end"]
+    if edge["kind"] == "line":
+        d = math.dist(a, b)
+        if not d:
+            return None
+        u, v = (a[1] - b[1]) / d, (b[0] - a[0]) / d
+
+        def point(p, w):
+            return [p[0] + u * w * 0.5, p[1] + v * w * 0.5]
+
+        ring = [point(a, start), point(b, end)]
+        if end:
+            ring.append(point(b, -end))
+        if start:
+            ring.append(point(a, -start))
+        return ring
+    if edge["kind"] != "arc" or start != end:
+        return None
+    c, r = edge["center"], edge["radius_m"]
+    if start / 2 > r + 1.0e-10:
+        return None
+
+    def arc(offset):
+        width = r + offset
+        # At r == width/2 the inner edge consists of a single centre.
+        if abs(width) <= 1.0e-10:
+            return [c]
+
+        def along(p):
+            return [x + (y - x) * width / r for x, y in zip(c, p, strict=True)]
+
+        return flatten(curve(along(a), along(b), c, edge["sweep_rad"]))
+
+    return arc(start / 2) + arc(-start / 2)[::-1]
+
+
+def _ribbon(item, scale, widths):
+    source = item["source"]
+    w = source.get("stroke_m")
+    if w is None and "widths" not in item:
+        return
+    if len(source["edges"]) == 1 and not source["closed"]:
+        ends = [w, w] if w is not None else [v * scale for v in widths[0]]
+        ring = _stroke(source["edges"][0], *ends)
+        if ring and Polygon(ring).is_valid:
+            item["ribbon"] = {"ring": ring, "ends_m": ends}
+            return
+    item["notes"].append("원문 폭은 보존합니다. 이음부·반경·폭 확인 필요 · 중심선 표시")
 
 
 def occurrence(entity, matrix, category, title, *, frame=None, drawing="base"):
@@ -234,6 +290,7 @@ def occurrence(entity, matrix, category, title, *, frame=None, drawing="base"):
         widths = [list(w) for w in entity.get_points("se")]
         if any(a or b for a, b in widths):
             item["widths"] = widths
+        _ribbon(item, math.hypot(matrix[0], matrix[3]), widths)
         item["repeated"] = tuple(entity[0][:2]) == tuple(entity[-1][:2])
     points = [edges[0]["start"]]
     for edge in edges:

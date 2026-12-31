@@ -111,3 +111,84 @@
   outline: 2px solid #275e98;
   outline-offset: 2px;
 }
+
+.annex-filter,
+.annex-siblings,
+.annex-siblings label,
+.annex-run,
+.entry-proof label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.annex-filter {
+  grid-column: 1/-1;
+}
+.annex-filter input,
+.annex-siblings select {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  color: #26473e;
+  border: 1px solid #b6d0c1;
+  background: #fff;
+}
+.annex-siblings,
+.annex-run {
+  margin: 6px 0;
+  background: #f6f4eb;
+  padding: 6px 9px;
+  border-radius: 6px;
+}
+.site-candidates:has(button:nth-child(9)) {
+  max-height: 12rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.entry-proof {
+  line-height: 1.6;
+  padding: 5px 2px 8px;
+  border-bottom: 1px solid #d5ded8;
+  margin-bottom: 7px;
+}
+.entry-wait {
+  color: #82461d;
+  background: #fcf1dc;
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.entry-proof p {
+  margin: 6px 0 3px;
+}
+.entry-proof .cv-row + .cv-row {
+  margin-top: 6px;
+}
+.entry-proof label:first-child {
+  color: #653683;
+}
+.entry-schedule {
+  overflow-x: auto;
+}
+.entry-schedule summary {
+  cursor: pointer;
+  color: #155d54;
+  font-weight: 650;
+}
+.entry-schedule table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.entry-schedule :is(th, td) {
+  padding: 5px 8px;
+  border-bottom: 1px solid #dde3de;
+}
+.entry-schedule th {
+  background: #e8f3ee;
+}
+.entry-schedule code {
+  color: #44676d;
+}

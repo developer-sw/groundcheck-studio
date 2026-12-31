@@ -3505,6 +3505,36 @@ export interface components {
             paths: string[];
             spans: components["schemas"]["Vec2"][][];
         };
+        AnnexRun: {
+            paths: string[];
+            length_m: number;
+            pitch_m: number;
+        };
+        AnnexCell: {
+            handle: string;
+            text: string;
+            alignment: string;
+            point: components["schemas"]["Vec2"];
+        };
+        /** @description Paper-space coordinates are never calibrated as site positions. A count is a quantity of signs. Placements are exact model-space text matches only, never assigned entrances. */
+        AnnexSign: {
+            /** @constant */
+            drawing: "facility";
+            layout: string;
+            headers: components["schemas"]["AnnexCell"][];
+            symbol?: components["schemas"]["AnnexCell"];
+            name: components["schemas"]["AnnexCell"];
+            spec?: components["schemas"]["AnnexCell"];
+            count: components["schemas"]["AnnexCell"];
+            unit: components["schemas"]["AnnexCell"];
+            note?: components["schemas"]["AnnexCell"];
+            placements: string[];
+        };
+        /** @description Finite CAD stroke on a single original edge, with butt ends. Plan ink only, not a closed area, path clearance or a three-dimensional object. */
+        AnnexRibbon: {
+            ends_m: number[];
+            ring: components["schemas"]["Vec2"][];
+        };
         /** @description One model-space occurrence. Use drawing, path, source version and site binding together. The source flag, terminal equality, measured area and hatch relationship are independent. Text placement is evidence, never an assignment. */
         AnnexItem: {
             /** @enum {string} */
@@ -3513,7 +3543,7 @@ export interface components {
             frame?: string;
             title: string;
             /** @enum {string} */
-            category: "outline" | "hatch" | "rim" | "axis" | "open" | "label" | "approach" | "plant";
+            category: "outline" | "hatch" | "rim" | "axis" | "open" | "label" | "approach" | "plant" | "direction" | "repeat" | "enclosure" | "diagonal" | "flank" | "detail" | "placed";
             source: components["schemas"]["SiteInkTrace"];
             points: components["schemas"]["Vec2"][];
             links: components["schemas"]["AnnexLink"][];
@@ -3523,8 +3553,10 @@ export interface components {
             repeated?: boolean;
             hatch?: components["schemas"]["AnnexFill"];
             label?: components["schemas"]["AnnexText"];
+            runs?: components["schemas"]["AnnexRun"][];
             band?: components["schemas"]["AnnexBand"];
             widths?: number[][];
+            ribbon?: components["schemas"]["AnnexRibbon"];
             reactors?: string[];
         };
         AnnexOrigin: {
@@ -3543,6 +3575,7 @@ export interface components {
             items: components["schemas"]["AnnexItem"][];
             warnings: string[];
             origins?: components["schemas"]["AnnexOrigin"][];
+            schedule?: components["schemas"]["AnnexSign"][];
         };
         SiteLayers: {
             trees: components["schemas"]["SiteTree"][];

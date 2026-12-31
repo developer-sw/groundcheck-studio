@@ -12,8 +12,10 @@ from itertools import combinations
 from shapely.geometry import LineString, Point, Polygon
 
 from .adapters.exterior_plan import _project
+from .annex_access import access, green_names
 from .annex_distance import compare_band
 from .annex_ink import PATH_TYPES, compose, key, occurrence, placements, relate
+from .annex_schedule import schedule
 from .exterior_geometry import flatten
 from .site_editions import ANNEX_VIEW
 
@@ -156,6 +158,8 @@ class Collector:
         self.warnings = set()
         self.budget = 60000
         self.plants = []
+        self.guard = []
+        self.schedule = []
 
     def add(self, item, frame=None):
         if key(item) in self.items:
@@ -205,6 +209,9 @@ class Collector:
                             return
         if role == "base":
             self.community(doc)
+            self.guard = access(self, doc)
+        if role == "facility":
+            self.schedule = list(schedule(doc, self.warnings))
 
     def community(self, doc):
         model = doc.modelspace()
@@ -342,6 +349,7 @@ class Collector:
                     )
 
     def result(self, greens):
+        green_names(self.guard, greens)
         for item in self.items.values():
             if item["category"] != "outline":
                 continue
@@ -375,4 +383,5 @@ class Collector:
             "items": list(self.items.values()),
             "frames": list(self.frames.values()),
             "warnings": sorted(self.warnings),
+            "schedule": self.schedule,
         }

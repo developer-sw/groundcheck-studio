@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { roleNames, type Item, type Landscape } from './siteModel'
 import type { XY } from './model'
 import { shade } from './annexDrawing'
@@ -15,10 +15,33 @@ function Relations({
   state: Landscape
   related: { item: Item; relation: string; distance_m?: number }[]
 }) {
+  const [filter, setFilter] = useState('')
+  const [limit, setLimit] = useState(10)
   if (!related.length) return null
+  const matched = filter
+    ? related.filter(({ item }) =>
+        (item.label + ' ' + item.id)
+          .toLowerCase()
+          .includes(filter.trim().toLowerCase()),
+      )
+    : related
   return (
     <div className="annex-links" aria-label="같은 위치의 도면 근거">
-      {related.map(({ item, relation, distance_m }) => (
+      {related.length > 10 && (
+        <label className="annex-filter">
+          인접 근거 {matched.length}개
+          <input
+            type="search"
+            placeholder="경로 또는 레이어"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value)
+              setLimit(10)
+            }}
+          />
+        </label>
+      )}
+      {matched.slice(0, limit).map(({ item, relation, distance_m }) => (
         <button
           type="button"
           key={item.id + relation}
@@ -35,6 +58,75 @@ function Relations({
           </small>
         </button>
       ))}
+      {matched.length > limit && (
+        <button type="button" onClick={() => setLimit((n) => n + 20)}>
+          인접 근거 더 보기 · {matched.length - limit}개 남음
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Siblings({ active, state }: { active: Item; state: Landscape }) {
+  const record = active.annex!
+  const choices = state.items.filter(
+    (v) =>
+      v.annex?.frame &&
+      v.annex.drawing === record.drawing &&
+      v.annex.frame === record.frame,
+  )
+  if (choices.length < 2) return null
+  const describe = (i: Item) =>
+    i.annex!.source.handle +
+    ' · ' +
+    i.annex!.source.layer +
+    ' · ' +
+    distance(i.annex!.length_m ?? 0)
+  const tiny = choices.filter((v) => (v.annex?.length_m ?? 1) < 0.001)
+  const overlaps = choices.filter((v) =>
+    v.annex!.links.some((l) => l.relation.includes('동일 순서')),
+  )
+  return (
+    <div className="annex-siblings">
+      <label>
+        같은 배치 {choices.length}개
+        <select
+          aria-label="같은 배치의 원문 선택"
+          value={active.id}
+          onChange={(e) => {
+            const item = choices.find((v) => v.id === e.target.value)
+            if (item) state.locate(item)
+          }}
+        >
+          {choices.map((v) => (
+            <option key={v.id} value={v.id}>
+              {describe(v)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {tiny.length > 0 && (
+        <button
+          type="button"
+          onClick={() =>
+            state.locate(tiny[(tiny.indexOf(active) + 1) % tiny.length])
+          }
+        >
+          1 mm 미만 선 {tiny.length}개
+        </button>
+      )}
+      {overlaps.length > 0 && (
+        <button
+          type="button"
+          onClick={() =>
+            state.locate(
+              overlaps[(overlaps.indexOf(active) + 1) % overlaps.length],
+            )
+          }
+        >
+          포개진 원문 {overlaps.length}개
+        </button>
+      )}
     </div>
   )
 }
@@ -110,6 +202,12 @@ export function AnnexPanel({ state }: { state: Landscape }) {
               원문 폭 <b>{distance(s.stroke_m)}</b>
             </div>
           )}
+          {!!record.ribbon && !s.stroke_m && (
+            <div>
+              원문 시작·끝 폭{' '}
+              <b>{record.ribbon.ends_m.map(distance).join(' → ')}</b>
+            </div>
+          )}
           {label && (
             <>
               <div>
@@ -158,6 +256,22 @@ export function AnnexPanel({ state }: { state: Landscape }) {
       {record.notes.map((t) => (
         <p key={t}>{t}</p>
       ))}
+      {record.runs?.map((run) => (
+        <div key={run.paths[0]} className="annex-run">
+          <b>반복선 {run.paths.length}개</b> · 대표 길이{' '}
+          {distance(run.length_m)} · 간격 중앙값 {distance(run.pitch_m)}
+          <button
+            type="button"
+            onClick={() => {
+              const item = index.get(record.drawing + '/' + run.paths[0])
+              if (item) state.locate(item)
+            }}
+          >
+            첫 선으로 이동
+          </button>
+        </div>
+      ))}
+      {record.frame && <Siblings active={active} state={state} />}
       <Relations state={state} related={links} />
       <details>
         <summary>판본 · 블록 배치 · 원문 정밀도</summary>
@@ -197,7 +311,14 @@ export function AnnexPanel({ state }: { state: Landscape }) {
         {label && (
           <div>
             표기 “{label.text}” · {label.style} · 문자 높이{' '}
-            {distance(label.nominal_m)}
+            {distance(label.nominal_m)} · 표시 글꼴 근사, 범위{' '}
+            {label.extent.length ? '정렬 기준' : '대체 글꼴 기준'}
+          </div>
+        )}
+        {record.ribbon && (
+          <div>
+            원문 획의 폭 · 경로 길이는 중심선 기준입니다. 통행 폭이나 시설
+            면적으로 집계하지 않습니다.
           </div>
         )}
         {s.issues.map((v) => (
@@ -235,6 +356,14 @@ export function AnnexShortcuts({
     for (const row of items) {
       const a = row.annex
       if (!a) continue
+      if (
+        a.category === 'detail' &&
+        (!first.has('독립 블록') ||
+          (a.length_m ?? 0) > (first.get('독립 블록')?.annex?.length_m ?? 0))
+      )
+        first.set('독립 블록', row)
+      if (a.category === 'placed' && !first.has('진입부'))
+        first.set('진입부', row)
       if (
         a.category === 'outline' ||
         a.category === 'hatch' ||

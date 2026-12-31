@@ -14,9 +14,19 @@ export const shade: Record<RecordInk['category'], string> = {
   plant: '#126d66',
   approach: '#385e70',
   label: '#412a16',
+  enclosure: '#553823',
+  flank: '#776044',
+  direction: '#963500',
+  repeat: '#295b77',
+  diagonal: '#ae643d',
+  detail: '#664120',
+  placed: '#394e5b',
 }
 export const inkWidth = (a: RecordInk) =>
-  a.category === 'outline' || a.category === 'open'
+  a.category === 'outline' ||
+  a.category === 'open' ||
+  a.category === 'enclosure' ||
+  a.category === 'direction'
     ? 1.9
     : a.category === 'hatch'
       ? 0.85
@@ -66,9 +76,11 @@ export function annexSearch(items: Item[], search: string) {
       ? -3
       : i.annex?.source.handle.toLowerCase() === q
         ? -2
-        : i.annex?.title.includes(search.trim()) &&
-            i.annex.category === 'outline'
-          ? -1
-          : 0
+        : i.annex?.label?.text.trim().toLowerCase() === q
+          ? -1.5
+          : i.annex?.title.includes(search.trim()) &&
+              i.annex.category === 'outline'
+            ? -1
+            : 0
   return matched.sort((a, b) => score(a) - score(b)).slice(0, 14)
 }

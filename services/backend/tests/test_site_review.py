@@ -1,5 +1,6 @@
 """Spatial, revision and authorization checks on disposable synthetic projects."""
 
+import hashlib
 import io
 import json
 from zipfile import ZipFile
@@ -8,6 +9,7 @@ import ezdxf
 import pytest
 
 from services.backend.app import site_editions, site_parser, site_review, site_trees
+from services.backend.app.annex_plan import Collector
 from services.backend.app.store import Problem, checked
 from services.backend.tests.test_cad_buildings import ENTRY, bytes_of, drawing
 from services.backend.tests.test_cad_closure import MM, line
@@ -115,6 +117,45 @@ def test_layers_integrity_check_precedes_isolated_parsing(monkeypatch):
             tuple(MM),
         )
     assert exc.value.code == "STORAGE_INTEGRITY"
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_partial_or_wrong_annex_edition_never_populates_scene_cache(
+    monkeypatch, missing
+):
+    files = tuple(
+        (r, hashlib.sha256(r.encode()).hexdigest(), r) for r in site_review.ROLES
+    )
+    monkeypatch.setattr(
+        site_review.source_objects, "get_blob", lambda key: key.encode()
+    )
+    args = ("temporary-" + str(missing), files, tuple(MM))
+    rows = {
+        "trees": [],
+        "schedule": [],
+        "tree_notes": [],
+        "differences": [],
+        "areas": [],
+        "lines": [],
+        "levels": [],
+        "fixtures": [],
+        "ground_notes": [],
+        "annex": Collector(MM).result([]),
+    }
+    broken = rows.copy()
+    if missing:
+        del broken["annex"]
+    else:
+        broken["annex"] = {**rows["annex"], "edition": "other-reader"}
+    attempts = iter([broken, rows])
+    monkeypatch.setattr(
+        site_review.import_jobs, "parse_isolated", lambda *a: next(attempts)
+    )
+    with pytest.raises(Problem) as result:
+        site_review._layers(*args)
+    assert (result.value.status, result.value.code) == (503, "SITE_PLAN_VERSION")
+    assert site_review._layers(*args)["annex"]["edition"] == site_editions.ANNEX_VIEW
+    assert site_review._layers(*args)["annex"]["items"] == []
 
 
 def _publish(client, p, doc, controls):
@@ -249,6 +290,7 @@ def test_api_rechecks_access_after_parsing_and_on_warm_cache(
         )
         return {
             **layers,
+            "annex": Collector(MM).result([]),
             "areas": [],
             "lines": [],
             "levels": [],

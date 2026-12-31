@@ -10,7 +10,7 @@ import {
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
-import { captionBox, shade, type Caption } from './annexDrawing'
+import { captionBox, inkWidth, shade, type Caption } from './annexDrawing'
 import type { XY } from './model'
 import type { Item } from './siteModel'
 
@@ -70,6 +70,8 @@ function CaptionPlane({ note, origin }: { note: Caption; origin: XY }) {
 type Batch = { coords: number[]; colors: number[] }
 function bundle(items: Item[], origin: XY) {
   const caps: number[] = []
+  const widths: number[] = [],
+    tints: number[] = []
   const groups: Batch[] = Array.from({ length: 3 }, () => ({
     coords: [],
     colors: [],
@@ -80,19 +82,32 @@ function bundle(items: Item[], origin: XY) {
   for (const { annex: a } of items) {
     if (!a || a.label) continue
     if (a.hatch && a.area_m2 && a.source.closed) {
-      const ring = a.points.map(([x, y]) => new Vector2(x, y))
+      // Avoid an implicit near-zero edge in the triangulated surface.
+      // Retain every endpoint for the actual strokes and pointer proof.
+      const last = a.points.at(-1)!
+      const closedEnd =
+        a.points.length >= 4 &&
+        Math.hypot(last[0] - a.points[0][0], last[1] - a.points[0][1]) <= 1e-10
+      const ring = (closedEnd ? a.points.slice(0, -1) : a.points).map(
+        ([x, y]) => new Vector2(x, y),
+      )
       for (const face of ShapeUtils.triangulateShape(ring, []))
         for (const j of face) caps.push(...local(a.points[j], 0))
     }
-    const batch =
-      groups[
-        a.category === 'outline' || a.category === 'open'
-          ? 0
-          : a.category === 'axis'
-            ? 1
-            : 2
-      ]
+    const batch = groups[inkWidth(a) > 1.5 ? 0 : a.category === 'axis' ? 1 : 2]
     const color = new Color(shade[a.category]).toArray()
+    if (a.ribbon) {
+      const ring = a.ribbon.ring
+      const faces = ShapeUtils.triangulateShape(
+        ring.map(([x, y]) => new Vector2(x, y)),
+        [],
+      )
+      for (const face of faces)
+        for (const j of face) {
+          widths.push(...local(ring[j], 0.002))
+          tints.push(...color)
+        }
+    }
     const add = (p: XY, q: XY) => {
       if (p[0] === q[0] && p[1] === q[1]) return
       batch.coords.push(...local(p, 0.004), ...local(q, 0.004))
@@ -123,7 +138,12 @@ function bundle(items: Item[], origin: XY) {
     lines.renderOrder = j === 0 ? 2 : 1
     return [lines]
   })
-  return { caps: new Float32Array(caps), meshes }
+  return {
+    caps: new Float32Array(caps),
+    widths: new Float32Array(widths),
+    tints: new Float32Array(tints),
+    meshes,
+  }
 }
 
 export const AnnexModel = memo(function AnnexModel({
@@ -133,7 +153,10 @@ export const AnnexModel = memo(function AnnexModel({
   items: Item[]
   origin: XY
 }) {
-  const { caps, meshes } = useMemo(() => bundle(items, origin), [items, origin])
+  const { caps, widths, tints, meshes } = useMemo(
+    () => bundle(items, origin),
+    [items, origin],
+  )
   useLayoutEffect(
     () => () => {
       for (const line of meshes) {
@@ -152,6 +175,19 @@ export const AnnexModel = memo(function AnnexModel({
           </bufferGeometry>
           <meshBasicMaterial
             color="#f4d5a1"
+            side={DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
+      {widths.length > 0 && (
+        <mesh name="annex-ink" raycast={() => {}}>
+          <bufferGeometry>
+            <bufferAttribute attach="attributes-position" args={[widths, 3]} />
+            <bufferAttribute attach="attributes-color" args={[tints, 3]} />
+          </bufferGeometry>
+          <meshBasicMaterial
+            vertexColors
             side={DoubleSide}
             toneMapped={false}
           />

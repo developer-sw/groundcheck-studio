@@ -108,6 +108,16 @@ def _layers(project, files, matrix, reader_version=1):
         raise Problem(
             422, str(exc), "공통 참조와 단위, 도면 종류 및 읽기 한도를 확인하세요."
         ) from exc
+    # The isolated reader is a new process. During a code change it can
+    # understand a different optional archive member than this process.
+    # Reject incomplete replies before lru_cache or export can reuse them.
+    annex = result.get("annex")
+    if not annex or annex.get("edition") != ANNEX_VIEW:
+        raise Problem(
+            503,
+            "SITE_PLAN_VERSION",
+            "원선 판독기와 조회 서버의 버전이 다릅니다. 같은 버전으로 맞춘 뒤 다시 조회하세요.",
+        )
     return checked("SiteLayers", result)
 
 

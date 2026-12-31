@@ -1,5 +1,6 @@
 import { useMemo, useLayoutEffect, useState, useRef } from 'react'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { canvasPoint } from './sitePicking'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Line as Segment, LineBasicMaterial } from 'three'
 import {
   CanvasTexture,
@@ -417,16 +418,25 @@ const pointerRadius = 0.33
 // The world-sized pointer can contribute just one pixel at campus scale.
 // Keep its centre, depth and pick behaviour. The thin screen-space surround
 // is only a locator, independent of the measured footprint and scene geometry.
-function DistanceRing({ height, color }: { height: number; color: string }) {
+function DistanceRing({
+  height,
+  color,
+  compact = false,
+}: {
+  height: number
+  color: string
+  compact?: boolean
+}) {
   const ring = useRef<Group>(null)
   useFrame(({ camera }) => {
     const node = ring.current
     if (!node) return
     // In the orthographic studio one world metre spans zoom CSS pixels.
-    node.visible = camera.zoom > 0 && camera.zoom * 2 * pointerRadius < 10
+    node.visible =
+      camera.zoom > 0 && (compact || camera.zoom * 2 * pointerRadius < 10)
     if (!node.visible) return
     node.quaternion.copy(camera.quaternion)
-    node.scale.setScalar(1 / camera.zoom)
+    node.scale.setScalar((compact ? 1.42 : 1) / camera.zoom)
   })
   return (
     <group ref={ring} name="site-distance-ring" position-y={height}>
@@ -548,6 +558,7 @@ export function Landscape3D({
   origin: XY
 }) {
   const { items, display, active, pointAt } = state
+  const canvasElement = useThree((s) => s.gl.domElement)
   const [level, set] = useState(0),
     previous = useRef(0)
   const detail = level === 2
@@ -643,7 +654,7 @@ export function Landscape3D({
     if (
       pointAt({
         view: 'model',
-        cursor: [ev.clientX, ev.clientY],
+        cursor: canvasPoint(ev, canvasElement.getBoundingClientRect()),
         ground: xy,
         pixelsPerMetre: density,
         front,
@@ -684,6 +695,18 @@ export function Landscape3D({
           const right = i.side === 'right',
             chosen = active === i,
             pointerY = markerBase(i) + 0.72
+          // The measured ink may be much smaller than a tree marker. Keep a
+          // depth-tested screen-space ring with a hollow centre at every zoom.
+          if (i.annex)
+            return (
+              <group
+                key={i.id}
+                name={'site-mark/' + i.id}
+                position={point(i.xy, 0)}
+              >
+                <DistanceRing height={0.044} color="#005dcd" compact />
+              </group>
+            )
           return (
             <group
               key={i.id}

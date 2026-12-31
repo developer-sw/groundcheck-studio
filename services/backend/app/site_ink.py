@@ -97,7 +97,7 @@ def _poly(points, closed, xy, sign, scale, issues):
             }
 
 
-def trace(entity, matrix):
+def trace(entity, matrix, *, centerline_only=True):
     attrs = entity.dxf
     normal = attrs.extrusion
     scale = math.hypot(matrix[0], matrix[3])
@@ -128,7 +128,7 @@ def trace(entity, matrix):
         if entity.dxftype() == "LWPOLYLINE":
             if attrs.const_width:
                 result["stroke_m"] = attrs.const_width * scale
-            elif any(a or b for a, b in entity.get_points("se")):
+            elif centerline_only and any(a or b for a, b in entity.get_points("se")):
                 issues.append("가변 폭 · 중심선만 대조합니다.")
             if not entity.closed:
                 issues.append("원문에 폐합 표시가 없습니다.")

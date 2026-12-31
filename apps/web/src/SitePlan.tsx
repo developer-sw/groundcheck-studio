@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type Konva from 'konva'
 import { canopyOf } from './siteCanopy'
+import { planSymbolRadius } from './sitePicking'
 import { edgeOnly, pathsOf } from './siteInk'
 import type { Item } from './siteModel'
 import { Group, Image, Line, Shape, Circle } from 'react-konva'
@@ -97,7 +98,7 @@ export function SitePlan({
             id={i.id}
             x={i.xy[0]}
             y={-i.xy[1]}
-            radius={Math.max(2.2 / scale, i.tree ? radius(i.tree, raw) : 0.4)}
+            radius={planSymbolRadius(i, scale, raw)}
             fill="#00000000"
             onClick={(ev) => press(ev, i)}
             onTap={(ev) => press(ev, i)}
@@ -192,10 +193,7 @@ export function SitePlan({
             id={i.id}
             x={i.xy[0]}
             y={-i.xy[1]}
-            radius={Math.max(
-              3.5 / scale,
-              Math.min(1.3, i.fixture!.width_m / 2),
-            )}
+            radius={planSymbolRadius(i, scale, raw)}
             fill="#a868353b"
             stroke="#73462d"
             strokeWidth={0.85 / scale}
@@ -287,7 +285,7 @@ export function SitePlan({
             on = i === active,
             x = i.xy[0],
             y = -i.xy[1],
-            r = on ? 10 : 7
+            r = i.annex ? 7 : on ? 10 : 7
           return (
             <Group
               key={i.id}
@@ -310,7 +308,7 @@ export function SitePlan({
               ) : (
                 <Circle
                   radius={r}
-                  fill="#0070bf33"
+                  fill={i.annex ? undefined : '#0070bf33'}
                   stroke={i.diff ? '#005cba' : '#ec6510'}
                   strokeWidth={3}
                 />
