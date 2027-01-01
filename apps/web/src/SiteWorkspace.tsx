@@ -33,6 +33,8 @@ import { useSiteHits, SiteCandidates } from './SiteCandidates'
 import { edgeOnly, selectedInk } from './siteInk'
 import { AnnexPanel, AnnexShortcuts } from './AnnexPanel'
 import { EquipmentJumps, EquipmentPanel, SafetyToggle } from './EquipmentPanel'
+import { streetInk, type StreetTrace } from './siteStreet'
+import { StreetJumps, StreetPanel, StreetLedger } from './StreetPanel'
 import {
   machineBounds,
   reviewSource,
@@ -135,6 +137,7 @@ function SiteSession({
   const [chosen, choose] = useState('')
   const [annexScope, setAnnexScope] = useState('')
   const [leaf, setLeaf] = useState<Trace>()
+  const [streetSource, setStreetSource] = useState<StreetTrace>()
   const [savedAnnex] = useState(() =>
     new URL(location.href).searchParams.get('siteBasis'),
   )
@@ -308,8 +311,19 @@ function SiteSession({
   useLayoutEffect(() => {
     comparePair(undefined)
     setLeaf(undefined)
+    setStreetSource(undefined)
   }, [active])
-  const ink = useMemo(() => selectedInk(active, overlay), [active, overlay])
+  const streetTrace =
+    streetSource && active?.street?.sources.includes(streetSource)
+      ? streetSource
+      : undefined
+  const ink = useMemo(
+    () =>
+      active?.street
+        ? streetInk(active.street, overlay, streetTrace)
+        : selectedInk(active, overlay),
+    [active, overlay, streetTrace],
+  )
   const near = useMemo(
     () =>
       active?.tree ? surroundings(active.xy, entities).nearest : undefined,
@@ -389,18 +403,25 @@ function SiteSession({
       ? items.filter((t) => t.diff === x.diff).map((t) => t.xy)
       : x.equipment?.unit.bounds
         ? machineBounds(x.equipment)
-        : x.annex
-          ? x.annex.points
-          : x.area
-            ? x.area.polygons.flat(2)
-            : [x.xy]
+        : x.street
+          ? x.street.rings.flat()
+          : x.annex
+            ? x.annex.points
+            : x.area
+              ? x.area.polygons.flat(2)
+              : [x.xy]
     const b = limits(pts),
       span = Math.max(
-        x.equipment ? 3 : x.annex && !x.annex.label ? 5 : 13,
+        x.equipment || x.street ? 3 : x.annex && !x.annex.label ? 5 : 13,
         b.width * 1.55,
         b.height * 1.55,
       )
-    zoom({ ...b, width: span, height: span, drawing: !!x.equipment })
+    zoom({
+      ...b,
+      width: span,
+      height: span,
+      drawing: !!(x.equipment || x.street),
+    })
     show((s) => ({
       ...s,
       hide: hide || (s.hide && !searchHide),
@@ -482,6 +503,7 @@ function SiteSession({
         site.layers.areas,
         site.layers.lines,
         site.layers.fixtures,
+        site.layers.annex?.street?.content_sha256,
       ]),
     [project, site],
   )
@@ -512,6 +534,25 @@ function SiteSession({
           pick,
           locate,
           pointAt: hits.pointAt,
+          streetTrace,
+          inspectStreet: (source?: StreetTrace, extent?: 'source' | 'used') => {
+            if (
+              !active?.street ||
+              (source && !active.street.sources.includes(source))
+            )
+              return
+            setStreetSource(source)
+            comparePair(source || extent === 'source' ? active : undefined)
+            if (!extent) return
+            const pts = streetInk(active.street, true, source)
+              .filter((s) => s.paired === (extent === 'source'))
+              .flatMap((v) => v.points)
+            if (!pts.length) return
+            remember()
+            const b = limits(pts)
+            const size = Math.max(0.5, b.width * 1.4, b.height * 1.4)
+            zoom({ ...b, width: size, height: size, drawing: true })
+          },
           setEquipment,
           focusBody: () => {
             if (!active?.equipment) return
@@ -847,6 +888,7 @@ function SiteSession({
             <div className="site-review-row">
               <AnnexShortcuts items={items} open={locate} />
               <EquipmentJumps items={items} open={locate} />
+              <StreetJumps items={items} open={locate} />
               <div className="site-review-actions">
                 {!active ? (
                   <span className="site-review-hint">
@@ -901,6 +943,17 @@ function SiteSession({
                     )}
                     {state && active.equipment?.unit.safety && (
                       <SafetyToggle state={state} />
+                    )}
+                    {active.street && (
+                      <button
+                        type="button"
+                        aria-pressed={overlay}
+                        onClick={() =>
+                          comparePair(overlay ? undefined : active)
+                        }
+                      >
+                        원선 겹치기
+                      </button>
                     )}
                     <button onClick={() => locate(active)}>선택 확대</button>
                     {display.hide && (
@@ -1023,9 +1076,13 @@ function Panel({
                 ? edgeOnly(x)
                   ? '원선 표시점'
                   : '구역 내 표시점'
-                : f
-                  ? '표시 중심'
-                  : '배치점'}
+                : x.street
+                  ? x.street.part === undefined
+                    ? '인출점'
+                    : '칸 내부 표시점'
+                  : f
+                    ? '표시 중심'
+                    : '배치점'}
             　XY {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}
             {rawXY(site.matrix, x.xy)
               .map((v) => v.toFixed(4))
@@ -1118,7 +1175,8 @@ function Panel({
           {f?.kind === 'pergola' && <CanopyEvidence item={f} site={site} />}
           <AnnexPanel state={state} />
           <EquipmentPanel state={state} />
-          {!x.equipment && <SiteInkPanel state={state} />}
+          <StreetPanel state={state} />
+          {!x.equipment && !x.street && <SiteInkPanel state={state} />}
           {d && (
             <>
               {!t && (
@@ -1162,6 +1220,10 @@ function Panel({
           m이며 수형·색·마감은 표시 가정입니다.
         </span>
       )}
+      <StreetLedger
+        state={state}
+        key={site.layers.annex?.street?.content_sha256}
+      />
       <Quantities site={site} />
     </aside>
   )

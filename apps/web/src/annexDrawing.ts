@@ -57,6 +57,7 @@ export function annexBasis(site: Site) {
   ].join(':')
 }
 
+import { searchStreet } from './siteStreet.ts'
 export function annexSearch(items: Item[], search: string) {
   const q = search.trim().toLowerCase()
   if (!q) return []
@@ -68,6 +69,7 @@ export function annexSearch(items: Item[], search: string) {
       i.tree?.block,
       i.annex && i.id,
       i.annex?.source.layer,
+      searchStreet(i.street),
       i.equipment?.unit.caption?.label,
       i.equipment?.unit.zone,
       i.equipment?.unit.labels.map((n) => n.text).join(' '),

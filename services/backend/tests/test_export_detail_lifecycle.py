@@ -225,6 +225,55 @@ def test_landscape_revalidates_cached_basis_and_access_after_download(
     assert rid2 not in {j["job_id"] for j in ok(client.get(p + "/exports"))["items"]}
 
 
+def test_site_reader_and_export_worker_must_agree_before_reuse_or_publish(
+    client, site, monkeypatch
+):
+    from services.backend.app import site_editions, source_objects
+
+    p, _, _ = site
+    binding = bind_drawings(client, p)
+    body = request_for(client, p)
+    body["detail_glb"]["landscape"] = binding
+    rev = body["detail_glb"]["scene_revision_id"]
+    url = p + "/scenes/" + rev + "/landscape"
+    params = {**binding, "review_context_id": body["review_context_id"]}
+    parser = site_review.import_jobs.parse_isolated
+    reads = []
+
+    def truncated(*args):
+        result = parser(*args)
+        reads.append(result["annex"].pop("street"))
+        return result
+
+    site_review._layers.cache_clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(site_review.import_jobs, "parse_isolated", truncated)
+        for _ in range(2):
+            reply = client.get(url, params=params)
+            assert (reply.status_code, reply.json()["code"]) == (
+                503,
+                "SITE_PLAN_VERSION",
+            )
+        assert len(reads) == 2 and site_review._layers.cache_info().currsize == 0
+    assert ok(client.get(url, params=params))["layers"]["annex"]["street"] == reads[0]
+
+    rid = run(client, p, body)["job_id"]
+    path = p + "/jobs/" + rid
+    uploads = []
+    with monkeypatch.context() as patch:
+        patch.setattr(site_editions, "ANNEX_VIEW", "other-worker-edition")
+        patch.setattr(source_objects, "put_blob", lambda *args: uploads.append(True))
+        drain()
+    assert not uploads
+    assert ok(client.get(path))["error_code"] == "SITE_PLAN_VERSION"
+    assert client.get(p + "/artifacts/" + rid).status_code == 404
+    ok(write(client, "POST", path + "/retry", None))
+    drain()
+    result, _ = download(client, p, rid)
+    assert result.info["site"]["annex"]["street"] == reads[0]
+    assert run(client, p, body)["job_id"] == rid
+
+
 def test_errors_cancellation_retry_and_revocation_never_publish_partial_glb(
     client, site, monkeypatch
 ):

@@ -1,5 +1,5 @@
 import { DetailExport } from './DetailExport'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { api, read, uniqueHeader } from './api'
@@ -8,6 +8,8 @@ import { isActive, nextStatus } from './jobStatus'
 import { sceneURL } from './SceneArchive'
 import { viewportBounds } from './model'
 import type { MeetingData } from './ReviewCenter'
+
+const IssuedView = lazy(() => import('./IssuedView'))
 
 const templates = {
   design: '종합 조경 설계 검토',
@@ -529,6 +531,7 @@ function ExportItem({
   })
   const a = artifact.data,
     [error, set] = useState('')
+  const [viewing, show] = useState(false)
   const detailed =
     job.export_variant === 'detail_glb' || !!a?.input_manifest?.detail_glb
   const camera = (a?.input_manifest?.view || {}) as Domain['ReportView']
@@ -592,6 +595,25 @@ function ExportItem({
           <button onClick={download}>
             {detailed ? '상세 GLB' : a.format.toUpperCase()} 다운로드
           </button>{' '}
+          {detailed &&
+            a.format === 'glb' &&
+            a.project_id === project &&
+            a.artifact_id === job.job_id && (
+              <>
+                <button onClick={() => show(true)}>발급 파일로 3D 확인</button>{' '}
+                {viewing && (
+                  <Suspense
+                    fallback={<span role="status">파일 뷰어 준비 중…</span>}
+                  >
+                    <IssuedView
+                      key={a.artifact_id}
+                      receipt={a}
+                      close={() => show(false)}
+                    />
+                  </Suspense>
+                )}
+              </>
+            )}
           <a
             href={
               sceneURL(

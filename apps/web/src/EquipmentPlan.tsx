@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Group, Shape } from 'react-konva'
-import type Konva from 'konva'
 import type { Item, Landscape } from './siteModel'
+import { equipmentTiles } from './equipmentTiles'
 import {
   plot,
   colors,
@@ -13,8 +13,14 @@ import {
   type Trace,
 } from './siteEquipment'
 
-function drawSet(machine: Machine, mask?: InkMask, trace?: Trace) {
+function drawSet(
+  machine: Machine,
+  overview: boolean,
+  mask?: InkMask,
+  trace?: Trace,
+) {
   const paths = new Map<InkRole, Path2D>()
+  let vertices = 0
   const notes: { x: number; y: number; text: string }[] = []
   plot(
     machine,
@@ -27,9 +33,11 @@ function drawSet(machine: Machine, mask?: InkMask, trace?: Trace) {
         return
       }
       stroke.moveTo(p[i], -p[i + 1])
+      vertices += (end - i) / 3
       for (let j = i + 3; j < end; j += 3) stroke.lineTo(p[j], -p[j + 1])
     },
     trace,
+    overview,
   )
   const faces = new Path2D()
   if (!trace) {
@@ -47,7 +55,7 @@ function drawSet(machine: Machine, mask?: InkMask, trace?: Trace) {
         strokes.lineTo(dashes[j + 2], -dashes[j + 3])
       }
   }
-  return { paths, notes, faces }
+  return { paths, notes, faces, dense: vertices > 300 }
 }
 
 function Placed({
@@ -55,40 +63,48 @@ function Placed({
   mask,
   selected,
   scale,
+  tiles,
   trace,
 }: {
   machine: Machine
   mask?: InkMask
   selected: boolean
   scale: number
+  tiles: ReturnType<typeof equipmentTiles>
   trace?: Trace
 }) {
-  const { paths, notes, faces } = useMemo(
-    () => drawSet(machine, mask, trace),
-    [machine, mask, trace],
+  const overview = !selected && !trace && scale <= 10
+  const { paths, notes, faces, dense } = useMemo(
+    () => drawSet(machine, overview, mask, trace),
+    [machine, mask, trace, overview],
   )
   const unit = machine.unit
+  function draw(c: CanvasRenderingContext2D) {
+    c.lineJoin = 'round'
+    c.fillStyle = colors.hatch
+    c.fill(faces)
+    for (const [role, p] of paths) {
+      const emphasis = role === 'body' && selected
+      c.strokeStyle = trace ? colors.trace : tint(role, unit, selected)
+      c.lineWidth =
+        (trace ? 3.5 : role === 'safety' ? 1.9 : emphasis ? 1.35 : 1) / scale
+      c.stroke(p)
+    }
+  }
   return (
     <Shape
       id={'base/' + unit.path}
+      overview={overview}
       name={trace ? 'equipment-trace' : 'equipment-plan'}
-      listening={!trace}
       perfectDrawEnabled={false}
       sceneFunc={(context) => {
         const c = context._context
         c.save()
-        c.lineJoin = 'round'
-        c.fillStyle = colors.hatch
-        c.fill(faces)
-        for (const [role, p] of paths) {
-          const emphasis = role === 'body' && selected
-          c.strokeStyle = trace ? colors.trace : tint(role, unit, selected)
-          c.lineWidth =
-            (trace ? 3.5 : role === 'safety' ? 1.9 : emphasis ? 1.35 : 1) /
-            scale
-          c.stroke(p)
-        }
+        if (dense && !selected && !trace && unit.bounds)
+          tiles(c, machine, unit.bounds, scale, draw)
+        else draw(c)
         for (const { x, y, text } of notes) {
+          c.lineJoin = 'round'
           c.beginPath()
           c.arc(x, y, 3 / scale, 0, 2 * Math.PI)
           c.fillStyle = trace ? colors.trace : colors.label
@@ -102,21 +118,6 @@ function Placed({
         }
         c.restore()
       }}
-      hitFunc={(context, s) => {
-        const c = context._context
-        c.save()
-        c.strokeStyle = s.colorKey
-        c.fillStyle = s.colorKey
-        c.fill(faces)
-        c.lineWidth = Math.min(0.5, 6 / scale)
-        for (const path of paths.values()) c.stroke(path)
-        for (const { x, y } of notes) {
-          c.beginPath()
-          c.arc(x, y, 1 / scale, 0, 2 * Math.PI)
-          c.stroke()
-        }
-        c.restore()
-      }}
     />
   )
 }
@@ -125,21 +126,24 @@ export function EquipmentPlan({
   items,
   scale,
   state,
-  press,
 }: {
   items: Item[]
   scale: number
-  state: Landscape
-  press: (e: Konva.KonvaEventObject<Event>) => void
+  state: Pick<Landscape, 'items' | 'active' | 'display' | 'trace'>
 }) {
   const active = state.active?.equipment
+  const tiles = useMemo(equipmentTiles, [state.items, state.display.equipment])
+  // Plan.pickPosition and SitePlan.press both ask the same spatial index.
+  // Repainting every path in the hit canvas adds no identity: nearMachine
+  // already tests full-resolution strokes, fills and masks in that index.
   return (
-    <Group name="equipment" onClick={press} onTap={press}>
+    <Group name="equipment" listening={false}>
       {items.map(
         (i) =>
           i.equipment && (
             <Placed
               key={i.id}
+              tiles={tiles}
               machine={i.equipment}
               selected={i === state.active}
               mask={state.display.equipment}
@@ -150,6 +154,7 @@ export function EquipmentPlan({
       {active && state.trace && (
         <Placed
           machine={active}
+          tiles={tiles}
           selected
           trace={state.trace}
           mask={state.display.equipment}

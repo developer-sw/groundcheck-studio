@@ -1,6 +1,7 @@
 import { definitionKey } from './cadEdition'
 import { useLandscape } from './siteModel'
 import { SitePlan } from './SitePlan'
+import { planDrag } from './equipmentTiles'
 import { TreeMovePlan } from './TreeGraphics'
 import { SunPlan } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
@@ -298,6 +299,7 @@ export function Plan({
   const { selected, select, zone, boundary } = useUI()
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
+  const panning = useRef<ReturnType<typeof planDrag> | null>(null)
   const landscape = useLandscape()
   const sun = useSun()
   const solarFocus = useSunCamera()
@@ -467,8 +469,23 @@ export function Plan({
   })
   const anchor = guide ? vertices(guide)[0] : undefined
   const stageDrag = (e: Konva.KonvaEventObject<DragEvent>) => {
-    if (e.target !== e.target.getStage()) return
-    setPan([e.target.x(), e.target.y()])
+    const stage = e.target.getStage()
+    if (!stage || e.target !== stage) return
+    const at: XY = [stage.x(), stage.y()]
+    if (e.type === 'dragstart') {
+      const ratio = stage.getLayers()[0]?.getCanvas().getPixelRatio()
+      panning.current =
+        ratio && landscape?.on && landscape.items.some((i) => i.equipment)
+          ? planDrag(at, ratio)
+          : null
+      return
+    }
+    const gesture = panning.current
+    const done = e.type === 'dragend'
+    const next = gesture ? (done ? gesture.end() : gesture.move(at)) : at
+    if (done) panning.current = null
+    if (gesture) stage.position({ x: next[0], y: next[1] })
+    setPan(next)
   }
   function pickPosition(e: Konva.KonvaEventObject<Event>) {
     const stage = e.target.getStage()
@@ -582,6 +599,7 @@ export function Plan({
           draggable={!placing && tool === 'pan'}
           x={pan[0]}
           y={pan[1]}
+          onDragStart={stageDrag}
           onDragMove={stageDrag}
           onDragEnd={stageDrag}
           onClick={pickPosition}
@@ -612,17 +630,17 @@ export function Plan({
               </Group>
             </Layer>
           )}
-          <Layer
-            listening={!study && !tracking}
-            opacity={study?.mode === 'plane' ? 0.27 : 1}
-          >
-            <Group
-              x={width / 2 - sceneX * scale}
-              y={height / 2 + sceneY * scale}
-              scaleX={scale}
-              scaleY={scale}
+          {landscape?.on && !walls?.solo && (
+            <Layer
+              listening={!study && !tracking}
+              opacity={study?.mode === 'plane' ? 0.27 : 1}
             >
-              {landscape?.on && !walls?.solo && (
+              <Group
+                x={width / 2 - sceneX * scale}
+                y={height / 2 + sceneY * scale}
+                scaleX={scale}
+                scaleY={scale}
+              >
                 <Group x={-origin[0]} y={origin[1]}>
                   <SitePlan
                     cursorAt={siteCursor}
@@ -637,7 +655,19 @@ export function Plan({
                     enabled={tool === 'select' && !placing}
                   />
                 </Group>
-              )}
+              </Group>
+            </Layer>
+          )}
+          <Layer
+            listening={!study && !tracking}
+            opacity={study?.mode === 'plane' ? 0.27 : 1}
+          >
+            <Group
+              x={width / 2 - sceneX * scale}
+              y={height / 2 + sceneY * scale}
+              scaleX={scale}
+              scaleY={scale}
+            >
               {visible.map(({ e }) =>
                 (hideBuildings && e.kind === 'building') ||
                 (walls?.solo && e.entity_id !== walls.solo) ? null : (

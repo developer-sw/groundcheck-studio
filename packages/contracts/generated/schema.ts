@@ -3694,6 +3694,116 @@ export interface components {
             /** @enum {string} */
             relation: "gap" | "endpoint" | "interior" | "isolated";
         };
+        /** @description Directed sub-domain in a base model-space source edge, including both endpoints. No extension. */
+        StreetRun: {
+            handle: string;
+            edge: number;
+            t0: number;
+            t1: number;
+            points: components["schemas"]["Vec2"][];
+        };
+        /** @description Whole original path, complement of all used intervals and final unused bulge of an open path. */
+        StreetSource: {
+            source: components["schemas"]["SiteInkTrace"];
+            points: components["schemas"]["Vec2"][];
+            remainder: components["schemas"]["Vec2"][][];
+            unused_end_bulge?: number;
+        };
+        /** @description Ring concatenates runs without their final endpoints. Zero based triangle indices. Analytic plan area includes signed circular segments. Optional continuous counter-clockwise angles from +X. */
+        StreetPart: {
+            edges: components["schemas"]["StreetRun"][];
+            braces: components["schemas"]["StreetRun"][];
+            triangles: number[][];
+            area_m2: number;
+            gap_m: number;
+            anchor: components["schemas"]["Vec2"];
+            angles_rad?: components["schemas"]["Vec2"];
+        };
+        StreetGreen: {
+            path: string;
+            vertex: number;
+            part: number;
+            corner: number;
+            delta_m: number;
+            hatches: string[];
+        };
+        /** @description One facility-plan leader. Correlated base ink and green vertices, without a physical height, bill quantity or inferred post. */
+        StreetFeature: {
+            /** @enum {string} */
+            kind: "seat_wall" | "radial_canopy";
+            path: string;
+            annotation: components["schemas"]["SiteRoofLeader"];
+            height_m: null;
+            width_m: number;
+            area_m2: number;
+            parts: components["schemas"]["StreetPart"][];
+            coincident: components["schemas"]["StreetRun"][];
+            green: components["schemas"]["StreetGreen"][];
+            tip_part?: number;
+            center?: components["schemas"]["Vec2"];
+            inner_radius_m?: number;
+            outer_radius_m?: number;
+        };
+        StreetLegendLine: {
+            handle: string;
+            path: components["schemas"]["Vec2"][];
+        };
+        StreetLegend: {
+            placement: components["schemas"]["ExteriorPlacement"];
+            name: string;
+            point: components["schemas"]["Vec2"];
+            strokes: components["schemas"]["StreetLegendLine"][];
+        };
+        StreetLabel: {
+            handle: string;
+            text: string;
+            point: components["schemas"]["Vec2"];
+            count: number | null;
+            distance_m: number;
+        };
+        StreetLink: {
+            /** @enum {string} */
+            type: "street" | "symbol" | "water";
+            path: string;
+            /** @enum {string} */
+            method: "pointer" | "legend_name" | "caption" | "family" | "adjacent_note";
+            inside_detail: boolean;
+            local?: components["schemas"]["StreetLabel"];
+            arrow?: components["schemas"]["SiteRoofLeader"];
+        };
+        /** @description Column-aligned paper cells. Quantity is null for missing or unverified units or non-numeric cells. Model references and adjacent notes do not license count conversion. */
+        StreetRow: {
+            order: number;
+            symbol?: components["schemas"]["AnnexCell"];
+            name: components["schemas"]["AnnexCell"];
+            spec?: components["schemas"]["AnnexCell"];
+            unit?: components["schemas"]["AnnexCell"];
+            count?: components["schemas"]["AnnexCell"];
+            note?: components["schemas"]["AnnexCell"];
+            quantity: number | null;
+            legends: components["schemas"]["StreetLegend"][];
+            facilities: components["schemas"]["StreetLink"][];
+            contexts: components["schemas"]["StreetLink"][];
+            references: string[];
+            reason: string;
+        };
+        /** @description Facility schedule. Paper ordinates descend, abscissae increase. Legend geometry stays in paper units. */
+        StreetBook: {
+            layout: string;
+            title?: components["schemas"]["AnnexCell"];
+            headers: components["schemas"]["AnnexCell"][];
+            xs: number[];
+            ys: number[];
+            rows: components["schemas"]["StreetRow"][];
+        };
+        StreetPlan: {
+            edition: string;
+            features: components["schemas"]["StreetFeature"][];
+            sources: components["schemas"]["StreetSource"][];
+            books: components["schemas"]["StreetBook"][];
+            warnings: string[];
+            content_sha256: string;
+        };
         /** @description Supplemental read-only plan evidence in calibrated metres. Association candidates, hatching strokes and distance bands have no approval, quantity or height semantics. Not included in the approved reader signature. */
         AnnexPlan: {
             edition: string;
@@ -3703,6 +3813,7 @@ export interface components {
             origins?: components["schemas"]["AnnexOrigin"][];
             schedule?: components["schemas"]["AnnexSign"][];
             equipment?: components["schemas"]["EquipmentPlan"];
+            street?: components["schemas"]["StreetPlan"];
         };
         SiteLayers: {
             trees: components["schemas"]["SiteTree"][];

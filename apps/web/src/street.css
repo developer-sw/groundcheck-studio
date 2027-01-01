@@ -1,0 +1,120 @@
+.site-review-row .street-jump {
+  width: 9rem;
+  max-width: 100%;
+  color: #164b54;
+  border-color: #85aca2;
+}
+.street-panel,
+.street-ledger {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.street-panel {
+  margin-block: 10px;
+}
+.street-key,
+.street-order > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.street-key {
+  padding: 8px 12px;
+  background: #e8f4f0;
+  color: #174d4a;
+  border-radius: 6px;
+  border-left: 3px solid #27847f;
+}
+.street-key strong {
+  font-size: 16px;
+}
+.street-key span:last-child {
+  margin-left: auto;
+  color: #8d4517;
+}
+.street-origin {
+  color: #496766;
+}
+.street-turn {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ebf4f5;
+  margin: 2px;
+}
+.street-turn[data-selected='true'] {
+  background: #ffe7c6;
+  color: #784216;
+}
+.street-caption b {
+  color: #a24915;
+}
+.street-caption em {
+  color: #175e91;
+  font-style: normal;
+}
+.street-list,
+.street-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 6px;
+  align-items: start;
+}
+.street-list button,
+.street-turn button {
+  background: #fff;
+  border: 1px solid #c7d9d8;
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: #194b52;
+  font-size: 12px;
+  text-align: left;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.street-list button:not(:disabled):hover,
+.street-list button[aria-pressed='true'],
+.street-turn button:hover {
+  background: #e1f1f5;
+  border-color: #356a79;
+}
+.street-list button span {
+  display: block;
+  color: #465b65;
+}
+.street-rows {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  margin-top: 8px;
+}
+.street-order {
+  padding: 10px 12px;
+  background: #f5f7f8;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #d5e2e0;
+  min-width: 0;
+}
+.street-order[data-related='true'] {
+  background: #f3faf9;
+  box-shadow: inset 0 0 0 2px #21867d;
+}
+.street-order strong {
+  font-size: 14px;
+  color: #184b48;
+}
+.street-order b {
+  margin-left: auto;
+}
+.street-legend {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #164c57;
+}
+.street-legend svg {
+  width: 60px;
+  height: 46px;
+  background: #fff;
+  border-radius: 3px;
+}

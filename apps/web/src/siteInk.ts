@@ -1,6 +1,7 @@
 import type { Domain } from '@groundcheck/contracts'
 import type { XY } from './model'
 import type { Item } from './siteModel'
+import { streetInk } from './siteStreet.ts'
 
 type Trace = Domain['SiteInkTrace']
 export type InkSegment = { points: XY[]; paired: boolean }
@@ -54,6 +55,7 @@ export function projected(t: Trace) {
 // Retain disjoint components and holes. A reflected stall is already in
 // world coordinates. Its independently closed marks are ink, never holes.
 export function pathsOf(item: Item) {
+  if (item.street) return item.street.rings
   if (item.annex) {
     const { label, points } = item.annex
     if (!label) return [points]
@@ -100,6 +102,7 @@ export function edgeMarker(item: Item): XY {
 }
 export function selectedInk(item?: Item, paired = false): InkSegment[] {
   if (!item || item.equipment) return []
+  if (item.street) return streetInk(item.street, paired)
   const q = item.ink
   const primary = q && projected(q.source)
   const direct = primary?.length

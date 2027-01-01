@@ -1,0 +1,61 @@
+dialog.issued-view[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(96vw, 1620px);
+  height: 92dvh;
+  max-height: 96dvh;
+  max-width: 98vw;
+  padding: 18px;
+  background: #fbfcfa;
+  color: #16342e;
+  border: 1px solid #8aa99e;
+  border-radius: 12px;
+  box-shadow: 0 18px 70px #09241a36;
+  margin: auto;
+}
+dialog.issued-view::backdrop {
+  background: #0c2523a8;
+}
+.issued-view > header,
+.issued-view > div,
+.issued-view > footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 13px;
+}
+.issued-view > header strong {
+  font-size: 17px;
+}
+.issued-view > header button {
+  margin-left: auto;
+}
+.issued-view > div select {
+  width: auto;
+  max-width: 100%;
+}
+.issued-view > div label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.issued-view > canvas {
+  display: block;
+  flex: 1;
+  min-height: 160px;
+  width: 100%;
+  border-radius: 8px;
+  background: #eff3f1;
+  touch-action: none;
+}
+.issued-view > footer {
+  justify-content: space-between;
+  color: #195f52;
+}
+.issued-view > small {
+  color: #58645e;
+  text-align: left;
+}

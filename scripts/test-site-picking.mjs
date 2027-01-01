@@ -14,10 +14,133 @@ const app = await createServer({
 const { memberTop, inDetailExport } =
   await app.ssrLoadModule('/src/siteCanopy.ts')
 const { projected } = await app.ssrLoadModule('/src/siteInk.ts')
+const { streetItems, uniqueStrokes, streetInk, searchStreet, sharedInk } =
+  await app.ssrLoadModule('/src/siteStreet.ts')
 const { entryEvidence } = await app.ssrLoadModule('/src/entranceEvidence.ts')
+const { orbitGesture } = await app.ssrLoadModule('/src/orbitGesture.ts')
+const { plot } = await app.ssrLoadModule('/src/siteEquipment.ts')
+const { overviewInk } = await app.ssrLoadModule('/src/overviewInk.ts')
+const { equipmentTiles, planDrag } = await app.ssrLoadModule(
+  '/src/equipmentTiles.ts',
+)
+const { checkIssued, groundDepth } = await app.ssrLoadModule(
+  '/src/issuedDetail.ts',
+)
+const { prepareScene, releaseScene } = await app.ssrLoadModule(
+  '/src/issuedScene.ts',
+)
 const { buildHitIndex, repeatIndex, canvasPoint, samePick } = await app
   .ssrLoadModule('/src/sitePicking.ts')
   .finally(() => app.close())
+
+test('pan a whole plan on the device grid and release at the original subpixel position', () => {
+  for (const ratio of [1, 1.25, 2]) {
+    const origin = [0.17, -27.673]
+    const gesture = planDrag(origin, ratio)
+    assert.deepEqual(gesture.end(), origin)
+    for (const pos of [
+      [-150.013, 10.039],
+      [125.05063502, -28],
+      [4.754, 6.14],
+      origin,
+    ]) {
+      const display = gesture.move(pos)
+      display.forEach((p, i) => {
+        const delta = (p - origin[i]) * ratio
+        assert.ok(Math.abs(delta - Math.round(delta)) < 1e-9)
+        assert.ok(Math.abs((p - pos[i]) * ratio) <= 0.5 + 1e-9)
+      })
+      assert.deepEqual(gesture.end(), pos)
+    }
+    assert.deepEqual(gesture.move(origin), origin)
+  }
+})
+
+test('reuse plan strokes only for the same placement and device-pixel phase', () => {
+  const stamp = equipmentTiles()
+  const frame = { a: 6, b: 0, c: 0, d: 6, e: 11.25, f: 58.75 }
+  const native = []
+  const images = []
+  const blits = []
+  const ownerDocument = {
+    createElement(type) {
+      assert.equal(type, 'canvas')
+      const bitmap = new EventTarget()
+      bitmap.getContext = () => ({
+        setTransform: (...v) => {
+          bitmap.transform = v
+        },
+      })
+      images.push(bitmap)
+      return bitmap
+    },
+  }
+  const ctx = {
+    canvas: { ownerDocument },
+    globalCompositeOperation: 'source-over',
+    globalAlpha: 1,
+    getTransform: () => frame,
+    save() {},
+    resetTransform() {},
+    drawImage: (...args) => blits.push(args),
+    restore() {},
+  }
+  const placement = {}
+  const paint = (target = placement, draw = stamp, size = 3) =>
+    draw(ctx, target, [1, 2, 4, 7], size, (brush) => native.push(brush))
+  paint()
+  paint()
+  assert.equal(native.length, 1)
+  assert.equal(blits[0][0], blits[1][0])
+  const [bitmap, x, y] = blits[0]
+  assert.equal(bitmap.transform[4] + x, frame.e)
+  assert.equal(bitmap.transform[5] + y, frame.f)
+  assert.ok(Number.isInteger(x) && Number.isInteger(y))
+  assert.ok(x < frame.e + frame.a && y < frame.f - 7 * frame.d)
+  // Move across zero in both axes without rounding a model coordinate.
+  for (const [dx, dy] of [
+    [125, -28],
+    [-380, 250],
+    [0, 0],
+  ]) {
+    frame.e = 11.25 + dx
+    frame.f = 58.75 + dy
+    paint()
+    assert.equal(native.length, 1)
+    assert.equal(blits.at(-1)[0], bitmap)
+    assert.deepEqual(blits.at(-1).slice(1), [x + dx, y + dy])
+  }
+  paint({})
+  paint(placement, equipmentTiles())
+  paint(placement, stamp, 6)
+  frame.e += 0.125
+  paint()
+  assert.notEqual(blits.at(-1)[0], bitmap)
+  assert.equal(blits.at(-1)[0].transform[4] + blits.at(-1)[1], frame.e)
+  frame.e -= 0.125
+  paint()
+  assert.equal(native.length, 5)
+  assert.equal(blits.at(-1)[0], bitmap)
+  bitmap.dispatchEvent(new Event('contextlost'))
+  paint()
+  assert.equal(native.length, 6)
+  assert.notEqual(blits.at(-1)[0], bitmap)
+  ctx.globalAlpha = 0.25
+  paint()
+  ctx.globalAlpha = 1
+  frame.b = 1
+  paint()
+  frame.b = 0
+  frame.d = 300
+  paint()
+  assert.deepEqual(native.slice(6), [ctx, ctx, ctx])
+  frame.d = 6
+  for (let i = 0; i < 80; i++) paint({})
+  assert.ok(images.at(-1).width > 0)
+  assert.equal(images[1].width, 0)
+  assert.equal(images[1].height, 0)
+})
+
 const line = (x, y, w, h) => [
   [x, y],
   [x + w, y],
@@ -50,6 +173,65 @@ const scene = [
 ]
 const query = (hit, ground, front) =>
   hit({ ground, front, pixelsPerMetre: 100 }).map((q) => q.item.id)
+test('bay interiors, common rib, trim and underlying full stroke stay distinct', () => {
+  const points = [
+    [-2, 0],
+    [8, 0],
+  ]
+  const source = { source: { handle: 'rim' }, points }
+  const run = (handle, a, b, t0 = 0, t1 = 1) => ({
+    handle,
+    edge: 0,
+    t0,
+    t1,
+    points: [a, b],
+  })
+  const part = (x, y, left, right) => ({
+    anchor: [(x + y) / 2, 1],
+    edges: [
+      run('rim', [x, 0], [y, 0], (x + 2) / 10, (y + 2) / 10),
+      run(right, [y, 0], [y, 2]),
+      run('back-' + left, [y, 2], [x, 2]),
+      run(left, [x, 2], [x, 0], 1, 0),
+    ],
+    braces: [],
+  })
+  const parts = [part(0, 2, 'a', 'b'), part(2, 5, 'b', 'c')]
+  const feature = {
+    path: 'QA',
+    parts,
+    annotation: { text: 'TEST', tip: [1, 1], label: 'text' },
+    coincident: [],
+  }
+  const items = streetItems({ features: [feature], sources: [source] })
+  const [whole, first, second] = items
+  const hit = buildHitIndex(items, {})
+  assert.deepEqual(query(hit, [1, 1]), [first.id, whole.id])
+  assert.deepEqual(query(hit, [3, 1]), [second.id, whole.id])
+  assert.deepEqual(query(hit, [7, 0]), [])
+  assert.deepEqual(query(hit, [2, 1]), [whole.id, second.id, first.id])
+  assert.deepEqual(query(buildHitIndex(items, { layer: 'annex' }), [1, 1]), [])
+  const oblique = hit({
+    ground: [-1, -1],
+    drawing: [1, 1],
+    pixelsPerMetre: 300,
+  })
+  assert.equal(oblique[0].item, first)
+  assert.equal(uniqueStrokes(parts).length, 7)
+  const shared = sharedInk([{ path: 'rim', annex: { drawing: 'base' } }])
+  assert.equal(uniqueStrokes(parts, shared).length, 5)
+  assert.match(searchStreet(first.street), /rim/)
+  assert.deepEqual(streetInk(first.street, true, source), [
+    { points, paired: true },
+    {
+      points: [
+        [0, 0],
+        [2, 0],
+      ],
+      paired: false,
+    },
+  ])
+})
 test('component, holes, actual stroke and empty detail interior', () => {
   const hit = buildHitIndex(scene, {})
   assert.deepEqual(query(hit, [-4, -4]), ['upper', 'hollow'])
@@ -409,4 +591,287 @@ test('an oblique ray can meet drawing ink in a different bucket from its ground 
   const filtered = buildHitIndex([item], { equipment: { safety: false } })
   assert.deepEqual(query(filtered, [13.5, 0.5]), [])
   assert.deepEqual(query(filtered, [12.5, 0.5]), [item.id])
+})
+
+test('stage and underlying areas pick masked equipment without a hit-canvas colour', () => {
+  const frame = { transform: [1, 0, 0, 0, 0, 1, 0, 0] }
+  const item = {
+    id: 'structure',
+    xy: [2, 1],
+    fixture: { kind: 'play' },
+    equipment: {
+      unit: { bounds: [0, 0, 4, 2] },
+      runs: [
+        {
+          frame,
+          batch: { role: 'body', kind: 'LINE', counts: [2], handles: ['a'] },
+          starts: [0, 6],
+          points: new Float64Array([0, 0, 0, 0, 2, 0]),
+          parts: new Map(),
+        },
+        {
+          frame,
+          batch: { role: 'hatch', kind: 'HATCH', counts: [4], handles: ['b'] },
+          starts: [0, 12],
+          points: new Float64Array([2, 0, 0, 4, 0, 0, 4, 2, 0, 2, 0, 0]),
+          parts: new Map([['b', { faces: [[0, 1, 2]] }]]),
+        },
+      ],
+    },
+  }
+  const area = surface('area', [[line(-1, -1, 6, 4)]], 'detail')
+  const pick = (items, equipment) => {
+    const hit = buildHitIndex(items, { equipment })
+    return (x, y) =>
+      hit({ view: 'plan', ground: [x, y], pixelsPerMetre: 100 }).map(
+        (choice) => choice.item.id,
+      )
+  }
+  for (const background of [[], [area]]) {
+    const items = [item, ...background]
+    const rest = background.map((x) => x.id)
+    const normal = pick(items)
+    assert.deepEqual(normal(0.029, 0.5), [item.id, ...rest])
+    assert.deepEqual(normal(0.031, 0.5), rest)
+    assert.deepEqual(normal(3.5, 0.5), [item.id, ...rest])
+    assert.deepEqual(normal(2.5, 1.5), rest)
+    assert.deepEqual(pick(items, { body: false })(0, 0.5), rest)
+    assert.deepEqual(pick(items, { hatch: false })(3.5, 0.5), rest)
+  }
+})
+
+test('issued GLB opens only the matching receipt, context, input and self-contained file', async () => {
+  const receipt = {
+    format: 'glb',
+    review_context_id: 'rev',
+    scene_revision_id: 'scene',
+    input_manifest: { detail_glb: { input_sha256: 'test-input' } },
+  }
+  async function sample(patches = {}) {
+    const json = Buffer.from(
+      JSON.stringify({
+        scene: 0,
+        scenes: [
+          {
+            extras: {
+              review_context_id: 'rev',
+              scene_revision_id: 'scene',
+              detail_manifest: { input_sha256: 'test-input' },
+            },
+          },
+        ],
+        buffers: [{ byteLength: 0 }],
+        ...patches,
+      }),
+    )
+    const header = Buffer.alloc(20)
+    ;[0x46546c67, 2, json.length + 20, json.length, 0x4e4f534a].forEach(
+      (v, i) => header.writeUInt32LE(v, 4 * i),
+    )
+    const bytes = Uint8Array.from(Buffer.concat([header, json])).buffer
+    const sha256 = Buffer.from(
+      await crypto.subtle.digest('SHA-256', bytes),
+    ).toString('hex')
+    return [bytes, { ...receipt, byte_length: bytes.byteLength, sha256 }]
+  }
+  const [bytes, good] = await sample()
+  await checkIssued(bytes, good)
+  for (const bad of [
+    { format: 'json' },
+    { sha256: 'x' },
+    { byte_length: bytes.byteLength - 1 },
+    { review_context_id: 'new' },
+    { scene_revision_id: '' },
+    { input_manifest: { detail_glb: { input_sha256: 'unrelated' } } },
+  ]) {
+    await assert.rejects(checkIssued(bytes, { ...good, ...bad }))
+  }
+  for (const extras of [
+    { images: [{ uri: 'relative.jpg' }] },
+    { buffers: [{ uri: 'outside.bin' }] },
+    { scenes: [] },
+  ]) {
+    await assert.rejects(checkIssued(...(await sample(extras))))
+  }
+})
+test('issued slope bias applies to ground only and preserves world geometry and planting', async () => {
+  const { Group, Mesh, MeshBasicMaterial, PlaneGeometry } = await import(
+    'three'
+  )
+  const root = new Group(),
+    atlas = new MeshBasicMaterial(),
+    geo = new PlaneGeometry(2, 3)
+  const cover = new Mesh(geo, atlas),
+    shrub = new Mesh(geo, atlas),
+    parent = new Group(),
+    child = new Mesh(geo),
+    other = new Mesh(geo)
+  cover.userData = { kind: 'ground' }
+  shrub.userData = { kind: 'area' }
+  parent.userData = { kind: 'street', site_id: 'one' }
+  parent.add(child)
+  other.userData = { kind: 'equipment', site_id: 'two' }
+  root.add(cover, shrub, parent, other)
+  const pts = Array.from(geo.attributes.position.array)
+  const model = prepareScene(root)
+  assert.deepEqual([...model.targets.keys()], ['one', 'two'])
+  model.update(true, true, 'one')
+  assert.ok(cover.visible && child.visible && !other.visible && !shrub.visible)
+  assert.equal(shrub.material, atlas)
+  assert.equal(atlas.polygonOffset, false)
+  assert.ok(
+    cover.material.polygonOffset && cover.material.polygonOffsetFactor >= 1,
+  )
+  assert.equal(
+    cover.material.polygonOffsetUnits,
+    groundDepth.polygonOffsetUnits,
+  )
+  model.update(false, false, '')
+  assert.equal(cover.material.polygonOffset, false)
+  assert.ok(shrub.visible && other.visible)
+  assert.deepEqual(Array.from(geo.attributes.position.array), pts)
+  assert.equal(cover.position.y, 0)
+  model.release()
+  releaseScene(root)
+})
+
+test('isolating a registered facility keeps its shared stroke exactly once', async () => {
+  const { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute } =
+    await import('three')
+  const root = new Group()
+  const source = new LineSegments(
+    new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(new Float32Array(24), 3),
+    ),
+  )
+  source.geometry.userData = {
+    kind: 'annex_lines',
+    segments: [
+      { id: 'common', start: 1, count: 2 },
+      { id: 'other', start: 3, count: 1 },
+    ],
+  }
+  root.add(source)
+  for (const id of ['west', 'east', 'elsewhere']) {
+    const area = new Mesh()
+    area.userData = { site_id: id, kind: 'street' }
+    if (id !== 'elsewhere')
+      area.geometry.userData.shared_ink = [
+        { target: 'common' },
+        { target: 'common' },
+      ]
+    root.add(area)
+  }
+  const m = prepareScene(root)
+  assert.equal(root.children.length, 5)
+  const partial = root.children.at(-1)
+  assert.equal(
+    partial.geometry.attributes.position,
+    source.geometry.attributes.position,
+  )
+  assert.deepEqual(partial.geometry.drawRange, { start: 2, count: 4 })
+  for (const id of ['west', 'east', 'elsewhere', '']) {
+    m.update(true, true, id)
+    assert.ok(!source.visible)
+    assert.equal(partial.visible, id !== 'elsewhere')
+    m.update(true, false, id)
+    assert.ok(source.visible && !partial.visible)
+  }
+  m.release()
+  releaseScene(root)
+  assert.equal(root.children.length, 4)
+})
+
+test('overview preserves path identity, line ends and small rings without mutating inspection ink', () => {
+  const points = Float64Array.of(
+    0,
+    0,
+    0,
+    1,
+    0.002,
+    3,
+    2,
+    0,
+    6,
+    3,
+    1,
+    7,
+    4,
+    1.003,
+    8,
+    5,
+    1,
+    9,
+  )
+  const ring = Float64Array.of(0, 0, 0, 0.001, 0, 0, 0, 0.0003, 0, 0, 0, 0)
+  const duplicate = Float64Array.of(1, 2, 0, 1, 2, 0, 1, 2, 0)
+  assert.equal(overviewInk(ring, 0, 12), null)
+  assert.equal(overviewInk(duplicate, 0, 9), null)
+  const run = {
+    points,
+    starts: [0, 9, 18],
+    batch: { role: 'body', counts: [3, 3], handles: ['p', 'q'] },
+    parts: new Map(),
+  }
+  const copy = points.slice()
+  const strokes = (role, overview, trace) => {
+    run.batch.role = role
+    const parts = []
+    plot(
+      { unit: {}, runs: [run] },
+      undefined,
+      (p, i, e) => parts.push([...p.slice(i, e)]),
+      trace,
+      overview,
+    )
+    return parts
+  }
+  const exact = [...copy.slice(0, 9)],
+    next = [...copy.slice(9)]
+  assert.deepEqual(strokes('body', true), [[0, 0, 0, 2, 0, 6], next])
+  assert.deepEqual(strokes('body', true, { run, index: 0 }), [exact])
+  for (const role of ['body', 'safety', 'dimension', 'hatch', 'axis'])
+    assert.deepEqual(strokes(role, role !== 'body'), [exact, next])
+  assert.deepEqual(points, copy)
+})
+
+test('orbit out and back is not a click, then a genuine click still reaches the scene', () => {
+  const g = orbitGesture()
+  const at = (x, id = 1) => ({
+    isPrimary: id === 1,
+    pointerId: id,
+    clientX: x,
+    clientY: 31,
+  })
+  function blocked(detail = 1) {
+    let stopped = false
+    g.onClickCapture({
+      detail,
+      stopPropagation() {
+        stopped = true
+      },
+    })
+    return stopped
+  }
+  g.onPointerDownCapture(at(12))
+  g.onPointerMoveCapture(at(17))
+  g.onPointerMoveCapture(at(12))
+  g.onPointerUpCapture(at(12))
+  assert.equal(blocked(), true)
+  for (const offset of [0, 4, 5]) {
+    g.onPointerDownCapture(at(10))
+    g.onPointerUpCapture(at(10 + offset))
+    assert.equal(blocked(), offset >= 5)
+  }
+  g.onPointerDownCapture(at(0))
+  g.onPointerDownCapture(at(0, 2))
+  g.onPointerUpCapture(at(0))
+  assert.ok(blocked())
+  g.onPointerDownCapture(at(10))
+  g.onPointerCancelCapture()
+  assert.equal(blocked(0), false)
+  g.onPointerDownCapture(at(0))
+  g.onPointerUpCapture(at(0))
+  assert.equal(blocked(), false)
 })

@@ -35,7 +35,9 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { AnnexModel } from './AnnexModel'
 import { EquipmentModel } from './EquipmentModel'
+import { StreetModel } from './StreetModel'
 import { drawingY } from './siteEquipment'
+import { groundDepth } from './issuedDetail'
 import { useSurface } from './siteSurface'
 import { DistantTrees } from './DistantTrees'
 import { TreeMoveModel } from './TreeGraphics'
@@ -476,7 +478,9 @@ function InkModel({
   const mesh = useMemo(() => {
     const coords: number[] = []
     if (!active) return
-    const z = (active.area?.height_m ?? 0) + (paired ? 0.075 : 0.07)
+    const z = active.street
+      ? drawingY
+      : (active.area?.height_m ?? 0) + (paired ? 0.075 : 0.07)
     const add = ([x, y]: XY) => coords.push(x - origin[0], z, origin[1] - y)
     for (const path of ink) {
       if (path.paired !== paired) continue
@@ -552,7 +556,7 @@ function Tile({ state, origin }: { state: Landscape; origin: XY }) {
       raycast={() => {}}
     >
       <planeGeometry args={[span, span]} />
-      <meshBasicMaterial map={texture} alphaTest={0.12} />
+      <meshBasicMaterial map={texture} alphaTest={0.12} {...groundDepth} />
     </mesh>
   )
 }
@@ -692,10 +696,21 @@ export function Landscape3D({
         onClick={(ev) => pick(undefined, ev)}
       >
         <planeGeometry args={[span, span]} />
-        <meshBasicMaterial map={texture} alphaTest={0.12} side={DoubleSide} />
+        <meshBasicMaterial
+          map={texture}
+          alphaTest={0.12}
+          side={DoubleSide}
+          {...groundDepth}
+        />
       </mesh>
       <AnnexModel items={shown} origin={origin} />
-      <EquipmentModel state={state} items={shown} origin={origin} />
+      <StreetModel state={state} items={shown} origin={origin} />
+      <EquipmentModel
+        state={state}
+        items={shown}
+        origin={origin}
+        detail={detail}
+      />
       <group ref={vegetation}>
         {Array.from(batches, ([name, g]) => (
           <Batch key={name} {...g} detail={detail} pick={pick} />
@@ -715,7 +730,7 @@ export function Landscape3D({
             pointerY = markerBase(i) + 0.72
           // The measured ink may be much smaller than a tree marker. Keep a
           // depth-tested screen-space ring with a hollow centre at every zoom.
-          if (i.annex || i.equipment)
+          if (i.annex || i.equipment || i.street)
             return (
               <group
                 key={i.id}

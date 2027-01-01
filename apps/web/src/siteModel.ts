@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import type { XY } from './model'
+import { streetItems, type StreetPick, type StreetTrace } from './siteStreet.ts'
 import { edgeOnly, edgeMarker } from './siteInk.ts'
 import {
   equipmentOf,
@@ -23,6 +24,7 @@ export type Item = {
   area?: Area
   fixture?: Fixture
   equipment?: Machine
+  street?: StreetPick
   annex?: Domain['AnnexItem']
   ink?: Domain['SiteInkArea']
   symbol?: Domain['SiteSymbol']
@@ -56,6 +58,7 @@ export const fixtureLayer = (f: Fixture): SiteLayer =>
   f.kind === 'parking' ? 'parking' : 'facility'
 export function layerOf(i: Item): SiteLayer {
   if (i.annex) return 'annex'
+  if (i.street) return 'facility'
   return i.area
     ? areaLayer(i.area)
     : i.fixture
@@ -99,6 +102,8 @@ export type Landscape = {
   pick: (item: Item) => void
   overlay: boolean
   trace?: Trace
+  streetTrace?: StreetTrace
+  inspectStreet?: (source?: StreetTrace, extent?: 'source' | 'used') => void
   examine?: (source?: Trace, zoom?: boolean) => void
   setEquipment?: (mask: InkMask) => void
   focusBody?: () => void
@@ -273,7 +278,7 @@ export function siteItems({ layers: l }: Site) {
         annex.hatch && annex.area_m2 ? interior([points]) : edgeMarker(item)
     items.push(item)
   }
-  return items
+  return items.concat(streetItems(l.annex?.street))
 }
 export function rawXY(m: number[], p: XY): XY {
   const [a, b, c, d, e, f] = m,

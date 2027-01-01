@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import type Konva from 'konva'
 import { canopyOf } from './siteCanopy'
 import { planSymbolRadius } from './sitePicking'
@@ -9,6 +9,7 @@ import type { XY } from './model'
 import { keyOf, radius, targets, type Focus, type Landscape } from './siteModel'
 import { AnnexPlan } from './AnnexPlan'
 import { EquipmentPlan } from './EquipmentPlan'
+import { StreetPlan } from './StreetPlan'
 import { useSurface } from './siteSurface'
 
 function surfaceOrder(i: Item) {
@@ -17,13 +18,7 @@ function surfaceOrder(i: Item) {
   if (i.fixture) return 3
   return 2
 }
-export function SitePlan({
-  state,
-  scale,
-  viewport,
-  enabled,
-  cursorAt,
-}: {
+type Props = {
   cursorAt: (
     stage: Konva.Stage,
     stamp: number,
@@ -32,8 +27,50 @@ export function SitePlan({
   scale: number
   viewport: Focus
   enabled: boolean
-}) {
-  const { items, display, active, pointAt } = state
+}
+type Handlers = Pick<Props, 'cursorAt'> & Pick<Landscape, 'pointAt'>
+export function SitePlan({ state, scale, viewport, enabled, cursorAt }: Props) {
+  const handlers = useRef<Handlers>({ cursorAt, pointAt: state.pointAt })
+  useLayoutEffect(() => {
+    handlers.current = { cursorAt, pointAt: state.pointAt }
+  }, [cursorAt, state.pointAt])
+  return (
+    <SiteDrawing
+      handlers={handlers}
+      scale={scale}
+      enabled={enabled}
+      {...viewport}
+      ground={state.ground}
+      tile={state.tile}
+      items={state.items}
+      display={state.display}
+      near={state.near}
+      active={state.active}
+      trace={state.trace}
+      ink={state.ink}
+    />
+  )
+}
+
+// A building edit or camera orbit must not rasterize every CAD stroke
+// again. Keep the current click handlers even while this layer is idle.
+type DrawingProps = Pick<
+  Landscape,
+  'ground' | 'tile' | 'items' | 'display' | 'near' | 'active' | 'trace' | 'ink'
+> &
+  Pick<Props, 'scale' | 'enabled'> &
+  Focus & { handlers: RefObject<Handlers> }
+const SiteDrawing = memo(function SiteDrawing({
+  handlers,
+  scale,
+  enabled,
+  cx,
+  cy,
+  width,
+  height,
+  ...state
+}: DrawingProps) {
+  const { items, display, active } = state
   const { canvas, span, left, top, annotated } = useSurface(
     state.ground,
     display.raw,
@@ -44,7 +81,6 @@ export function SitePlan({
     display.raw,
     display.elevation,
   )
-  const { cx, cy, width, height } = viewport
   const { compare, solo, raw, layer } = display
   const points = useMemo(
     () => targets(items, { compare, solo, layer }),
@@ -55,7 +91,7 @@ export function SitePlan({
   const symbols = useMemo(
     () =>
       points.filter((i) => {
-        if (i.area || i.annex) return false
+        if (i.area || i.annex || i.street) return false
         const bounds = i.equipment?.unit.bounds
         const extent = bounds
           ? Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) * 0.5
@@ -71,17 +107,14 @@ export function SitePlan({
     [points, raw, scale, cx, cy, width, height],
   )
   const frame = useRef<Konva.Group>(null)
-  const latestPick = useRef(pointAt)
-  useLayoutEffect(() => {
-    latestPick.current = pointAt
-  }, [pointAt])
   function press(ev: Konva.KonvaEventObject<Event>, front?: Item) {
     const stage = ev.target.getStage()
+    const { cursorAt, pointAt } = handlers.current
     const cursor = stage && cursorAt(stage, ev.evt.timeStamp)
     if (!cursor || !frame.current) return
     const q = frame.current.getAbsoluteTransform().copy().invert().point(cursor)
     ev.cancelBubble = true
-    latestPick.current({
+    pointAt({
       view: 'plan',
       cursor: [cursor.x, cursor.y],
       pixelsPerMetre: scale,
@@ -184,12 +217,8 @@ export function SitePlan({
           />
         ))}
       <AnnexPlan items={points} scale={scale} press={press} />
-      <EquipmentPlan
-        state={state}
-        items={symbols}
-        scale={scale}
-        press={press}
-      />
+      <StreetPlan state={state} items={points} scale={scale} press={press} />
+      <EquipmentPlan state={state} items={symbols} scale={scale} />
       {symbols
         .filter(
           (i) =>
@@ -270,23 +299,24 @@ export function SitePlan({
             listening={false}
           />
         ))}
-      {active && (active.area || active.fixture || active.annex) && (
-        <Group listening={false} name="site-outline">
-          {state.ink.map(({ points: q, paired }, j) => (
-            <Line
-              key={j}
-              points={q.flatMap(line)}
-              name={paired ? 'paired-edge' : 'active-edge'}
-              stroke={
-                paired ? '#0968a6' : edgeOnly(active) ? '#b73574' : '#c94907'
-              }
-              strokeWidth={(paired ? 2.75 : 3.2) / scale}
-              dash={paired ? [6 / scale, 6 / scale] : undefined}
-              lineJoin="round"
-            />
-          ))}
-        </Group>
-      )}
+      {active &&
+        (active.area || active.fixture || active.annex || active.street) && (
+          <Group listening={false} name="site-outline">
+            {state.ink.map(({ points: q, paired }, j) => (
+              <Line
+                key={j}
+                points={q.flatMap(line)}
+                name={paired ? 'paired-edge' : 'active-edge'}
+                stroke={
+                  paired ? '#0968a6' : edgeOnly(active) ? '#b73574' : '#c94907'
+                }
+                strokeWidth={(paired ? 2.75 : 3.2) / scale}
+                dash={paired ? [6 / scale, 6 / scale] : undefined}
+                lineJoin="round"
+              />
+            ))}
+          </Group>
+        )}
       {hitTargets}
       {points
         .filter((i) => i === active || (i.diff && contrast))
@@ -295,7 +325,7 @@ export function SitePlan({
             on = i === active,
             x = i.xy[0],
             y = -i.xy[1],
-            r = i.annex || i.equipment ? 7 : on ? 10 : 7
+            r = i.annex || i.equipment || i.street ? 7 : on ? 10 : 7
           return (
             <Group
               key={i.id}
@@ -328,4 +358,4 @@ export function SitePlan({
         })}
     </Group>
   )
-}
+})

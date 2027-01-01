@@ -9,7 +9,7 @@ from ezdxf.math import Matrix44
 from shapely import Point, Polygon, union_all
 from shapely.errors import GEOSException
 
-from . import site_canopy, site_equipment
+from . import site_canopy, site_equipment, site_street, street_book
 from .adapters.dxf import MAX_NESTING, MAX_POINTS, Unsupported
 from .adapters.dxf_instances import MAX_INSTANCES, _placements, _vertices
 from .adapters.exterior_plan import _step
@@ -424,7 +424,12 @@ def read_plan(
         [Polygon(p[0], p[1:]) for item in items for p in item["polygons"]]
     )
     frames = {} if render else None
-    rows = _rows(facility)
+    if annex is not None:
+        books = list(street_book.books(facility, _definition, annex.street["warnings"]))
+        annex.street["books"] = books
+        rows = street_book.measured_rows(books, _type)
+    else:
+        rows = _rows(facility)
     placed = _symbols(
         base,
         matrix,
@@ -554,4 +559,6 @@ def read_plan(
     notes.append(
         "상세 경계는 재료 면적에 합산하지 않습니다. 시설의 긴 선 중심 평면 요약은 실제 높이·마감의 근거가 아닙니다."
     )
+    if annex is not None:
+        site_street.read(annex.street, base, facility, matrix, fixtures, items, _type)
     return {"areas": items, "fixtures": fixtures, "lines": lines, "levels": levels}

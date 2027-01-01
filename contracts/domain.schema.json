@@ -22805,6 +22805,565 @@
       "additionalProperties": false,
       "description": "Nearest different source occurrence to each open end on the finite plan domain. Contact uses numeric roundoff only. A missing check does not establish a gap."
     },
+    "StreetRun": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t0": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "t1": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2
+        }
+      },
+      "required": [
+        "handle",
+        "edge",
+        "t0",
+        "t1",
+        "points"
+      ],
+      "additionalProperties": false,
+      "description": "Directed sub-domain in a base model-space source edge, including both endpoints. No extension."
+    },
+    "StreetSource": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SiteInkTrace"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2
+        },
+        "remainder": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "minItems": 2
+          },
+          "minItems": 0
+        },
+        "unused_end_bulge": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "source",
+        "points",
+        "remainder"
+      ],
+      "additionalProperties": false,
+      "description": "Whole original path, complement of all used intervals and final unused bulge of an open path."
+    },
+    "StreetPart": {
+      "type": "object",
+      "properties": {
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetRun"
+          },
+          "minItems": 3
+        },
+        "braces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetRun"
+          },
+          "minItems": 0
+        },
+        "triangles": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 1
+        },
+        "area_m2": {
+          "type": "number"
+        },
+        "gap_m": {
+          "type": "number"
+        },
+        "anchor": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "angles_rad": {
+          "$ref": "#/$defs/Vec2"
+        }
+      },
+      "required": [
+        "edges",
+        "braces",
+        "triangles",
+        "area_m2",
+        "gap_m",
+        "anchor"
+      ],
+      "additionalProperties": false,
+      "description": "Ring concatenates runs without their final endpoints. Zero based triangle indices. Analytic plan area includes signed circular segments. Optional continuous counter-clockwise angles from +X."
+    },
+    "StreetGreen": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vertex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "corner": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delta_m": {
+          "type": "number"
+        },
+        "hatches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "path",
+        "vertex",
+        "part",
+        "corner",
+        "delta_m",
+        "hatches"
+      ],
+      "additionalProperties": false
+    },
+    "StreetFeature": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "seat_wall",
+            "radial_canopy"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotation": {
+          "$ref": "#/$defs/SiteRoofLeader"
+        },
+        "height_m": {
+          "type": "null"
+        },
+        "width_m": {
+          "type": "number"
+        },
+        "area_m2": {
+          "type": "number"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetPart"
+          },
+          "minItems": 1
+        },
+        "coincident": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetRun"
+          },
+          "minItems": 0
+        },
+        "green": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetGreen"
+          },
+          "minItems": 0
+        },
+        "tip_part": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "center": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "inner_radius_m": {
+          "type": "number"
+        },
+        "outer_radius_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "annotation",
+        "height_m",
+        "width_m",
+        "area_m2",
+        "parts",
+        "coincident",
+        "green"
+      ],
+      "additionalProperties": false,
+      "description": "One facility-plan leader. Correlated base ink and green vertices, without a physical height, bill quantity or inferred post."
+    },
+    "StreetLegendLine": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2
+        }
+      },
+      "required": [
+        "handle",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "StreetLegend": {
+      "type": "object",
+      "properties": {
+        "placement": {
+          "$ref": "#/$defs/ExteriorPlacement"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetLegendLine"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "placement",
+        "name",
+        "point",
+        "strokes"
+      ],
+      "additionalProperties": false
+    },
+    "StreetLabel": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "distance_m": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "handle",
+        "text",
+        "point",
+        "count",
+        "distance_m"
+      ],
+      "additionalProperties": false
+    },
+    "StreetLink": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "street",
+            "symbol",
+            "water"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "pointer",
+            "legend_name",
+            "caption",
+            "family",
+            "adjacent_note"
+          ]
+        },
+        "inside_detail": {
+          "type": "boolean"
+        },
+        "local": {
+          "$ref": "#/$defs/StreetLabel"
+        },
+        "arrow": {
+          "$ref": "#/$defs/SiteRoofLeader"
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "method",
+        "inside_detail"
+      ],
+      "additionalProperties": false
+    },
+    "StreetRow": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "symbol": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "name": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "spec": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "unit": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "count": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "note": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetLegend"
+          },
+          "minItems": 0
+        },
+        "facilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetLink"
+          },
+          "minItems": 0
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetLink"
+          },
+          "minItems": 0
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "order",
+        "name",
+        "quantity",
+        "legends",
+        "facilities",
+        "contexts",
+        "references",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "Column-aligned paper cells. Quantity is null for missing or unverified units or non-numeric cells. Model references and adjacent notes do not license count conversion."
+    },
+    "StreetBook": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "$ref": "#/$defs/AnnexCell"
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexCell"
+          },
+          "minItems": 3
+        },
+        "xs": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4
+        },
+        "ys": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetRow"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "layout",
+        "headers",
+        "xs",
+        "ys",
+        "rows"
+      ],
+      "additionalProperties": false,
+      "description": "Facility schedule. Paper ordinates descend, abscissae increase. Legend geometry stays in paper units."
+    },
+    "StreetPlan": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetFeature"
+          },
+          "minItems": 0
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetSource"
+          },
+          "minItems": 0
+        },
+        "books": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreetBook"
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "edition",
+        "features",
+        "sources",
+        "books",
+        "warnings",
+        "content_sha256"
+      ],
+      "additionalProperties": false
+    },
     "AnnexPlan": {
       "type": "object",
       "properties": {
@@ -22850,6 +23409,9 @@
         },
         "equipment": {
           "$ref": "#/$defs/EquipmentPlan"
+        },
+        "street": {
+          "$ref": "#/$defs/StreetPlan"
         }
       },
       "required": [

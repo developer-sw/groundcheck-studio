@@ -1,6 +1,7 @@
 import type { Domain } from '@groundcheck/contracts'
 import type { XY } from './model'
 import type { Item } from './siteModel'
+import { overviewInk } from './overviewInk.ts'
 
 type Unit = Domain['EquipmentUnit']
 type Batch = Domain['EquipmentBatch']
@@ -124,6 +125,7 @@ export function plot(
   mask: InkMask | undefined,
   draw: Plot,
   trace?: Trace,
+  overview = false,
 ) {
   const normalized = mask?.merged && machine.unit.safety?.paths
   for (const run of machine.runs) {
@@ -140,6 +142,12 @@ export function plot(
             run.parts.get(handle)?.text,
           )
       }
+    } else if (overview && !trace && role === 'body') {
+      visit(run, (p, i, end) => {
+        const q = overviewInk(p, i, end)
+        if (q) draw(q, 0, q.length, role)
+        else draw(p, i, end, role)
+      })
     } else if (!normalized || role !== 'safety' || trace)
       visit(run, (p, i, end) => draw(p, i, end, role), trace?.index)
   }
@@ -165,7 +173,7 @@ export function tracePoints({ run, index }: Trace) {
   return result
 }
 export function reviewSource(i?: Item) {
-  return i?.annex || i?.equipment
+  return i?.annex || i?.equipment || i?.street
 }
 export function machineBounds(m: Machine): XY[] {
   const b = m.unit.bounds

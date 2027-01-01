@@ -176,6 +176,7 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
     manifest = snap["detail_manifest"]
     annex = site["layers"].get("annex") if site else None
     if annex or "annex" in manifest:
+        from . import site_street
         from .detail_annex import appearance
         from .site_editions import ANNEX_VIEW
         from .site_equipment import complete
@@ -184,6 +185,7 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
             not annex
             or annex.get("edition") != ANNEX_VIEW
             or not complete(site["layers"])
+            or not site_street.complete(site["layers"])
         ):
             raise Problem(
                 503,

@@ -11,7 +11,7 @@ from itertools import combinations
 
 from shapely.geometry import LineString, Point, Polygon
 
-from . import site_equipment
+from . import site_equipment, site_street
 from .adapters.exterior_plan import _project
 from .annex_access import access, green_names
 from .annex_distance import compare_band
@@ -162,6 +162,7 @@ class Collector:
         self.guard = []
         self.schedule = []
         self.equipment = site_equipment.empty()
+        self.street = site_street.empty()
 
     def add(self, item, frame=None):
         if key(item) in self.items:
@@ -387,4 +388,5 @@ class Collector:
             "warnings": sorted(self.warnings),
             "schedule": self.schedule,
             "equipment": self.equipment,
+            "street": site_street.finish(self.street, greens),
         }

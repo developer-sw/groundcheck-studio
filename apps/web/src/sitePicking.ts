@@ -107,7 +107,7 @@ export function buildHitIndex(
     large: Region[] = []
   const shown = targets(items, filter)
   for (const [order, item] of shown.entries()) {
-    if (!item.fixture && !item.area && !item.annex) continue
+    if (!item.fixture && !item.area && !item.annex && !item.street) continue
     const paths = item.equipment
       ? [machineBounds(item.equipment)]
       : pathsOf(item)
@@ -178,13 +178,31 @@ export function buildHitIndex(
         : new Set([...(bin ?? []), ...(next ?? []), ...large])
     const hits: { c: Choice; priority: number; order: number }[] = []
     for (const { item, paths, bounds, order } of regions) {
-      const point = item.equipment ? plane : p
+      const point = item.equipment || item.street ? plane : p
       if (
         item === front ||
         Math.abs(bounds.cx - point[0]) > bounds.width / 2 + 0.4 ||
         Math.abs(bounds.cy - point[1]) > bounds.height / 2 + 0.4
       )
         continue
+      if (item.street) {
+        const r = Math.min(0.15, 2.75 / pixelsPerMetre)
+        const edge = paths.some((path) =>
+          Number.isFinite(inkDistance2(point, path, r, true)),
+        )
+        const inside = paths.some((path) => contains(point, path))
+        if (edge || inside) {
+          // Edge clicks reach the complete facility, interior clicks the
+          // corresponding bay. Keep both available in the overlap stack.
+          const whole = item.street.part === undefined
+          hits.push({
+            c: { item, hit: edge ? 'edge' : 'inside' },
+            priority: whole === edge ? 28.5 : 27.5,
+            order,
+          })
+        }
+        continue
+      }
       if (item.equipment) {
         const r = Math.min(0.25, 3 / pixelsPerMetre)
         const symbol =

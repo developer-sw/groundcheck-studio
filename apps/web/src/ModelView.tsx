@@ -1,6 +1,7 @@
 import { useLandscape, type ViewLenses } from './siteModel'
 import { Landscape3D } from './SiteModelView'
 import { drawingY } from './siteEquipment'
+import { orbitGesture } from './orbitGesture'
 import { plantingEye } from './siteSight'
 import { SunModel } from './SunLayers'
 import { useSun, useSunCamera } from './sunContext'
@@ -882,6 +883,7 @@ export function Model({
   }
   const label = useRef<HTMLSpanElement>(null)
   const selectedGroup = useRef<ThreeGroup>(null)
+  const [gesture] = useState(orbitGesture)
   const selectedTree =
     e?.kind === 'tree' && e.geometry.type === 'point' ? e : null
   return (
@@ -1039,6 +1041,7 @@ export function Model({
       </div>
       <div
         className="model viewport"
+        {...gesture}
         data-testid="model"
         data-exterior-id={campus?.hit?.id}
         {...walls?.data}

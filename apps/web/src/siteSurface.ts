@@ -172,7 +172,14 @@ function paint(
     : Math.max(32, extent.width, extent.height) + 12
   const canvas = target ?? document.createElement('canvas')
   canvas.width = canvas.height = focus ? 2048 : 3072
-  const ctx = canvas.getContext('2d')!
+  // Both views sample this offscreen tile. Deferring its clipped paint to the
+  // GPU can block the next WebGL upload for seconds on a dense close-up.
+  // Hint at a readback-friendly backing store only for those tiles. Keep the
+  // same stroke commands, resolution and vector pick geometry in either case.
+  const backing: CanvasRenderingContext2DSettings = focus
+    ? { willReadFrequently: true }
+    : {}
+  const ctx = canvas.getContext('2d', backing)!
   const scale = canvas.width / span
   const left = (focus ?? extent).cx - span / 2,
     top = (focus ?? extent).cy + span / 2
@@ -203,7 +210,7 @@ function paint(
     if (reusable) {
       const raster = document.createElement('canvas')
       raster.width = raster.height = canvas.width
-      raster.getContext('2d')!.drawImage(canvas, 0, 0)
+      raster.getContext('2d', backing)!.drawImage(canvas, 0, 0)
       base.raster = raster
       base.extent = frame
     }
@@ -386,8 +393,15 @@ function paintGround(
       ctx.restore()
     }
   }
+  const splits = new Map(
+    l.annex?.street?.sources.map((s) => [s.source.handle, s.remainder]),
+  )
+  for (const i of l.annex?.items ?? [])
+    if (i.drawing === 'base' && !i.label && splits.has(i.path))
+      splits.set(i.path, [])
   for (const l1 of l.lines)
-    line(l1.points, raw ? '#3e5758' : '#6260548a', raw ? 0.12 : 0.095)
+    for (const part of splits.get(l1.path) ?? [l1.points])
+      line(part, raw ? '#3e5758' : '#6260548a', raw ? 0.12 : 0.095)
   for (const f of l.fixtures) {
     if (f.kind === 'play' || f.kind === 'exercise') continue
     for (const pts of f.lines)

@@ -134,13 +134,21 @@ def _atlas(layers, bounds):
                         ),
                         joint="curve",
                     )
+    splits = {
+        q["source"]["handle"]: q["remainder"]
+        for q in (layers.get("annex") or {}).get("street", {}).get("sources", [])
+    }
+    for item in (layers.get("annex") or {}).get("items", []):
+        if item["drawing"] == "base" and "label" not in item and item["path"] in splits:
+            splits[item["path"]] = []
     for line in layers["lines"]:
-        draw.line(
-            project(line["points"]),
-            fill="#999788",
-            width=max(1, round(scale * 0.095)),
-            joint="curve",
-        )
+        for segment in splits.get(line["path"], [line["points"]]):
+            draw.line(
+                project(segment),
+                fill="#999788",
+                width=max(1, round(scale * 0.095)),
+                joint="curve",
+            )
     for fixture in layers["fixtures"]:
         if fixture["kind"] in ("play", "exercise"):
             # Issued separately as complete, addressable source paths.

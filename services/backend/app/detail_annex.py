@@ -17,6 +17,7 @@ from shapely.geometry import Polygon
 from .annex_ink import key
 from .detail_equipment import add_equipment
 from .detail_mesh import require_budget, valid
+from .detail_street import add_street
 from .exterior_geometry import DISPLAY_M
 from .height_zones import TRANSFER_EPS_M
 
@@ -56,7 +57,7 @@ def _font_file():
 def appearance():
     font = _font_file()
     return {
-        "edition": "annex-paint/3",
+        "edition": "annex-paint/5",
         "font_sha256": hashlib.sha256(font).hexdigest() if font else None,
     }
 
@@ -257,6 +258,13 @@ def add_annex(doc, plan):
                 doc.position(origin),
                 {"kind": "annex", "datum": "relative_ground"},
             )
+    if "street" in plan:
+        shared = {
+            i["path"]
+            for i in plan["items"]
+            if i["drawing"] == "base" and "label" not in i
+        }
+        add_street(doc, plan["street"], _paint, shared)
     doc.scene["extras"]["site"]["annex"] = {
         **plan,
         **(

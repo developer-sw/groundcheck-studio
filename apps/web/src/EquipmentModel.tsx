@@ -19,7 +19,13 @@ import {
 
 // Keep metre coordinates in doubles until after removing the placement origin.
 // The viewer alone lifts this drawing over the ground. DWG Z isn't a height.
-function strokes(machine: Machine, xy: XY, mask?: InkMask, trace?: Trace) {
+function strokes(
+  machine: Machine,
+  xy: XY,
+  overview: boolean,
+  mask?: InkMask,
+  trace?: Trace,
+) {
   const groups = new Map<InkRole, number[]>()
   plot(
     machine,
@@ -53,6 +59,7 @@ function strokes(machine: Machine, xy: XY, mask?: InkMask, trace?: Trace) {
       }
     },
     trace,
+    overview,
   )
   const cap: number[] = []
   if (!trace) {
@@ -103,6 +110,7 @@ function Placed({
   machine,
   mask,
   selected,
+  overview = false,
   origin,
   trace,
 }: {
@@ -110,13 +118,14 @@ function Placed({
   machine: Machine
   mask?: InkMask
   selected: boolean
+  overview?: boolean
   origin: XY
   trace?: Trace
 }) {
   const { xy } = item
   const { parts, faces } = useMemo(
-    () => strokes(machine, xy, mask, trace),
-    [machine, xy, mask, trace],
+    () => strokes(machine, xy, overview, mask, trace),
+    [machine, xy, overview, mask, trace],
   )
   return (
     <group
@@ -145,9 +154,9 @@ function Placed({
             name={'equipment-' + role}
             renderOrder={role === 'safety' ? 6 : 5}
             raycast={() => {}}
-            userData={{ siteId: item.id, role, selected }}
+            userData={{ siteId: item.id, role, selected, overview }}
           >
-            <bufferGeometry>
+            <bufferGeometry key={overview ? 'overview' : 'full'}>
               <bufferAttribute
                 attach="attributes-position"
                 args={[points, 3]}
@@ -169,8 +178,10 @@ export function EquipmentModel({
   state,
   items,
   origin,
+  detail,
 }: {
   state: Landscape
+  detail: boolean
   items: Item[]
   origin: XY
 }) {
@@ -185,6 +196,7 @@ export function EquipmentModel({
               item={i}
               machine={i.equipment}
               selected={i === active}
+              overview={!detail && i !== active}
               origin={origin}
               mask={state.display.equipment}
             />
