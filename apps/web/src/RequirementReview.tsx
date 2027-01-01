@@ -355,7 +355,15 @@ export function CandidateCard({
   const [item, setItem] = useState(baseline)
   const [rows, setRows] = useState(() => original.values.map(valueRow))
   const [note, setNote] = useState(decision?.note ?? '')
+  const gate = candidate.grounding
   const disabled = !canReview || busy
+  const rebound =
+    !!gate?.rebind_entity_id &&
+    item.target === gate.rebind_label &&
+    item.scope_entity_ids.length === 1 &&
+    item.scope_entity_ids[0] === gate.rebind_entity_id
+  const held = !!gate && gate.state !== 'ready' && !rebound
+  const measure = proposal.values[0]
   const dirty =
     note !== (decision?.note ?? '') ||
     JSON.stringify({ ...item, values: rows.map(typed) }) !==
@@ -405,10 +413,68 @@ export function CandidateCard({
       <header>
         <h3>{proposal.text}</h3>
         <span className="req-status">
-          {decision ? actions[decision.action] : '검토 대기'}
+          {decision
+            ? actions[decision.action]
+            : held
+              ? '승인 보류'
+              : '검토 대기'}
         </span>
       </header>
       <Citations {...sourceProps} ids={evidence} />
+      {gate && (
+        <div
+          className="req-grounding"
+          data-state={held ? gate.state : 'ready'}
+          data-testid="grounding"
+        >
+          <strong>
+            {rebound
+              ? '검토자 재연결'
+              : held
+                ? '근거 확인 필요'
+                : measure?.key === 'ordered_height_m'
+                  ? '발주 관측값'
+                  : '근거 대조 완료'}
+          </strong>
+          <span>
+            최초 제안 · {proposal.target} · {proposal.topic} ·{' '}
+            {measure?.state === 'known'
+              ? String(measure.value) + ' ' + measure.unit
+              : '수치 미확인'}
+          </span>
+          <span>
+            {rebound
+              ? '선택한 대상 · ' +
+                item.target +
+                ' (' +
+                gate.rebind_entity_id +
+                ')'
+              : gate.message}
+          </span>
+          {held && gate.rebind_entity_id && gate.rebind_label && canReview && (
+            <button
+              type="button"
+              className="action"
+              disabled={busy}
+              onClick={() =>
+                setItem({
+                  ...item,
+                  target: gate.rebind_label!,
+                  scope_entity_ids: [gate.rebind_entity_id!],
+                })
+              }
+            >
+              {gate.rebind_label} ({gate.rebind_entity_id})에 재연결
+            </button>
+          )}
+          {rebound && !decision && (
+            <span>원문과 대조한 검토 사유를 작성한 후 승인하세요.</span>
+          )}
+          {held && !gate.rebind_entity_id && (
+            <span>보류하거나 거절한 뒤 수정된 원문으로 다시 검토하세요.</span>
+          )}
+        </div>
+      )}
       {!!candidate.clarification_questions.length && (
         <div className="req-notice">
           <strong>확인 질문</strong>
@@ -434,7 +500,7 @@ export function CandidateCard({
           </ul>
         </div>
       )}
-      <fieldset className="req-fields" disabled={disabled}>
+      <fieldset className="req-fields" disabled={disabled || !!gate}>
         <label>
           요구 문장
           <textarea
@@ -510,6 +576,8 @@ export function CandidateCard({
           disabled={disabled}
           ids={proposal.evidence_ids}
         />
+      </fieldset>
+      <fieldset className="req-fields" disabled={disabled}>
         {options.length > 0 && (
           <label>
             대체할 기존 요구
@@ -543,7 +611,7 @@ export function CandidateCard({
           />
         </label>
       </fieldset>
-      {comparisonBase && (
+      {comparisonBase && !held && (
         <CandidateComparison
           project={sourceProps.project}
           base={comparisonBase}
@@ -567,7 +635,11 @@ export function CandidateCard({
             <button
               className={'action ' + (a === 'approve' ? 'primary' : '')}
               key={a}
-              disabled={busy || !valid}
+              disabled={
+                busy ||
+                !valid ||
+                (a === 'approve' && (held || (rebound && !note.trim())))
+              }
               onClick={() => submit(a, draft, note.trim())}
             >
               {actions[a]}

@@ -26,14 +26,16 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/?' + new URLSearchParams({ project, view: 'benchmark' }))
-  await page.getByLabel('참여 코드').fill('qa-browser')
+  await page.getByLabel('참여 코드').fill('D001')
+  await page.getByLabel('배정 번호').fill('1647')
+  await page.getByLabel('배정 순서').selectOption('west_standard')
   await page.getByLabel('수행 유형').selectOption('automation')
   await page.getByLabel('숙련도·업무 경험').fill('자동 브라우저 양식 검수')
   await page
     .getByLabel('도구와 버전')
     .fill('Playwright · Chromium ' + browser.version())
-  await page.getByRole('button', { name: '입력·정답 고정 후 시작' }).click()
-  await page.getByRole('heading', { name: '동측 정원 · 일반 도구' }).waitFor()
+  await page.getByRole('button', { name: '배정 확인 후 시작' }).click()
+  await page.getByRole('heading', { name: '서측 정원 · 일반 도구' }).waitFor()
   const list = await (await ctx.request.get(path)).json()
   const runId = list.items[0].run_id
   const detail = await (await ctx.request.get(path + '/' + runId)).json()
@@ -51,7 +53,7 @@ try {
   )
   await page.getByRole('button', { name: '검수', exact: true }).click()
   await page.getByLabel('시도 결과').selectOption('interrupted')
-  await page.getByLabel('AI 실행 방식').selectOption('none')
+
   await page
     .getByLabel('관측 메모·실패 사유')
     .fill('합성 양식 점검을 위해 중단한 시도')
@@ -59,12 +61,12 @@ try {
   await page.getByText(/A · 중지 ·/).waitFor()
   await page.getByLabel('종료 사유').fill('자동 브라우저 양식 검증 종료')
   await page.getByRole('button', { name: '중단 기록', exact: true }).click()
-  await page.getByRole('heading', { name: '채점 결과' }).waitFor()
+  await page.getByText(/기록 저장 완료/).waitFor()
   await page.reload()
   await page
-    .getByRole('button', { name: /동측 정원 · 일반 도구 · qa-browser/ })
+    .getByRole('button', { name: /서측 정원 · 일반 도구 · D001/ })
     .click()
-  await page.getByRole('heading', { name: '채점 결과' }).waitFor()
+  await page.getByText(/기록 저장 완료/).waitFor()
   const [downloadRaw] = await Promise.all([
     page.waitForEvent('download'),
     page

@@ -194,7 +194,7 @@ def layout_signature(base, candidate, changed):
 
 
 def save_candidate(db, p, run, base, plan, *, parent_id=None, prior_layouts=None):
-    from . import alternative_engine, alternative_metrics
+    from . import alternative_engine, alternative_metrics, site_lineage
 
     change = checked(
         "ChangeSet",
@@ -265,6 +265,12 @@ def save_candidate(db, p, run, base, plan, *, parent_id=None, prior_layouts=None
             "active_impact_basis_version_id": run["basis_id"],
             "branch_version": 1,
         },
+    )
+    site_lineage.inherit(
+        db,
+        p,
+        (run["branch_id"], run["context_id"]),
+        (item["alternative_id"], preview["candidate_review_context_id"]),
     )
     insert_row(
         db,

@@ -1,12 +1,40 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { placements } from '../apps/web/src/cadPlacements.ts'
 import {
   visitCadPaths,
   tiltedCadPlacement,
 } from '../apps/web/src/cadDisplayPaths.ts'
 
 // Public synthetic rendering regression. No local project API or CAD source is read.
+// Different parent frames can put the same background at one project location.
+// Keep both source paths for review, but draw it just once per final placement.
+const ref = (owner, localX, projectX) => ({
+  owner_source_version_id: owner, target_source_version_id: 'common',
+  space: 'model', status: 'resolved', xref_mode: 'attach',
+  transform: [1,0,0,0,0,1,0,0,0,0,1,0,localX,0,0,1],
+  display_transform: [1,0,projectX,0,1,0],
+})
+const refs = {
+  drawings: ['a','b','common'].map(source_version_id => ({source_version_id})),
+  placements: [ref('a', 0, 8), ref('b', 4, 8), ref('a', 10, 18),
+    {...ref('b', 15, 19), status: 'registration_required'}],
+}
+assert.deepEqual(placements([refs]).items.map(p => p.transform[2]), [8,18])
+assert.equal(placements([refs]).pendingRegistration, true)
+assert.equal(refs.placements.length, 4)
+const upgraded = { ...refs, reader_versions: { common: 5 } }
+assert.deepEqual(placements([refs]).items.map(p => p.reader), [3,3])
+assert.deepEqual(placements([upgraded]).items.map(p => p.reader), [5,5])
+for (const mixed of [[refs, upgraded], [upgraded, refs]]) {
+  assert.equal(placements(mixed).editionConflict, true)
+  assert.deepEqual(placements(mixed).items, [])
+}
+assert.deepEqual(
+  placements([refs, { ...upgraded, placements: [ref('a', 0, 99)] }])
+    .items.map(p => [p.reader, p.transform[2]]), [[3,8],[3,18],[5,99]],
+)
 const seed = JSON.parse(
   readFileSync(
     new URL('../fixtures/demo_bundle.json', import.meta.url),

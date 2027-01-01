@@ -72,7 +72,7 @@ def length_property(entity, key):
     return None
 
 
-def cad_area_scope(db, project, scene, included, context):
+def cad_area_scope(db, project, scene, included, registration):
     """Return individual boundaries whose union or placement needs review."""
     areas = [
         e for e in included
@@ -82,7 +82,6 @@ def cad_area_scope(db, project, scene, included, context):
     if len(areas) < 2 or not cad_ids:
         return set(), set()
     ids = [e["entity_id"] for e in areas]
-    registration = CadRegistration(db, project, context, scene)
     unresolved = set(ids) if registration.needs_controls(ids) else set()
     overlaps = set()
     for row in db.execute(
@@ -104,14 +103,19 @@ def groups(db, project, scene, policy, context):
     shapes = dimensions(db, project, scene["scene_revision_id"], excluded)
     result = defaultdict(Measure)
     included = [e for e in scene["entities"] if e["entity_id"] not in excluded and not display_only(e)]
-    overlaps, unresolved = cad_area_scope(db, project, scene, included, context)
+    registration = CadRegistration(db, project, context, scene)
+    overlaps, unresolved = cad_area_scope(db, project, scene, included, registration)
 
     def record(entity, category, unit, amount, formula, per_object=False, *, width_property=None):
         eid = entity["entity_id"]
         row = result[(category, unit, entity["catalog_item_id"], eid if per_object else "")]
+        if eid in registration.scale_pending and unit in {"m", "m2"}:
+            amount = None
+            formula = REGISTRATION_INPUT
+            row.warnings.add(REGISTRATION_INPUT)
         row.values[eid] = amount
         if category in {"planting_area", "lawn"}:
-            if "cad_class" in entity or "cad_instance" in entity:
+            if amount is not None and ("cad_class" in entity or "cad_instance" in entity):
                 row.cad_areas[eid] = amount
             if eid in overlaps:
                 row.unreviewed_area = True

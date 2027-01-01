@@ -685,6 +685,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/scenes/{revision_id}/tree-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare a single planting position or record a reviewed decision */
+        post: operations["review_tree_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/scenes/{revision_id}/sunlight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trace direct sunlight against pinned building zones and planting drawings */
+        post: operations["analyze_scene_sunlight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/scenes/{revision_id}/landscape-binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve archived or explicit evidence for one saved landscape context */
+        get: operations["get_landscape_binding"];
+        put?: never;
+        /** Check sheet roles or save a connection decision in a new review context */
+        post: operations["review_landscape_binding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/scenes/{revision_id}/landscape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect coordinated CAD landscape drawings */
+        get: operations["get_scene_landscape"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/scenes/{revision_id}/facades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read provisional facade bands for an immutable scene */
+        get: operations["get_scene_facades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/scenes/{revision_id}/building-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect placed CAD strokes and their support on the approved exterior */
+        get: operations["get_scene_building_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/scenes/{revision_id}/building-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect exterior placements and finite boundaries on a saved drawing assignment */
+        get: operations["get_scene_building_details"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/contexts/{review_context_id}": {
         parameters: {
             query?: never;
@@ -1176,7 +1296,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read durable job status */
+        /**
+         * Read durable job status
+         * @description Optional bounded wait for completion. A timeout returns current status. Progress and terminal state always refer to the requested project and job.
+         */
         get: operations["get_job"];
         put?: never;
         post?: never;
@@ -2287,11 +2410,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review pinned document comparisons */
+        get: operations["inspection_history"];
+        put?: never;
+        /** Record a scoped inspection, document replacement or decision */
+        post: operations["record_inspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         CadSceneInstance: {
+            /** @enum {integer} */
+            reader_version?: 3 | 5;
             source_version_id: string;
             definition_id: string;
             insert_handle: string;
@@ -2323,11 +2466,26 @@ export interface components {
                 value: string;
             }[];
         };
+        /** @description Ordered POLYLINE source records in drawing coordinates. Indices address drawing samples before transformation, arc sampling and closure. */
+        CadPolylineFit: {
+            /** @enum {string} */
+            mode: "curve" | "spline";
+            flags: number;
+            smooth_type: number;
+            records: {
+                handle: string;
+                flags: number;
+                point: components["schemas"]["Vec3"];
+                bulge: number;
+            }[];
+            display_indices: number[];
+        };
         CadDisplayDefinition: {
             definition_id: string;
             name: string;
             base_point: components["schemas"]["Vec3"];
             paths: {
+                fit?: components["schemas"]["CadPolylineFit"];
                 handle: string;
                 layer: string;
                 points: components["schemas"]["Vec3"][];
@@ -2428,6 +2586,9 @@ export interface components {
             calibration_version_id?: string;
         };
         CadBundle: {
+            reader_versions?: {
+                [key: string]: 3 | 5;
+            };
             bundle_id: string;
             drawings: components["schemas"]["CadBundleDrawing"][];
             project_id: string;
@@ -2575,6 +2736,1437 @@ export interface components {
             verified_for: ("render" | "shadow_screening" | "planar_check" | "volume_interference" | "drainage_screening")[];
             evidence_ids: string[];
         };
+        HeightZoneDecision: {
+            handle: string;
+            basis_hash: string;
+            /** @constant */
+            state: "assumed";
+            floor_height_m: number;
+            base_m: number;
+            offsets_m: {
+                [key: string]: number;
+            };
+            /** @constant */
+            confirm_projection?: true;
+        } | {
+            handle: string;
+            basis_hash: string;
+            /** @constant */
+            state: "held";
+        };
+        HeightZoneCut: {
+            boundary_id: string;
+            points: components["schemas"]["Vec2"][];
+            segments: ({
+                handles: string[];
+                points: components["schemas"]["Vec2"][];
+                indices: number[];
+                layers: string[];
+                secondary?: boolean;
+            } & {
+                [key: string]: unknown;
+            })[];
+            delta_m: components["schemas"]["Vec2"];
+            extension_m: number;
+            trim_m: number;
+            offset_m: number;
+            gaps?: components["schemas"]["Vec2"][][];
+            gap_m?: number;
+            primary_gaps?: components["schemas"]["Vec2"][][];
+            primary_gap_m?: number;
+            raw_m?: number;
+            supported_m?: number;
+            hatches?: components["schemas"]["HeightZoneSupportLine"][];
+            parallels?: components["schemas"]["HeightZoneSupportLine"][];
+            model_lines?: components["schemas"]["HeightZoneSupportLine"][];
+        } & {
+            [key: string]: unknown;
+        };
+        HeightZoneProposal: {
+            handle: string;
+            rings: components["schemas"]["Vec2"][][];
+            source_version_id: string;
+            calibration_version_id: string | null;
+            basis_hash: string;
+            evidence_id: string;
+            insert: {
+                handle: string;
+                evidence_id: string;
+                definition_id: string;
+                insert_path: string[];
+                transform: number[];
+            } & {
+                [key: string]: unknown;
+            };
+            cuts: components["schemas"]["HeightZoneCut"][];
+            seams: components["schemas"]["HeightZoneCut"][];
+            numbers: ({
+                handle: string;
+                evidence_id: string;
+                point: components["schemas"]["Vec2"];
+            } & {
+                [key: string]: unknown;
+            })[];
+            labels: ({
+                point: components["schemas"]["Vec2"];
+                handle: string;
+                evidence_id: string;
+                floors: number;
+            } & {
+                [key: string]: unknown;
+            })[];
+            /** @enum {unknown} */
+            axis?: "X" | "Y";
+            offset_direction?: components["schemas"]["Vec2"];
+            projections?: ({
+                rings: components["schemas"]["Vec2"][][];
+                area_m2: number;
+                depth_m: number;
+            } & {
+                [key: string]: unknown;
+            })[];
+            projection_lines?: components["schemas"]["HeightZoneSupportLine"][];
+            footprint_overlap_m2?: number;
+            missing_m2?: number;
+            mismatch_rings?: components["schemas"]["Vec2"][][][];
+        } & {
+            [key: string]: unknown;
+        };
+        HeightZoneModel: {
+            /** @constant */
+            state: "assumed";
+            base_m: number;
+            floor_height_m: number;
+            proposal: components["schemas"]["HeightZoneProposal"];
+            review_hash: string;
+            zones: {
+                zone_id: string;
+                rings: components["schemas"]["Vec2"][][];
+                floors: number;
+                floor_height_m: number;
+                evidence_ids: string[];
+                area_m2: number;
+            }[];
+            boundaries: {
+                boundary_id: string;
+                points: components["schemas"]["Vec2"][];
+                offset_m: number;
+                zone_ids: string[];
+            }[];
+            mesh: {
+                volume_m3: number;
+                faces: {
+                    /** @enum {unknown} */
+                    kind: "floor" | "roof" | "exterior" | "step";
+                    zone_id: string;
+                    boundary_id: string | null;
+                    vertices: components["schemas"]["Vec3"][];
+                }[];
+            };
+            /** @constant */
+            confirm_projection?: true;
+            projection_parts?: {
+                zone_id: string;
+                rings: components["schemas"]["Vec2"][][];
+            }[];
+        };
+        SetHeightZones: {
+            /** @constant */
+            type: "set_height_zones";
+            entity_id: string;
+            review_hash: string;
+            offsets_m: {
+                [key: string]: number;
+            };
+            floor_heights_m: {
+                [key: string]: number;
+            };
+            requirement_ids: string[];
+        };
+        HeightZoneSupportLine: {
+            handle: string;
+            layer: string;
+            index?: number;
+            points: components["schemas"]["Vec2"][];
+            offset_m?: number;
+            evidence_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        FacadePiece: {
+            piece_id: string;
+            zone_id: string | null;
+            wall: components["schemas"]["Vec2"][];
+            normal: components["schemas"]["Vec2"];
+            start_m: number;
+            end_m: number;
+            gap_m: number;
+            base_m: number;
+            floors: number;
+            floor_height_m: number;
+        };
+        FacadeBand: {
+            band_id: string;
+            insert_handle: string;
+            definition_id: string;
+            block_handle: string;
+            handle: string;
+            evidence_id: string;
+            /** @enum {string} */
+            axis: "X" | "Y";
+            source_width_m: number;
+            points: components["schemas"]["Vec2"][];
+            breaks_m: number[];
+            floor_handle: string;
+            floors: number;
+            pieces: components["schemas"]["FacadePiece"][];
+            warnings: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        FacadeBuilding: {
+            entity_id: string;
+            bands: components["schemas"]["FacadeBand"][];
+            warnings: string[];
+            pilotis?: {
+                handle: string;
+                evidence_id: string;
+                point: components["schemas"]["Vec2"];
+                withheld_floors: number;
+            }[];
+        };
+        LineHatchMatch: {
+            path_id: string;
+            edge: number;
+            reversed: boolean;
+            deviation_m: number;
+            /** @enum {string} */
+            relation: "coincident" | "near" | "different";
+        };
+        BuildingSourceEdge: {
+            index: number;
+            points: components["schemas"]["Vec2"][];
+            curved: boolean;
+            match?: components["schemas"]["LineHatchMatch"];
+            alternatives?: components["schemas"]["LineHatchMatch"][];
+        };
+        BuildingWallLink: {
+            edge: number;
+            wall_index: number;
+            source: components["schemas"]["Vec2"][];
+            wall: components["schemas"]["Vec2"][];
+            normal: components["schemas"]["Vec2"];
+            offsets_m: components["schemas"]["Vec2"];
+            length_m: number;
+            zone_id: string | null;
+            base_m: number;
+            top_m: number;
+            floors: number;
+            storey_m: number;
+        };
+        BuildingSourcePath: {
+            id: string;
+            handle: string;
+            loop: number;
+            layer: string;
+            kind: string;
+            /** @enum {string} */
+            role: "front" | "opposite" | "side" | "interior" | "hatch";
+            closed: boolean | null;
+            ends: components["schemas"]["Vec2"][];
+            /** @description Original endpoints in block definition coordinates before insert and calibration. For explicitly closed polylines, the last distinct input position precedes the closing edge. */
+            definition_ends: components["schemas"]["Vec3"][];
+            gap_m: number;
+            edges: components["schemas"]["BuildingSourceEdge"][];
+            supports: components["schemas"]["BuildingWallLink"][];
+            boundary_handles: string[];
+            band_id?: string;
+            adjacent?: {
+                path_id: string;
+                length_m: number;
+            };
+            warnings: string[];
+        };
+        BuildingLineOrigin: {
+            source_version_id: string;
+            source_sha256: string;
+            reader_version: number;
+            asset_sha256: string;
+            import_result_id: string;
+            /** @enum {string} */
+            space: "model";
+            anchor_id: string;
+            outline_handle: string;
+            insert_path: string[];
+            definition_id: string;
+            block_handle: string;
+            transform: number[];
+            calibration_id: string | null;
+            matrix: number[];
+            originals: {
+                source_version_id: string;
+                sha256: string;
+                conversion_id: string;
+            }[];
+        };
+        WallReference: {
+            path_id: string;
+            edge: number;
+            /** @enum {string} */
+            state: "direct" | "near";
+            start_m: number;
+            end_m: number;
+            offset_m: number;
+            angle_deg: number;
+        };
+        WallSeam: {
+            boundary_id: string;
+            wall: components["schemas"]["Vec2"][];
+            zones: string[];
+            tops_m: components["schemas"]["Vec2"];
+            references: components["schemas"]["WallReference"][];
+            spans: {
+                start_m: number;
+                end_m: number;
+                /** @enum {string} */
+                state: "direct" | "near" | "gap";
+            }[];
+        };
+        WallCorner: {
+            path_id: string;
+            edge: number;
+            support: number;
+            indices: number[];
+            delta_m: components["schemas"]["Vec2"][];
+            fronts: {
+                path_id: string;
+                edge: number;
+                at: number;
+                point: components["schemas"]["Vec2"];
+                delta_m: components["schemas"]["Vec2"];
+            }[];
+        };
+        WallStorey: {
+            id: string;
+            floor: number;
+            bottom_m: number;
+            top_m: number;
+            /** @enum {string} */
+            display: "assumed" | "withheld" | "held";
+        };
+        WallStack: {
+            path_id: string;
+            band_id: string;
+            piece_id: string;
+            zone_id: string | null;
+            supports: number[];
+            wall: components["schemas"]["Vec2"][];
+            normal: components["schemas"]["Vec2"];
+            /** @enum {integer} */
+            hand: -1 | 1;
+            label_handle?: string;
+            label_floors?: number;
+            /** @enum {string} */
+            label_axis: "X" | "Y";
+            label_fraction?: number;
+            levels: components["schemas"]["WallStorey"][];
+        };
+        WallReview: {
+            edition: string;
+            outline?: {
+                points: components["schemas"]["Vec2"][];
+                closed: boolean;
+                curved_edges: number[];
+            };
+            thresholds: {
+                direct_m: number;
+                near_m: number;
+                angle_deg: number;
+            };
+            corners: components["schemas"]["WallCorner"][];
+            seams: components["schemas"]["WallSeam"][];
+            stacks: components["schemas"]["WallStack"][];
+        };
+        BuildingLineSet: {
+            wall_review?: components["schemas"]["WallReview"];
+            entity_id: string;
+            version_id: string;
+            base_m: number;
+            source?: components["schemas"]["BuildingLineOrigin"];
+            paths: components["schemas"]["BuildingSourcePath"][];
+            warnings: string[];
+            floor_labels: {
+                point: components["schemas"]["Vec2"];
+                handle: string;
+                evidence_id: string;
+                floors: number;
+            }[];
+        };
+        BuildingLineReview: {
+            project_id: string;
+            scene_revision_id: string;
+            edition: string;
+            buildings: components["schemas"]["BuildingLineSet"][];
+        };
+        ExteriorRelation: {
+            entity_id: string;
+            distance_m: number;
+            /** @enum {string} */
+            reason: "crosses" | "near" | "projection" | "linked" | "text" | "partial";
+        };
+        ExteriorPlacement: {
+            handle: string;
+            definition_id: string;
+            block_handle: string;
+            base: components["schemas"]["Vec3"];
+            insert: components["schemas"]["Vec3"];
+            extrusion: components["schemas"]["Vec3"];
+            scale: components["schemas"]["Vec3"];
+            rotation_deg: number;
+            matrix: number[];
+            cell?: number[];
+        };
+        ExteriorEdge: {
+            start: components["schemas"]["Vec2"];
+            end: components["schemas"]["Vec2"];
+            center?: components["schemas"]["Vec2"];
+            radius_m?: number;
+            sweep_rad?: number;
+            bulge?: number;
+        };
+        ExteriorStroke: {
+            /** @enum {string} */
+            role: "base" | "green";
+            id: string;
+            handle: string;
+            layer: string;
+            relations: components["schemas"]["ExteriorRelation"][];
+            /** @enum {string} */
+            kind: "LINE" | "LWPOLYLINE" | "ARC" | "CIRCLE" | "HATCH";
+            closed: boolean;
+            extrusion: components["schemas"]["Vec3"];
+            loop?: number;
+            boundaries: string[];
+            edges: components["schemas"]["ExteriorEdge"][];
+        };
+        ExteriorGrid: {
+            id: string;
+            frame_handle: string;
+            layer: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+            placement: components["schemas"]["Vec2"];
+            transform: number[];
+            corners: components["schemas"]["Vec2"][];
+            dots: {
+                handle: string;
+                center: components["schemas"]["Vec2"];
+                radius_m: number;
+            }[];
+            relations: components["schemas"]["ExteriorRelation"][];
+        };
+        ExteriorNote: {
+            /** @enum {string} */
+            role: "base" | "green";
+            id: string;
+            handle: string;
+            layer: string;
+            relations: components["schemas"]["ExteriorRelation"][];
+            /** @enum {string} */
+            kind: "TEXT" | "MTEXT";
+            text: string;
+            point: components["schemas"]["Vec2"];
+            insert: components["schemas"]["Vec2"];
+            align_end?: components["schemas"]["Vec2"];
+            alignment: string;
+            approximate_bounds: components["schemas"]["Vec2"][];
+        };
+        ExteriorJoin: {
+            /** @enum {string} */
+            part: "line" | "arc";
+            path_id: string;
+            point: components["schemas"]["Vec2"];
+            nearest: components["schemas"]["Vec2"];
+            gap_m: number;
+            vertex_gap_m: number;
+        };
+        ExteriorProfile: {
+            entity_id: string;
+            /** @enum {string} */
+            axis: "X" | "Y";
+            straight_range: components["schemas"]["Vec2"];
+            sides: {
+                line: string;
+                arc: string;
+                connections: components["schemas"]["ExteriorJoin"][];
+            }[];
+        };
+        ExteriorMatch: {
+            base_id: string;
+            base_edge: number;
+            green_id: string;
+            green_edge: number;
+            start: number;
+            stop: number;
+            green_from: number;
+            green_to: number;
+            reversed: boolean;
+            length_m: number;
+            other_m: number;
+            residual_m: number;
+            offset_m: number;
+        };
+        BuildingDetailReview: {
+            project_id: string;
+            scene_revision_id: string;
+            branch_id?: string;
+            review_context_id: string;
+            edition: string;
+            binding_sha256: string;
+            calibration_id: string;
+            matrix: number[];
+            drawings: components["schemas"]["SiteDrawing"][];
+            originals: {
+                source_version_id: string;
+                sha256: string;
+                conversion_id: string;
+            }[][];
+            xrefs: components["schemas"]["ExteriorPlacement"][];
+            paths: components["schemas"]["ExteriorStroke"][];
+            tiles: components["schemas"]["ExteriorGrid"][];
+            notes: components["schemas"]["ExteriorNote"][];
+            profiles: components["schemas"]["ExteriorProfile"][];
+            matches: components["schemas"]["ExteriorMatch"][];
+            warnings: string[];
+        };
+        FacadeReview: {
+            scene_revision_id: string;
+            buildings: components["schemas"]["FacadeBuilding"][];
+        };
+        SiteTree: {
+            path: string;
+            xy: components["schemas"]["Vec2"];
+            block: string;
+            species: string;
+            raw_name: string | null;
+            spec: string;
+            group: string;
+            /** @enum {string} */
+            habit: "evergreen" | "deciduous" | "unknown";
+            height_m: number | null;
+            width_m: number | null;
+            symbol_m: number | null;
+            schedule: string | null;
+            match_path: string | null;
+            match_xy: components["schemas"]["Vec2"] | null;
+            /** @enum {string} */
+            match: "exact" | "tolerance" | "unmatched" | "ambiguous";
+            source_xy?: components["schemas"]["Vec2"];
+            move_id?: string;
+        };
+        SiteDifference: {
+            key: string;
+            species: string;
+            spec: string;
+            left: string[];
+            right: {
+                path: string;
+                xy: components["schemas"]["Vec2"];
+                raw_name: string | null;
+            }[];
+            distance_m: number | null;
+            leaders: {
+                path: string;
+                type: string;
+                points: components["schemas"]["Vec2"][];
+            }[];
+        };
+        SiteSchedule: {
+            path: string;
+            species: string;
+            spec: string;
+            placed: number;
+            listed: number | null;
+            credited: number | null;
+        };
+        /** @description A line [ax,ay,bx,by], circular arc [ax,ay,bx,by,cx,cy,signedSweep] or a closed ellipse [cx,cy,ux,uy,vx,vy]. Project metres, radians. */
+        BoundaryPrimitive: number[] & (unknown | unknown | unknown);
+        /** @description Parser-only source records, fill-rule loop indices and topology. No source side when included is empty. Contacts count edge pairs, not construction defects. */
+        SourceBoundary: {
+            paths: components["schemas"]["BoundaryPrimitive"][][];
+            included: number[];
+            source_arc_count: number;
+            reason: string | null;
+            contacts: number | null;
+            contact_xy: number[] | null;
+        };
+        /** @description Zero based original loop and edge indices, primitive and closest point. Adopted indices flatten polygon rings in API order. */
+        BoundaryWitness: {
+            loop_idx: number;
+            edge_idx: number;
+            segment: components["schemas"]["BoundaryPrimitive"];
+            xy: components["schemas"]["Vec2"];
+        };
+        /** @description A different centre side is always reported, including diagnostic parity on a self-crossing source. Review does not certify intent. Unavailable implies no signed source distance. */
+        BoundaryDetail: {
+            /** @enum {string} */
+            status: "measured" | "review" | "unavailable";
+            /** @enum {string} */
+            relation: "different" | "consistent" | "indeterminate";
+            reason: string | null;
+            contacts: number | null;
+            contact_xy: number[] | null;
+            /** @description Zero based original loop and edge indices, primitive and closest point. Adopted indices flatten polygon rings in API order. */
+            nearest_source: {
+                loop_idx: number;
+                edge_idx: number;
+                segment: components["schemas"]["BoundaryPrimitive"];
+                xy: components["schemas"]["Vec2"];
+            } | null;
+            nearest_adopted: components["schemas"]["BoundaryWitness"];
+        };
+        SiteArea: {
+            path: string;
+            /** @enum {string} */
+            drawing: "green" | "planting" | "base" | "facility";
+            /** @enum {string} */
+            kind: "natural" | "artificial" | "shrub" | "groundcover" | "water" | "paving" | "detail" | "site";
+            label: string;
+            polygons: components["schemas"]["Vec2"][][][];
+            area_m2: number | null;
+            display_m2: number;
+            quantity: number | null;
+            unit: string | null;
+            spec: string | null;
+            height_m: number | null;
+            refs: string[];
+            repaired: boolean;
+            source_boundary?: components["schemas"]["SourceBoundary"];
+            /** @description Parser-only circular HATCH chain for a repaired area. Each entry is [center X, center Y, start radial X, start radial Y, signed sweep], in project metres and radians. */
+            source_arcs?: number[][];
+        };
+        /** @description Four original corners in traversal order, in calibrated project metres. The first edge gives the U axis after all placements. */
+        SiteRoofFrame: {
+            corners: components["schemas"]["Vec2"][];
+            handle: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+        };
+        /** @description Display assumption only. Local U, V, up in metres. Relative to the placed symbol centre at zero datum. */
+        SiteRoofMember: {
+            /** @enum {string} */
+            role: "post" | "roof";
+            centre: components["schemas"]["Vec3"];
+            size: components["schemas"]["Vec3"];
+        };
+        /** @description Facility drawing. The arrow directly supports only the specified placement path. Other instances share the definition. */
+        SiteRoofLeader: {
+            path: string;
+            leader: string;
+            tip: components["schemas"]["Vec2"];
+            label: string;
+            text: string;
+            note?: string;
+            note_text?: string;
+        };
+        SiteRoofRow: {
+            text: string;
+            value: number;
+            label: string;
+            cell: string;
+        };
+        /** @description Plan envelope from a complete placed outline. Structural members, heights and materials are illustrative. No schedule reconciliation is implied. */
+        SiteCanopy: {
+            edition: string;
+            /** @enum {string} */
+            display: "assumed" | "withheld";
+            reason?: string;
+            frame?: components["schemas"]["SiteRoofFrame"];
+            members: components["schemas"]["SiteRoofMember"][];
+            leaders: components["schemas"]["SiteRoofLeader"][];
+            schedule: components["schemas"]["SiteRoofRow"][];
+        };
+        SiteFixture: {
+            path: string;
+            /** @enum {string} */
+            kind: "table" | "bench" | "pergola" | "recycle" | "parking" | "other" | "play" | "exercise";
+            label: string;
+            xy: components["schemas"]["Vec2"];
+            origin: components["schemas"]["Vec2"];
+            angle_deg: number;
+            width_m: number;
+            depth_m: number;
+            reflected: boolean;
+            inside_detail: boolean;
+            lines: components["schemas"]["Vec2"][][];
+            canopy?: components["schemas"]["SiteCanopy"];
+        };
+        /** @description Start/end and axes in calibrated metres. Signed traversal in radians. chord_units is measured before calibration. Zero and tiny raw chords stay distinct. No implicit closing arc. */
+        SiteInkEdge: {
+            /** @enum {string} */
+            kind: "line" | "arc" | "ellipse" | "zero" | "tiny";
+            start: components["schemas"]["Vec2"];
+            end: components["schemas"]["Vec2"];
+            center?: components["schemas"]["Vec2"];
+            radius_m?: number;
+            sweep_rad?: number;
+            bulge?: number;
+            chord_units?: number;
+            major?: components["schemas"]["Vec2"];
+            minor?: components["schemas"]["Vec2"];
+            start_rad?: number;
+            ratio?: number;
+        };
+        SiteInkTrace: {
+            handle: string;
+            kind: string;
+            layer: string;
+            normal: components["schemas"]["Vec3"];
+            closed: boolean;
+            edges: components["schemas"]["SiteInkEdge"][];
+            stroke_m?: number;
+            issues: string[];
+        };
+        /** @description Candidate comparison only. Signed translation is from BASE to the detail. No coordinate in either drawing is adjusted. */
+        SiteInkAlignment: {
+            translation_m: components["schemas"]["Vec2"];
+            max_vertex_m: number;
+            residual_m: number;
+            midpoint_m: number;
+            worst_edge: number;
+            base_edge: number;
+            reversed: boolean;
+        };
+        SiteInkArea: {
+            /** @enum {string} */
+            drawing: "green" | "facility";
+            path: string;
+            source: components["schemas"]["SiteInkTrace"];
+            hatches: components["schemas"]["SiteInkTrace"][];
+            base?: components["schemas"]["SiteInkTrace"];
+            compare?: components["schemas"]["SiteInkAlignment"];
+            reason?: string;
+        };
+        SiteSymbolChild: {
+            handle: string;
+            kind: string;
+            layer: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+            closed: boolean;
+        };
+        SiteSymbol: {
+            path: string;
+            layer: string;
+            insert: components["schemas"]["ExteriorPlacement"];
+            children: components["schemas"]["SiteSymbolChild"][];
+        };
+        /** @description Read-only model-space references, addressed by drawing and full placement path. Child order follows the displayed lines. Hatches, companion outlines and symbols are not additional quantities or approval geometry. */
+        SitePlanReview: {
+            edition: string;
+            areas: components["schemas"]["SiteInkArea"][];
+            symbols: components["schemas"]["SiteSymbol"][];
+            warnings: string[];
+        };
+        AnnexFrame: {
+            /** @enum {string} */
+            drawing: "base" | "green" | "primary" | "planting" | "facility";
+            path: string;
+            chain: components["schemas"]["ExteriorPlacement"][];
+            names: string[];
+        };
+        AnnexText: {
+            text: string;
+            alignment: string;
+            point: components["schemas"]["Vec2"];
+            insert: components["schemas"]["Vec2"];
+            align_end?: components["schemas"]["Vec2"];
+            approximate_bounds: components["schemas"]["Vec2"][];
+            nominal_m: number;
+            angle_rad: number;
+            extent: components["schemas"]["Vec2"][];
+            style: string;
+        };
+        AnnexFill: {
+            references: string[];
+            associative: boolean;
+            loop_flags: number;
+            /** @enum {string} */
+            boundary: "edges" | "polyline";
+            pattern: string;
+            strokes: components["schemas"]["Vec2"][][];
+            reciprocal: boolean;
+        };
+        AnnexLink: {
+            target: string;
+            relation: string;
+            distance_m?: number;
+        };
+        AnnexBand: {
+            threshold_m: number;
+            length_m: number;
+            paths: string[];
+            spans: components["schemas"]["Vec2"][][];
+        };
+        AnnexRun: {
+            paths: string[];
+            length_m: number;
+            pitch_m: number;
+        };
+        AnnexCell: {
+            handle: string;
+            text: string;
+            alignment: string;
+            point: components["schemas"]["Vec2"];
+        };
+        /** @description Paper-space coordinates are never calibrated as site positions. A count is a quantity of signs. Placements are exact model-space text matches only, never assigned entrances. */
+        AnnexSign: {
+            /** @constant */
+            drawing: "facility";
+            layout: string;
+            headers: components["schemas"]["AnnexCell"][];
+            symbol?: components["schemas"]["AnnexCell"];
+            name: components["schemas"]["AnnexCell"];
+            spec?: components["schemas"]["AnnexCell"];
+            count: components["schemas"]["AnnexCell"];
+            unit: components["schemas"]["AnnexCell"];
+            note?: components["schemas"]["AnnexCell"];
+            placements: string[];
+        };
+        /** @description Finite CAD stroke on a single original edge, with butt ends. Plan ink only, not a closed area, path clearance or a three-dimensional object. */
+        AnnexRibbon: {
+            ends_m: number[];
+            ring: components["schemas"]["Vec2"][];
+        };
+        /** @description One model-space occurrence. Use drawing, path, source version and site binding together. The source flag, terminal equality, measured area and hatch relationship are independent. Text placement is evidence, never an assignment. */
+        AnnexItem: {
+            /** @enum {string} */
+            drawing: "base" | "green" | "primary" | "planting" | "facility";
+            path: string;
+            frame?: string;
+            title: string;
+            /** @enum {string} */
+            category: "outline" | "hatch" | "rim" | "axis" | "open" | "label" | "approach" | "plant" | "direction" | "repeat" | "enclosure" | "diagonal" | "flank" | "detail" | "placed";
+            source: components["schemas"]["SiteInkTrace"];
+            points: components["schemas"]["Vec2"][];
+            links: components["schemas"]["AnnexLink"][];
+            notes: string[];
+            length_m?: number;
+            area_m2?: number;
+            repeated?: boolean;
+            hatch?: components["schemas"]["AnnexFill"];
+            label?: components["schemas"]["AnnexText"];
+            runs?: components["schemas"]["AnnexRun"][];
+            band?: components["schemas"]["AnnexBand"];
+            widths?: number[][];
+            ribbon?: components["schemas"]["AnnexRibbon"];
+            reactors?: string[];
+        };
+        AnnexOrigin: {
+            /** @enum {string} */
+            drawing: "base" | "green" | "primary" | "planting" | "facility";
+            originals: {
+                source_version_id: string;
+                sha256: string;
+                conversion_id: string;
+            }[];
+        };
+        EquipmentSpline: {
+            degree: number;
+            knots: number;
+            controls: number;
+            weights: number;
+            fit: number;
+            periodic: boolean;
+        };
+        /** @description Parallel handle and vertex-count arrays, one entry per source occurrence inside a definition. Vertices are base64 little-endian Float64 XYZ triples in unplaced block coordinates. Cumulative counts delimit independent paths. Never connect adjacent runs. */
+        EquipmentBatch: {
+            layer: string;
+            kind: string;
+            /** @enum {string} */
+            role: "body" | "safety" | "label" | "hatch" | "dimension" | "axis";
+            closed: boolean;
+            handles: string[];
+            counts: number[];
+            vertices: string;
+            spline?: components["schemas"]["EquipmentSpline"];
+        };
+        /** @description Sparse source details. Hatch parts are loop counts in source order. Width triples are start width, end width and signed bulge at each original vertex, including the unused last entry of an open polyline. */
+        EquipmentRecord: {
+            handle: string;
+            text?: string;
+            parts?: number[];
+            depths?: number[];
+            boundary_refs?: string[][];
+            pattern?: string;
+            flags?: number;
+            parameters?: components["schemas"]["Vec2"];
+            normal?: components["schemas"]["Vec3"];
+            widths_bulges?: components["schemas"]["Vec3"][];
+            vertex_handles?: string[];
+            indices?: number[];
+            defaults?: components["schemas"]["Vec2"];
+            vertex_flags?: number[];
+            tangents_deg?: (number | null)[];
+            strokes?: components["schemas"]["Vec3"][][];
+            faces?: number[][];
+            hatch_note?: string;
+        };
+        EquipmentHold: {
+            handle: string;
+            kind: string;
+            layer: string;
+            reason: string;
+            radius?: number;
+            angles?: components["schemas"]["Vec2"];
+        };
+        EquipmentDefinition: {
+            id: string;
+            name: string;
+            batches: components["schemas"]["EquipmentBatch"][];
+            records: components["schemas"]["EquipmentRecord"][];
+            held: components["schemas"]["EquipmentHold"][];
+            points: number;
+        };
+        /** @description Model space. Row-major 3 by 4 affine transform from definition XYZ to calibrated metres, including every placement. Relative Z is not a member height. */
+        EquipmentFrame: {
+            /** @enum {string} */
+            drawing: "base";
+            path: string;
+            names: string[];
+            chain: components["schemas"]["ExteriorPlacement"][];
+            transform: number[];
+        };
+        /** @description Facility model-space leader and caption. A positive gap is proximity evidence only. */
+        EquipmentCaption: {
+            leader: string;
+            handle: string;
+            label: string;
+            tip: components["schemas"]["Vec2"];
+            /** @enum {string} */
+            kind: "play" | "exercise";
+            gap_m: number;
+        };
+        /** @description Noded review copy of clearance linework. Not a safety certification or a collision test. */
+        EquipmentSafety: {
+            /** @enum {string} */
+            state: "review" | "limit";
+            raw_m: number;
+            unique_m?: number;
+            paths?: components["schemas"]["Vec2"][][];
+            ends?: components["schemas"]["ClearanceEnd"][];
+        };
+        EquipmentLabel: {
+            path: string;
+            text: string;
+        };
+        /** @description One top-level model-space placement. Bounds are min X, min Y, max X, max Y of projected ink in metres. The zone is a bounding-box centre association, not a quantity decision. */
+        EquipmentUnit: {
+            path: string;
+            /** @enum {string} */
+            kind: "play" | "exercise";
+            height_m: null;
+            frames: components["schemas"]["EquipmentFrame"][];
+            leaves: number;
+            labels: components["schemas"]["EquipmentLabel"][];
+            warnings: string[];
+            bounds?: number[];
+            z_range_m?: components["schemas"]["Vec2"];
+            zone?: string;
+            caption?: components["schemas"]["EquipmentCaption"];
+            safety?: components["schemas"]["EquipmentSafety"];
+            /** @enum {string} */
+            zone_relation?: "inside" | "contact" | "crossing" | "outside";
+            stroke_count?: number;
+        };
+        EquipmentPlan: {
+            edition: string;
+            definitions: components["schemas"]["EquipmentDefinition"][];
+            units: components["schemas"]["EquipmentUnit"][];
+            warnings: string[];
+        };
+        /** @description Nearest different source occurrence to each open end on the finite plan domain. Contact uses numeric roundoff only. A missing check does not establish a gap. */
+        ClearanceEnd: {
+            path: string;
+            end: number;
+            target?: string;
+            edge?: number;
+            arc?: boolean;
+            t?: number;
+            gap_m?: number;
+            /** @enum {string} */
+            relation: "gap" | "endpoint" | "interior" | "isolated";
+        };
+        /** @description Directed sub-domain in a base model-space source edge, including both endpoints. No extension. */
+        StreetRun: {
+            handle: string;
+            edge: number;
+            t0: number;
+            t1: number;
+            points: components["schemas"]["Vec2"][];
+        };
+        /** @description Whole original path, complement of all used intervals and final unused bulge of an open path. */
+        StreetSource: {
+            source: components["schemas"]["SiteInkTrace"];
+            points: components["schemas"]["Vec2"][];
+            remainder: components["schemas"]["Vec2"][][];
+            unused_end_bulge?: number;
+        };
+        /** @description Ring concatenates runs without their final endpoints. Zero based triangle indices. Analytic plan area includes signed circular segments. Optional continuous counter-clockwise angles from +X. */
+        StreetPart: {
+            edges: components["schemas"]["StreetRun"][];
+            braces: components["schemas"]["StreetRun"][];
+            triangles: number[][];
+            area_m2: number;
+            gap_m: number;
+            anchor: components["schemas"]["Vec2"];
+            angles_rad?: components["schemas"]["Vec2"];
+        };
+        StreetGreen: {
+            path: string;
+            vertex: number;
+            part: number;
+            corner: number;
+            delta_m: number;
+            hatches: string[];
+        };
+        /** @description One facility-plan leader. Correlated base ink and green vertices, without a physical height, bill quantity or inferred post. */
+        StreetFeature: {
+            /** @enum {string} */
+            kind: "seat_wall" | "radial_canopy";
+            path: string;
+            annotation: components["schemas"]["SiteRoofLeader"];
+            height_m: null;
+            width_m: number;
+            area_m2: number;
+            parts: components["schemas"]["StreetPart"][];
+            coincident: components["schemas"]["StreetRun"][];
+            green: components["schemas"]["StreetGreen"][];
+            tip_part?: number;
+            center?: components["schemas"]["Vec2"];
+            inner_radius_m?: number;
+            outer_radius_m?: number;
+        };
+        StreetLegendLine: {
+            handle: string;
+            path: components["schemas"]["Vec2"][];
+        };
+        StreetLegend: {
+            placement: components["schemas"]["ExteriorPlacement"];
+            name: string;
+            point: components["schemas"]["Vec2"];
+            strokes: components["schemas"]["StreetLegendLine"][];
+        };
+        StreetLabel: {
+            handle: string;
+            text: string;
+            point: components["schemas"]["Vec2"];
+            count: number | null;
+            distance_m: number;
+        };
+        StreetLink: {
+            /** @enum {string} */
+            type: "street" | "symbol" | "water";
+            path: string;
+            /** @enum {string} */
+            method: "pointer" | "legend_name" | "caption" | "family" | "adjacent_note";
+            inside_detail: boolean;
+            local?: components["schemas"]["StreetLabel"];
+            arrow?: components["schemas"]["SiteRoofLeader"];
+        };
+        /** @description Column-aligned paper cells. Quantity is null for missing or unverified units or non-numeric cells. Model references and adjacent notes do not license count conversion. */
+        StreetRow: {
+            order: number;
+            symbol?: components["schemas"]["AnnexCell"];
+            name: components["schemas"]["AnnexCell"];
+            spec?: components["schemas"]["AnnexCell"];
+            unit?: components["schemas"]["AnnexCell"];
+            count?: components["schemas"]["AnnexCell"];
+            note?: components["schemas"]["AnnexCell"];
+            quantity: number | null;
+            legends: components["schemas"]["StreetLegend"][];
+            facilities: components["schemas"]["StreetLink"][];
+            contexts: components["schemas"]["StreetLink"][];
+            references: string[];
+            reason: string;
+        };
+        /** @description Facility schedule. Paper ordinates descend, abscissae increase. Legend geometry stays in paper units. */
+        StreetBook: {
+            layout: string;
+            title?: components["schemas"]["AnnexCell"];
+            headers: components["schemas"]["AnnexCell"][];
+            xs: number[];
+            ys: number[];
+            rows: components["schemas"]["StreetRow"][];
+        };
+        StreetPlan: {
+            edition: string;
+            features: components["schemas"]["StreetFeature"][];
+            sources: components["schemas"]["StreetSource"][];
+            books: components["schemas"]["StreetBook"][];
+            warnings: string[];
+            content_sha256: string;
+        };
+        /** @description Finite source interval. A shared key identifies the owner of already drawn linework. Both source domains remain traceable. */
+        SurfaceRun: {
+            loop: number;
+            edge: number;
+            t0: number;
+            t1: number;
+            points: components["schemas"]["Vec2"][];
+            shared?: string;
+        };
+        /** @description Float32 local offsets in metres from the registered origin, CCW triplets. Constrained transfer geometry, never a design quantity. */
+        SurfaceGrid: {
+            origin: components["schemas"]["Vec2"];
+            xy: components["schemas"]["Vec2"][];
+            triangles: number[][];
+        };
+        /** @description One registered base HATCH. Separate analytic and tessellated areas, signed curves, holes, finite pattern strokes. No inferred elevation, depth or material. */
+        SurfaceFace: {
+            grid: components["schemas"]["SurfaceGrid"];
+            path: string;
+            /** @enum {string} */
+            kind: "paving" | "water";
+            pattern: string;
+            style: number;
+            rings: components["schemas"]["SiteInkTrace"][];
+            included: number[];
+            polygons: components["schemas"]["Vec2"][][][];
+            area_m2: number;
+            mesh_m2: number;
+            height_m: null;
+            outlines: components["schemas"]["SurfaceRun"][];
+            strokes: components["schemas"]["Vec2"][][];
+            links: components["schemas"]["AnnexLink"][];
+            notes: string[];
+        };
+        SurfaceHold: {
+            path: string;
+            reason: string;
+        };
+        /** @description Paper space symbol in a single cell. Coordinates are in layout units and never counted in the plan. */
+        PaperHatch: {
+            layout: string;
+            cell: string;
+            source: components["schemas"]["SiteInkTrace"];
+            points: components["schemas"]["Vec2"][];
+            pattern: string;
+        };
+        /** @description Read-only evidence in project metres. A path refers to a base area, never to an additional measured quantity. */
+        SurfacePlan: {
+            edition: string;
+            content_sha256: string;
+            sagitta_m: number;
+            faces: components["schemas"]["SurfaceFace"][];
+            held: components["schemas"]["SurfaceHold"][];
+            fixture_paths: string[];
+            paper_hatches: components["schemas"]["PaperHatch"][];
+        };
+        /** @description A finite interval in the source. Existing owners suppress only coincident paint, never inspection. */
+        RouteRun: {
+            edge: number;
+            t0: number;
+            t1: number;
+            points: components["schemas"]["Vec2"][];
+            shared?: string[];
+        };
+        /** @description Calibrated BASE occurrence. Polyline fit samples and splines have a display path only. Terminal bulge on an open path is unused. */
+        RoutePath: {
+            path: string;
+            /** @enum {string} */
+            role: "border" | "road" | "paving" | "plan" | "marking" | "plot" | "grid" | "placed";
+            title: string;
+            source: components["schemas"]["SiteInkTrace"];
+            frame?: string;
+            unused_end_bulge?: number;
+            runs: components["schemas"]["RouteRun"][];
+            links: components["schemas"]["AnnexLink"][];
+            notes: string[];
+            length_m: number | null;
+        };
+        /** @description An explicit alternate closure supplied by another boundary. Not an adopted area or bill of quantities. */
+        RoadComparison: {
+            /** @enum {string} */
+            status: "comparison";
+            road: string;
+            boundary: components["schemas"]["StreetRun"];
+            closing_length_m: number;
+            area_m2: number;
+            display_m2: number;
+        };
+        /** @description Read-only overlay. Aliases are model-space paths already rendered and inspected by the annex. Only visible occurrences participate. */
+        RoutePlan: {
+            edition: string;
+            content_sha256: string;
+            sagitta_m: number;
+            paths: components["schemas"]["RoutePath"][];
+            closures: components["schemas"]["RoadComparison"][];
+            aliases: string[];
+            held: components["schemas"]["SurfaceHold"][];
+        };
+        /** @description Supplemental read-only plan evidence in calibrated metres. Association candidates, hatching strokes and distance bands have no approval, quantity or height semantics. Not included in the approved reader signature. */
+        AnnexPlan: {
+            edition: string;
+            frames: components["schemas"]["AnnexFrame"][];
+            items: components["schemas"]["AnnexItem"][];
+            warnings: string[];
+            origins?: components["schemas"]["AnnexOrigin"][];
+            schedule?: components["schemas"]["AnnexSign"][];
+            equipment?: components["schemas"]["EquipmentPlan"];
+            street?: components["schemas"]["StreetPlan"];
+            surfaces?: components["schemas"]["SurfacePlan"];
+            routes?: components["schemas"]["RoutePlan"];
+        };
+        SiteLayers: {
+            trees: components["schemas"]["SiteTree"][];
+            differences: components["schemas"]["SiteDifference"][];
+            schedule: components["schemas"]["SiteSchedule"][];
+            tree_notes: string[];
+            areas: components["schemas"]["SiteArea"][];
+            fixtures: components["schemas"]["SiteFixture"][];
+            lines: {
+                fit?: components["schemas"]["CadPolylineFit"];
+                path: string;
+                kind: string;
+                points: components["schemas"]["Vec2"][];
+            }[];
+            levels: {
+                path: string;
+                xy: components["schemas"]["Vec2"];
+                label: string;
+                inside: boolean;
+            }[];
+            ground_notes: string[];
+            bearings?: components["schemas"]["SolarBearing"][];
+            plan_review?: components["schemas"]["SitePlanReview"];
+            annex?: components["schemas"]["AnnexPlan"];
+        };
+        SiteDrawing: {
+            /** @enum {string} */
+            role: "base" | "green" | "primary" | "planting" | "facility";
+            source_version_id: string;
+            sha256: string;
+            name: string;
+        };
+        SiteBinding: {
+            green: string;
+            primary: string;
+            planting: string;
+            facility: string;
+        };
+        SiteRoleCheck: {
+            /** @enum {string} */
+            role: "green" | "primary" | "planting" | "facility";
+            /** @enum {string} */
+            status: "verified" | "conflict" | "unverified";
+            reason: string;
+            sheet: string;
+            numbers: string[];
+            markers: string[];
+            titles: ("green" | "primary" | "planting" | "facility")[];
+            headings: ("green" | "primary" | "planting" | "facility")[];
+            /** @enum {string|null} */
+            detected_role: "green" | "primary" | "planting" | "facility" | null;
+            xref: string;
+            metres_per_unit: number;
+            tree_records: number;
+            hatches: number;
+            inserts: number;
+            polylines: number;
+        };
+        SiteDependencies: {
+            reader: string;
+            role_reader: number;
+            imports: string[];
+            mapping_profiles: string[];
+            adapter_versions: number[];
+        };
+        SiteConnection: {
+            available_reader?: string;
+            project_id: string;
+            scene_revision_id: string;
+            branch_id?: string;
+            review_context_id?: string;
+            excluded_tree_moves?: string[];
+            /** @enum {string} */
+            status: "linked" | "candidate" | "none" | "detached" | "unproven" | "ambiguous" | "conflict" | "unverified" | "stale" | "unavailable";
+            code: string;
+            message: string;
+            /** @enum {string} */
+            origin?: "manual" | "export" | "receipt";
+            inherited?: boolean;
+            evidence?: string[];
+            choices?: {
+                branch_id: string;
+                review_context_id: string;
+                name: string;
+            }[];
+            binding?: components["schemas"]["SiteBinding"];
+            drawings?: components["schemas"]["SiteDrawing"][];
+            checks?: components["schemas"]["SiteRoleCheck"][];
+            calibration_id?: string;
+            matrix?: number[];
+            dependencies?: components["schemas"]["SiteDependencies"];
+            proof_sha256?: string;
+        };
+        SiteLinkRequest: {
+            branch_id: string;
+            base_review_context_id: string;
+            /** @enum {string} */
+            action: "check" | "connect" | "disconnect";
+            binding?: components["schemas"]["SiteBinding"];
+            proof_sha256?: string;
+            reason?: string;
+        };
+        SiteLinkReceipt: {
+            project_id: string;
+            scene_revision_id: string;
+            branch_id: string;
+            review_context_id: string;
+            prior_context_id: string;
+            receipt_id: string;
+            branch_version: number;
+            /** @enum {string} */
+            action: "connect" | "disconnect";
+            proof_sha256?: string;
+        };
+        SiteLinkResponse: components["schemas"]["SiteConnection"] | components["schemas"]["SiteLinkReceipt"];
+        SiteStudy: {
+            branch_id?: string;
+            review_context_id?: string;
+            excluded_tree_moves?: string[];
+            binding_sha256?: string;
+            comparison_only?: boolean;
+            scene_revision_id: string;
+            calibration_id: string;
+            matrix: number[];
+            drawings: components["schemas"]["SiteDrawing"][];
+            layers: components["schemas"]["SiteLayers"];
+            checks: {
+                path: string;
+                entity_id: string;
+                center_inside: boolean;
+                symbol_overlap_m: number;
+            }[];
+            tree_moves?: components["schemas"]["TreeDecision"][];
+            tree_receipts?: components["schemas"]["CommandReceipt"][];
+        };
+        SolarBearing: {
+            /** @enum {string} */
+            role: "base" | "green" | "primary" | "planting" | "facility";
+            /** @enum {string} */
+            space: "model" | "paper";
+            path: string;
+            definition: string;
+            rotations_deg: number[];
+            viewport: string | null;
+            twist_deg: number | null;
+            cad_azimuth_deg: number;
+            azimuth_deg: number;
+            /** @enum {string} */
+            basis: "geometry" | "symbol";
+        };
+        SunRequest: {
+            branch_id?: string;
+            review_context_id?: string;
+            reference_review_context_id?: string;
+            reference_branch_id?: string;
+            scene_revision_id: string;
+            calibration_id: string;
+            drawing_ids: string[];
+            reference_revision_id: string | null;
+            locations: {
+                key: string;
+                xy: components["schemas"]["Vec2"] | null;
+            }[];
+            light: {
+                /** @enum {string} */
+                mode: "fixed";
+                azimuth_deg: number;
+                elevation_deg: number;
+            } | {
+                /** @enum {string} */
+                mode: "date";
+                /** Format: date */
+                day: string;
+                minute: number;
+                latitude: number;
+                longitude: number;
+                timezone: string;
+                north_deg: number;
+                /** @enum {string} */
+                basis: "drawing" | "custom" | "axis";
+            };
+        };
+        SunContact: {
+            entity_id: string;
+            zone_id: string | null;
+            xy: components["schemas"]["Vec2"];
+            distance_m: number;
+            ray_m: number;
+            roof_m: number;
+        };
+        SunRay: {
+            /** @enum {string} */
+            state: "clear" | "blocked" | "night" | "unknown";
+            hit: components["schemas"]["SunContact"] | null;
+            passed: components["schemas"]["SunContact"][];
+            ties: components["schemas"]["SunContact"][];
+            reason: string | null;
+        };
+        SunAreas: {
+            site_m2: number;
+            excluded_m2: number;
+            ground_m2: number;
+            shadow_m2: number;
+            clear_m2: number;
+            night_m2: number;
+            shadow_polygons: components["schemas"]["Vec2"][][][];
+            common_m2: number | null;
+            common_shadow_m2: number | null;
+            other_shadow_m2: number | null;
+            both_shadow_m2: number | null;
+            neither_shadow_m2: number | null;
+            only_shadow_m2: number | null;
+            other_only_shadow_m2: number | null;
+            only_ground_m2: number | null;
+            other_only_ground_m2: number | null;
+            only_ground_polygons: components["schemas"]["Vec2"][][][];
+            other_only_ground_polygons: components["schemas"]["Vec2"][][][];
+        };
+        SunResult: {
+            sample_xy?: components["schemas"]["Vec2"][];
+            /** @enum {string} */
+            mode: "zones" | "maximum" | "reference";
+            revision_id: string;
+            zones: {
+                entity_id: string;
+                zone_id: string | null;
+                label: string;
+                roof_m: number;
+                rings: components["schemas"]["Vec2"][][];
+                evidence_ids: string[];
+            }[];
+            rays: components["schemas"]["SunRay"][];
+            areas: components["schemas"]["SunAreas"];
+            tree_states: string[];
+            timeline: string[][];
+        };
+        SunStudy: {
+            scene_revision_id: string;
+            calibration_id: string;
+            input_hash: string;
+            algorithm: string;
+            assumptions: string[];
+            azimuth_deg: number;
+            cad_azimuth_deg: number;
+            elevation_deg: number;
+            true_azimuth_deg: number | null;
+            locations: {
+                key: string;
+                xy: components["schemas"]["Vec2"];
+            }[];
+            trees: string[];
+            models: components["schemas"]["SunResult"][];
+        };
         SceneEntity: {
             entity_id: string;
             /** @enum {string} */
@@ -2594,6 +4186,7 @@ export interface components {
             derived_mesh_asset_id: string | null;
             cad_instance?: components["schemas"]["CadSceneInstance"];
             cad_class?: string;
+            height_zones?: components["schemas"]["HeightZoneModel"];
         };
         SceneRevision: {
             scene_revision_id: string;
@@ -2827,7 +4420,7 @@ export interface components {
             evidence_ids: string[];
             requirement_ids: string[];
         };
-        Command: components["schemas"]["AddEntity"] | components["schemas"]["TranslateEntity"] | components["schemas"]["ReplaceGeometry"] | components["schemas"]["SetProperty"] | components["schemas"]["DeleteEntity"] | components["schemas"]["SetLock"] | components["schemas"]["ReplaceVertical"] | components["schemas"]["UpdateImportedEntity"];
+        Command: components["schemas"]["AddEntity"] | components["schemas"]["TranslateEntity"] | components["schemas"]["ReplaceGeometry"] | components["schemas"]["SetProperty"] | components["schemas"]["DeleteEntity"] | components["schemas"]["SetLock"] | components["schemas"]["ReplaceVertical"] | components["schemas"]["UpdateImportedEntity"] | components["schemas"]["SetHeightZones"];
         ChangeSet: {
             change_set_id: string;
             project_id: string;
@@ -2835,10 +4428,11 @@ export interface components {
             base_scene_revision_id: string;
             base_review_context_id: string;
             /** @enum {string} */
-            origin: "manual" | "ai_proposal" | "import" | "merge" | "undo" | "generation";
+            origin: "manual" | "ai_proposal" | "import" | "merge" | "undo" | "generation" | "tree_review";
             reason: string;
             commands: components["schemas"]["Command"][];
             evidence_ids: string[];
+            tree_move?: components["schemas"]["TreeDecision"];
         };
         ChangePreview: {
             preview_id: string;
@@ -2871,6 +4465,8 @@ export interface components {
             event_sequence: number;
         };
         Job: {
+            /** @enum {string} */
+            export_variant?: "detail_glb";
             job_id: string;
             project_id: string;
             type: string;
@@ -3073,6 +4669,14 @@ export interface components {
             };
         };
         RequirementCandidate: {
+            grounding?: {
+                /** @enum {string} */
+                state: "ready" | "held" | "reference";
+                reason: string;
+                message: string;
+                rebind_entity_id?: string;
+                rebind_label?: string;
+            };
             requirement_candidate_id: string;
             requirement: components["schemas"]["Requirement"];
             clarification_questions: string[];
@@ -3126,6 +4730,7 @@ export interface components {
                 recognized_key: string;
                 specification_key?: string;
             }[];
+            height_zone_decisions?: components["schemas"]["HeightZoneDecision"][];
         };
         GenerationResult: {
             generation_run_id: string;
@@ -3403,6 +5008,31 @@ export interface components {
             reply_to?: string;
         };
         CreateExport: {
+            inspection_report?: {
+                run_id: string;
+                decision_ids: string[];
+            };
+            tree_report?: {
+                tree_path: string;
+                landscape: {
+                    green: string;
+                    primary: string;
+                    planting: string;
+                    facility: string;
+                };
+            };
+            /** @description Pin the complete CAD building review. Omit landscape only for an explicit buildings-only review. */
+            detail_glb?: {
+                /** @description Include deduplicated CAD reference lines on the building datum in a separate review layer. Never substitute for a wall. */
+                building_lines?: boolean;
+                scene_revision_id: string;
+                landscape?: {
+                    green: string;
+                    primary: string;
+                    planting: string;
+                    facility: string;
+                };
+            };
             review_context_id: string;
             /** @enum {string} */
             format: "json" | "svg" | "pdf" | "csv" | "glb" | "png" | "mp4" | "webm" | "dxf";
@@ -4937,6 +6567,9 @@ export interface components {
             snapshot: components["schemas"]["MeetingSnapshot"];
         };
         CreateBenchmark: {
+            /** @enum {string} */
+            edition?: "at47-v1" | "gc16-v2";
+            allocation_seed?: number;
             /** Format: uuid */
             pair_id: string;
             /** @enum {integer} */
@@ -4950,6 +6583,9 @@ export interface components {
             sequence: "east_standard" | "east_studio" | "west_standard" | "west_studio";
         };
         BenchmarkPlan: {
+            /** @enum {string} */
+            edition?: "at47-v1" | "gc16-v2";
+            allocation_seed?: number;
             /** Format: uuid */
             pair_id: string;
             /** @enum {integer} */
@@ -5100,6 +6736,9 @@ export interface components {
             actions: number | null;
         };
         BenchmarkRun: {
+            /** @enum {string} */
+            sealed_status?: "completed" | "discontinued";
+            pair_closed?: boolean;
             project_id: string;
             /** Format: uuid */
             run_id: string;
@@ -5151,6 +6790,230 @@ export interface components {
                 discontinued: number;
                 median_completed_ms: number | null;
             }[];
+        };
+        TreeWall: {
+            entity_id: string;
+            label: string;
+            xy: components["schemas"]["Vec2"];
+            distance_m: number;
+        };
+        TreePlot: {
+            drawing: string;
+            path: string;
+            kind: string;
+            label: string;
+            distance_m: number;
+            overlap_m2: number | null;
+            /** @description The adopted polygon governs distance and crown overlap. Original centre distance is diagnostic. Null means no reliable comparison. Earlier readers supplied only repaired-plot summaries. */
+            boundary_review?: {
+                detail?: components["schemas"]["BoundaryDetail"];
+                source_arc_count: number;
+                source_distance_m: number | null;
+            };
+        };
+        TreeNeighbor: {
+            path: string;
+            species: string;
+            distance_m: number;
+            crown_gap_m: number | null;
+        };
+        TreePassage: {
+            width_m: number | null;
+            xy: components["schemas"]["Vec2"] | null;
+            missing: string[];
+        };
+        TreeDay: {
+            /** Format: date */
+            day: string;
+            clear: number;
+            blocked: number;
+            night: number;
+            unknown: number;
+            opened: number[];
+            closed: number[];
+        };
+        TreeReading: {
+            xy: components["schemas"]["Vec2"];
+            walls: components["schemas"]["TreeWall"][];
+            crown_gap_m: number | null;
+            symbol_gap_m: number | null;
+            plots: components["schemas"]["TreePlot"][];
+            neighbors: components["schemas"]["TreeNeighbor"][];
+            passage: components["schemas"]["TreePassage"];
+            ray: components["schemas"]["SunRay"];
+            daily: components["schemas"]["TreeDay"][];
+            blocked_reasons: string[];
+        };
+        TreeComparison: {
+            before: components["schemas"]["TreeReading"];
+            after: components["schemas"]["TreeReading"];
+        };
+        TreeMove: {
+            branch_id: string;
+            base_review_context_id: string;
+            base_scene_revision_id: string;
+            calibration_id: string;
+            drawing_ids: string[];
+            path: string;
+            label: string;
+            delta_m: components["schemas"]["Vec2"];
+            light: {
+                /** @enum {string} */
+                mode: "fixed";
+                azimuth_deg: number;
+                elevation_deg: number;
+            } | {
+                /** @enum {string} */
+                mode: "date";
+                /** Format: date */
+                day: string;
+                minute: number;
+                latitude: number;
+                longitude: number;
+                timezone: string;
+                north_deg: number;
+                /** @enum {string} */
+                basis: "drawing" | "custom" | "axis";
+            };
+            days: string[];
+            inverse_of: string | null;
+        };
+        TreeMoveRequest: {
+            move: components["schemas"]["TreeMove"];
+            /** @enum {string} */
+            action: "preview" | "apply" | "hold" | "discard";
+            reason: string;
+            preview_sha256: string | null;
+        };
+        TreeReview: {
+            move: components["schemas"]["TreeMove"];
+            source_xy: components["schemas"]["Vec2"];
+            start_xy: components["schemas"]["Vec2"];
+            target_xy: components["schemas"]["Vec2"];
+            previous_id: string | null;
+            comparison: components["schemas"]["TreeComparison"];
+            basis_sha256: string;
+            preview_sha256: string;
+        };
+        TreeDecision: {
+            id: string;
+            review: components["schemas"]["TreeReview"];
+            /** @enum {string} */
+            action: "apply" | "hold" | "discard";
+            reason: string;
+            actor: string;
+            created_at: string;
+        };
+        TreeResult: {
+            review: components["schemas"]["TreeReview"];
+            decision: components["schemas"]["TreeDecision"] | null;
+            receipt: components["schemas"]["CommandReceipt"] | null;
+        };
+        InspectionRequest: {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string | null;
+            /** @enum {string} */
+            action: "inspect";
+        } | {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string;
+            /** @enum {string} */
+            action: "replace";
+            /** @enum {string} */
+            role: "order" | "quantity" | "drawing";
+            source_version_id: string;
+        } | {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string;
+            /** @enum {string} */
+            action: "decide";
+            entity_id: string;
+            /** @enum {string} */
+            scope: "order" | "completion";
+            /** @enum {string} */
+            decision: "hold" | "reject" | "approve";
+            reason: string;
+        };
+        InspectionDocument: {
+            source_version_id: string;
+            sha256: string;
+            name: string;
+            import_result_id: string;
+        };
+        InspectionDocuments: {
+            order: components["schemas"]["InspectionDocument"];
+            quantity: components["schemas"]["InspectionDocument"];
+            drawing: components["schemas"]["InspectionDocument"];
+        };
+        InspectionValue: {
+            source_version_id: string;
+            source_sha256: string;
+            evidence_id: string | null;
+            locator: string | null;
+            quote: string | null;
+            page: number | null;
+            name: string;
+            row_key: string | null;
+            column: string | null;
+            unit: string | null;
+            raw: string | null;
+            mm: string | null;
+            delta_mm: string | null;
+            reason: string | null;
+        };
+        InspectionItem: {
+            entity_id: string;
+            label: string;
+            tree_id: string | null;
+            relation: components["schemas"]["InspectionValue"] | null;
+            approval: components["schemas"]["InspectionValue"];
+            order: components["schemas"]["InspectionValue"];
+            quantity: components["schemas"]["InspectionValue"];
+            drawing: components["schemas"]["InspectionValue"];
+            /** @enum {string} */
+            order_state: "match" | "mismatch" | "unknown";
+            /** @enum {string} */
+            ab_state: "match" | "mismatch" | "unknown" | "conflict";
+            references: components["schemas"]["InspectionValue"][];
+        };
+        InspectionRun: {
+            branch_id: string;
+            review_context_id: string;
+            run_id: string;
+            project_id: string;
+            scene_revision_id: string;
+            prior_run_id: string | null;
+            design_receipt: components["schemas"]["CommandReceipt"];
+            created_at: string;
+            actor: string;
+            documents: components["schemas"]["InspectionDocuments"];
+            items: components["schemas"]["InspectionItem"][];
+            impact_run_id: string | null;
+        };
+        InspectionDecision: {
+            decision_id: string;
+            run_id: string;
+            entity_id: string;
+            /** @enum {string} */
+            scope: "order" | "completion";
+            /** @enum {string} */
+            action: "hold" | "reject" | "approve";
+            actor: string;
+            reason: string;
+            created_at: string;
+        };
+        InspectionHistory: {
+            enabled: boolean;
+            pending: boolean;
+            current: boolean;
+            branch: components["schemas"]["Branch"];
+            runs: components["schemas"]["InspectionRun"][];
+            decisions: components["schemas"]["InspectionDecision"][];
+            documents: components["schemas"]["InspectionDocuments"] | null;
+            design_receipt: components["schemas"]["CommandReceipt"] | null;
         };
     };
     responses: {
@@ -10391,6 +12254,951 @@ export interface operations {
             };
         };
     };
+    review_tree_move: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Branch ETag required for every decision */
+                "If-Match"?: string;
+            };
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreeMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeResult"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    analyze_scene_sunlight: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SunRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SunStudy"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_landscape_binding: {
+        parameters: {
+            query?: {
+                branch_id?: string;
+                review_context_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteConnection"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    review_landscape_binding: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Required for connect and disconnect. */
+                "If-Match"?: string;
+            };
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteLinkResponse"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_landscape: {
+        parameters: {
+            query: {
+                green: string;
+                primary: string;
+                planting: string;
+                facility: string;
+                /** @description Scope held and discarded moves to this study. Shared revisions without a branch show only adopted moves. */
+                branch_id?: string;
+                review_context_id?: string;
+                /** @description Explicit read-only comparison. Never authorizes a decision, report or export. */
+                comparison?: boolean;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteStudy"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_facades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacadeReview"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_building_lines: {
+        parameters: {
+            query?: {
+                wall_review?: boolean;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingLineReview"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_scene_building_details: {
+        parameters: {
+            query: {
+                binding_sha256: string;
+                branch_id?: string;
+                review_context_id?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingDetailReview"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Context conflict or idempotency payload mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Branch ETag mismatch */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid domain input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     get_context: {
         parameters: {
             query?: never;
@@ -14583,7 +17391,10 @@ export interface operations {
     };
     get_job: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Maximum notification wait in milliseconds. Under load the server may respond immediately. */
+                wait_ms?: number;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -19378,6 +22189,240 @@ export interface operations {
             };
             /** @description Structured error */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    inspection_history: {
+        parameters: {
+            query: {
+                branch_id: string;
+                review_context_id: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionHistory"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    record_inspection: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionHistory"];
+                };
+            };
+            /** @description Structured error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Structured error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

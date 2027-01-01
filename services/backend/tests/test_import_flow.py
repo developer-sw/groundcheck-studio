@@ -317,9 +317,15 @@ def test_versioned_dxf_reimport_preserves_old_evidence(client, monkeypatch):
     assert new != old and start(client, p, sid) == new
     new_result, new_candidates = result(client, p, new)
     assert start(client, p, sid) == new
-    assert old_result["adapter_version"] == 1 and new_result["adapter_version"] == 2
+    assert (
+        old_result["adapter_version"] == 1
+        and new_result["adapter_version"] == CURRENT_VERSIONS["dxf"]
+    )
     assert client.get(p + "/jobs/" + old).json()["adapter_version"] == 1
-    assert client.get(p + "/jobs/" + new).json()["adapter_version"] == 2
+    assert (
+        client.get(p + "/jobs/" + new).json()["adapter_version"]
+        == CURRENT_VERSIONS["dxf"]
+    )
     new_text = next(c["feature"] for c in new_candidates if c["feature"]["label"] == "보행 폭 2m")
     assert new_text["attributes"]["source_anchor"] == [53, 27]
     new_anchor = client.get(p + "/evidence/" + new_text["evidence_id"]).json()

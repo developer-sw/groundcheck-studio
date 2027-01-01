@@ -7,7 +7,9 @@ import unicodedata
 
 from psycopg.types.json import Jsonb
 
-from .cad_store import MAX_GRAPH_PATHS, READER_VERSION, source
+from .adapters import INSTANCE_READERS
+from .cad_store import MAX_GRAPH_PATHS, source
+from .cad_units import declarations, requires_review
 from .source_spatial import project_xy
 from .store import Problem, checked, read_one
 
@@ -67,7 +69,7 @@ def _drawing(db, project, drawing):
     if (
         src["kind"] != "dxf"
         or result["source_version_id"] != sid
-        or result.get("adapter_version") != READER_VERSION
+        or result.get("adapter_version") not in INSTANCE_READERS
     ):
         raise Problem(
             422, "CAD_SOURCE_MISMATCH", "Pin the instance-mode import of this DXF."
@@ -82,7 +84,14 @@ def _drawing(db, project, drawing):
     cal = _calibration(
         db, project, drawing.get("calibration_version_id"), sid, result["source_unit"]
     )
-    return (result.get("metres_per_unit"), cal), result["source_unit"]
+    native = [u for _, _, u in declarations(db, project, [sid])]
+    if requires_review(result["source_unit"], native, cal):
+        return (None, None), result["source_unit"], result["adapter_version"]
+    return (
+        (result.get("metres_per_unit"), cal),
+        result["source_unit"],
+        result["adapter_version"],
+    )
 
 
 def _display(ref, owner, target, tolerance):
@@ -153,7 +162,7 @@ def _display(ref, owner, target, tolerance):
 
 def register_bundle(db, project, actor, body):
     checked("CadBundleRequest", body)
-    aliases, metrics, drawings, units = {}, {}, {}, {}
+    aliases, metrics, drawings, units, readers = {}, {}, {}, {}, {}
     for drawing in body["drawings"]:
         key = alias_key(drawing["alias"])
         sid = drawing["source_version_id"]
@@ -170,7 +179,7 @@ def register_bundle(db, project, actor, body):
                 "Give every source version one unique bundle path.",
             )
         aliases[key], drawings[sid] = sid, drawing
-        metrics[sid], units[sid] = _drawing(db, project, drawing)
+        metrics[sid], units[sid], readers[sid] = _drawing(db, project, drawing)
     overrides = {}
     for override in body.get("placement_calibrations", []):
         key = (override["owner_source_version_id"], tuple(override["insert_path"]))
@@ -186,7 +195,7 @@ def register_bundle(db, project, actor, body):
     for sid, drawing in drawings.items():
         row = db.execute(
             "SELECT reference_graph FROM cad_definition_sets WHERE project_id=%s AND source_id=%s AND reader_version=%s",
-            (project, sid, READER_VERSION),
+            (project, sid, readers[sid]),
         ).fetchone()
         if not row:
             raise Problem(
@@ -225,9 +234,16 @@ def register_bundle(db, project, actor, body):
                     cid = override["calibration_version_id"]
                     pair = (target, cid)
                     if pair not in calibration_cache:
-                        calibration_cache[pair] = _calibration(
+                        override_cal = _calibration(
                             db, project, cid, target, units[target]
                         )
+                        native = [u for _, _, u in declarations(db, project, [target])]
+                        if requires_review(units[target], native, override_cal):
+                            raise Problem(
+                                422, "CAD_SCALE_REVIEW",
+                                "Verify the scale with an independent point for this placement.",
+                            )
+                        calibration_cache[pair] = override_cal
                     cal = calibration_cache[pair]
                     parent = metrics[sid][1]
                     if (
@@ -281,6 +297,11 @@ def register_bundle(db, project, actor, body):
             "project_id": project,
             "registered_by": actor,
             "placements": placements,
+            **(
+                {"reader_versions": readers}
+                if any(v != 3 for v in readers.values())
+                else {}
+            ),
             "registration_status": "confirmed" if ready else "review_required",
         },
     )

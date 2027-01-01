@@ -1,5 +1,258 @@
 # Windows에서 Studio 실행
 
+도면 반입이나 고정 출력이 오래 걸리면 [작업 대기와 재계산 범위](import-performance.md)에서 작업 번호, 워커 로그, 판본 확인 순서를 먼저 살핀다.
+
+## GC-11 단지 탐색과 교목 판정
+
+- 건물과 조경 원문이 연결된 장면에서 **나란히**를 선택한다. 현재 분기의 버전과 장면 판본 앞자리를 확인한다. 건물을 고른 뒤 입체 시점 또는 외관 시점을 바꿀 수 있다. **조경 검색**에서 배치 경로나 수종을 입력한다. Enter는 첫 결과로 이동하고 Esc는 검색을 지운다. 같은 이름의 여러 배치는 반드시 경로로 구별한다.
+- **직전 구도**는 현재 판본에서 직전 확대 전의 선택·평면 이동·입체 회전을 복원한다. **단지 복귀**는 선택과 표시 옵션을 초기화한다. 검색한 지점이 입체 시선에 가리거나 도면 차이를 비교할 때는 **건물 복원**을 눌러 배경을 다시 살핀다. 선택 표시 옆 거리는 저장된 중심과 최근접 외곽 사이의 평면 거리다. 이동안은 **교목 이동 검토**에서 따로 확인한다.
+- 표시용 면이 자기 접촉 등으로 보정됐으면 구역별 채택 경계와 원호의 부호 거리를 비교한다. 닫힌 원호 열에서 판독 가능한 경우에만 원호의 짝홀수 규칙으로 국소 안팎을 표시한다. 꼬인 경계의 설계 의도는 보류한다. 진단값은 채택 경계, 수관 교집합, 저장 이력, 일조 조건이나 GLB를 바꾸지 않는다. 오래된 검토에는 원호 진단이 없을 수 있다.
+- 입력 중에는 임시 위치를 확인하고 서버 비교값이 도착해야 결정을 저장할 수 있다. 승인 응답 이후 새 판본이 준비되는 동안 과거 편집기는 잠긴다. 저장 후 다시 읽기에 실패하면 최신 판본을 열어 해당 경로의 이력을 확인한다. 과거 장면은 고정 판본 링크로 확인한다.
+
+### 합성 장면에서 본 선택 비용
+
+근접 평면에서는 화면 범위와 겹치는 기호만 Konva에 올린다. 수관이 화면에 걸친 나무도 포함한다. 원문 식별자와 근거 패널은 전체 인벤토리를 유지한다. 3D는 인스턴스별 메시를 다시 만들지 않고 가시 범위와 선택 표식을 관리한다.
+
+| 원문 객체 | 2D 클릭 → 3D 강조 p95 전후 (ms) | 전체 회전 간격 p95 전후 (ms) | 프레임당 호출 p95 전후 |
+|---:|---:|---:|---:|
+| 1,000 | 29.2 → 24.2 | 16.8 → 16.8 | 11 → 11 |
+| 5,000 | 63.9 → 24.7 | 16.8 → 16.8 | 43 → 43 |
+| 10,000 | 117.2 → 27.9 | 16.8 → 16.8 | 83 → 83 |
+
+기준은 `6f5d91a`다. 동일한 합성 어댑터로 Studio 구성 요소에 직접 입력했다. Windows·Intel Arc 140T·Chrome 159·60Hz·585×595·DPR 1에서 각 규모마다 선택 해제 후 30회 클릭하고 300프레임을 회전했다. 선택은 양쪽 강조와 원문 패널까지, 회전은 브라우저 프레임 간격을 쟀다. 순수 GPU 시간과 API·DB 지연은 이 표에 포함하지 않았다.
+
+1만 객체의 근접 구도에서 평면 노드가 10,000개에서 100개로 줄었다. 반면 5천 객체 최초 진입 5회의 최대 시간은 1,048ms에서 2,314ms로 늘었다. 1,451ms의 긴 작업이 관찰됐고 별도 추적 10회에서 재현되지 않았다. 첫 진입과 선택 지연은 분리해 해석한다.
+
+### 회귀 확인
+
+동일한 도면·보정·배경과 동일한 화면 범위에서만 주석 없는 바탕을 재사용한다. 원기호·표고와 교목 그림자는 분리한다. 확대·축소와 원기호 전환 전후에 같은 판본의 후보 해시, 수관 투영 면적, 차폐 원문과 보류 사유를 대조한다. 기호 가장자리와 타일 경계는 원문 배치 경로를 기준으로 양쪽 화면에서 다시 선택한다.
+
+격리된 개발용 컨테이너에서 다음 합성 시험을 실행한다. 실제 도면·개인 측정 로그·비공개 검산 도구는 저장소에 넣지 않는다.
+
+```powershell
+python -m pytest -q services/backend/tests/test_site_decode.py services/backend/tests/test_site_review.py services/backend/tests/test_tree_metrics.py services/backend/tests/test_tree_moves.py services/backend/tests/test_export_detail_lifecycle.py
+```
+
+## GC-10 교목 이동 검토
+
+1. 편집 권한으로 보정된 건물 장면을 열고 [조경 연결 근거와 판본](landscape-links.md)에 따라 구적·교목·관목 및 초화·시설 도면을 연결한다. 조경 검색은 수종, 규격, 블록과 원문 배치 경로를 받는다. 평면이나 입체에서 교목을 선택한 후 **교목 이동 검토**를 누른다. 비교도 쪽 표식은 원문 비교용이다.
+2. 주황색 손잡이를 평면의 선택 모드에서 끌거나 CAD ΔX·ΔY를 미터로 입력한다. GC-11부터 화살표 한 칸은 0.001 m다. 카메라 회전과 무관하게 도면 축 기준이며 A·B·C는 모두 같은 편집 시작점에서 출발한다. 기준점 확대, 초기화, 이동 취소, 단지 복귀를 구분한다. 후보 입력은 임시 상태다.
+3. 파란 원은 시작 위치, 주황 원은 후보, 십자 표시는 가장 가까운 외곽점이다. 중심에서 외벽까지의 최단거리와 규격 W의 절반을 뺀 여유를 확인한다. W가 없으면 도면 기호만 비교한다. 구역의 음수 거리는 중심이 안에 있음을 뜻한다. 투영 교집합은 평면 검토용이다. 출입구 유효 구간, 보행면 및 해당 높이의 줄기 단면이 없으면 통행 폭을 보류한다.
+4. **가정 편집**에서 고정 광선 또는 날짜별 조건을 선택한다. 날짜별 비교는 위치, 한국 표준시와 도면 방위표 또는 명시된 진북 가정이 필요하다. 하루 08:00:30부터 17:59:30까지 600개 표본을 쓰며 추가 표본일 둘까지 비교한다. 직사 전환, 최초 차폐 동·구역과 원문을 펼쳐 확인한다. 접촉은 검토 보류이며 조명 색이나 수목의 자체 그림자는 산정에서 제외한다.
+5. 서버 결과를 확인하고 사유를 남겨 **보류**, **폐기** 또는 **채택 · 새 판본 저장**을 선택한다. 건물 내부·외벽 접촉, 다른 교목과 같은 중심, 변위 없음은 채택할 수 없다. 충돌 시 최신 판본을 다시 열고 변위와 근거를 재검토한다. 결정 이력은 조경 원문 패널과 저장된 장면에서도 볼 수 있다. 채택 후 **직전 이동 실행 취소 검토**로 역이동을 확인하고 사유를 남겨 채택한다. 재적용도 같은 절차를 따른다.
+6. **보고서·내보내기**에서 해당 판본과 조경 포함을 확인한다. 상세 GLB에는 승인된 배치가 들어간다. 표준 GLB와 조경을 뺀 상세 GLB는 기존 건물 경로를 유지한다.
+
+### 판본 처리와 합성 회귀
+
+교목의 식별 기준은 프로젝트의 교목 원본 판본과 INSERT 경로다. 보정 판본이 다른 경우에는 기존 이동을 자동 전용하지 않는다. 서버는 입력 판본과 광원, 계산 근거를 다시 확인한 뒤 프로젝트 잠금 안에서 ETag와 검토 해시를 검사한다. 보류와 폐기는 결정만 남긴다. 채택은 기존 change_sets, previews, scenes, contexts, events, command_receipts에 한 트랜잭션으로 저장한다. 원문과 비교도 대응, 수량표는 유지한다. 장면 계보에서 발행한 이동만 읽고, 상세 출력의 조경 해시에는 최종 위치와 이동 ID를 포함한다. 구조 변경을 위한 DB 이관은 없다.
+
+아래 명령은 테스트 전용 DB와 저장소가 연결된 격리 백엔드에서 저장소 루트를 기준으로 실행한다.
+
+```powershell
+python -m pytest -q services/backend/tests/test_tree_metrics.py services/backend/tests/test_tree_moves.py services/backend/tests/test_sun_study.py services/backend/tests/test_export_detail_lifecycle.py
+npm.cmd run generate:contracts
+npm.cmd run test:contracts
+npm.cmd run typecheck
+```
+
+## GC-09 판본을 고정한 상세 GLB
+
+1. 격리된 프로젝트에서 단위와 정합을 검수한 CAD 건물을 승인한다. 단일 높이 또는 구역별 경계와 높이를 확인한다. 조경을 함께 내보낼 때는 설계 화면에서 기준 도면과 조경 도면을 연결해 저장한 판본의 배치를 먼저 확인한다.
+2. 왼쪽 메뉴에서 **보고서·내보내기**를 누른다. 상단에서 검토 판본을 고른 뒤 **출력 센터**에서 파일 형식을 선택한다. **기존 건물 높이 GLB**는 이전 요청과 같은 경로를 사용한다. **검토용 상세 GLB**는 채택한 CAD 건물과 판독된 외관을 포함한다. 연결된 조경의 판본·수량과 동별 보류 사유를 검토한다. 조경 없이 내보내려면 포함 체크를 해제하고 건물 범위를 확인한다.
+3. 판본 확인란을 선택하고 **상세 GLB 생성 또는 기존 결과 열기**를 누른다. 작업 중 취소, 실패·취소 후 재시도, 재접속 후 출력 이력의 **상세 GLB 다운로드**를 사용할 수 있다. 파일명에 작업 ID가 붙는다. 원문 조회 권한이 바뀌면 이전 다운로드도 제한된다.
+4. 내려받은 파일 하나를 별도 폴더에서 로컬 glTF 2.0 뷰어로 연다. 선택 강조, 일조 색, 표고 주석, 원기호 전환과 미승인 후보는 포함하지 않는다. 재질·창호 깊이·수형·시설 외형은 검토용 표현이다. 평면의 표고 문자를 실측 지형으로 해석하지 않는다. GLB 자체에 원문 식별자와 형상이 들어가므로 원본과 같은 접근 범위에서 보관한다.
+
+기본 장면의 `extras.origin_xy_m`과 노드의 누적 월드 변환을 사용한다. 월드 좌표가 `(X,Y,Z)`이면 장면의 미터 좌표는 `(originX + X, originY - Z, Y)`다. CAD 원시 좌표로 돌아갈 때는 해당 판본의 보정도 역으로 적용한다. 건물별 임의 정렬은 상대 거리 검산에 사용할 수 없다. 반복 요소의 배치와 출처는 노드, 지붕·벽·단차 구분은 메시의 primitive, 지면의 도면·대응 구역은 장면의 `extras`에서 확인한다.
+
+API는 기존 `CreateExport`의 `format: glb`에 선택 필드 `detail_glb`를 받는다. 여기에는 장면 판본 ID와 필요한 경우 네 조경 원본 판본 ID를 넣는다. 작업자는 입력 사본과 생성기 버전을 대조한다. 같은 사용자·프로젝트·분기·검토 판본과 같은 의존성 해시에서만 활성 작업 또는 성공한 결과를 재사용한다. 화면 상태와 보고서 섹션은 상세 모델의 입력으로 받지 않는다. 지원할 수 없는 형상, 확인되지 않은 높이 또는 용량 초과는 오류로 반환한다. 기존 저장소에 별도 마이그레이션은 필요 없다.
+
+격리된 테스트 DB와 객체 저장소에 연결한 백엔드 시험 환경에서 다음 두 파일로 합성 형상, 실제 작업 경합, 판본·권한과 재시도를 검증한다.
+
+```powershell
+python -m pytest -q services/backend/tests/test_detail_glb.py services/backend/tests/test_export_detail_lifecycle.py
+```
+
+아래 GC-01 합성 브라우저 시험에서는 건물 높이 GLB를 독립 판독한 뒤 같은 장면을 조경 없이 상세 GLB로 내보낸다. 첫 다운로드에만 503 응답을 주입한다. 해당 행에서 다시 시도해 이전 오류가 사라지고 새로고침 후 파일 해시가 유지되는지 확인한다. 두 형식은 서로 다른 파일명과 바이트를 가진다.
+
+조경을 포함하면 상세 경계 밖의 판독 가능한 시설만 입체화한다. 상세 경계 안의 기호는 근거로 남는다. 근접 화면의 군식 표현과 내장 지면 이미지는 표현 방식이 다르므로 위치와 면적은 고정 장면의 원문 경계로 대조한다.
+
+## GC-08B 조경 레이어 전환
+
+조경 도면을 연결하고 전체 단지와 선택 확대 화면에서 **원기호**와 **표고 주석**을 번갈아 누른다. 원기호는 채움, 선, 수목 그림자와 수관 표시가 함께 바뀐다. 표고 주석은 원문에 기록된 표시 위치를 따르며 상대 지면 높이나 일조 입력을 바꾸지 않는다. 근접에서 주석이 보이지 않으면 단지 복귀 후 다시 확인한다.
+
+전체 3072²와 근접 2048²에 대해 일반·원기호 바탕을 처음 쓸 때 그린다. 두 보기는 같은 캔버스를 공유한다. 판본과 보정·원본을 담은 도면 응답이 교체되면 바탕을 다시 만들고 확대 범위만 바뀌면 근접 바탕만 교체한다. 별도 전역 캐시에 보관하지 않는다. 한 작업화면의 두 범위와 두 스타일이 모두 활성화된 적이 있으면 RGBA8 바탕 상한은 104 MiB다. 글자 복원용 조각은 바탕마다 128개 및 2 MiB 이내다. 이 한도를 넘는 조밀한 도면에서는 주석을 끌 때 벡터 원본을 같은 캔버스에 다시 그린다. 이 상한은 브라우저 내부 복사본이나 그래픽 드라이버 점유량을 포함하지 않는다.
+
+3D에서는 범위마다 일반·원기호 바탕과 마지막 주석 포함 화면까지 텍스처를 최대 3장 유지한다. 조경을 끄거나 확대 범위를 교체하면 해당 텍스처를 해제한다. 두 범위에서 모두 사용하면 RGBA8 기준 밉맵을 포함해 약 208 MiB로 추산한다. 주석을 켠 상태에서 스타일을 바꾸면 직전 주석 텍스처를 교체한다.
+
+합성 도면 회귀는 Node 24와 로컬 Chrome에서 실행한다. 아래 격리 QA 웹 주소가 맞는지 먼저 확인한다. 시험은 API 요청에 합성 응답을 돌려주며 외부 요청과 쓰기 요청을 차단한다.
+
+```powershell
+$env:STUDIO_TEST_URL='http://127.0.0.1:28106'
+$env:CHROME_CHANNEL='chrome'
+node scripts/test-gc08b-browser.mjs
+```
+
+원기호 복귀와 겹친 주석 삭제 시 캔버스의 동일성과 실제 RGBA 복원을 검사한다. 보관 판본에서는 명시한 건물, 도면에서 복원할 수 있는 조경 선택, 기본 건물 순으로 연다. 응답을 기다리며 직접 선택한 건물을 오래된 링크로 덮어쓰지 않는다.
+
+성능 비교에서는 전체·근접과 일반·원기호를 따로 고정한다. 클릭 입력 대기, 두 화면의 제출, 렌더 직후 삽입한 WebGL 완료 신호, 연속 프레임 간격을 분리한다. 작업이 없는 동안의 제출 공백은 정지 횟수를 의미하지 않는다. 최초 표시 이후에도 전 판본의 선택이나 바탕이 다시 보이는지 관찰한다. 시간 측정과 픽셀 판독, 화면 캡처, 강제 메모리 회수는 별개로 진행한다.
+
+## GC-08 일조 전환과 검토 근거
+
+시각을 연속 입력하면 다음 화면 갱신까지 마지막 입력을 모은다. 산출물은 전체 요청과 프로젝트로 구분한다. 창을 다시 열거나 이전 시각으로 돌아가면 서버가 접근 권한과 판본을 확인한다. 같은 검토점의 카메라 구도는 기다리는 동안 유지하지만 이전 광선·접점·검토 기록 입력란은 현재 결과로 사용하지 않는다. 서버 오류가 나면 **다시 계산**을 누른다.
+
+서버 프로세스마다 검증에 통과한 장면의 전체 내용 해시를 최대 32개 기억한다. DB 장면과 원문은 매번 다시 읽는다. 건물 기하, 일별 표본 판정, 완성 응답은 각각 최근 12개로 제한한다. 같은 날짜에도 해당 분의 광선과 그림자 면적은 그 시각으로 계산한다. 판본 비교에서만 같은 요청의 투영을 양방향으로 공유한다. 검토점·시각·북쪽·보정·도면·층수나 경계를 바꾸는 시험에서 **직사 여부뿐 아니라 최초로 가리는 구역의 원문**을 확인한다. 비교 중인 두 판본을 바꿔도 검토 기록의 판본과 입력 해시는 유지되어야 한다.
+
+아래 시험은 저장소 루트에서 실행한다. Node 24와 격리된 QA 웹을 사용한다. 브라우저 시험은 합성 요청에만 응답한다. 실제 외부 서비스나 도면이 필요하지 않다.
+
+```powershell
+node --experimental-strip-types scripts/test-sun-ground.mjs
+$env:STUDIO_TEST_URL='http://127.0.0.1:28106'
+$env:CHROME_CHANNEL='chrome'
+node scripts/test-gc08-browser.mjs
+```
+
+대기 시간을 진단할 때는 전용 QA 프로세스에서만 Uvicorn 진입점을 `services.backend.tests.sun_timing:app`으로 바꾼다. `Server-Timing`의 total은 요청 처리 전체이며 db는 원문·권한과 장면 복원 및 검증을 포함한다. X-Solar-Detail의 세부 시간은 그 안에 포함된다. 응답 해석까지 걸린 브라우저의 시간에 서버 측 시간을 다시 더하지 않는다. 처음 여는 경우, 새 시각, 재조회, 날짜 변경, 빠른 연속 입력을 분리한다. 같은 카메라·해상도·렌더러에서 입력부터 표시까지 재고 Konva 그리기와 Three 렌더 제출 후에 시각·판본·광선·삼각형 면적·원문이 모두 맞는지 확인한다. GPU 카메라 회전 중 프레임 간격은 별도 지표다.
+
+표시용 그림자는 외곽에서 구멍을 뺀 면적과 삼각형 면적을 비교한다. 원점을 옮길 때 거의 맞닿은 변이 겹쳐 삼각형 합계가 달라지면 해당 폴리곤만 꼭짓점 높이별로 나누어 평면과 같은 짝홀 규칙으로 채운다. GPU에 보낼 때 면적이 정확히 0이 된 삼각형만 제외한다. 이 처리는 원본, 분석 형상 및 서버 면적을 변경하지 않는다.
+
+## GC-07 건물 일조
+
+1. 아래 GC-06 절차로 도면을 연결한다. 외곽·높이 구역과 단지 경계를 검수한 장면에서 **건물 일조**를 켜고 광원 방위와 고도를 입력한다. 교목을 선택하거나 **검토점 지정**에 장면 XY를 m로 넣는다.
+2. 상단의 지점과 2D·3D 표식으로 위치를 전환한다. 주황색은 차폐, 노란색은 직사 가능, 청록색은 광선이 넘은 지붕이다. 광선은 가린 벽 너머도 읽을 수 있도록 표시된다. 접점의 지상고와 원문은 보기 아래 **접점과 구역 원문**에서 연다. **광선 맞춤**을 끄거나 시점을 바꿔 주변을 확인한다.
+3. **최고층 일괄 대조**와 **이전 판본 비교**는 검토용 단순 외곽으로 표시한다. 최근 건물 장면 최대 12개를 조회한다. 다시 **채택 구역**으로 돌아와 판정 차이 목록에서 다른 위치를 고를 수 있다.
+4. **날짜 가정**에서 위경도, 시간대, 날짜와 시각 및 기준 북쪽을 정하고 가정 확인을 누른다. 두 위치의 시간표에서 서로 다른 구간을 누르면 첫 분으로 간다. **일조 보류 저장** 후 같은 지점에서 이전 검토 이슈를 확인한다. 미확정 필로티는 불투명이다. 기상·지형·생육·법적 일조의 검증은 별도로 필요하다.
+
+격리된 QA의 Vite가 실행 중이면 다음 Chrome 시험은 모든 API를 모의 응답으로 대체한다.
+
+```powershell
+$env:STUDIO_TEST_URL='http://127.0.0.1:28106'
+$env:CHROME_CHANNEL='chrome'
+node scripts/test-gc07-browser.mjs
+```
+
+## GC-06 조경 도면 대조
+
+1. 독립 검산점을 포함해 보정한 건물 CAD 장면을 연다. **조경 도면 연결** 또는 **연결 판본**에서 구적, 교목, 관목·초화, 시설의 DXF를 선택한다. 등록할 때 외부 전송은 꺼 둔다. **도면 역할 확인**으로 원문과 판본을 대조한다. **저장 없이 비교**는 읽기 전용이다. 편집자는 사유를 입력하고 **연결 · 새 판본 저장**을 눌러 확정한다. 다른 브라우저에서는 프로젝트와 해당 분기·장면·검토 판본만 열면 된다. 이전 브라우저의 기억값은 신규 연결을 검토할 때 참고할 수 있다. [복원과 오류별 확인 방법](landscape-links.md)을 참고한다.
+2. 검색에서 수종이나 원문 경로를 선택한다. 평면 기호와 입체 수형을 클릭해 근거를 대조한다. **원기호**로 수관폭과 심벌 지름을 비교한다. **도면 비교**에서 파란 원은 교목도, 주황 마름모는 비교도다. 차이 그룹을 선택하면 지시선, 양쪽 경로와 그룹 중심 거리가 나온다. **건물 숨김**, **차이만**을 조합하고 **단지 복귀**로 돌아간다.
+3. 검토 이슈를 남기려면 편집할 수 있는 현재 장면에서 사유를 입력하고 저장한다. 판본 자료를 외부로 내보내지 않는다. 표고 주석은 삽입 위치에 놓이며 지표면은 상대 0 m다. 개별 수목 이동이나 수량 승인은 이 검토에서 수행하지 않는다.
+4. 격리된 합성 개발 서버로 `STUDIO_TEST_URL`을 먼저 설정한다. `PYTHON`은 ezdxf를 설치한 가상환경 실행 파일로 지정한다. `CHROME_CHANNEL=chrome` 환경에서 `node scripts/test-gc06-browser.mjs`로 UI를 검증한다. 조경 연결과 레이어 응답을 합성으로 대체한다. 실제 판독기와 권한 시험은 격리 백엔드에서 `python -m pytest -q services/backend/tests/test_landscape_links.py services/backend/tests/test_site_role_evidence.py services/backend/tests/test_site_review.py`로 실행한다.
+
+## GC-05 외관 근거 검토
+
+GC-01 격리 합성 환경에서 DB와 버킷, 웹 주소를 확인하고 GC-03과 같이 현재 코드·계약·생성 SDK를 사용한다. API 재시작 시험과 동시에 실행하지 않는다.
+
+```powershell
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = Join-Path (Split-Path (git rev-parse --path-format=absolute --git-common-dir)) '.venv\Scripts\python.exe'
+node scripts/test-gc03-browser.mjs --facade
+```
+
+실행마다 새 합성 프로젝트와 `.local/gc05/browser` 하위 폴더가 생긴다. DXF만 만들려면 `& $env:PYTHON scripts/generate-gc05.py .local/gc05/study.dxf`를 사용한다. 출력 경로가 비어 있어야 한다.
+
+검수한 건물을 선택하고 **외관 예시**에서 평면의 외벽 선을 누른다. 입체 시점을 정면·사선·후면 또는 구간 확대로 바꾸고 유리나 난간을 누르면 원본과 해당 구역으로 연결된다. **이 구간 표시**와 유리·난간·마감 옵션을 개별 전환한다. **높이 모델**은 장식이 빠진 기본 검토 상태다. 보류된 후보는 구간 목록에서 선택해 평면 원본과 보류 사유를 확인한다. 실제 도면과 검토 화면은 합성 시험 폴더나 저장소에 복사하지 않는다.
+
+## GC-04 회전 배치와 돌출부 검수
+
+[검수 원리와 합성 DXF 생성 절차](GC04-cad-evidence.md)를 참고한다. 아래 GC-03과 동일한 격리 환경에서 현재 계약과 코드를 읽는지 확인한 뒤 진행한다. API를 재시작하는 다른 브라우저 시험과 시간대를 분리한다.
+
+```powershell
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = Join-Path (Split-Path (git rev-parse --path-format=absolute --git-common-dir)) '.venv\Scripts\python.exe'
+node scripts/test-gc03-browser.mjs --projections
+```
+
+새 합성 프로젝트에서 보류와 재접속, 돌출부 별도 확인, 구역별 선택과 편집, 실행 취소·재적용 및 과거 판본을 검증한다. 산출물은 `.local/gc04/browser`에 저장한다. 검수 화면에서 종류·레이어·handle로 근거를 찾고 선택하면 원문 위치와 길이를 확인할 수 있다.
+
+## GC-03 층수 구역 검수
+
+아래 GC-01 전용 합성 QA에서 실행한다. 루프백 주소와 전용 DB·버킷을 확인한다. 이전 이미지가 구버전 계약을 담고 있다면 생성 파일을 갱신한 뒤 해당 QA의 api와 web만 다시 빌드하고 같은 QA의 api, worker, web을 갱신한다. 기존 계약과 SDK를 읽기 전용으로 연결한 별도 Compose 파일이 있으면 동일한 파일을 함께 지정한다. 기존 DB 마이그레이션을 다시 실행할 필요는 없다.
+
+```powershell
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+if (Test-Path .local/gc03/contract.yaml) { $qa += @('-f','.local/gc03/contract.yaml') }
+docker @qa ps
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+docker @qa run --rm --no-deps -T api python -m pytest -q services/backend/tests/test_cad_height_lines.py services/backend/tests/test_stepped_mesh.py
+node scripts/test-gc03-browser.mjs
+```
+
+스크립트는 독립 합성 DXF와 새 프로젝트를 만들며 결과는 `.local/gc03/browser/<실행 ID>/`에 남긴다. 수동 재현 시 FACES를 건물, NAMES를 동 번호, LEVELS를 층수로 연결한다. 건물 행에서 공통선, 연장과 반복 표기를 확인한다. 보류 또는 가설 채택 후 새 자료 기준을 활성화하고 대상만 선택해 미리보기에서 승인한다.
+
+장면에서 건물을 먼저 누른 뒤 평면의 구역·경계 또는 입체의 지붕·외벽·단차를 누른다. 다른 건물에 가리면 ‘이 동만’을 켠다. 객체 편집에서 경계 이동량이나 층고를 바꾸고, 후보를 검토해 저장한다. 원본 축 스냅은 이동량을 0으로 돌린다. 최근 변경 되돌리기도 별도 승인이 필요하다. 이전 장면과 고정 판본 GLB에서 이력을 검토한다.
+
+## GC-02 복수 건물과 끝점 병합
+
+아래 GC-01 전용 합성 QA 구성을 재사용한다. 같은 worktree에서 GC-01을 실행했다면 기존 설정과 볼륨을 유지한다. `docker @qa ps`로 프로젝트명과 포트를 확인하고 코드가 바뀐 경우에만 해당 QA의 api, worker, web을 재시작한다. 아래 예시는 루프백 웹, 전용 DB·버킷 및 Python 경로를 확인한 후 실행한다.
+
+```powershell
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+docker @qa run --rm --no-deps -T api python -m pytest -q services/backend/tests/test_cad_closure.py services/backend/tests/test_campus_glb.py
+node scripts/test-gc02-browser.mjs
+```
+
+스크립트가 새 합성 프로젝트를 만든다. 결과는 `.local/gc02/browser/<실행 ID>/`에서 확인한다. 전체 회귀는 아래 GC-01 절차와 함께 실행한다. 입력 자료, 화면, 실제 배치 좌표 및 내보낸 검수 파일은 Git에 추가하지 않는다.
+
+건물 일괄 검수에서 개별 동이나 적용 가능한 동 전체를 선택할 수 있다. 열린 선은 행을 눌러 간격과 중첩을 확인하고 문제 구간을 확대한다. 보류와 취소는 매핑 이력에 남는다. 복구 후보 생성 후 새 판본에서 자료 기준을 활성화하고 미리보기의 실제 변경 대상과 유지 대상을 확인한다. 장면에 적용한 뒤 외곽선 원문에서 검수 기록을 다시 열 수 있다. 층고 가정은 동별로 입력한다. 전체 단지 맞춤으로 돌아오면 한 좌표계에서 건물 사이의 배치를 비교할 수 있다.
+
+## GC-01 건물 반입과 GLB 회귀
+
+새 worktree의 루트에서 PowerShell, Python 3.13, Node 24, Docker Desktop, Chrome을 사용한다. 아래 절차는 합성 자료 전용이다. 기존 프로젝트·볼륨을 연결하지 않는다. 처음 실행할 때 `gc01-qa`라는 프로젝트와 같은 이름의 볼륨, 전용 이미지 태그, 루프백 포트 28103~28106이 다른 용도로 쓰이지 않는지 확인한다. 두 기반 이미지는 미리 로컬에 준비한다.
+
+```powershell
+npm.cmd ci
+py -3.13 -m venv .venv
+$env:PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+& $env:PYTHON -m pip install -r tools/requirements.txt -r services/backend/requirements.lock
+& $env:PYTHON scripts/prepare-gc01-qa.py
+docker image tag postgis/postgis:17-3.5 gc01-db:qa
+docker image tag chrislusf/seaweedfs:4.22 gc01-objects:qa
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+docker @qa build api web
+docker @qa up -d --no-build --wait
+```
+
+생성기는 인증값을 새로 만들고 로컬 설정 파일이 이미 있으면 중단한다. 같은 환경의 재실행은 아래부터 시작한다. 중지된 경우에만 위의 `up`을 다시 실행한다. 출력 전체에 인증값이 담길 수 있는 Compose 설정은 공유하지 않는다.
+
+```powershell
+$qa = @('compose','-p','gc01-qa','-f','.local/gc01/compose.yaml')
+docker @qa ps
+docker @qa exec -T db psql -U groundcheck -d gc01qa -Atc 'select current_database()'
+docker @qa exec -T api python -c "import os, urllib.parse as u; print(u.urlsplit(os.environ['DATABASE_URL']).hostname, os.environ['S3_ENDPOINT'], os.environ['S3_BUCKET'])"
+$env:STUDIO_TEST_URL = 'http://127.0.0.1:28106'
+$env:CHROME_CHANNEL = 'chrome'
+$env:P6_TEST_OUTPUT = '.local/gc01/exports'
+Invoke-RestMethod "$env:STUDIO_TEST_URL/api/v1/health"
+```
+
+DB는 `gc01qa`, 컨테이너 내부 주소는 `db`와 `http://objects:8333`, 버킷은 `gc01-qa`, 웹의 API 상태는 `ok`여야 한다. 연결 대상이 다르면 중단한다. 별도 PowerShell에서는 위 Python 경로도 다시 지정한다.
+
+```powershell
+& $env:PYTHON tools/validate_contracts.py
+npm.cmd run generate:contracts
+git diff --exit-code -- packages/contracts/generated
+npm.cmd run test:contracts
+npm.cmd run typecheck
+npm.cmd run build
+docker @qa run --rm --no-deps -T api python -m pytest -q services/backend/tests
+node scripts/test-gc01-browser.mjs
+node scripts/test-gc01-browser.mjs --instances
+node scripts/test-cad-display.mjs
+node scripts/test-reference-points.mjs
+node scripts/test-review-exports.mjs
+node scripts/test-import-browser.mjs
+```
+
+마지막 시험은 이 URL에서만 `gc01-qa` API를 재시작한다. 각 실행은 전용 QA 안에 새 프로젝트와 이력을 남긴다. 합성 DXF와 화면, 판본 ID, 독립 판독 결과, 다운로드는 `.local/gc01/browser/<실행 ID>/`에 저장한다. 일반 반입은 자동 인스턴스 전환까지, `--instances`는 처음부터 인스턴스 모드를 검사한다.
+
+수동 검수는 자료 화면에서 외곽선·동 번호·층수 레이어를 따로 지정하고 단위 경고를 먼저 확인한다. 변환 이력은 원본 판본에 맞게 등록한다. 기준점 두 쌍에 더해 직선 밖의 검산점으로 확인한 후 대상 한 개만 승인한다. 장면 속성에서 가정 층고를 입력하고 후보와 원문을 비교한 뒤 승인한다. 출력에서 같은 장면 판본의 GLB를 내려받고, 층고 가정을 해제한 뒤 되돌려 원문과 층수 보존을 확인한다. [판정 기준](03_data_api_contracts.md) · [검증 결과](acceptance-results.md)
+
 ## P7 단일 통합 환경
 
 이번 Windows 검증 환경은 API·worker·PostGIS·S3 원본과 웹 UI를 [Studio 열기](http://127.0.0.1:19471)에서 제공한다. 프로젝트 홈의 왼쪽 메뉴에서 설계, 변경 영향, 대안, 현장·준공, 회의와 출력으로 이동한다. 작업 현황은 실시간 이벤트 연결이 끊기면 상태 조회로 전환한다. 로컬 검수용 서비스와 기존 운영 DB는 독립된 저장소를 사용한다.
@@ -83,6 +336,8 @@ node scripts/test-requirements-browser.mjs --generation
 비용 시나리오는 검수한 객체·속성·값과 연결한다. 발주·단가·공정 자료가 없는 도면에서는 경제 지표를 미산정으로 확인할 수 있다. 이 검증의 생성기는 로컬에서 실행한다.
 
 ## P4.5 CAD 인스턴스 반입
+
+승인한 건물의 반대편·측면, 해치와 내부선 확인 및 선택적 상세 GLB 발급은 [건물 원선 검토](building-lines.md)를 따른다.
 
 DWG 원본·변환 DXF·변환 로그·LibreDWG의 원본 JSON 인벤토리는 저장소 밖의 로컬 작업 폴더에 둔다. Studio에서 외부 AI 전송을 차단한 프로젝트를 만들고 두 파일을 각각 전송 차단 원본으로 등록한다. 서비스는 DWG 바이트와 해시를 보관한다. CAD 판독 입력은 로컬에서 변환한 DXF다.
 
@@ -396,3 +651,7 @@ npm.cmd run test:proposals
 - 다섯 메타데이터 버전과 장면 버전을 각각 복합 외래 키로 묶는다. 검토 입력을 변경하면 장면을 그대로 두고 새 context와 branch version을 발급한다. 실행 취소는 저장 영수증으로부터 현재 장면에 적용할 역명령을 만들고 같은 preview·apply를 거친다.
 - 로컬 S3 호환 구현으로 SeaweedFS를 사용한다. fixture가 지정한 키에 원본 바이트를 적재한다. 기본 Compose의 공개 포트는 루프백에 바인딩한다. 개발 인증을 켜려면 API의 `APP_ENV=development`, `DEV_AUTH_ENABLED=true`와 웹 프록시의 `STUDIO_LOCAL_AUTH=true`가 필요하다.
 - 릴리스 버전은 npm·Python 잠금 파일에 기록한다. 검증 조합은 React 19/R3F 9, Node 24/Vite 7이다. [R3F 호환 표](https://r3f.docs.pmnd.rs/getting-started/installation) · [Vite](https://vite.dev/guide/) · [SeaweedFS](https://github.com/seaweedfs/seaweedfs)
+
+### 발주·준공 검사
+
+[검사와 고정 보고서 재현](inspection-review.md)에서 문서 역할, 판본 경계, 개발 QA 실행 순서를 확인한다.

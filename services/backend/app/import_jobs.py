@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import os
 import re
 import signal
@@ -14,13 +15,27 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from .adapters import CURRENT_VERSIONS
+from .adapters import CURRENT_VERSIONS, DXF_INSTANCES, INSTANCE_READERS
+from .parse_cache import ParseCache
 from .source_objects import get_blob
 from .store import Problem, checked, connect, digest, read_one
 
+BUILDING_REVIEW_VERSION = 5
+_parsed = ParseCache()
+_logger = logging.getLogger(__name__)
+
 
 def job_view(db, p, jid):
-    row = read_one(db, "jobs", "job_id", p, jid)
+    # A retry can complete between two READ COMMITTED statements. Read the
+    # import stage in the same snapshot as its attempt, status and result.
+    row = db.execute(
+        """SELECT j.*, i.stage, i.request, i.adapter_version, i.source_id
+           FROM jobs j LEFT JOIN import_inputs i USING (project_id, job_id)
+           WHERE j.project_id=%s AND j.job_id=%s""",
+        (p, jid),
+    ).fetchone()
+    if not row:
+        raise Problem(404, "RESOURCE_NOT_FOUND", "Resource not found in this project.")
     if row["kind"] == "project_clone":
         from .project_clones import job_view as clone_view
         return clone_view(db,p,jid)
@@ -51,9 +66,11 @@ def job_view(db, p, jid):
         from .requirements_extractions import job_view as extraction_view
 
         return extraction_view(db, p, jid)
-    details = db.execute(
-        "SELECT * FROM import_inputs WHERE project_id=%s AND job_id=%s", (p, jid)
-    ).fetchone()
+    return import_status(row, row if row["source_id"] is not None else None)
+
+
+def import_status(row, details):
+    p, jid = row["project_id"], row["job_id"]
     done = row["status"] == "succeeded" and details is not None
     return checked(
         "Job",
@@ -90,11 +107,11 @@ def enqueue(db, p, body):
     if "cad_mode" in body:
         if source["kind"] != "dxf" or body["cad_mode"] != "instances":
             raise Problem(422, "INVALID_CAD_MODE", "Select a converted DXF for instance import.")
-        version = 3
+        version = DXF_INSTANCES
     if bundle_id := body.get("cad_bundle_id"):
         from .cad_store import require_bundle_member
 
-        if version != 3:
+        if version not in INSTANCE_READERS:
             raise Problem(422, "INVALID_CAD_MODE", "Drawing bundles require instance import.")
         require_bundle_member(db, p, bundle_id, sid)
     if version is None:
@@ -119,15 +136,26 @@ def enqueue(db, p, body):
         mapping = read_one(db, "mapping_profiles", "id", p, mid)["document"]
         if mapping["source_kind"] != source["kind"] or mapping.get("source_version_id", sid) != sid:
             raise Problem(422, "INVALID_MAPPING", "Mapping must match this source and format.")
-        if source["kind"] == "dxf" and version != 3:
+        if source["kind"] == "dxf" and version not in INSTANCE_READERS:
             from .cad_review import CAD_CLASSES
 
-            if mapping.get("cad_schedule_rows") or any(
-                v.get("cad_selector") or v.get("catalog_item_id") or v["target_field"] in CAD_CLASSES
+            if mapping.get("cad_schedule_rows") or mapping.get("height_zone_decisions") or any(
+                v.get("cad_selector") or v.get("catalog_item_id") or v["target_field"] in CAD_CLASSES | {"building"}
                 for v in mapping["entries"]
             ):
                 raise Problem(422, "INVALID_CAD_MODE", "Use the instance adapter for this CAD mapping.")
-    fingerprint = digest({"adapter_version": version, "input": body})
+    identity = {"adapter_version": version, "input": body}
+    if source["kind"] == "dxf":
+        from .cad_units import declarations
+
+        # Preserve the parser version and immutable CAD definitions. Only the
+        # building projection changed, so unrelated requests can reuse their jobs.
+        building_review = mid and any(e["target_field"] == "building" for e in mapping["entries"])
+        identity.update(
+            review_version=BUILDING_REVIEW_VERSION if building_review else 2,
+            conversion_units=declarations(db, p, [sid]),
+        )
+    fingerprint = digest(identity)
     existing = db.execute(
         "SELECT job_id FROM import_inputs WHERE project_id=%s AND fingerprint=%s", (p, fingerprint)
     ).fetchone()
@@ -273,11 +301,15 @@ def complete(db, job, parsed=None, error=None):
     )
 
 
-def parse_isolated(job, kind, data, version):
+def parse_isolated(job, kind, data, version, *, definitions=None):
     with TemporaryDirectory() as directory:
         src = Path(directory) / "source"
         out = Path(directory) / "parsed.json"
         src.write_bytes(data)
+        if definitions is not None:
+            (src.parent / "definitions.json").write_text(
+                json.dumps(definitions), "utf8"
+            )
         # Parser children have no database or object-store credentials.
         env = {
             k: v
@@ -315,7 +347,8 @@ def parse_isolated(job, kind, data, version):
                     proc.wait(timeout=2)
                     break
                 except subprocess.TimeoutExpired:
-                    heartbeat(job, "parsing")
+                    if job is not None:
+                        heartbeat(job, "parsing")
                     if time.monotonic() - started > 240:
                         raise ValueError("PARSER_TIMEOUT")
             if not out.exists() or out.stat().st_size > 96 * 1024 * 1024:
@@ -346,10 +379,26 @@ def run(job):
         if hashlib.sha256(data).hexdigest() != src["sha256"]:
             raise ValueError("STORAGE_INTEGRITY")
         heartbeat(job, "parsing")
-        result = parse_isolated(job, src["kind"], data, inp["adapter_version"])
+        version = inp["adapter_version"]
+        key = (p, inp["source_id"], src["kind"], src["sha256"], version)
+        started = time.monotonic()
+        staged = None
+        result, reason = _parsed.read(key) if src["kind"] == "dxf" else (None, "ineligible")
+        if result is None:
+            result = parse_isolated(job, src["kind"], data, version)
+            if src["kind"] == "dxf":
+                staged = _parsed.stage(key, result)
+                if staged is None:
+                    reason = "oversize"
+        _logger.info(
+            "import_read job=%s attempt=%d adapter=%s cache=%s ms=%.3f",
+            jid, job["attempt"], version, reason, (time.monotonic() - started) * 1000,
+        )
         heartbeat(job, "publishing")
         with connect() as db:
             complete(db, job, result)
+        # Do not reuse uncommitted, expired, cancelled or failed attempts.
+        _parsed.publish(key, staged)
     except LeaseLost:
         return
     except Exception as exc:  # noqa: BLE001 -- one parser/storage failure must not stop the worker

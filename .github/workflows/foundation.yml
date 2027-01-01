@@ -22,6 +22,8 @@ jobs:
       - run: python tools/validate_contracts.py
       - run: npm run generate:contracts && git diff --exit-code -- packages/contracts/generated
       - run: npm run test:contracts
+      - run: node --experimental-strip-types scripts/test-boundary-focus.mjs
+      - run: node scripts/test-site-picking.mjs
       - run: npm run typecheck && npm run build
       - run: node scripts/init-env.mjs
       - run: docker compose build api web && docker compose up -d --no-build

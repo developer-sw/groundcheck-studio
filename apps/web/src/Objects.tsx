@@ -11,6 +11,17 @@ import {
 } from './model'
 import { tiltedCadPlacement } from './cadDisplayPaths'
 import { parameterLabels } from './editing'
+import { BuildingMetrics } from './BuildingDetails'
+import { ZoneInspector } from './ZoneReview'
+import { resolveBuilding, metres, stateLabel } from './buildingHeight'
+
+function BuildingSummary({ entity }: { entity: Entity }) {
+  if(entity.height_zones) return <>{entity.height_zones.zones.map(z=>z.floors+'층').join(' · ')} 가정</>
+  const b = resolveBuilding(entity)
+  return <>{b.floors ? b.floors + '층' : '건물'} · {b.heightM === null
+    ? (b.conflict ? '높이 충돌' : '높이 미확인')
+    : metres(b.heightM) + ' ' + stateLabel[b.heightState]}</>
+}
 
 const fmt = (n: number) => Number(n.toFixed(3)).toString()
 const valueState = { assumed: '가정', known: '확인', unknown: '미확인' }
@@ -73,6 +84,9 @@ export function Inspector({
               </span>
             </div>
           </div>
+          {e.height_zones ? <ZoneInspector entity={e}/> : e.kind === 'building' && !e.derived_mesh_asset_id && (
+            <BuildingMetrics entity={e} />
+          )}
           <details className="object-source-detail">
             <summary>객체 식별자와 도면 정보</summary>
             <p>
@@ -115,7 +129,7 @@ export function Inspector({
                             : p.value === false
                               ? '아니요'
                               : p.value,
-                          p.unit,
+                          p.key === 'floor_count' ? '층' : p.unit,
                         ]
                           .filter((v) => v != null)
                           .join(' ')}
@@ -271,7 +285,7 @@ export function Entities({
             <span className="object-label">
               {objectName(e)}
               <small>
-                {kinds[e.kind][0]}
+                {e.cad_class === 'building' ? <BuildingSummary entity={e}/> : kinds[e.kind][0]}
                 {e.cad_instance
                   ? ' · 도면 번호 ' + e.cad_instance.insert_handle
                   : e.locked

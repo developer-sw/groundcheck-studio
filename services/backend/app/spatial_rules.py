@@ -256,10 +256,13 @@ class Evaluation:
     ):
         key = evaluator or rule["evaluator_key"]
         ids = sorted({e["entity_id"] for e in objects})
-        if key not in {"entity_count", "required_facility", "path_width"} and self.registration.needs_controls(ids):
+        if key not in {"entity_count", "required_facility"} and (
+            self.registration.scale_pending.intersection(ids)
+            or key != "path_width" and self.registration.needs_controls(ids)
+        ):
             status, measured, point = "unknown", None, None
             missing = [*missing, REGISTRATION_INPUT]
-            message = "서로 다른 도면의 위치 관계를 판정하려면 공통 기준점 정합을 확인해야 합니다."
+            message = "도면 단위와 독립 검산점, 공통 기준점 정합을 확인해야 합니다."
         sources = evidence(rule) | set(extra)
         for e in objects:
             sources.update(evidence(e) if include_property_evidence else e["evidence_ids"])

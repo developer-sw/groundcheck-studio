@@ -1,8 +1,9 @@
 from io import StringIO
 
 import ezdxf
+import pytest
 
-from services.backend.app import worker
+from services.backend.app import import_jobs, worker
 from services.backend.tests.test_import_flow import (
     activate,
     apply,
@@ -13,7 +14,14 @@ from services.backend.tests.test_import_flow import (
 from services.backend.tests.test_projects import write
 
 
-def test_reviewed_symbol_schedule_and_legacy_import_do_not_change_each_other(client):
+@pytest.mark.parametrize("historical", [True, False])
+def test_reviewed_symbol_schedule_and_legacy_import_do_not_change_each_other(
+    client, monkeypatch, historical
+):
+    expanded, placed = (2, 3) if historical else (4, 5)
+    if historical:
+        monkeypatch.setitem(import_jobs.CURRENT_VERSIONS, "dxf", expanded)
+        monkeypatch.setattr(import_jobs, "DXF_INSTANCES", placed)
     project = new_project(client)
     doc = ezdxf.new("R2013")
     doc.units = 6
@@ -72,9 +80,9 @@ def test_reviewed_symbol_schedule_and_legacy_import_do_not_change_each_other(cli
         "mapping_profile_id": None,
     }
     for version, extra in [
-        (2, {}),
-        (3, {"cad_mode": "instances"}),
-        (3, {"cad_mode": "instances", "mapping_profile_id": "review"}),
+        (expanded, {}),
+        (placed, {"cad_mode": "instances"}),
+        (placed, {"cad_mode": "instances", "mapping_profile_id": "review"}),
     ]:
         job = write(client, "POST", project + "/imports", req | extra).json()
         assert job["adapter_version"] == version and worker.run_one()

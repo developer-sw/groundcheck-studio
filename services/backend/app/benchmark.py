@@ -1,10 +1,11 @@
 """Sealed two-period field-study protocol and independent response scoring."""
 
+import json
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import cache
 from hashlib import sha256
-import json
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -28,10 +29,11 @@ def invalid(message):
 
 
 @cache
-def pack(variant):
+def pack(variant, edition="at47-v1"):
     folder = PACK / variant
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    tasks = json.loads((PACK / "tasks.json").read_text(encoding="utf-8"))
+    task_dir = PACK if edition == "at47-v1" else PACK.with_name("benchmark-v2")
+    tasks = json.loads((task_dir / "tasks.json").read_text(encoding="utf-8"))
     key = json.loads((PACK / "scoring-key.json").read_text(encoding="utf-8"))[variant]
     files = {name: (folder / name).read_bytes() for name in ALLOWED_LOCATORS}
     if {name: sha256(data).hexdigest() for name, data in files.items()} != manifest[
@@ -43,7 +45,7 @@ def pack(variant):
             "The authored input bytes differ from the sealed manifest.",
         )
     protocol = dict(
-        edition="at47-v1",
+        edition=edition,
         dataset=variant,
         label=manifest["label"],
         tasks=tasks,
@@ -58,11 +60,47 @@ def pack(variant):
     return protocol, key, files
 
 
+def assigned_sequence(code, seed):
+    """Deterministic role-stratified blocks, compatible with the offline roster."""
+    if (
+        not re.fullmatch(r"[DS](?:0[0-9]{2}|100)", code)
+        or code[1:] == "000"
+        or seed is None
+    ):
+        invalid("진행표의 배정 번호와 참여 코드를 확인하세요.")
+    index = int(code[1:]) - 1
+    state = (
+        seed + 0x9E3779B9 * (index // 4 + 1) + (0x7F4A7C15 if code[0] == "S" else 0)
+    ) & 0xFFFFFFFF
+    orders = ["east_standard", "west_studio", "west_standard", "east_studio"]
+    for j in (3, 2, 1):
+        state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+        slot = (state * (j + 1)) >> 32
+        orders[j], orders[slot] = orders[slot], orders[j]
+    return orders[index % 4]
+
+
 def start(db, project, actor, body):
     plan = checked("CreateBenchmark", body)
     if not all(plan[k].strip() for k in ("participant", "tools", "skill")):
         invalid("Record the participant code, tools with versions, and experience.")
+    edition = plan.get("edition", "at47-v1")
+    if edition == "gc16-v2":
+        if (
+            assigned_sequence(plan["participant"], plan.get("allocation_seed"))
+            != plan["sequence"]
+        ):
+            invalid("진행표와 배정 순서가 일치하지 않습니다.")
+    elif "allocation_seed" in plan:
+        invalid("배정 번호는 gc16-v2 전용입니다.")
     period = plan["period"]
+    # mutate serializes starts on the project row. Do not mix trials with different exposure.
+    if db.execute(
+        """SELECT 1 FROM benchmark_trials WHERE project_id=%s AND pair_id<>%s
+           AND (%s OR protocol->>'edition'='gc16-v2') LIMIT 1""",
+        (project, plan["pair_id"], edition == "gc16-v2"),
+    ).fetchone():
+        invalid("새 비교 쌍은 별도 프로젝트에서 시작하세요.")
     first = db.execute(
         "SELECT * FROM benchmark_trials WHERE project_id=%s AND pair_id=%s AND period=1",
         (project, plan["pair_id"]),
@@ -73,6 +111,8 @@ def start(db, project, actor, body):
         if (
             not first
             or first["actor"] != actor
+            or first["protocol"]["edition"] != edition
+            or first["plan"].get("allocation_seed") != plan.get("allocation_seed")
             or any(
                 first["plan"][k] != plan[k]
                 for k in ("sequence", "participant", "cohort", "skill")
@@ -81,10 +121,13 @@ def start(db, project, actor, body):
             invalid(
                 "The second period must continue the same participant, sequence and cohort."
             )
-        if not db.execute(
-            "SELECT 1 FROM benchmark_results WHERE project_id=%s AND run_id=%s",
+        end = db.execute(
+            "SELECT document FROM benchmark_results WHERE project_id=%s AND run_id=%s",
             (project, first["id"]),
-        ).fetchone():
+        ).fetchone()
+        if not end or (
+            edition == "gc16-v2" and end["document"]["status"] == "discontinued"
+        ):
             invalid("Finish or discontinue the first period before opening the second.")
         if db.execute(
             "SELECT 1 FROM benchmark_trials WHERE project_id=%s AND pair_id=%s AND period=2",
@@ -100,7 +143,7 @@ def start(db, project, actor, body):
         if period == 1
         else ("studio" if first_method == "standard" else "standard")
     )
-    protocol, key, files = pack(variant)
+    protocol, key, files = pack(variant, edition)
     for f in protocol["files"]:
         db.execute(
             "INSERT INTO benchmark_files VALUES (%s,%s) ON CONFLICT DO NOTHING",
@@ -126,7 +169,19 @@ def start(db, project, actor, body):
     return detail(db, project, rid)
 
 
-def detail(db, p, rid):
+def pair_closed(db, row):
+    return bool(
+        db.execute(
+            """SELECT 1 FROM benchmark_trials t JOIN benchmark_results r
+           ON (r.project_id,r.run_id)=(t.project_id,t.id)
+           WHERE t.project_id=%s AND t.pair_id=%s
+           AND (t.period=2 OR r.document->>'status'='discontinued')""",
+            (row["project_id"], row["pair_id"]),
+        ).fetchone()
+    )
+
+
+def detail(db, p, rid, *, export=False):
     row = read_one(db, "benchmark_trials", "id", p, rid)
     result = db.execute(
         "SELECT document FROM benchmark_results WHERE project_id=%s AND run_id=%s",
@@ -139,6 +194,15 @@ def detail(db, p, rid):
             (p, rid),
         )
     ]
+    # Also redact the response persisted by the idempotency layer.
+    closure = {}
+    if row["protocol"]["edition"] == "gc16-v2" and result and not export:
+        closure = {
+            "sealed_status": result["document"]["status"],
+            "pair_closed": pair_closed(db, row),
+        }
+        result = None
+        observations = []
     return checked(
         "BenchmarkRun",
         dict(
@@ -150,6 +214,7 @@ def detail(db, p, rid):
             protocol=row["protocol"],
             observations=observations,
             result=result["document"] if result else None,
+            **closure,
         ),
     )
 
@@ -176,6 +241,10 @@ def timestamp(s):
 def observe(db, p, rid, actor, body):
     row = participant(db, p, rid, actor)
     raw = checked("CreateBenchmarkObservation", body)
+    if row["protocol"]["edition"] == "gc16-v2" and (
+        raw["ai_mode"] != "none" or raw["ai_job_ids"]
+    ):
+        invalid("오프라인 실험에서는 AI를 사용하지 않습니다.")
     task = next(t for t in row["protocol"]["tasks"] if t["task"] == raw["task"])
     expected = {x["key"] for x in task["items"]}
     keys = [a["key"] for a in raw["answers"]]

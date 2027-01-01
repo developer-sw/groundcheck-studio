@@ -4,13 +4,16 @@ import json
 import math
 from collections import Counter
 from copy import deepcopy
+from itertools import pairwise
 
 from ezdxf import DXFError
+from ezdxf.entities.boundary_paths import LineEdge, PolylinePath
 from ezdxf.math import Matrix44, Vec3
 from ezdxf.xclip import XClip
 from shapely.geometry import LineString, Polygon
 from shapely.validation import explain_validity
 
+from . import DXF_INSTANCES
 from .dxf import (
     MAX_ENTITIES,
     MAX_NESTING,
@@ -57,7 +60,7 @@ def _metric_or_preview_tolerances(doc, factor):
     return source, source * 10
 
 
-def _vertices(entity, tolerance, attributes, warnings):
+def _vertices(entity, tolerance, attributes, warnings, version=DXF_INSTANCES):
     if entity.dxftype() in {"SPLINE", "ELLIPSE"}:
         points = limited_curve(entity.flattening(tolerance))
         shape = (
@@ -67,7 +70,7 @@ def _vertices(entity, tolerance, attributes, warnings):
         )
         warnings.append("curve approximated")
         return points, shape, None
-    return sample_entity(entity, Matrix44(), tolerance, warnings, attributes, 2)
+    return sample_entity(entity, Matrix44(), tolerance, warnings, attributes, version)
 
 
 def _geometry(shape, points):
@@ -104,6 +107,34 @@ def _finite(points):
         raise Unsupported("non-finite coordinates")
 
 
+def _hatch_lines(entity):
+    """Exact straight OCS edges only, including those of a rejected surface.
+
+    Reviewers may inspect a line without accepting the surface. Never synthesize
+    a closing edge on an open path, join gaps, or use a tessellated arc here.
+    """
+    z = entity.dxf.elevation.z
+    ocs = entity.ocs()
+
+    def edge(a, b):
+        points = [list(ocs.to_wcs(Vec3(p[0], p[1], z))) for p in (a, b)]
+        _finite(points)
+        return points
+
+    for boundary in entity.paths:
+        if isinstance(boundary, PolylinePath):
+            vertices = boundary.vertices
+            for a, b in pairwise(vertices):
+                if not a[2]:
+                    yield edge(a, b)
+            if boundary.is_closed and vertices and not vertices[-1][2]:
+                yield edge(vertices[-1], vertices[0])
+        else:
+            for segment in boundary.edges:
+                if isinstance(segment, LineEdge):
+                    yield edge(segment.start, segment.end)
+
+
 def _placements(entity, remaining):
     """Array offsets are in OCS, rotated but not scaled by the block scale."""
     dxf = entity.dxf
@@ -124,7 +155,8 @@ def _placements(entity, remaining):
 
 
 class InstanceReader:
-    def __init__(self, doc):
+    def __init__(self, doc, version=DXF_INSTANCES):
+        self.version = version
         self.doc = doc
         self.unit, self.factor = drawing_units(int(doc.header.get("$INSUNITS", 0)))
         self.tolerance, self.display_tolerance = _metric_or_preview_tolerances(
@@ -132,6 +164,11 @@ class InstanceReader:
         )
         self.items = []
         self.definitions = {}
+        # Transient eligibility for line evidence. The immutable v3 display
+        # assets also contain hatch paths and tessellations of curves.
+        self.straight_paths = {}
+        self.hatch_lines = {}
+        self.hatch_edges = 0
         self.warnings = []
         self.count = Counter()
         self.attribute_count = 0
@@ -163,6 +200,8 @@ class InstanceReader:
             "warnings": self.warnings,
             "unsupported_count": self.count["unsupported"],
             "cad_definitions": self.definitions,
+            "cad_straight_paths": self.straight_paths,
+            "cad_hatch_lines": self.hatch_lines,
             "cad_stats": dict(self.count),
         }
 
@@ -255,6 +294,15 @@ class InstanceReader:
                             depth = max(depth, 1 + self.depth[ref["definition_id"]])
                         asset["placements"].append(ref)
                 elif kind == "HATCH":
+                    # Supplemental evidence stays outside the immutable v3
+                    # definition set, whose surface checks still run below.
+                    for ends in _hatch_lines(child):
+                        self.hatch_edges += 1
+                        if self.hatch_edges > MAX_DISPLAY_VERTICES:
+                            raise ValueError("DXF_RESOURCE_LIMIT")
+                        self.hatch_lines.setdefault(key, []).append(
+                            {"handle": h, "layer": layer, "points": ends}
+                        )
                     plane = {}
                     faces = hatch_surfaces(
                         child,
@@ -288,13 +336,19 @@ class InstanceReader:
                                 }
                             )
                 else:
+                    notes, attrs = [], {}
                     points, shape, quote = _vertices(
-                        child, self.display_tolerance, {}, []
+                        child, self.display_tolerance, attrs, notes, self.version
                     )
                     _finite(points)
                     if not points:
                         raise Unsupported("empty geometry")
-                    self.add("display_vertices", len(points), MAX_DISPLAY_VERTICES)
+                    fit = attrs.get("polyline_fit")
+                    self.add(
+                        "display_vertices",
+                        max(len(points), len(fit["records"]) if fit else 0),
+                        MAX_DISPLAY_VERTICES,
+                    )
                     if shape == "text":
                         anchor = (
                             points[0].lerp(points[1], 0.5)
@@ -314,8 +368,19 @@ class InstanceReader:
                         if shape == "polygon" and path[-1] != path[0]:
                             path.append(path[0])
                         asset["paths"].append(
-                            {"handle": h, "layer": layer, "points": path}
+                            {
+                                "handle": h,
+                                "layer": layer,
+                                "points": path,
+                                **({"fit": fit} if fit else {}),
+                            }
                         )
+                        if (
+                            kind in {"LINE", "POLYLINE", "LWPOLYLINE"}
+                            and not notes
+                            and not fit
+                        ):
+                            self.straight_paths[h] = kind
             except (Unsupported, DXFError, ArithmeticError, IndexError) as exc:
                 errors[
                     (
@@ -376,6 +441,8 @@ class InstanceReader:
                     a = part["attributes"]
                     ref = self.placement(entity, cell, matrix, point)
                     a.update(ref, source_anchor=point[:2])
+                    if self.version != 3:
+                        a["reader_version"] = self.version
                     if cell is not None:
                         part["locator"] = part["key"] = f"{h}@{cell[0]},{cell[1]}"
                     try:
@@ -441,11 +508,20 @@ class InstanceReader:
                 self.emit(item)
                 return
             notes = attributes["warnings"]
-            points, shape, quote = _vertices(entity, self.tolerance, attributes, notes)
+            points, shape, quote = _vertices(
+                entity, self.tolerance, attributes, notes, self.version
+            )
             _finite(points)
             if not points:
                 raise Unsupported("empty geometry")
-            self.add("analysis_vertices", len(points), MAX_POINTS)
+            self.add(
+                "analysis_vertices",
+                max(
+                    len(points),
+                    len(attributes.get("polyline_fit", {}).get("records", ())),
+                ),
+                MAX_POINTS,
+            )
             attributes["source_z_range"] = [
                 min(p.z for p in points),
                 max(p.z for p in points),
@@ -486,5 +562,41 @@ class InstanceReader:
         self.items.append(item)
 
 
-def read_instances(doc):
-    return InstanceReader(doc).read()
+def read_instances(doc, version=DXF_INSTANCES):
+    return InstanceReader(doc, version).read()
+
+
+def facade_index(source, version=DXF_INSTANCES):
+    """Recover source flags not present in immutable v3 display paths.
+
+    A closed display path alone may originate from a hatch or a tessellated
+    curve. Only closed, zero-width polylines containing straight edges qualify.
+    This runs in the isolated reader, including for historical drawing versions.
+    """
+    import ezdxf
+
+    doc = ezdxf.readfile(source, errors="strict")
+    result = {}
+    for block in doc.blocks:
+        if block.is_any_layout:
+            continue
+        handles = [
+            item.dxf.handle
+            for item in block
+            if (
+                item.dxftype() == "LWPOLYLINE"
+                or (item.dxftype() == "POLYLINE" and item.is_2d_polyline)
+            )
+            and item.is_closed
+            and not item.has_arc
+            and not item.has_width
+            and not (
+                version != 3 and item.dxftype() == "POLYLINE" and item.dxf.flags & 6
+            )
+        ]
+        if handles:
+            result[block.block_record_handle] = {
+                "block_handle": block.block.dxf.handle,
+                "closed": handles,
+            }
+    return {"blocks": result}

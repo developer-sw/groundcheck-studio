@@ -5,12 +5,21 @@ import io
 import json
 import math
 import struct
+from itertools import pairwise
 from xml.etree import ElementTree as ET
 
 import ezdxf
+from ezdxf.lldxf.validator import is_valid_layer_name
+from shapely import (
+    constrained_delaunay_triangles,
+    orient_polygons,
+    remove_repeated_points,
+)
 from shapely.geometry import LineString, Polygon
 from shapely.ops import triangulate
 
+from .building_height import resolve_building
+from .height_zones import build_mesh
 from .store import Problem
 
 COLORS = {
@@ -238,6 +247,7 @@ def dxf(snap, definitions):
     layers = {}
     mapping = []
     omissions = [CAD_NOTE]
+    native_only = bool(entities(snap))
     anchors = {a["evidence_id"]: a for a in snap["evidence"]}
     for e in entities(snap):
         layer = layers.setdefault(
@@ -260,6 +270,33 @@ def dxf(snap, definitions):
             {},
         )
         feature = snap.get("cad_elements", {}).get(origin.get("candidate_id"), {})
+        # Preserve model-space primitives for metric exchange. Block children
+        # have a different coordinate frame and retain the symbol path below.
+        primitive = (
+            not cad
+            and not feature.get("insert_path")
+            and (
+                (geom["type"] == "point" and feature.get("entity_type") == "POINT")
+                or (
+                    geom["type"] == "polygon"
+                    and feature.get("entity_type") == "LWPOLYLINE"
+                )
+            )
+        )
+        native_only = native_only and primitive
+        name = feature.get("source_layer")
+        if (
+            primitive
+            and isinstance(name, str)
+            and 0 < len(name) <= 255
+            and name.isprintable()
+            and is_valid_layer_name(name)
+            and "|" not in name
+            and name.upper() not in ("GC_INFO", "DEFPOINTS")
+        ):
+            if name not in doc.layers:
+                doc.layers.new(name)
+            attrs["layer"] = name
         handle = cad["insert_handle"] if cad else feature.get("handle")
         if (
             geom["type"] == "point"
@@ -281,6 +318,8 @@ def dxf(snap, definitions):
             )
             if "문자 스타일·높이는 출력용 표기입니다." not in omissions:
                 omissions.append("문자 스타일·높이는 출력용 표기입니다.")
+        elif primitive and geom["type"] == "point":
+            drawn.append(m.add_point(paths[0][0], dxfattribs=attrs))
         elif geom["type"] == "point":
             x, y = paths[0][0]
             r = prop(e, "canopy_radius_m")
@@ -365,13 +404,19 @@ def dxf(snap, definitions):
                     "ring_index": index,
                 }
             )
-    if "GC_INFO" not in doc.layers:
-        doc.layers.new("GC_INFO")
-    x0, y0, _, _ = extent(entities(snap))
-    doc.modelspace().add_text(
-        "GroundCheck " + snap["context"]["scene_revision_id"],
-        dxfattribs={"layer": "GC_INFO", "height": 0.2, "insert": (x0, y0 - 1)},
-    )
+    if native_only:
+        # A revision caption must not become an additional survey object.
+        doc.header.custom_vars.append(
+            "GroundCheckRevision", snap["context"]["scene_revision_id"]
+        )
+    else:
+        if "GC_INFO" not in doc.layers:
+            doc.layers.new("GC_INFO")
+        x0, y0, _, _ = extent(entities(snap))
+        doc.modelspace().add_text(
+            "GroundCheck " + snap["context"]["scene_revision_id"],
+            dxfattribs={"layer": "GC_INFO", "height": 0.2, "insert": (x0, y0 - 1)},
+        )
     out = io.StringIO()
     doc.write(out)
     return out.getvalue().encode("utf-8"), mapping, omissions
@@ -404,13 +449,75 @@ def mesh_triangles(mesh, matrix, entity_origin):
     return [points[i] for tri in indices for i in tri]
 
 
+def building_triangles(paths, height, remaining_bytes):
+    """Extrude in site metres, rotating Z-up to glTF Y-up without reflecting winding."""
+    poly = Polygon(paths[0], paths[1:])
+    if not poly.is_valid or poly.is_empty:
+        raise Problem(422, "INVALID_GEOMETRY", "Review the building footprint before export.")
+    poly = orient_polygons(remove_repeated_points(poly))
+    rings = [poly.exterior, *poly.interiors]
+    edges = sum(len(r.coords) - 1 for r in rings)
+    cap_count = edges + 2 * len(poly.interiors) - 2
+    triangles = 2 * (cap_count + edges) if height else cap_count
+    if triangles * 3 * 12 > remaining_bytes:
+        raise Problem(413, "EXPORT_RESOURCE_LIMIT", "Narrow the output layers.")
+
+    x, y = paths[0][0]
+
+    def local(point, z):
+        return (point[0] - x, z, y - point[1])
+
+    # Ordinary Delaunay followed by filtering can lose narrow concavities. A
+    # constrained cap shares every boundary (including courtyards) with the walls.
+    coords = []
+    caps = orient_polygons(constrained_delaunay_triangles(poly))
+    for triangle in caps.geoms:
+        face = triangle.exterior.coords[:3]
+        coords.extend(local(p, height or 0) for p in face)
+        if height:
+            coords.extend(local(p, 0) for p in reversed(face))
+    if height:
+        for ring in rings:
+            for a, b in pairwise(ring.coords):
+                low_a, low_b = local(a, 0), local(b, 0)
+                high_a, high_b = local(a, height), local(b, height)
+                coords.extend((low_a, low_b, high_b, low_a, high_b, high_a))
+    return coords
+
+
+def _zone_triangles(entity, x, y):
+    data = entity["height_zones"]
+    if data.get("state") != "assumed":
+        raise Problem(422, "UNAPPROVED_HEIGHT_ZONES", "Only adopted height zones can be exported.")
+    mesh = build_mesh(entity)
+    if data.get("mesh", mesh) != mesh:
+        raise Problem(409, "SNAPSHOT_MISMATCH", "Stored zone mesh differs from its reviewed geometry.")
+    z = data["base_m"]
+    coords, ranges = [], []
+    for face in mesh["faces"]:
+        points = face["vertices"]
+        ranges.append({
+            "kind": face["kind"],
+            "zone_id": face["zone_id"],
+            "boundary_id": face["boundary_id"],
+            "start": len(coords),
+            "count": len(points),
+        })
+        coords.extend((px - x, pz - z, y - py) for px, py, pz in points)
+    return coords, {
+        "height_zones": {k: v for k, v in data.items() if k != "mesh"},
+        "face_ranges": ranges,
+        "volume_m3": mesh["volume_m3"],
+    }
+
+
 def glb(snap, definitions=None):
     items = entities(snap)
     x0, y0, x1, y1 = extent(items)
     ox = (x0 + x1) / 2
     oy = (y0 + y1) / 2
     doc = {
-        "asset": {"version": "2.0", "generator": "GroundCheck Studio P6"},
+        "asset": {"version": "2.0", "generator": "GroundCheck Studio"},
         "scene": 0,
         "scenes": [
             {
@@ -459,7 +566,18 @@ def glb(snap, definitions=None):
             else e["entity_id"]
         )
         asset = e.get("derived_mesh_asset_id")
-        if asset:
+        building = None
+        zone_extras = {}
+        if e.get("height_zones"):
+            if asset or kind != "polygon" or e["kind"] != "building":
+                raise Problem(422, "INVALID_HEIGHT_ZONES", "Only planar building outlines support height zones.")
+            # There is no valid single physical height for a stepped building.
+            z, height = e["height_zones"]["base_m"], None
+            key = e["entity_id"]
+        elif not asset and e["kind"] == "building" and kind == "polygon":
+            building = resolve_building(e)
+            z, height = building["base_m"], building["height_m"]
+        if asset or building:
             key = e["entity_id"]
         if key not in cache:
             if asset:
@@ -474,6 +592,12 @@ def glb(snap, definitions=None):
                     (x, y, z or 0),
                 )
                 mode = 4
+            elif e.get("height_zones"):
+                coords, zone_extras = _zone_triangles(e, x, y)
+                mode = 4
+            elif building:
+                coords = building_triangles(paths, height, 64 * 1024 * 1024 - len(blob))
+                mode = 4
             elif kind == "point":
                 coords = [(0, 0, 0)]
                 mode = 0
@@ -484,7 +608,7 @@ def glb(snap, definitions=None):
                         for line in cad_paths(
                             definitions[cad["source_version_id"]], cad["definition_id"]
                         )
-                        for pair in zip(line, line[1:])
+                        for pair in pairwise(line)
                         for px, py in pair
                     ]
                     if height:
@@ -565,7 +689,11 @@ def glb(snap, definitions=None):
                     "vertical": vertical,
                     "height_m": height,
                     "display_asset_id": asset,
-                    "render_plane_assumed": z is None,
+                    "render_plane_assumed": (
+                        building["base_state"] != "known" if building else bool(zone_extras) or z is None
+                    ),
+                    **zone_extras,
+                    **({"building_height": building} if building else {}),
                     "cad_instance": e.get("cad_instance"),
                 },
             }

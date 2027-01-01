@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 
 import { useQuery } from '@tanstack/react-query'
-import { fetchDefinitions } from './CadSymbols'
+import { definitions as cadDefinitions, instanceReader } from './cadEdition'
 import { visitCadPaths } from './cadDisplayPaths'
 import { CadAreaReview } from './CadAreaReview'
 
@@ -101,6 +101,7 @@ export function DrawingSource({
   kind,
   sourceUnit,
   focusEvidence,
+  pinnedQuote,
   projectId,
   sourceId,
 }: {
@@ -111,6 +112,7 @@ export function DrawingSource({
   projectId: string
   sourceId: string
   focusEvidence?: boolean
+  pinnedQuote?: string
   sourceUnit?: string | null
 }) {
   const [search, setSearch] = useState(''),
@@ -130,16 +132,20 @@ export function DrawingSource({
     ({ f }) => f.attributes.space === 'model' || f.attributes.space === 'paper',
   )
   const chosen = features.find((c) => c.id === selected)
+  const at = pinnedQuote && chosen ? points(chosen.f)[0] : undefined
   const attrs = chosen?.f.attributes
   const defId =
     attrs?.cad_role === 'instance' && typeof attrs.definition_id === 'string'
       ? attrs.definition_id
       : undefined
   const definitions = useQuery({
-    queryKey: ['cad-definitions', projectId, sourceId],
-    queryFn: () => fetchDefinitions(projectId, sourceId),
+    ...cadDefinitions(projectId, {
+      source_version_id: sourceId,
+      reader_version: instanceReader(attrs?.reader_version)
+        ? attrs.reader_version
+        : 3,
+    }),
     enabled: !!defId,
-    staleTime: Infinity,
   })
   const symbol = useMemo(() => {
     if (!chosen || !definitions.data || !defId) return undefined
@@ -313,7 +319,7 @@ export function DrawingSource({
               key={id}
               className={id === selected ? 'selected' : ''}
               data-source-key={f.key}
-              onClick={() => onSelect(id)}
+              onClick={pinnedQuote ? undefined : () => onSelect(id)}
             >
               <title>
                 {f.label} · {f.key}
@@ -331,29 +337,62 @@ export function DrawingSource({
             </g>
           )}
         </g>
+        {at && chosen && pinnedQuote && (!indexed || chosenSpace === space) && (
+          <g
+            pointerEvents="none"
+            transform={`rotate(${turn * 90}) translate(${at[0]} ${-at[1]}) rotate(${-turn * 90}) scale(${view.radius})`}
+          >
+            <line
+              x1="0"
+              y1="-1"
+              x2="0"
+              y2="-7"
+              stroke="#b4470c"
+              strokeWidth=".35"
+            />
+            <rect
+              x="-34"
+              y="-15"
+              width="68"
+              height="8"
+              rx="1.5"
+              fill="#823109"
+            />
+            <text textAnchor="middle" y="-9.8" fontSize="3.2" fill="white">
+              #{chosen.f.key} ·{' '}
+              {pinnedQuote.length > 25
+                ? pinnedQuote.slice(0, 24) + '…'
+                : pinnedQuote}
+            </text>
+          </g>
+        )}
       </svg>
-      <label>
-        원본 요소 찾기
-        <input
-          placeholder={idLabel + ' 또는 레이어'}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </label>
-      <select
-        aria-label={idLabel + ' 선택'}
-        value={chosen?.id ?? ''}
-        onChange={(e) => onSelect(e.target.value)}
-      >
-        <option value="" disabled>
-          원본 요소 선택
-        </option>
-        {visible.map(({ id, f }) => (
-          <option key={id} value={id}>
-            {f.key} · {f.label}
-          </option>
-        ))}
-      </select>
+      {!pinnedQuote && (
+        <>
+          <label>
+            원본 요소 찾기
+            <input
+              placeholder={idLabel + ' 또는 레이어'}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <select
+            aria-label={idLabel + ' 선택'}
+            value={chosen?.id ?? ''}
+            onChange={(e) => onSelect(e.target.value)}
+          >
+            <option value="" disabled>
+              원본 요소 선택
+            </option>
+            {visible.map(({ id, f }) => (
+              <option key={id} value={id}>
+                {f.key} · {f.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       {chosen && (
         <details key={chosen.id} open className="feature-meta">
           <summary>
@@ -376,6 +415,7 @@ export function DrawingSource({
                   ![
                     'cad_area_review',
                     'cad_topology_proposal',
+                    'building_review',
                     'source_boundary_handles',
                   ].includes(key),
               )

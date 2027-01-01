@@ -19,6 +19,8 @@
 !scripts/
 !scripts/seed_object_store.py
 !scripts/audit-cad-conversion.py
+!scripts/building_shells.py
+!scripts/verify_building_glb.py
 **/node_modules
 **/dist
 apps/web/public/pdf-assets

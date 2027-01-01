@@ -1,3 +1,5 @@
+import { definitionKey, definitionQueries, definitions } from './cadEdition'
+import { placements } from './cadPlacements'
 import { useEffect, useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
@@ -13,8 +15,6 @@ type Props = {
   origin: XY
   entities: Entity[]
 }
-type Placement = { source: string; transform: number[]; primary: boolean }
-type Bundle = Domain['CadBundle']
 type DefinitionSet = Domain['CadDefinitionSet']
 
 export const fetchCadBundle = (project_id: string, bundle_id: string) =>
@@ -23,79 +23,6 @@ export const fetchCadBundle = (project_id: string, bundle_id: string) =>
       params: { path: { project_id, bundle_id } },
     })
     .then(read)
-
-function compose(a: number[], b: number[]) {
-  return [
-    a[0] * b[0] + a[1] * b[3],
-    a[0] * b[1] + a[1] * b[4],
-    a[0] * b[2] + a[1] * b[5] + a[2],
-    a[3] * b[0] + a[4] * b[3],
-    a[3] * b[1] + a[4] * b[4],
-    a[3] * b[2] + a[4] * b[5] + a[5],
-  ]
-}
-
-function placements(bundles: Bundle[]) {
-  const result = new Map<string, Placement>()
-  let limited = false
-  let pendingRegistration = false
-  for (const bundle of bundles) {
-    const model = bundle.placements.filter((p) => p.space === 'model')
-    pendingRegistration ||= model.some((p) => p.status !== 'resolved')
-    const children = new Set(model.map((p) => p.target_source_version_id))
-    const roots = bundle.drawings.filter(
-      (d) => !children.has(d.source_version_id),
-    )
-    let visits = 0
-    const edges = new Map<string, typeof model>()
-    for (const ref of model) {
-      const key = ref.owner_source_version_id
-      if (!edges.has(key)) edges.set(key, [])
-      edges.get(key)!.push(ref)
-    }
-    function visit(owner: string, ancestors: Set<string>, parent?: Placement) {
-      if (ancestors.has(owner) || ancestors.size >= 16 || visits >= 30000) {
-        limited = true
-        return
-      }
-      const path = new Set(ancestors).add(owner)
-      for (const ref of edges.get(owner) ?? []) {
-        if (
-          ref.status !== 'resolved' ||
-          !ref.target_source_version_id ||
-          !ref.display_transform ||
-          (parent && ref.xref_mode === 'overlay')
-        )
-          continue
-        if (++visits > 30000) {
-          limited = true
-          return
-        }
-        const source = ref.target_source_version_id,
-          m = ref.transform
-        const t = parent
-          ? compose(parent.transform, [m[0], m[4], m[12], m[1], m[5], m[13]])
-          : ref.display_transform
-        // Independent fits of the same common background can differ by floating point
-        // roundoff. Keep different native placements, including separate translations.
-        const displayKey = t.map((x, i) => {
-          const precision = i === 2 || i === 5 ? 1e-10 : 1e-15
-          return Math.round(x / precision) * precision
-        })
-        const key = JSON.stringify([source, m, displayKey])
-        const placement = {
-          source,
-          transform: t,
-          primary: (parent?.primary ?? true) && !ref.calibration_version_id,
-        }
-        if (!result.has(key) || placement.primary) result.set(key, placement)
-        visit(source, path, placement)
-      }
-    }
-    for (const r of roots) visit(r.source_version_id, new Set())
-  }
-  return { items: [...result.values()], limited, pendingRegistration }
-}
 
 type Paths = { paths: XY[][]; limited: boolean; filterKey: string }
 const cache = new WeakMap<
@@ -141,11 +68,9 @@ function useBackground({ projectId, bundleIds, origin, entities }: Props) {
     for (const e of entities) {
       const ref = e.cad_instance
       if (!ref) continue
-      if (!bySource.has(ref.source_version_id))
-        bySource.set(ref.source_version_id, new Set())
-      bySource
-        .get(ref.source_version_id)!
-        .add(JSON.stringify([ref.insert_handle, ref.transform]))
+      const key = definitionKey(ref)
+      if (!bySource.has(key)) bySource.set(key, new Set())
+      bySource.get(key)!.add(JSON.stringify([ref.insert_handle, ref.transform]))
     }
     return bySource
   }, [entities])
@@ -161,36 +86,36 @@ function useBackground({ projectId, bundleIds, origin, entities }: Props) {
     () => placements(bundles.flatMap((q) => (q.data ? [q.data] : []))),
     [projectId, bundleIds.join(','), bundleVersion],
   )
-  const ids = [...new Set(placementsToDraw.items.map((p) => p.source))]
-  const assets = useQueries({
-    queries: ids.map((source_id) => ({
-      queryKey: ['cad-definitions', projectId, source_id],
-      queryFn: () =>
-        api
-          .GET('/projects/{project_id}/sources/{source_id}/cad-definitions', {
-            params: { path: { project_id: projectId, source_id } },
-          })
-          .then(read),
-      staleTime: Infinity,
+  const ids = definitionQueries(
+    placementsToDraw.items.map((p) => ({
+      source_version_id: p.source,
+      reader_version: p.reader,
     })),
+  )
+  const assets = useQueries({
+    queries: ids.map((ref) => definitions(projectId, ref)),
   })
   const assetVersion = assets.map((q) => q.dataUpdatedAt).join(',')
   const error = [...bundles, ...assets].some((q) => q.isError)
   return useMemo(() => {
     const paths: XY[][] = []
     const layers = new Map(
-      assets.flatMap((q) =>
-        q.data ? [[q.data.source_version_id, q.data] as const] : [],
+      assets.flatMap((q, i) =>
+        q.data ? [[definitionKey(ids[i]), q.data] as const] : [],
       ),
     )
     let limited = placementsToDraw.limited
     let points = 0
     for (const p of placementsToDraw.items) {
-      const definitions = layers.get(p.source)
+      const key = definitionKey({
+        source_version_id: p.source,
+        reader_version: p.reader,
+      })
+      const definitions = layers.get(key)
       if (!definitions) continue
       const layer = drawing(
         definitions,
-        p.primary ? promoted.get(p.source) : undefined,
+        p.primary ? promoted.get(key) : undefined,
       )
       limited ||= layer.limited
       const [a, b, c, d, e, f] = p.transform
@@ -210,11 +135,13 @@ function useBackground({ projectId, bundleIds, origin, entities }: Props) {
     }
     const message = error
       ? '도면 배경을 읽지 못했습니다.'
-      : limited
-        ? '표시 한도에 도달해 도면 배경의 일부만 표시합니다.'
-        : placementsToDraw.pendingRegistration
-          ? '정합을 확인한 외부참조만 배경에 표시합니다.'
-          : ''
+      : placementsToDraw.editionConflict
+        ? '같은 위치의 참조에 서로 다른 판독 판본이 연결되어 해당 배경을 보류했습니다.'
+        : limited
+          ? '표시 한도에 도달해 도면 배경의 일부만 표시합니다.'
+          : placementsToDraw.pendingRegistration
+            ? '정합을 확인한 외부참조만 배경에 표시합니다.'
+            : ''
     return { paths, limited, message }
   }, [assetVersion, placementsToDraw, promoted, origin[0], origin[1], error])
 }

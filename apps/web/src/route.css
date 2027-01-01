@@ -1,0 +1,60 @@
+.route-evidence {
+  display: grid;
+  gap: 7px;
+}
+.route-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.route-readout span {
+  color: #17655d;
+  font-weight: 650;
+}
+.route-alternative,
+.route-station {
+  padding: 10px;
+  background: #f6f5ed;
+  border-left: 3px solid #bd8346;
+  border-radius: 3px;
+}
+.route-alternative[data-visible='true'] {
+  background: #ebf6f8;
+  border-color: #126983;
+}
+.route-station,
+.route-links,
+.route-links button {
+  display: grid;
+  gap: 4px;
+}
+.route-links button {
+  text-align: left;
+  border: 1px solid #d5e3df;
+  background: #f9fcfb;
+  color: #224443;
+  padding: 7px 9px;
+  border-radius: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.route-links button:hover {
+  background: #e6f4ee;
+}
+.site-ink select {
+  max-width: 100%;
+  min-height: 28px;
+}
+
+.site-review-row .route-jump {
+  max-width: 100%;
+  width: 9rem;
+  color: #185755;
+  background: #e7f4ef;
+}
+
+.site-review-row:has(.route-jump) .site-review-actions {
+  flex-basis: min(100%, 31.5rem);
+}

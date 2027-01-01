@@ -18,6 +18,14 @@ function similarity(points: Pair[], sign: number) {
   const c = p.target[0] - a * p.source[0] + b * sign * p.source[1],
     d = p.target[1] - b * p.source[0] - a * sign * p.source[1]
   const matrix = [a, -b * sign, c, b, a * sign, d, 0, 0, 1]
+  const checks = points.slice(2)
+  const offAxis = checks.some(({ source: [x, y] }) => {
+    const dx = x - p.source[0], dy = sign * (y - p.source[1])
+    return Math.abs(sx * dy - sy * dx) > 1e-9 * Math.sqrt(norm) * Math.hypot(dx, dy)
+  })
+  const checkError = offAxis ? Math.max(...checks.map(({ source: [x, y], target }) =>
+    Math.hypot(a * x - b * sign * y + c - target[0], b * x + a * sign * y + d - target[1]),
+  )) : null
   const residual = Math.sqrt(
     points.reduce(
       (sum, p) =>
@@ -31,6 +39,7 @@ function similarity(points: Pair[], sign: number) {
     ? {
         matrix,
         residual,
+        checkError,
         scale: Math.hypot(a, b),
         angle: (Math.atan2(b, a) * 180) / Math.PI,
       }
@@ -184,6 +193,7 @@ export function CalibrationForm({
       {rows.map((row, i) => (
         <fieldset className="control-point" key={i}>
           <legend>기준점 {i + 1}</legend>
+          <small>{i < 2 ? '축척·회전 보정' : '독립 검산 · 보정 계산에서 제외'}</small>
           {['원본 X', '원본 Y', '프로젝트 X (m)', '프로젝트 Y (m)']
             .slice(0, distanceMode ? 2 : 4)
             .map((name, c) => (
@@ -227,6 +237,10 @@ export function CalibrationForm({
           축척 {solution.scale.toPrecision(5)} m/단위 · 회전{' '}
           {solution.angle.toFixed(2)}° · RMS 잔차{' '}
           {solution.residual.toPrecision(4)} m
+          <br />
+          {solution.checkError === null
+            ? '독립 검산 미완료 · 두 보정점을 잇는 직선 밖에 검산점을 지정하세요.'
+            : '독립 검산 최대 오차 ' + solution.checkError.toPrecision(4) + ' m (보정점 제외)'}
         </p>
       )}
       {solution && (

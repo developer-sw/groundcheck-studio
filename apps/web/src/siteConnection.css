@@ -1,0 +1,122 @@
+.site-box .site-actions [role='alert'],
+.site-connection [role='alert'] {
+  color: #923a16;
+  font-weight: 600;
+}
+.site-connection {
+  border-top: 1px solid #d5e2dd;
+  background: #f8fbfa;
+  border-radius: 0 0 10px 10px;
+}
+.site-connection header {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.site-connection header strong {
+  font-size: 15px;
+  color: #135342;
+}
+.site-connection p {
+  margin: 5px 0 9px;
+}
+.site-connection fieldset {
+  border: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 9px;
+  padding: 0;
+  margin: 7px 0;
+  min-width: 0;
+}
+.site-connection .site-role {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 5px;
+  background: white;
+  border: 1px solid #cbded9;
+  border-radius: 8px;
+  padding: 9px;
+  min-width: 0;
+}
+.site-role select,
+.site-role-evidence {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+}
+.site-role select {
+  grid-row: 2;
+}
+.site-role label {
+  position: relative;
+  color: #165a50;
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 12px;
+}
+.site-role label:focus-within {
+  outline: 2px solid #246d68;
+}
+.site-role label input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.site-role-evidence {
+  color: #3a5450;
+  padding: 6px 0 0;
+  border-top: 1px solid #e2ebe8;
+  font-size: 12px;
+}
+.site-role-evidence strong {
+  color: #165a50;
+}
+.site-role-evidence:not([data-check='verified']) strong {
+  color: #923a16;
+}
+.site-role:has([data-check='conflict']) {
+  border-color: #c57942;
+  background: #fffbf6;
+}
+.site-connection summary {
+  cursor: pointer;
+  color: #2d5d56;
+  font-weight: 600;
+}
+.site-role-evidence details {
+  margin-top: 4px;
+}
+.site-connection .site-link-save {
+  padding: 8px 10px;
+  background: #e9f2ef;
+  border-radius: 8px;
+}
+.site-link-save label {
+  flex: 1 1 240px;
+}
+.site-link-save input {
+  font: inherit;
+  display: block;
+  width: 100%;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid #9bb6af;
+  margin-top: 5px;
+}
+.site-connection button.site-secondary:enabled {
+  color: #6b3e26;
+  background: white;
+  border-color: #c39e89;
+}
+.site-readonly {
+  background: #fff3c5;
+  color: #654314;
+  border-radius: 5px;
+  padding: 2px 6px;
+}

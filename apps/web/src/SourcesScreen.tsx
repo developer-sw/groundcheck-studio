@@ -1,11 +1,19 @@
+import { instanceReader } from './cadEdition'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Domain } from '@groundcheck/contracts'
 import { loadStudio, type Studio } from './api'
 import * as sourceApi from './sourceApi'
+import { isActive, nextStatus } from './jobStatus'
 import { Brand, projectURL, roles } from './Projects'
 import { CadMappingPanel, CadSchedule } from './CadMappingPanel'
+import {
+  CadBuildingReview,
+  CandidateLabel,
+  candidateReason,
+} from './CadBuildingReview'
 import { CadBundlePanel } from './CadBundlePanel'
+import { ArchivedClosure, BuildingBatch } from './BuildingBatch'
 import { CalibrationForm } from './CalibrationForm'
 import { GeometryPreview } from './CalibrationPreview'
 import { sceneURL } from './SceneArchive'
@@ -85,10 +93,28 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     queryFn: () => sourceApi.jobs(path),
     retry: false,
     refetchInterval: (q) =>
-      q.state.data?.some((j) => j.status === 'running' || j.status === 'queued')
+      q.state.data && q.state.data.filter(isActive).length > 1
         ? 900
         : false,
   })
+  // Avoid re-reading every page while watching a single import. A manual
+  // refresh, retry or cancellation supersedes any pending response.
+  const pendingJobs = jobList.data?.filter(isActive)
+  const pending = pendingJobs?.length === 1 ? pendingJobs[0] : undefined
+  const status = useQuery({
+    queryKey: ['import-status', projectId, pending?.job_id, pending?.attempt],
+    enabled: !!pending,
+    gcTime: 0,
+    queryFn: ({ signal }) => nextStatus(projectId, pending!.job_id, signal),
+    refetchInterval: 150,
+  })
+  useEffect(() => {
+    const latest = status.data
+    if (!pending || !latest || latest.attempt < pending.attempt) return
+    client.setQueryData<sourceApi.Job[]>(['import-jobs', projectId], (items) =>
+      items?.map((item) => (item === pending ? latest : item)),
+    )
+  }, [client, projectId, pending, status.data])
   const opening = useQuery({
     queryKey: ['evidence-anchor', projectId, requestedEvidence],
     queryFn: () => sourceApi.anchor(projectId, requestedEvidence!),
@@ -138,7 +164,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   })
   const [loadCadSiblings, setLoadCadSiblings] = useState(false)
   const anchorCandidate = opening.data?.candidate_id
-  const cadFocus = !!anchorCandidate && parsed.data?.adapter_version === 3
+  const cadFocus =
+    !!anchorCandidate && instanceReader(parsed.data?.adapter_version)
   const exact = useQuery({
     queryKey: ['evidence-candidate', projectId, resultId, anchorCandidate],
     queryFn: () =>
@@ -168,7 +195,8 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
   )
   const [newBundle, setNewBundle] = useState<string | null>(null)
   const resolvedBundle = newBundle ?? parsed.data?.cad_bundle_id ?? ''
-  const sourceUsesInstances = sourceModeOverride ?? job?.adapter_version === 3
+  const sourceUsesInstances =
+    sourceModeOverride ?? instanceReader(job?.adapter_version)
   const privateCadFile =
     !!file &&
     (file.name.toLowerCase().endsWith('.dwg') ||
@@ -200,6 +228,7 @@ export function SourcesScreen({ projectId }: { projectId: string }) {
     studio.error ??
     library.error ??
     jobList.error ??
+    status.error ??
     opening.error ??
     inputs.error ??
     parsed.error ??
@@ -700,7 +729,8 @@ function Review({
     null,
   )
   const [displayPage, setDisplayPage] = useState(1)
-  const cadMode = source.kind === 'dxf' && result?.adapter_version === 3
+  const cadMode =
+    source.kind === 'dxf' && instanceReader(result?.adapter_version)
   const [filters, setFilters] = useState({ layer: '', block: '', kind: '' })
   const [page, setPage] = useState(0)
   const filtered = useMemo(
@@ -786,6 +816,8 @@ function Review({
     (profile.data?.entries ?? []).map((v) => [v.source_path, v.target_field]),
   )
   const mapping = { ...savedMapping, ...mappingEdits }
+  const needsBuildingReview =
+    source.kind === 'dxf' && Object.values(mapping).includes('building')
   const mappingChanged = Object.entries(mappingEdits).some(
     ([layer, target]) => target !== (savedMapping[layer] ?? ''),
   )
@@ -793,6 +825,21 @@ function Review({
     ...new Set(candidates.flatMap((c) => (c.feature ? [c.feature.layer] : []))),
   ]
   const attrs = selected?.feature?.attributes ?? {}
+  function saveCadReview(
+    entries: Domain['MappingProfile']['entries'],
+    rows: Domain['MappingProfile']['cad_schedule_rows'],
+    decisions = profile.data?.height_zone_decisions,
+  ) {
+    if (!result || !canWrite || singleEvidence) return
+    task(async () => {
+      setPrepared(null)
+      const m = await sourceApi.postCadMapping(pid, source.source_version_id, entries, rows, decisions)
+      openJob(await sourceApi.startImport(
+        pid, source.source_version_id, result.calibration_version_id ?? null,
+        m.mapping_profile_id, true, result.cad_bundle_id,
+      ))
+    })
+  }
   function candidatePage(candidate?: Candidate) {
     const feature = candidate?.feature
     if (typeof feature?.attributes.page === 'number')
@@ -934,6 +981,13 @@ function Review({
             {anchor.data.locator}
           </p>
           {anchor.data.quote && <blockquote>{anchor.data.quote}</blockquote>}
+          {selected && (
+            <CadBuildingReview
+              candidate={selected}
+              url={(id) => sourcesURL(pid, null, id)}
+            />
+          )}
+          {selected && singleEvidence && <ArchivedClosure candidate={selected} />}
           {jsonPointer && bytes.data && (
             <JsonRecord bytes={bytes.data} pointer={jsonPointer} />
           )}
@@ -955,7 +1009,8 @@ function Review({
           <p>
             지원 {result.supported_count} · 미지원 {result.unsupported_count} ·
             텍스트 {result.text_count ?? 0} · 파서 v
-            {result.adapter_version ?? 1} · 원본 단위{' '}
+            {result.adapter_version ?? 1} ·{' '}
+            {source.kind === 'dxf' ? 'DXF 선언 단위' : '원본 단위'}{' '}
             {result.source_unit ?? '미상'}
           </p>
           <p>
@@ -965,10 +1020,17 @@ function Review({
                 ? `검토한 보정 버전 사용 · 원본 ${cal.data.page}쪽`
                 : result.calibration_required
                   ? '좌표 보정 필요'
+                  : cal.data
+                    ? `보정 축척 ${Math.hypot(cal.data.matrix_row_major[0], cal.data.matrix_row_major[3]).toPrecision(6)} m/단위`
                   : result.metres_per_unit != null
                     ? `1 원본 단위 = ${result.metres_per_unit} m`
                     : '검토한 보정 버전 사용'}
           </p>
+          {result.warnings.some((w) => w.startsWith('CAD_SCALE_REVIEW:')) && (
+            <p role="alert">
+              단위 검토 대기 · 원문 좌표만 미리 봅니다. 보정점 두 개와 직선 밖 검산점의 오차가 0.01 m 이하인지 확인한 뒤 다시 반입하세요.
+            </p>
+          )}
           {!!result.warnings.length && (
             <details>
               <summary>처리 경고 {result.warnings.length}건</summary>
@@ -1009,7 +1071,8 @@ function Review({
                         source.source_version_id,
                         c.calibration_version_id,
                         result.mapping_profile_id ?? null,
-                        result.adapter_version === 3 && source.kind === 'dxf',
+                        instanceReader(result.adapter_version) &&
+                          source.kind === 'dxf',
                         result.cad_bundle_id,
                       ),
                     )
@@ -1030,26 +1093,7 @@ function Review({
                   catalog={snapshot.catalog.items}
                   busy={busy || profile.isLoading}
                   selected={selected}
-                  onSave={(entries, rows) =>
-                    task(async () => {
-                      const m = await sourceApi.postCadMapping(
-                        pid,
-                        source.source_version_id,
-                        entries,
-                        rows,
-                      )
-                      openJob(
-                        await sourceApi.startImport(
-                          pid,
-                          source.source_version_id,
-                          result.calibration_version_id ?? null,
-                          m.mapping_profile_id,
-                          true,
-                          result.cad_bundle_id,
-                        ),
-                      )
-                    })
-                  }
+                  onSave={saveCadReview}
                 />
               ) : (
                 <details className="source-options">
@@ -1076,6 +1120,9 @@ function Review({
                       </select>
                     </label>
                   ))}
+                  {needsBuildingReview && (
+                    <p>건물은 인스턴스 모드로 다시 반입해 외곽선 안의 동 번호와 층수를 검토합니다.</p>
+                  )}
                   <button
                     className="action"
                     disabled={busy || profile.isLoading || !mappingChanged}
@@ -1093,6 +1140,7 @@ function Review({
                             source.source_version_id,
                             result.calibration_version_id ?? null,
                             m.mapping_profile_id,
+                            needsBuildingReview,
                           ),
                         )
                       })
@@ -1105,6 +1153,40 @@ function Review({
             </>
           )}
         </section>
+      )}
+      {cadMode && !singleEvidence && (
+        <BuildingBatch
+          candidates={candidates}
+          checked={checked}
+          selected={selected}
+          onSelect={select}
+          url={(id) => sourcesURL(pid, null, id)}
+          disabled={!canWrite || busy || !profile.data}
+          onZones={(decision) => {
+            if(!profile.data) return
+            const {entries, cad_schedule_rows, height_zone_decisions=[]}=profile.data
+            saveCadReview(entries,cad_schedule_rows,[...height_zone_decisions.filter(d=>d.handle!==decision.handle),decision])
+          }}
+          onCheck={(ids) => {
+            setChecked(ids)
+            setPrepared(null)
+            setReceipt(null)
+          }}
+          onDecision={({feature}, decision) => {
+            if (!feature || !profile.data) return
+            const entries = profile.data.entries.filter(e =>
+              !(['building_close_gap', 'building_hold_gap'].includes(e.target_field) &&
+                e.source_path === feature.layer && e.cad_selector?.handle === feature.key))
+            if (decision) entries.push({
+              source_path: feature.layer,
+              target_field: decision,
+              source_unit: null,
+              target_unit: null,
+              cad_selector: {handle: feature.key},
+            })
+            saveCadReview(entries, profile.data.cad_schedule_rows ?? [])
+          }}
+        />
       )}
       {result && (
         <section className="source-card">
@@ -1200,6 +1282,12 @@ function Review({
             {shownCandidates.map((c) => (
               <div
                 key={c.candidate_id}
+                data-kind={c.entity?.kind}
+                data-building-review={
+                  c.feature?.attributes.building_review
+                    ? c.entity ? 'ready' : 'pending'
+                    : undefined
+                }
                 className={
                   selected?.candidate_id === c.candidate_id ? 'current' : ''
                 }
@@ -1212,11 +1300,15 @@ function Review({
                   onChange={() => toggle(c.candidate_id)}
                 />
                 <button onClick={() => select(c.candidate_id)}>
-                  <b>{c.feature?.label ?? c.entity?.label ?? c.candidate_id}</b>
+                  <b>
+                    <CandidateLabel candidate={c} />
+                  </b>
                   <small>
                     {c.feature?.key} ·{' '}
                     {c.entity ? kinds[c.entity.kind][0] : '원문 후보'}
-                    {c.warnings.length ? ' · ' + c.warnings.join(' · ') : ''}
+                    {c.warnings.length
+                      ? ' · ' + c.warnings.map(candidateReason).join(' · ')
+                      : ''}
                   </small>
                 </button>
               </div>
@@ -1269,6 +1361,8 @@ function Review({
           {prepared && (
             <section className="source-preview">
               <h3>장면 변경 미리보기</h3>
+              {prepared.proposed.some(e => e.cad_class === 'building') &&
+                <p>{prepared.change.reason}</p>}
               <GeometryPreview
                 caption="저장할 후보 장면 · m"
                 matrix={[1, 0, 0, 0, 1, 0, 0, 0, 1]}
@@ -1327,6 +1421,9 @@ function Review({
                 <code>{prepared.preview.candidate_scene_revision_id}</code>
                 <p>{prepared.preview.candidate_sha256}</p>
               </details>
+              <button className="action" disabled={busy} onClick={() => setPrepared(null)}>
+                미리보기 취소
+              </button>
               <button
                 className="action primary"
                 disabled={busy}

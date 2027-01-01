@@ -7,7 +7,9 @@ from zoneinfo import ZoneInfo
 
 from psycopg.types.json import Jsonb
 
+from .building_height import resolve_building
 from .physical_common import feature, geojson, parts
+from .solar_geometry import building_zones
 
 
 def sun_position(stamp, timezone, latitude, longitude):
@@ -18,7 +20,12 @@ def sun_position(stamp, timezone, latitude, longitude):
     """
     local = datetime.fromisoformat(stamp.upper()).astimezone(ZoneInfo(timezone))
     hour = local.hour + local.minute / 60 + local.second / 3600
-    gamma = 2 * pi / (365 + isleap(local.year)) * (local.timetuple().tm_yday - 1 + (hour - 12) / 24)
+    gamma = (
+        2
+        * pi
+        / (365 + isleap(local.year))
+        * (local.timetuple().tm_yday - 1 + (hour - 12) / 24)
+    )
     correction = 229.18 * (
         0.000075
         + 0.001868 * cos(gamma)
@@ -35,7 +42,9 @@ def sun_position(stamp, timezone, latitude, longitude):
         - 0.002697 * cos(3 * gamma)
         + 0.00148 * sin(3 * gamma)
     )
-    minutes = hour * 60 + correction + 4 * longitude - local.utcoffset().total_seconds() / 60
+    minutes = (
+        hour * 60 + correction + 4 * longitude - local.utcoffset().total_seconds() / 60
+    )
     ha, lat = radians((minutes % 1440) / 4 - 180), radians(latitude)
     up = sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(ha)
     east = -cos(decl) * sin(ha)
@@ -71,7 +80,11 @@ def shadow_polygon(db, g, dx, dy):
     # preserves concavities and handles the walls around polygon holes.
     if g["type"] == "Point":
         x, y = g["coordinates"]
-        return {"type": "LineString", "coordinates": [[x, y], [x + dx, y + dy]]} if dx or dy else g
+        return (
+            {"type": "LineString", "coordinates": [[x, y], [x + dx, y + dy]]}
+            if dx or dy
+            else g
+        )
     return db.execute(
         """WITH base AS (SELECT ST_GeomFromGeoJSON(%s) AS g,%s::float8 dx,%s::float8 dy),
         faces AS (SELECT g FROM base UNION ALL SELECT ST_Translate(g,dx,dy) FROM base
@@ -125,7 +138,9 @@ def solar(db, project, docs):
     if not site:
         missing.append("피복률의 분모가 되는 대상 구역 폴리곤")
     ids = [e["entity_id"] for e in trees] + ([site["entity_id"]] if site else [])
-    area, total, plotted, _ = clipped_area(db, shapes, site) if site else (None, None, [], [])
+    area, total, plotted, _ = (
+        clipped_area(db, shapes, site) if site else (None, None, [], [])
+    )
     notes = ["원형 설계 수관의 평면 합집합. 수관이 겹치는 면적은 한 번 포함한다."]
     if assumed:
         notes.append("가정 상태의 수관 반경을 포함한다.")
@@ -167,7 +182,8 @@ def solar(db, project, docs):
     times = cfg.get("times", [])
     if lat is not None and lon is not None:
         solar_samples.extend(
-            (t, *sun_position(t, docs["analysis_profile"]["timezone"], lat, lon)) for t in times
+            (t, *sun_position(t, docs["analysis_profile"]["timezone"], lat, lon))
+            for t in times
         )
     unavailable = []
     if not receiver or receiver is not site or not cfg.get("horizontal_receiver"):
@@ -177,7 +193,11 @@ def solar(db, project, docs):
     if not solar_samples or (times and (lat is None or lon is None)):
         lacking = [
             label
-            for v, label in ((lat, "위도"), (lon, "경도"), (times or None, "날짜·시각 및 시간대"))
+            for v, label in (
+                (lat, "위도"),
+                (lon, "경도"),
+                (times or None, "날짜·시각 및 시간대"),
+            )
             if v is None
         ]
         result.append(
@@ -212,11 +232,24 @@ def solar(db, project, docs):
     casters = (
         [objects[c] for c in cfg["caster_ids"] if c in objects]
         if "caster_ids" in cfg
-        else [e for e in objects.values() if e["kind"] in {"tree", "facility", "building"}]
+        else [
+            e for e in objects.values() if e["kind"] in {"tree", "facility", "building"}
+        ]
     )
+    # Validate once per run, independently of the number of solar samples.
+    # This path keeps the E08 receiver and its existing caster selection.
+    reviewed = {}
+    for e in casters:
+        if e["kind"] == "building" and e.get("height_zones") is not None:
+            try:
+                reviewed[e["entity_id"]] = building_zones(e)
+            except ValueError:
+                pass  # Report a held caster below; never use a fallback height.
     receiver_refs = set(receiver["evidence_ids"]) | sources
     for at, alt, az in solar_samples:
-        method = "NOAA 계절각·균시차 근사, 진북 기준" if at else "직접 지정한 고도·방위각"
+        method = (
+            "NOAA 계절각·균시차 근사, 진북 기준" if at else "직접 지정한 고도·방위각"
+        )
         base_notes = [
             method,
             "수평 수광면과 같은 기준고에서 수직으로 선 물체. 지형 차폐·굴절·투과율 제외.",
@@ -266,26 +299,89 @@ def solar(db, project, docs):
         area_refs = set(receiver_refs)
         for e in casters:
             eid = e["entity_id"]
-            height, state, refs = length_input(e, "height_m")
-            v = e["vertical"]
-            if (
-                height is None
-                and v["status"] in ("known", "assumed")
-                and v["z_min_m"] is not None
-                and v["z_max_m"] is not None
-            ):
-                height, state = v["z_max_m"] - v["z_min_m"], v["status"]
+            if eid in reviewed:
+                assumed_height_or_radius = True
+                bearing = radians(az + north)
+                for zone, raw in zip(
+                    reviewed[eid], e["height_zones"]["zones"], strict=True
+                ):
+                    length = (
+                        0.0 if alt >= 90 - 1e-10 else zone.roof_m / tan(radians(alt))
+                    )
+                    g = shadow_polygon(
+                        db,
+                        {"type": "Polygon", "coordinates": zone.rings},
+                        -length * sin(bearing),
+                        -length * cos(bearing),
+                    )
+                    all_shadows.append(g)
+                    geometries = parts(g)
+                    basis = (
+                        receiver_refs
+                        | set(e["evidence_ids"])
+                        | set(raw["evidence_ids"])
+                    )
+                    area_refs.update(basis)
+                    result.append(
+                        feature(
+                            "shadow_length_m",
+                            f"{e['label']} · {zone.zone_id} 그림자 길이",
+                            length,
+                            "m",
+                            "L = 구역 높이 / tan(태양 고도)",
+                            state="assumed",
+                            at=at,
+                            geometry=geometries[0] if geometries else None,
+                            overlays=geometries[1:],
+                            entity_ids=[eid, receiver["entity_id"]],
+                            evidence_ids=basis,
+                            assumptions=[
+                                *base_notes,
+                                f"고도 {alt:.3f}°, 방위각 {az:.3f}°, 북쪽 회전 {north:g}°",
+                                f"검수 구역 {raw['floors']}층 × 가정 층고 {raw['floor_height_m']:g} m",
+                            ],
+                            identity=zone.zone_id,
+                        )
+                    )
+                continue
+            building = resolve_building(e) if e["kind"] == "building" else None
+            if building:
+                height, state = building["height_m"], building["height_state"]
+                refs = building["evidence_ids"]
+            else:
+                height, state, refs = length_input(e, "height_m")
+                v = e["vertical"]
+                if (
+                    height is None
+                    and v["status"] in ("known", "assumed")
+                    and v["z_min_m"] is not None
+                    and v["z_max_m"] is not None
+                ):
+                    height, state = v["z_max_m"] - v["z_min_m"], v["status"]
             radius, rs, rr = (
-                length_input(e, "canopy_radius_m") if e["kind"] == "tree" else (None, "known", [])
+                length_input(e, "canopy_radius_m")
+                if e["kind"] == "tree"
+                else (None, "known", [])
             )
             needs = []
-            if height is None:
+            if e.get("height_zones") is not None:
+                needs.append(
+                    "다중 높이 건물의 구역별 경계·층고·저장 형상과 상대 지면 0 m 확인"
+                )
+            elif building and building["conflict"]:
+                needs.append("건물 높이 또는 하단 표고의 상충 근거 검토")
+            elif height is None:
                 needs.append("물체 높이 또는 확인된 상·하단 표고")
             if e["kind"] == "tree" and radius is None:
                 needs.append("수관 반경")
             basis = receiver_refs | set(e["evidence_ids"] + refs + rr)
             area_refs.update(basis)
-            notes = [*base_notes, f"고도 {alt:.3f}°, 방위각 {az:.3f}°, 북쪽 회전 {north:g}°"]
+            notes = [
+                *base_notes,
+                f"고도 {alt:.3f}°, 방위각 {az:.3f}°, 북쪽 회전 {north:g}°",
+            ]
+            if building and building["source"] == "floors":
+                notes.append(f"층수 × 가정 층고로 계산한 높이 {height:g} m를 사용했다.")
             if radius:
                 notes.append("수관을 불투명 수직 원기둥으로 근사했다.")
             length = None
@@ -295,7 +391,10 @@ def solar(db, project, docs):
                 length = 0.0 if alt >= 90 - 1e-10 else height / tan(radians(alt))
                 bearing = radians(az + north)
                 g = shadow_polygon(
-                    db, footprint(db, e, radius), -length * sin(bearing), -length * cos(bearing)
+                    db,
+                    footprint(db, e, radius),
+                    -length * sin(bearing),
+                    -length * cos(bearing),
                 )
                 all_shadows.append(g)
                 geometries = parts(g)
@@ -322,7 +421,9 @@ def solar(db, project, docs):
                     assumptions=notes,
                 )
             )
-        shaded, total, shade, lit = clipped_area(db, all_shadows, receiver, include_lit=not unmodelled)
+        shaded, total, shade, lit = clipped_area(
+            db, all_shadows, receiver, include_lit=not unmodelled
+        )
         for key, label, val, unit, formula, geometries in (
             (
                 "shadow_area_m2",
@@ -357,7 +458,10 @@ def solar(db, project, docs):
                     else "computed",
                     geometry=geometries[0] if geometries else None,
                     overlays=geometries[1:],
-                    entity_ids=[receiver["entity_id"], *[e["entity_id"] for e in casters]],
+                    entity_ids=[
+                        receiver["entity_id"],
+                        *[e["entity_id"] for e in casters],
+                    ],
                     evidence_ids=area_refs,
                     assumptions=base_notes,
                 )

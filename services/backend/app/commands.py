@@ -3,7 +3,15 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from . import editing, footprints, spatial_rules, undo
-from .store import Problem, checked, digest, editable_branch, insert_row, read_one, scene
+from .store import (
+    Problem,
+    checked,
+    digest,
+    editable_branch,
+    insert_row,
+    read_one,
+    scene,
+)
 
 
 def current_base(db, project, change):
@@ -17,7 +25,9 @@ def current_base(db, project, change):
         change["base_review_context_id"],
         change["base_scene_revision_id"],
     ):
-        raise Problem(409, "CONTEXT_CONFLICT", "Branch advanced. Reload the current scene.")
+        raise Problem(
+            409, "CONTEXT_CONFLICT", "Branch advanced. Reload the current scene."
+        )
     return branch
 
 
@@ -25,10 +35,14 @@ def create(db, project, change):
     checked("ChangeSet", change)
     if change["project_id"] != project:
         raise Problem(
-            422, "CROSS_PROJECT_REFERENCE", "ChangeSet project does not match the request."
+            422,
+            "CROSS_PROJECT_REFERENCE",
+            "ChangeSet project does not match the request.",
         )
     if change["origin"] != "manual":
-        raise Problem(422, "UNSUPPORTED_COMMAND", "Only the server may create derived proposals.")
+        raise Problem(
+            422, "UNSUPPORTED_COMMAND", "Only the server may create derived proposals."
+        )
     current_base(db, project, change)
     editing.edit(db, project, change)
     return store_change(db, project, change)
@@ -64,7 +78,9 @@ def candidate_hash(context, document):
 
 
 def preview(db, project, change_id, actor):
-    change = read_one(db, "change_sets", "change_set_id", project, change_id)["document"]
+    change = read_one(db, "change_sets", "change_set_id", project, change_id)[
+        "document"
+    ]
     current_base(db, project, change)
     if change["origin"] == "generation":
         from .generation_decisions import reviewed_preview
@@ -77,12 +93,23 @@ def preview_snapshot(db, project, change, actor):
     """Materialize a candidate from its immutable base. Does not advance any branch."""
     from .proposal_jobs import check_change
 
-    change_id = change["change_set_id"]
+    if change["origin"] == "tree_review":
+        raise Problem(409, "TREE_WORKFLOW", "조경 검토에서 이동안을 확인하세요.")
     check_change(db, project, actor, change)
-    source = undo.original_for(db, project, change, actor) if change["origin"] == "undo" else None
+    source = (
+        undo.original_for(db, project, change, actor)
+        if change["origin"] == "undo"
+        else None
+    )
     changed = editing.edit(
         db, project, change, inverse=source is not None, validate_geometries=True
     )
+    return materialize(db, project, change, changed, source)
+
+
+def materialize(db, project, change, changed, source=None):
+    """Copy the immutable manifest, including when only the CAD overlay changes."""
+    change_id = change["change_set_id"]
     base = change["base_scene_revision_id"]
     revision = str(uuid4())
     previous = read_one(db, "scenes", "scene_revision_id", project, base)
@@ -94,7 +121,9 @@ def preview_snapshot(db, project, change, actor):
             (project, change["evidence_ids"]),
         ).fetchone()
     insert_row(
-        db, "scenes", {**previous, "scene_revision_id": revision, "parent_revision_id": base}
+        db,
+        "scenes",
+        {**previous, "scene_revision_id": revision, "parent_revision_id": base},
     )
     db.execute(
         """INSERT INTO scene_entities SELECT project_id,%s,entity_id,version_id,ordinal FROM scene_entities
@@ -125,7 +154,9 @@ def preview_snapshot(db, project, change, actor):
             "blocking_errors": [],
             "warnings": [],
             "preview_check_run_id": None,
-            "local_findings": spatial_rules.quick_findings(db, project, context, candidate, changed),
+            "local_findings": spatial_rules.quick_findings(
+                db, project, context, candidate, changed
+            ),
         },
     )
     insert_row(
@@ -143,7 +174,9 @@ def preview_snapshot(db, project, change, actor):
     return result
 
 
-def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decision_id=None):
+def apply(
+    db, project, actor, branch_id, change_id, etag, body, *, field_decision_id=None
+):
     from .field_decisions import require_apply_path
     from .proposal_jobs import check_change
 
@@ -153,16 +186,24 @@ def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decisio
         raise Problem(428, "ETAG_REQUIRED", "Send the ETag of the branch you reviewed.")
     if etag != '"{}"'.format(branch["branch_version"]):
         raise Problem(
-            412, "ETAG_MISMATCH", "Another edit changed the branch. Reload the current scene."
+            412,
+            "ETAG_MISMATCH",
+            "Another edit changed the branch. Reload the current scene.",
         )
     checked("ApplyRequest", body)
-    change = read_one(db, "change_sets", "change_set_id", project, change_id)["document"]
+    change = read_one(db, "change_sets", "change_set_id", project, change_id)[
+        "document"
+    ]
+    if change["origin"] == "tree_review":
+        raise Problem(409, "TREE_WORKFLOW", "조경 검토에서 이동안을 확인하세요.")
     if change["origin"] == "generation":
         from .generation_decisions import reviewed_preview
 
         reviewed = reviewed_preview(db, project, actor, change)
         if reviewed["preview_id"] != body["preview_id"]:
-            raise Problem(409, "STALE_PREVIEW", "Apply the exact evaluated alternative.")
+            raise Problem(
+                409, "STALE_PREVIEW", "Apply the exact evaluated alternative."
+            )
     if (
         change["branch_id"] != branch_id
         or body["base_review_context_id"] != branch["active_review_context_id"]
@@ -174,9 +215,15 @@ def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decisio
     if inverse:
         undo.original_for(db, project, change, actor)
     editing.edit(db, project, change, inverse=inverse)
-    proposed = read_one(db, "previews", "preview_id", project, body["preview_id"])["document"]
+    proposed = read_one(db, "previews", "preview_id", project, body["preview_id"])[
+        "document"
+    ]
     context = read_one(
-        db, "contexts", "review_context_id", project, proposed["candidate_review_context_id"]
+        db,
+        "contexts",
+        "review_context_id",
+        project,
+        proposed["candidate_review_context_id"],
     )
     candidate = scene(db, project, context["scene_revision_id"])
     if (
@@ -187,11 +234,22 @@ def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decisio
         or body["candidate_sha256"] != proposed["candidate_sha256"]
         or body["candidate_sha256"] != candidate_hash(context, candidate)
     ):
-        raise Problem(409, "STALE_PREVIEW", "The reviewed preview does not match this command.")
+        raise Problem(
+            409, "STALE_PREVIEW", "The reviewed preview does not match this command."
+        )
     if not inverse:
         footprints.check_reviewed_dimensions(db, project, change, candidate)
     if body["acknowledged_finding_ids"]:
-        raise Problem(422, "INVALID_REFERENCE", "No findings were produced for this preview.")
+        raise Problem(
+            422, "INVALID_REFERENCE", "No findings were produced for this preview."
+        )
+    return commit_preview(db, project, actor, branch, change_id, context)
+
+
+def commit_preview(db, project, actor, branch, change_id, context):
+    from .site_lineage import inherit
+
+    branch_id = branch["branch_id"]
     revision, context_id = context["scene_revision_id"], context["review_context_id"]
     advanced = db.execute(
         """UPDATE branches SET head_revision_id=%s, active_review_context_id=%s, branch_version=branch_version+1
@@ -200,6 +258,12 @@ def apply(db, project, actor, branch_id, change_id, etag, body, *, field_decisio
     ).fetchone()
     if not advanced:
         raise Problem(412, "ETAG_MISMATCH", "Another edit changed the branch.")
+    inherit(
+        db,
+        project,
+        (branch_id, branch["active_review_context_id"]),
+        (branch_id, context_id),
+    )
     sequence = db.execute(
         "UPDATE projects SET event_sequence=event_sequence+1 WHERE project_id=%s RETURNING event_sequence",
         (project,),

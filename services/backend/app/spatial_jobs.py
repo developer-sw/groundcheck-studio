@@ -24,7 +24,9 @@ ENGINE = {
 def engine_version(db, analyzer, *, cad=False):
     version = db.execute("SELECT PostGIS_Lib_Version() AS v").fetchone()["v"]
     revision = "1.1" if analyzer in (None, "shadow_screening") else "1.0"
-    return ("1.2" if cad else revision) + "+postgis." + version
+    if cad:
+        revision = "1.3" if analyzer == "shadow_screening" else "1.2"
+    return revision + "+postgis." + version
 
 
 def preview_origin(db, p, bid, cid):
@@ -70,6 +72,24 @@ def freshness(db, p, branch, cid):
     return "stale"
 
 
+def conversion_basis(db, p, cid, baseline):
+    # A conversion audit can be registered after an otherwise immutable scene.
+    # Limit the lookup to documents in the two snapshots being compared.
+    return [
+        (r["derived_id"], r["id"], r["native"])
+        for r in db.execute(
+            """SELECT c.id,c.derived_id,c.document->>'source_unit' AS native
+               FROM cad_conversions c WHERE c.project_id=%s AND EXISTS (
+                 SELECT 1 FROM contexts x JOIN source_manifests m
+                   ON m.project_id=x.project_id AND m.id=x.source_manifest_version_id
+                 WHERE x.project_id=c.project_id AND x.review_context_id=ANY(%s)
+                   AND m.document->'source_version_ids' ? c.derived_id)
+               ORDER BY c.derived_id,c.id""",
+            (p, [cid, baseline] if baseline else [cid]),
+        )
+    ]
+
+
 def inputs(db, p, cid, baseline, analyzer=None):
     context = read_one(db, "contexts", "review_context_id", p, cid)
     current = scene(db, p, context["scene_revision_id"])
@@ -104,6 +124,8 @@ def inputs(db, p, cid, baseline, analyzer=None):
         docs["baseline_rule_pack"] = read_one(
             db, "rule_packs", "id", p, base["rule_pack_version_id"]
         )["document"]
+    if conversions := conversion_basis(db, p, cid, baseline):
+        docs["cad_unit_declarations"] = conversions
     if analyzer:
         physical_profiles.enrich(db, p, docs, analyzer)
     return docs
@@ -313,8 +335,16 @@ def run_job(job):
         with keep_lease(job):
             with connect() as db:
                 run = read_one(db, "spatial_runs", "id", p, jid)
-                if run["fingerprint"]["engine_version"] != engine_version(db, run["analyzer_key"], cad=run["fingerprint"]["schema_version"] == "1.1"):
-                    raise Problem(409, "ENGINE_VERSION_CHANGED", "Start a new calculation with the installed engine.")
+                if run["fingerprint"]["engine_version"] != engine_version(
+                    db,
+                    run["analyzer_key"],
+                    cad=run["fingerprint"]["schema_version"] == "1.1",
+                ):
+                    raise Problem(
+                        409,
+                        "ENGINE_VERSION_CHANGED",
+                        "Start a new calculation with the installed engine.",
+                    )
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]
                 )
@@ -332,6 +362,12 @@ def run_job(job):
                 authorize_run(
                     db, p, run["actor"], run["context_id"], run["baseline_id"]
                 )
+                if conversion_basis(
+                    db, p, run["context_id"], run["baseline_id"]
+                ) != docs.get("cad_unit_declarations", []):
+                    raise Problem(
+                        409, "SNAPSHOT_MISMATCH", "CAD conversion evidence changed."
+                    )
                 if not finish(db, job, "succeeded"):
                     raise LeaseLost()
                 insert_row(
@@ -353,7 +389,7 @@ def run_job(job):
             )
 
 
-def result_view(db, p, kind, jid, branch=None):
+def result_view(db, p, kind, jid, branch=None, snapshot_hashes=None):
     run = read_one(db, "spatial_runs", "id", p, jid)
     if run["kind"] != kind:
         raise Problem(404, "RESOURCE_NOT_FOUND", "Calculation not found.")
@@ -366,9 +402,21 @@ def result_view(db, p, kind, jid, branch=None):
             409, "RESULT_NOT_READY", "Check the calculation job for its status."
         )
     branch = branch or read_one(db, "branches", "branch_id", p, run["branch_id"])
+    state = freshness(db, p, branch, run["context_id"])
+    if state != "stale":
+        cache = snapshot_hashes if snapshot_hashes is not None else {}
+        key = (run["context_id"], run["baseline_id"], run["analyzer_key"])
+        if key not in cache:
+            cache[key] = (
+                digest(inputs(db, p, *key))
+                if conversion_basis(db, p, key[0], key[1])
+                else None
+            )
+        if cache[key] and cache[key] != run["fingerprint"]["input_sha256"]:
+            state = "stale"
     return checked(
         SCHEMA[kind],
-        {**row["document"], "freshness": freshness(db, p, branch, run["context_id"])},
+        {**row["document"], "freshness": state},
     )
 
 
@@ -388,8 +436,12 @@ def history(db, p, kind, bid, cursor, limit):
          ORDER BY s.sequence DESC LIMIT %s""",
         (p, bid, kind, before, before, limit + 1),
     ).fetchall()
+    snapshot_hashes = {}
     return {
-        "items": [result_view(db, p, kind, r["id"], branch) for r in rows[:limit]],
+        "items": [
+            result_view(db, p, kind, r["id"], branch, snapshot_hashes)
+            for r in rows[:limit]
+        ],
         "next_cursor": rows[limit - 1]["id"] if len(rows) > limit else None,
     }
 

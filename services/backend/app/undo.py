@@ -108,6 +108,15 @@ def inverse_commands(targets, before, after, original_commands):
         if old and (not new or removed_keys):
             result.append({"type": "add_entity", "entity": old, "requirement_ids": []})
         elif old and new:
+            if old.get("height_zones") != new.get("height_zones"):
+                previous = old["height_zones"]
+                result.append({
+                    **common,
+                    "type": "set_height_zones",
+                    "review_hash": new["height_zones"]["review_hash"],
+                    "offsets_m": {b["boundary_id"]: b["offset_m"] for b in previous["boundaries"]},
+                    "floor_heights_m": {z["zone_id"]: z["floor_height_m"] for z in previous["zones"]},
+                })
             if old["geometry"] != new["geometry"]:
                 result.append({**common, "type": "replace_geometry", "geometry": old["geometry"]})
             current_props = {p["key"]: p for p in new["properties"]}

@@ -1,0 +1,208 @@
+.sunbox {
+  --pine: #146451;
+  --ink: #193f3d;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #c3d6d1;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.sunbar,
+.sun-switch,
+.sun-locations,
+.sun-picks,
+.sun-inventory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sunbar,
+.sun-picks,
+.sun-inventory {
+  padding: 6px 10px;
+}
+.sunbox :is(input, select, button) {
+  color: inherit;
+  background: #fff;
+  min-height: 28px;
+  font: inherit;
+  border: 1px solid #b6cbc5;
+  border-radius: 6px;
+  padding: 4px 8px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.sunbox input[type='number'] {
+  width: 78px;
+}
+.sunbox input[type='checkbox'] {
+  vertical-align: middle;
+  min-height: auto;
+}
+.sunbox button {
+  cursor: pointer;
+  font-weight: 650;
+}
+.sunbox button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sunbox button:hover:enabled {
+  border-color: var(--pine);
+}
+.sunbox button[aria-pressed='true'] {
+  background: var(--pine);
+  color: white;
+  border-color: var(--pine);
+}
+.sunbox .sun-toggle:before {
+  content: '☀';
+  margin-right: 6px;
+  color: #edac37;
+}
+.sunbox .sun-toggle {
+  font-size: 13px;
+}
+.sun-switch {
+  gap: 0;
+}
+.sun-switch button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.sun-switch button + button {
+  border-radius: 0 6px 6px 0;
+}
+.sunbar label {
+  white-space: nowrap;
+}
+.sunsettings,
+.sun-inventory {
+  background: #f3f7f4;
+}
+.sunbox summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 5px 9px;
+}
+.sun-xy[open] {
+  flex-basis: 100%;
+  background: #f5f8f7;
+}
+.sun-xy input[type='number'] {
+  width: 135px;
+}
+.sun-picks {
+  border-top: 1px solid #d6e3df;
+}
+.sun-picks button {
+  text-align: left;
+}
+.sun-picks button span,
+.sun-picks b {
+  display: block;
+}
+.sun-picks button span {
+  font-weight: 500;
+}
+.sun-picks button[data-state]:before {
+  float: right;
+  margin: 5px 0 0 8px;
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9faeaf;
+}
+.sun-picks button[data-state='clear']:before {
+  background: #f6b535;
+}
+.sun-picks button[data-state='blocked']:before {
+  background: #fe8262;
+}
+.sun-locations {
+  border-left: 1px solid #c3d6d1;
+  padding-left: 9px;
+}
+.sun-basis {
+  margin-left: auto;
+  color: #506864;
+  font-size: 11px;
+}
+.sunbox [role='alert'],
+.sunbox [role='status'] {
+  display: block;
+  padding: 6px 12px;
+}
+.sunbox [role='alert'] {
+  color: #a33722;
+}
+.sun-bottom {
+  padding: 6px;
+  font-size: 14px;
+}
+.sun-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+}
+.sun-summary > div {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.sun-summary strong {
+  font-size: 18px;
+  color: var(--pine);
+}
+.sun-summary strong[data-state='blocked'] {
+  color: #a83c2c;
+}
+.sunbox p {
+  margin: 4px 8px;
+}
+.sun-summary p {
+  margin-left: 0;
+  color: #476561;
+}
+.sun-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+  padding: 7px 10px;
+  border-left: 3px solid #77ac9e;
+  background: #f5faf8;
+}
+.sun-contact summary {
+  color: var(--pine);
+  padding-left: 0;
+}
+.sun-section {
+  max-width: 100%;
+  width: 330px;
+  fill: var(--ink);
+  background: #f3f7f6;
+  border-radius: 10px;
+  font-size: 11px;
+}
+.sun-inventory {
+  gap: 8px 18px;
+  border-radius: 6px;
+}
+.sun-receipt input {
+  flex: 1 1 160px;
+}
+.sun-receipt pre {
+  white-space: pre-wrap;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px;
+  background: #f5f7f6;
+}

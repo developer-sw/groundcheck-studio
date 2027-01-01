@@ -1,3 +1,7 @@
+import { InspectionDesk } from './InspectionDesk'
+import { SiteWorkspace } from './SiteWorkspace'
+import { useSiteConnection } from './siteQueries'
+import { FacadeWorkspace } from './FacadeWorkspace'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
@@ -20,8 +24,10 @@ import { Brand, ProjectSettings, roles } from './Projects'
 import { Catalog } from './Catalog'
 import { placedEntity, placeable, type Item } from './editing'
 import { ObjectEdit } from './ObjectEdit'
+import { evidenceLabel } from './buildingHeight'
 import { Inspector, Entities } from './Objects'
 import './studio.css'
+import './campus.css'
 import { Model } from './ModelView'
 import { Plan } from './Plan'
 import { sourcesURL } from './SourcesScreen'
@@ -68,6 +74,15 @@ export function StudioScreen({
     query.error instanceof StudioError &&
     [401, 403, 404].includes(query.error.status)
   const data = denied ? undefined : query.data
+  const cadSite =
+    data?.scene.entities.some((e) => e.cad_class === 'building') ?? false
+  const { binding: landscape } = useSiteConnection(
+    projectId,
+    data?.scene.scene_revision_id ?? '',
+    branchId,
+    data?.context.review_context_id,
+    cadSite,
+  )
   const { selected, select, view, setView } = useUI()
   const [settings, setSettings] = useState(
       () => new URLSearchParams(location.search).get('view') === 'settings',
@@ -227,7 +242,7 @@ export function StudioScreen({
         data.scene.entities.find((e) => e.entity_id === pinned) ??
         data.scene.entities.find((e) => e.kind === 'tree') ??
         data.scene.entities[0]
-      select(first?.entity_id ?? null)
+      select(!pinned && cadSite ? null : (first?.entity_id ?? null))
       started.current = true
       return
     }
@@ -239,7 +254,7 @@ export function StudioScreen({
     if (selected) url.searchParams.set('entity', selected)
     else url.searchParams.delete('entity')
     if (url.href !== location.href) history.replaceState(history.state, '', url)
-  }, [data, selected, select, shown])
+  }, [data, selected, select, shown, cadSite])
   const save = useMutation({
     mutationFn: async ({
       snapshot,
@@ -252,7 +267,22 @@ export function StudioScreen({
     }) => {
       if (approval) return approval.command.apply()
       const command = await prepareEdit(snapshot, edit, setManualPreview)
-      if (snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)) {
+      const referenceMove =
+        'commands' in edit &&
+        edit.commands.some(
+          (op) =>
+            op.type === 'translate_entity' &&
+            snapshot.scene.entities.some(
+              (e) =>
+                e.entity_id === op.entity_id &&
+                e.kind === 'reference_proxy' &&
+                e.geometry.type === 'point',
+            ),
+        )
+      if (
+        referenceMove ||
+        snapshot.scene.entities.some((e) => e.cad_instance || e.cad_class)
+      ) {
         const scene = read(
           await api.GET('/projects/{project_id}/scenes/{scene_revision_id}', {
             params: {
@@ -340,6 +370,18 @@ export function StudioScreen({
       reason: '2D 평면도에서 객체 이동',
     })
   const entity = shown?.entities.find((e) => e.entity_id === selected)
+  // Follow CAD building selections in both views. A manual fit, comparison or
+  // analysis focus remains in control until another building is selected.
+  const buildingId =
+    !focus &&
+    !comparisonBounds &&
+    entity?.kind === 'building' &&
+    entity.cad_class === 'building'
+      ? entity.entity_id
+      : undefined
+  useEffect(() => {
+    if (buildingId) setCamera({ mode: 'selection', entityId: buildingId })
+  }, [buildingId])
   const sync = query.isError
     ? '연결 확인 필요'
     : save.isPending
@@ -387,7 +429,19 @@ export function StudioScreen({
           {sync}
         </span>
       </Brand>
-      <main className="design-studio">
+      <main
+        className={
+          'design-studio' +
+          (landscape &&
+          !focus &&
+          !alternative &&
+          !canPlace &&
+          !candidateVisible &&
+          shown?.entities.some((e) => e.cad_class === 'building')
+            ? ' campus'
+            : '')
+        }
+      >
         <div className="project-heading">
           <div>
             <div className="project-path">
@@ -397,6 +451,7 @@ export function StudioScreen({
           </div>
           {data && (
             <div className="branch">
+              <InspectionDesk data={data} blocked={busy || candidateVisible} />
               <span data-testid="active-branch" data-branch={branchId}>
                 {data.branch.is_evaluated
                   ? '고정된 평가 후보 · 읽기 전용 · ' + data.branch.name
@@ -503,6 +558,15 @@ export function StudioScreen({
               <div className="workspace-tools">
                 <div className="workspace-name">
                   <h2>배치 작업공간</h2>
+                  {landscape && (
+                    <span className="campus-id" title={shown.scene_revision_id}>
+                      {
+                        shown.entities.filter((e) => e.kind === 'building')
+                          .length
+                      }
+                      개 동 · 판본 {shown.scene_revision_id.slice(0, 8)}
+                    </span>
+                  )}
                   {candidateVisible && (
                     <span className="proposal-candidate-tag">
                       {reviewLoading
@@ -741,47 +805,70 @@ export function StudioScreen({
                   선택 이름표
                 </label>
               </div>
-              <div className={'views ' + view} ref={views}>
-                {view !== 'model' && (
-                  <Plan
-                    differences={alternative?.differences}
-                    comparisonBounds={comparisonBounds}
-                    bundleIds={bundleIds}
-                    projectId={projectId}
-                    focus={focus}
-                    revisionId={shown.scene_revision_id}
-                    entities={renderedEntities}
-                    cameraCommand={camera}
-                    backgroundEntities={shown.entities}
-                    backgroundVisible={background}
-                    onBackground={setBackground}
-                    showCaption={caption}
-                    move={move}
-                    disabled={busy || !editable || candidateVisible}
-                    placing={canPlace}
-                    ghost={ghost}
-                    pick={(xy) =>
-                      setPlacement((prev) => (prev ? { ...prev, xy } : null))
-                    }
-                  />
-                )}
-                {view !== 'plan' && (
-                  <Model
-                    differences={alternative?.differences}
-                    comparisonBounds={comparisonBounds}
-                    bundleIds={bundleIds}
-                    focus={focus}
-                    revisionId={shown.scene_revision_id}
-                    projectId={projectId}
-                    entities={renderedEntities}
-                    cameraCommand={camera}
-                    backgroundEntities={shown.entities}
-                    backgroundVisible={background}
-                    onBackground={setBackground}
-                    showCaption={caption}
-                  />
-                )}
-              </div>
+              <SiteWorkspace
+                project={projectId}
+                etag={editable ? data.etag : undefined}
+                branchId={branchId}
+                camera={camera}
+                revision={shown.scene_revision_id}
+                entities={renderedEntities}
+                disabled={
+                  !!focus || !!alternative || canPlace || candidateVisible
+                }
+                contextId={data.context.review_context_id}
+              >
+                <FacadeWorkspace
+                  preview={candidateVisible}
+                  project={projectId}
+                  revision={shown.scene_revision_id}
+                  entities={renderedEntities}
+                  disabled={!!focus || !!alternative || canPlace}
+                >
+                  <div className={'views ' + view} ref={views}>
+                    {view !== 'model' && (
+                      <Plan
+                        differences={alternative?.differences}
+                        comparisonBounds={comparisonBounds}
+                        bundleIds={bundleIds}
+                        projectId={projectId}
+                        focus={focus}
+                        revisionId={shown.scene_revision_id}
+                        entities={renderedEntities}
+                        cameraCommand={camera}
+                        backgroundEntities={shown.entities}
+                        backgroundVisible={background}
+                        onBackground={setBackground}
+                        showCaption={caption}
+                        move={move}
+                        disabled={busy || !editable || candidateVisible}
+                        placing={canPlace}
+                        ghost={ghost}
+                        pick={(xy) =>
+                          setPlacement((prev) =>
+                            prev ? { ...prev, xy } : null,
+                          )
+                        }
+                      />
+                    )}
+                    {view !== 'plan' && (
+                      <Model
+                        differences={alternative?.differences}
+                        comparisonBounds={comparisonBounds}
+                        bundleIds={bundleIds}
+                        focus={focus}
+                        revisionId={shown.scene_revision_id}
+                        projectId={projectId}
+                        entities={renderedEntities}
+                        cameraCommand={camera}
+                        backgroundEntities={shown.entities}
+                        backgroundVisible={background}
+                        onBackground={setBackground}
+                        showCaption={caption}
+                      />
+                    )}
+                  </div>
+                </FacadeWorkspace>
+              </SiteWorkspace>
               {!!alternative?.differences.length && (
                 <p className="gen-legend">
                   <span>변경 전</span>
@@ -948,7 +1035,7 @@ export function StudioScreen({
                         href={sourcesURL(projectId, null, id)}
                         key={id}
                       >
-                        원문 근거 {i + 1}
+                        {evidenceLabel(entity, i)}
                       </a>
                     ))}
                   </nav>

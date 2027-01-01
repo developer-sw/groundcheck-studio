@@ -223,7 +223,7 @@ def calculate(db, p, run, docs):
     }
     registration = None
     local = docs
-    if cad_scene(docs["scene"]):
+    if cad_scene(docs["scene"]) or docs.get("cad_unit_declarations"):
         registration = CadRegistration(db, p, docs["context"], docs["scene"])
         entities = [e for e in docs["scene"]["entities"] if not display_only(e)]
         local = {**docs, "scene": {**docs["scene"], "entities": entities}, "cad_registration": registration}

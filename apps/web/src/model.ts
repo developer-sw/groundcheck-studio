@@ -95,11 +95,16 @@ export function objectName(e: Entity) {
   return label + ' · ' + cadLabel[1]
 }
 
+// A mapped CAD outline may be the only object, without any INSERT symbols.
+export function usesCadOrigin(e: Entity) {
+  return !!e.cad_instance || e.cad_class === 'building'
+}
+
 // Unscaled projects start with a useful viewport in local meters. These
 // display bounds do not add a site boundary or a surveyed measurement.
 export function viewportBounds(entities: Entity[]) {
   const reviewed =
-    entities.some((e) => e.cad_instance) &&
+    entities.some(usesCadOrigin) &&
     entities.filter(
       (e) => e.kind !== 'reference_proxy' && e.cad_class !== 'background',
     )
@@ -115,15 +120,23 @@ export function viewportBounds(entities: Entity[]) {
 // Subtract before converting any vertex to a GPU float. Stored entities and edit
 // deltas always remain in canonical project metres.
 export function displayEntity(e: Entity, origin: XY): Entity {
-  if (!origin[0] && !origin[1]) return e
+  const cadOutline = e.cad_class === 'building' && e.geometry.type === 'polygon'
+  if (!origin[0] && !origin[1] && !cadOutline) return e
   const local = (p: XY): XY => [p[0] - origin[0], p[1] - origin[1]]
+  // Keep the original indexing in the stored geometry and evidence. Only
+  // exact consecutive repeats can be removed without moving an edge.
+  const ring = (r: XY[]) =>
+    (cadOutline
+      ? r.filter(([x, y], i) => !i || x !== r[i - 1][0] || y !== r[i - 1][1])
+      : r
+    ).map(local)
   const g = e.geometry
   const geometry =
     g.type === 'point'
       ? { ...g, coordinates: local(g.coordinates) }
       : g.type === 'polyline'
         ? { ...g, coordinates: g.coordinates.map(local) }
-        : { ...g, rings: g.rings.map((r) => r.map(local)) }
+        : { ...g, rings: g.rings.map(ring) }
   return { ...e, geometry }
 }
 
@@ -134,6 +147,25 @@ export function numberProperty(
 ) {
   const value = e.properties.find((p) => p.key === key)?.value
   return typeof value === 'number' ? value : displayFallback
+}
+
+// A location or a height alone does not define a facility footprint. Preserve
+// genuine CAD symbols, meshes and dimensioned catalog items on their own paths.
+export function locationOnlyFacility(e: Entity) {
+  return (
+    e.kind === 'facility' &&
+    e.geometry.type === 'point' &&
+    !e.cad_instance &&
+    !e.derived_mesh_asset_id &&
+    !e.canonical_geometry_asset &&
+    !e.properties.some(
+      (p) =>
+        ['width_m', 'length_m', 'radius_m', 'diameter_m', 'canopy_radius_m'].includes(p.key) &&
+        p.state !== 'unknown' &&
+        typeof p.value === 'number' &&
+        p.value > 0,
+    )
+  )
 }
 
 export const kinds: Record<Entity['kind'], [string, string]> = {
@@ -152,15 +184,50 @@ export const kinds: Record<Entity['kind'], [string, string]> = {
 }
 
 type View = 'split' | 'plan' | 'model'
+export type FacadePart = 'glass' | 'frame' | 'rail' | 'trim'
 type UI = {
+  facade: {
+    revision: string
+    band: string
+    piece: string | null
+    part?: FacadePart
+  } | null
+  pickFacade: (
+    selected: string,
+    zone: string | null,
+    revision: string,
+    band: string,
+    piece: string | null,
+    part?: FacadePart,
+  ) => void
   selected: string | null
+  zone: string | null
+  boundary: string | null
+  pickZone: (
+    selected: string,
+    zone: string | null,
+    boundary?: string | null,
+  ) => void
   select: (id: string | null) => void
   view: View
   setView: (v: View) => void
 }
 export const useUI = create<UI>((set) => ({
   selected: null,
-  select: (selected) => set({ selected }),
+  zone: null,
+  boundary: null,
+  facade: null,
+  pickFacade: (selected, zone, revision, band, piece, part) =>
+    set({
+      selected,
+      zone,
+      boundary: null,
+      facade: { revision, band, piece, part },
+    }),
+  select: (selected) =>
+    set({ selected, zone: null, boundary: null, facade: null }),
+  pickZone: (selected, zone, boundary = null) =>
+    set({ selected, zone, boundary, facade: null }),
   view: 'split',
   setView: (view) => set({ view }),
 }))

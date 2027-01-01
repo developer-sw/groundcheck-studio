@@ -112,7 +112,9 @@ def _edges(boundary, place, tolerance, attributes):
     _join(previous, first, tolerance, attributes, True)
 
 
-def hatch_surfaces(entity, tolerance, attributes, point_budget, charge):
+def hatch_surfaces(
+    entity, tolerance, attributes, point_budget, charge, *, source_rings=None
+):
     """Return one polygon per filled shell. Never repair invalid boundaries."""
     if not 0 < len(entity.paths) <= MAX_LOOPS:
         raise Unsupported("hatch boundary count out of range")
@@ -193,4 +195,7 @@ def hatch_surfaces(entity, tolerance, attributes, point_budget, charge):
     if proposal := attributes.get("cad_topology_proposal"):
         proposal.update(state="needs_review", geometries=surfaces)
         raise Unsupported("endpoint alignment proposed; original hatch is open")
+    if source_rings is not None:
+        # Keep input loop indices even for islands suppressed by the fill style.
+        source_rings.extend(rings)
     return surfaces

@@ -10,17 +10,14 @@ from ezdxf.enums import TextEntityAlignment
 from ezdxf.math import Matrix44, Vec3
 from ezdxf.xclip import XClip
 
-from . import CURRENT_VERSIONS
+from . import CURRENT_VERSIONS, DXF_FITTED, INSTANCE_READERS, Unsupported
+from .dxf_fit import display_vertices
 
 MAX_ENTITIES = 20_000
 MAX_POINTS = 200_000
 MAX_CURVE_SEGMENTS = 1024
 MAX_NESTING = 16
 METRIC_TOLERANCE = 0.005
-
-
-class Unsupported(ValueError):
-    """An individual element cannot be represented faithfully within these bounds."""
 
 
 def drawing_units(code):
@@ -65,13 +62,16 @@ def circular_arc(center, radius, start, sweep, place, tolerance):
     ]
 
 
-def poly_points(entity, place, tolerance, warnings):
+def poly_points(entity, place, tolerance, warnings, records=None):
     """LWPOLYLINE / 2D POLYLINE vertices and signed bulges are in the entity's OCS."""
     if entity.dxftype() == "LWPOLYLINE":
         vertices = entity.get_points("xyb")
         z = entity.dxf.elevation
     else:
-        vertices = [(v.dxf.location.x, v.dxf.location.y, v.dxf.bulge) for v in entity.vertices]
+        vertices = [
+            (v.dxf.location.x, v.dxf.location.y, v.dxf.bulge)
+            for v in (entity.vertices if records is None else records)
+        ]
         z = entity.dxf.elevation.z
     if not vertices:
         raise Unsupported("polyline has no vertices")
@@ -144,10 +144,19 @@ def sample_entity(entity, transform, tolerance, warnings, attributes, version):
             None,
         )
     if kind in ("LWPOLYLINE", "POLYLINE"):
+        records = None
+        if kind == "POLYLINE" and version >= DXF_FITTED:
+            records = display_vertices(entity, attributes, MAX_POINTS)
         if kind == "LWPOLYLINE" or entity.is_2d_polyline:
-            points = poly_points(entity, ocs, tolerance, warnings)
+            points = poly_points(entity, ocs, tolerance, warnings, records)
         elif entity.is_3d_polyline:
-            points = list(transform.transform_vertices(entity.points_in_wcs()))
+            points = list(
+                transform.transform_vertices(
+                    entity.points_in_wcs()
+                    if records is None
+                    else (v.dxf.location for v in records)
+                )
+            )
         else:
             raise Unsupported("polyface and polygon meshes require a mesh importer")
         return points, "polygon" if entity.is_closed else "polyline", None
@@ -204,7 +213,9 @@ class DrawingReader:
             )
             if not all(math.isfinite(n) for point in points for n in point):
                 raise Unsupported("non-finite coordinates")
-            self.points += len(points)
+            self.points += max(
+                len(points), len(attributes.get("polyline_fit", {}).get("records", ()))
+            )
             if self.points > MAX_POINTS:
                 raise ValueError("DXF_RESOURCE_LIMIT")
             xy = [[p.x, p.y] for p in points]
@@ -281,7 +292,7 @@ class DrawingReader:
 
 def parse(data: bytes, *, version: int = CURRENT_VERSIONS["dxf"]):
     # ezdxf.readfile auto-detects legacy code pages, Unicode text and binary DXF.
-    if version not in (1, 2, 3):
+    if version not in (1, 2, DXF_FITTED, *INSTANCE_READERS):
         raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
     try:
         with TemporaryDirectory() as tmp:
@@ -290,10 +301,10 @@ def parse(data: bytes, *, version: int = CURRENT_VERSIONS["dxf"]):
             doc = ezdxf.readfile(path, errors="strict")
     except (OSError, UnicodeError, ezdxf.DXFError, ValueError, EOFError, IndexError):
         raise ValueError("DXF_CORRUPT") from None
-    if version == 3:
+    if version in INSTANCE_READERS:
         from .dxf_instances import read_instances
 
-        return read_instances(doc)
+        return read_instances(doc, version)
     reader = DrawingReader(*drawing_units(int(doc.header.get("$INSUNITS", 0))), version=version)
     if reader.result["metres_per_unit"] is None:
         reader.result["warnings"].append("unverified drawing units; calibration required")

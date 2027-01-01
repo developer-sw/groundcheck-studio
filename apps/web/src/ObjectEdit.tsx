@@ -2,6 +2,9 @@ import { useState } from 'react'
 import type { Domain } from '@groundcheck/contracts'
 import type { Entity } from './model'
 import type { Edit } from './api'
+import { BuildingHeightEdit } from './BuildingDetails'
+import { ZoneEdit } from './ZoneReview'
+import { resolveBuilding } from './buildingHeight'
 import {
   editableKeys,
   parameterLabels,
@@ -36,8 +39,15 @@ export function ObjectEdit({
   return (
     <details className="editor">
       <summary>객체 편집</summary>
+      {!e.height_zones && e.kind === 'building' &&
+        !e.derived_mesh_asset_id &&
+        resolveBuilding(e).floors !== null && (
+          <BuildingHeightEdit entity={e} disabled={disabled} commit={commit} />
+        )}
       <div className="editor-grid">
-        {(e.cad_instance || e.cad_class) && (
+        {e.height_zones ? <ZoneEdit model={e.height_zones} id={e.entity_id} disabled={disabled || e.locked} commit={commit}/> : <>
+        {(e.cad_instance || e.cad_class ||
+          (e.kind === 'reference_proxy' && e.geometry.type === 'point')) && (
           <form
             onSubmit={(ev) => {
               ev.preventDefault()
@@ -179,7 +189,7 @@ export function ObjectEdit({
                   (resizesFootprint && Number(raw) <= 0))
               }
             >
-              속성 저장
+              {e.kind === 'building' && e.cad_class ? '속성 미리보기' : '속성 저장'}
             </button>
           </fieldset>
         </form>
@@ -216,6 +226,7 @@ export function ObjectEdit({
             </button>
           </fieldset>
         </form>
+        </>}
         <fieldset disabled={disabled}>
           <legend>잠금과 삭제</legend>
           <label>

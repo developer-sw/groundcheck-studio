@@ -12,6 +12,8 @@ const targets: Record<string, string> = {
   herbaceous: '초화',
   background: '공통 배경',
   annotation: '주석·치수',
+  building_number: '건물 동 번호 문자',
+  building_floor: '건물 층수 문자',
   legend: '범례',
   schedule: '수량표',
   unclassified: '미분류',
@@ -28,6 +30,7 @@ function entryId(e: Entry) {
     e.cad_selector?.block_name ?? '',
     e.cad_selector?.entity_type ?? '',
     e.cad_selector?.handle ?? '',
+    ['building_close_gap', 'building_hold_gap'].includes(e.target_field) ? 'repair' : '',
   ])
 }
 export function CadMappingPanel({
@@ -62,6 +65,7 @@ export function CadMappingPanel({
   const [evidenceKeys, setEvidenceKeys] = useState('')
   const [draft, setDraft] = useState(emptyRow)
   const [changed, setChanged] = useState(false)
+  const labelRule = target === 'building_number' || target === 'building_floor'
   const features = useMemo(
     () => candidates.flatMap((c) => (c.feature ? [c.feature] : [])),
     [candidates],
@@ -97,9 +101,9 @@ export function CadMappingPanel({
     }
     const entry: Entry = {
       source_path: layer,
-      source_unit: result.source_unit ?? null,
+      source_unit: labelRule ? null : result.source_unit ?? null,
       target_field: target,
-      target_unit: 'm',
+      target_unit: labelRule ? null : 'm',
       ...(Object.keys(selector).length ? { cad_selector: selector } : {}),
       ...(handle && evidenceKeys.trim()
         ? { cad_evidence_keys: [...new Set(evidenceKeys.trim().split(/\s+/))] }
@@ -206,7 +210,15 @@ export function CadMappingPanel({
           </select>
         </label>
       </div>
-      <button className="action" disabled={!layer || busy} onClick={add}>
+      {(target === 'building' || labelRule) && (
+        <p className="cad-building-help">
+          건물 외곽선 레이어를 지정하면 면 안의 동 번호와 층수를 검토합니다.
+          다른 숫자 주석이 섞여 있다면 동 번호·층수 문자 레이어를 따로 지정하세요.
+          지정하지 않은 표기는 모델 공간 전체에서 찾습니다. 열린 선과 상충·누락된 표기는 보류합니다.
+          {labelRule && (block || kind || handle) && ' 문자 규칙에는 블록·도면 요소·handle 필터를 해제하세요.'}
+        </p>
+      )}
+      <button className="action" disabled={!layer || busy || (labelRule && !!(block || kind || handle))} onClick={add}>
         매핑 규칙 추가
       </button>
       {entries.map((e, i) => (
@@ -220,7 +232,9 @@ export function CadMappingPanel({
             ]
               .filter(Boolean)
               .join(' · ')}{' '}
-            → {targets[e.target_field] ?? e.target_field}
+            → {e.target_field === 'building_close_gap' ? '끝점 병합 검수' :
+              e.target_field === 'building_hold_gap' ? '끝점 병합 보류' :
+              targets[e.target_field] ?? e.target_field}
           </span>
           <button
             onClick={() => {

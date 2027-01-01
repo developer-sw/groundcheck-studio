@@ -75,3 +75,43 @@
 .meeting button:disabled {
   cursor: default;
 }
+.meeting .detail-export {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 1.2rem;
+  border: 1px solid #bdd5ce;
+  border-radius: 8px;
+  background: #f4f9f7;
+  overflow-wrap: anywhere;
+}
+.detail-export header,
+.detail-counts {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.detail-export header {
+  justify-content: space-between;
+}
+.detail-counts span {
+  background: white;
+  border: 1px solid #d5e5df;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.detail-counts b {
+  color: #006a56;
+  font-size: 1.2em;
+}
+.detail-export ul {
+  font-size: 0.875rem;
+  color: #385951;
+  padding-left: 1rem;
+}
+.detail-export button:not(:disabled) {
+  color: white;
+  background: #116651;
+  border: 1px solid #06513f;
+  border-radius: 5px;
+}

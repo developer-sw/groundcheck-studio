@@ -1,11 +1,11 @@
 """Source-grounded requirement extraction and explicit, local review modes."""
 
-import json
 import csv
-from io import StringIO
+import json
 import re
 import unicodedata
 from decimal import Decimal
+from io import StringIO
 from itertools import combinations
 from uuid import NAMESPACE_URL, uuid5
 
@@ -15,7 +15,8 @@ from . import requirement_conflicts as conflicts
 from .store import ROOT, checked, finite
 from .structured_responses import ProviderError, request_structured
 
-ENGINE_VERSION = "1"
+ENGINE_VERSION = "2"
+CONFLICT_QUESTION = "같은 대상에 서로 다른 요구가 있습니다. 어느 원문 기준을 적용하나요?"
 PROMPT_VERSION = "groundcheck-requirements-3"
 SCHEMA_VERSION = "1"
 FIXTURE_VERSION = "korean-brief-2"
@@ -178,7 +179,16 @@ MEASUREMENT = re.compile(
     re.IGNORECASE,
 )
 UNCERTAIN = re.compile(
-    r"미상|미확인|미정|불명|추정|가정|가량|내외|예시|약\s*[0-9]|unknown|approx", re.IGNORECASE
+    r"미상|미확인|미정|불명|추정|가정|가량|내외|예시|약\s*[0-9]|unknown|approx",
+    re.IGNORECASE,
+)
+NEGATIVE = re.compile(
+    r"아님|아니[다며라]|하지\s*(?:않|말)|지\s*마(?:세요|라)?|제외|취소|금지|불가|\bnot\b",
+    re.IGNORECASE,
+)
+# Remove identifiers only in syntactically bounded positions, after matching units.
+IDENTIFIER = re.compile(
+    r"(?<![\w.])\d+동(?=\s|$|[의은는,])|(?<!\w)요구(?:사항)?\s*(?:번호\s*)?#?\d+(?=\s|$|[:.)])"
 )
 KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,119}$")
 
@@ -188,17 +198,31 @@ def unit_value(value, unit):
     return canonical, Decimal(str(value)) * Decimal(scale)
 
 
+def measurements(quote):
+    """Use the same compatibility normalization for validation and reviewer diagnostics."""
+    return list(MEASUREMENT.finditer(unicodedata.normalize("NFKC", quote)))
+
+
 def grounded_measurement(row, quote):
     value, unit = row["value"], row["unit"]
     unit = unicodedata.normalize("NFKC", unit or "").strip().lower()
     text = unicodedata.normalize("NFKC", quote)
-    if value is None or not finite(value) or unit not in UNITS or UNCERTAIN.search(text):
+    if (
+        value is None
+        or not finite(value)
+        or unit not in UNITS
+        or UNCERTAIN.search(text)
+        or NEGATIVE.search(text)
+    ):
         return None
-    matches = list(MEASUREMENT.finditer(text))
+    matches = measurements(text)
     key = row["key"]
     topics = {"root_collar_diameter_m": "근원직경", "dbh_m": "흉고직경"}
     if key in topics:
-        if topics[key] not in row["topic"].replace(" ", "") or unit_value(value, unit)[0] != "m":
+        if (
+            topics[key] not in row["topic"].replace(" ", "")
+            or unit_value(value, unit)[0] != "m"
+        ):
             return None
         if len(matches) == 2 and re.fullmatch(
             r"\s*(?:에서|→|->)\s*", text[matches[0].end() : matches[1].start()]
@@ -207,10 +231,30 @@ def grounded_measurement(row, quote):
     elif any(term in text.replace(" ", "") for term in topics.values()):
         return None
     if key in ("height_m", "ordered_height_m") and (
-        unit_value(value, unit)[0] != "m" or not re.search(r"높이|수고|height", row["topic"], re.I)
+        unit_value(value, unit)[0] != "m"
+        or not re.search(r"높이|수고|height", row["topic"], re.IGNORECASE)
     ):
         return None
-    if len(matches) != 1 or re.search(NUMBER, MEASUREMENT.sub(" ", text)):
+    if key == "floor_height_m" and (
+        "층고" not in row["topic"]
+        or "층고" not in text
+        or unit_value(value, unit)[0] != "m"
+    ):
+        return None
+    if key == "height_m" and "층고" in text:
+        return None
+    if len(matches) == 2:
+        first, second = matches
+        if re.fullmatch(
+            r"\s*(?:이상|이하)?\s*(?:\(|=)\s*", text[first.end() : second.start()]
+        ) and (
+            unit_value(first[1].replace(",", ""), first[2].lower())
+            == unit_value(second[1].replace(",", ""), second[2].lower())
+        ):
+            matches = [first]
+    if len(matches) != 1 or re.search(
+        NUMBER, IDENTIFIER.sub(" ", MEASUREMENT.sub(" ", text))
+    ):
         return None
     measure = matches[0]
     actual = unit_value(measure[1].replace(",", ""), measure[2].lower())
@@ -218,29 +262,49 @@ def grounded_measurement(row, quote):
         return None
     canonical, amount = actual
     key = row["key"]
-    if key in {"min_width", "max_width", "pipe_depth"} and (canonical != "m" or amount < 0):
+    if key in {
+        "min_width",
+        "max_width",
+        "pipe_depth",
+        "floor_height_m",
+        "height_m",
+        "ordered_height_m",
+    } and (canonical != "m" or amount < 0):
         return None
     if key in {"min_width", "max_width"} and not re.search(
         r"폭|너비|\bwidth\b", row["topic"], re.IGNORECASE
     ):
         return None
-    if key == "pipe_depth" and not re.search(r"깊이|심도|\bdepth\b", row["topic"], re.IGNORECASE):
+    if key in {"min_width", "max_width"} and re.search(
+        r"이하|미만|최대|≤|<|at most|maximum"
+        if key == "min_width"
+        else r"이상|초과|최소|≥|>|at least|minimum",
+        text,
+        re.IGNORECASE,
+    ):
+        return None
+    if key == "pipe_depth" and not re.search(
+        r"깊이|심도|\bdepth\b", row["topic"], re.IGNORECASE
+    ):
         return None
     if key == "retained_tree_count" and (
-        canonical != "count" or not re.search(r"유지|보존|존치|retain|keep", text, re.IGNORECASE)
+        canonical != "count"
+        or not re.search(r"유지|보존|존치|retain|keep", text, re.IGNORECASE)
     ):
         return None
     if canonical == "count" and (amount < 0 or amount != amount.to_integral_value()):
         return None
     if key.startswith("min_") and not re.search(
-        r"이상|초과|최소|≥|>|at least|minimum|greater than|more than", text, re.IGNORECASE
+        r"이상|초과|최소|≥|>|at least|minimum|greater than|more than",
+        text,
+        re.IGNORECASE,
     ):
         return None
     if key.startswith("max_") and not re.search(
         r"이하|미만|최대|≤|<|at most|maximum|less than", text, re.IGNORECASE
     ):
         return None
-    return float(amount), canonical
+    return (float(amount), canonical) if finite(amount) else None
 
 
 def order_value(row, source):
@@ -261,9 +325,9 @@ def order_value(row, source):
         and row["value"] is not None
         and finite(row["value"])
         and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", cell)
+        and Decimal(cell) == Decimal(str(row["value"]))
     ):
-        if Decimal(cell) == Decimal(str(row["value"])):
-            return float(cell), "m"
+        return float(cell), "m"
     return None
 
 
@@ -272,8 +336,8 @@ def is_order_height(source):
         return True
     text = source["quote"]
     return bool(
-        re.search(r"발주|주문|purchase[ _-]*order|ordered", text, re.I)
-        and re.search(r"높이|수고|height", text, re.I)
+        re.search(r"발주|주문|purchase[ _-]*order|ordered", text, re.IGNORECASE)
+        and re.search(r"높이|수고|height", text, re.IGNORECASE)
     )
 
 
@@ -339,7 +403,7 @@ def make_candidates(run_id, entries, rows):
         target, topic = fields
         ordered = order_value(row, source)
         height_claim = row["key"] in ("height_m", "ordered_height_m") or bool(
-            re.search(r"높이|수고|height", topic, re.I)
+            re.search(r"높이|수고|height", topic, re.IGNORECASE)
         )
         order_height = height_claim and is_order_height(source)
         if ordered:
@@ -359,11 +423,11 @@ def make_candidates(run_id, entries, rows):
             )
         elif (
             row["key"] in ("root_collar_diameter_m", "dbh_m")
-            and len(list(MEASUREMENT.finditer(source["quote"]))) > 1
+            and len(measurements(source["quote"])) > 1
+            and quote != source["quote"].strip()
         ):
             # A shortened citation must not silently select the superseded diameter.
-            if quote != source["quote"].strip():
-                proposed = None
+            proposed = None
         if not ordered and any(
             label and label not in quote for label in (row["target"], row["topic"])
         ):
@@ -421,9 +485,7 @@ def make_candidates(run_id, entries, rows):
             right["conflict_candidate_ids"].append(left["requirement_candidate_id"])
     for candidate in candidates:
         if candidate["conflict_candidate_ids"]:
-            candidate["clarification_questions"].append(
-                "같은 대상에 서로 다른 요구가 있습니다. 어느 원문 기준을 적용하나요?"
-            )
+            candidate["clarification_questions"].append(CONFLICT_QUESTION)
     if not candidates:
         warnings.append("NO_VERIFIED_CANDIDATES")
     return [checked("RequirementCandidate", c) for c in candidates], warnings

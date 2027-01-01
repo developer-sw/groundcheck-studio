@@ -297,6 +297,10 @@ def access(db, p, actor, snap):
         impact_pins.authorize_business_manifest(
             db, p, snap["business_basis"]["source_manifest_version_id"]
         )
+    if impact := snap.get("inspection_report", {}).get("impact"):
+        impact_pins.authorize_business_manifest(
+            db, p, impact["pins"]["source_manifest_version_id"]
+        )
     for as_built in snap["records"]["as_built"]:
         asbuilt_registry.source_policy(db, p, as_built["pins"]["mapping_id"])
 

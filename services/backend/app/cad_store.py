@@ -6,27 +6,46 @@ from collections import Counter
 
 from psycopg.types.json import Jsonb
 
-from .source_objects import get_blob, policy, put_blob
+from .adapters import INSTANCE_READERS
+from .source_objects import get_blob, put_blob
 from .store import Problem, checked, read_one
 
-READER_VERSION = 3
 MAX_DISPLAY_BYTES = 48 * 1024 * 1024
 MAX_GRAPH_PATHS = 30_000
 
 
 def source(db, project, sid):
-    record = read_one(db, "source_versions", "id", project, sid)["document"]
-    if record.get("data_policy") not in {"external_ai_disabled", "synthetic_only"}:
-        raise Problem(
-            422,
-            "CAD_SOURCE_POLICY",
-            "Register a source version with external transfer disabled.",
+    return sources(db, project, (sid,))[0]
+
+
+def sources(db, project, ids):
+    """Check all selected drawings against one current project policy snapshot."""
+    rows = {
+        row["id"]: row
+        for row in db.execute(
+            """SELECT s.id, s.document, p.document->>'data_policy' AS policy
+                 FROM source_versions s JOIN projects p USING (project_id)
+                WHERE s.project_id=%s AND s.id=ANY(%s)""",
+            (project, list(ids)),
         )
-    if not record["synthetic"] and policy(db, project) == "synthetic_only":
-        raise Problem(
-            403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only."
-        )
-    return record
+    }
+    result = []
+    for sid in ids:
+        if sid not in rows:
+            raise Problem(404, "RESOURCE_NOT_FOUND", "Resource not found in this project.")
+        record = rows[sid]["document"]
+        if record.get("data_policy") not in {"external_ai_disabled", "synthetic_only"}:
+            raise Problem(
+                422,
+                "CAD_SOURCE_POLICY",
+                "Register a source version with external transfer disabled.",
+            )
+        if not record["synthetic"] and rows[sid]["policy"] == "synthetic_only":
+            raise Problem(
+                403, "SOURCE_POLICY_DENIED", "This project accepts synthetic sources only."
+            )
+        result.append(record)
+    return result
 
 
 def conversion(db, project, actor, body):
@@ -130,6 +149,11 @@ def _drawing_root(items):
                     "handle": attrs["handle"],
                     "layer": item["layer"],
                     "points": [[x, y, 0] for x, y in ring],
+                    **(
+                        {"fit": attrs["polyline_fit"]}
+                        if "polyline_fit" in attrs
+                        else {}
+                    ),
                 }
             )
     return root
@@ -226,7 +250,7 @@ def _matches_early_display(result, saved_sha):
     return hashlib.sha256(_display_bytes(legacy)).hexdigest() == saved_sha
 
 
-def save_definitions(db, project, sid, definitions, items):
+def save_definitions(db, project, sid, definitions, items, *, version=3):
     """Called by the fenced import transaction. Subsequent mappings share identical bytes."""
     result = {
         "source_version_id": sid,
@@ -243,13 +267,17 @@ def save_definitions(db, project, sid, definitions, items):
             422, "DXF_RESOURCE_LIMIT", "The drawing exceeds the display asset budget."
         )
     sha = hashlib.sha256(data).hexdigest()
-    params = (project, sid, READER_VERSION)
+    if version not in INSTANCE_READERS:
+        raise ValueError("ADAPTER_VERSION_UNAVAILABLE")
+    params = (project, sid, version)
     prior = db.execute(
         "SELECT sha256 FROM cad_definition_sets WHERE project_id=%s AND source_id=%s AND reader_version=%s",
         params,
     ).fetchone()
     if prior:
-        if prior["sha256"] == sha or _matches_early_display(result, prior["sha256"]):
+        if prior["sha256"] == sha or (
+            version == 3 and _matches_early_display(result, prior["sha256"])
+        ):
             return
         raise Problem(
             409,

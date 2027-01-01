@@ -13,6 +13,9 @@ export const parameterLabels: Record<string, string> = {
   width_m: '폭',
   length_m: '길이',
   height_m: '높이',
+  floor_count: '층수',
+  floor_height_m: '층고',
+  base_elevation_m: '하단 표고',
   soil_depth_m: '토심',
   diameter_m: '직경',
   root_collar_diameter_m: '근원직경',
@@ -47,6 +50,7 @@ export function editableKeys(e: Entity) {
     ...new Set([
       ...e.properties.map((p) => p.key).filter((k) => k in propertyUnits),
       ...(byKind[e.kind] ?? []),
+      ...(e.kind === 'building' && e.cad_class === 'building' ? ['height_m'] : []),
     ]),
   ].filter((k) => k !== 'rotation_deg') as Key[]
 }

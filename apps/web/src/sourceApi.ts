@@ -267,6 +267,7 @@ export async function postCadMapping(
   source_version_id: string,
   entries: Domain['MappingProfile']['entries'],
   rows: Domain['MappingProfile']['cad_schedule_rows'],
+  decisions?: Domain['HeightZoneDecision'][],
 ) {
   const id = uuid()
   return read(
@@ -279,6 +280,7 @@ export async function postCadMapping(
         source_version_id,
         entries,
         cad_schedule_rows: rows,
+        height_zone_decisions: decisions,
       },
     }),
   )

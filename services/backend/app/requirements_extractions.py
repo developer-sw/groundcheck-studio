@@ -8,8 +8,8 @@ from uuid import uuid4
 from psycopg import Error as DatabaseError
 from psycopg.types.json import Jsonb
 
-from .access import authorize
 from . import ai_accounting
+from .access import authorize
 from .adapters import CURRENT_VERSIONS
 from .store import Problem, checked, connect, digest, read_one
 
@@ -222,12 +222,21 @@ def publish(db, job, run, candidates, warnings, actual_model):
     project, jid = job["project_id"], job["job_id"]
     req = run["request"]
     permitted_sources(db, project, run["actor"], req["source_version_ids"], req["mode"])
-    fingerprint = checked("RunFingerprint", {**run["fingerprint"], "model_id": actual_model})
+    fingerprint = checked(
+        "RunFingerprint", {**run["fingerprint"], "model_id": actual_model}
+    )
     if req["mode"] == "live":
+        from .requirement_grounding import classify
         from .requirements_provider import ground_targets
         from .store import scene
-        ctx = read_one(db, "contexts", "review_context_id", project, job["review_context_id"])
-        ground_targets(candidates, scene(db, project, ctx["scene_revision_id"])["entities"])
+
+        ctx = read_one(
+            db, "contexts", "review_context_id", project, job["review_context_id"]
+        )
+        entities = scene(db, project, ctx["scene_revision_id"])["entities"]
+        ground_targets(candidates, entities)
+        entries = run["inputs"]
+        classify(candidates, entries, entities, req["instructions"], warnings)
     result = checked(
         "RequirementExtractionResult",
         {
@@ -292,6 +301,10 @@ def run_job(job):
                     mode, run["fingerprint"]["model_id"], entries, req["instructions"]
                 )
             candidates, warnings = provider.make_candidates(jid, entries, rows)
+            if mode == "live" and not candidates:
+                from .requirement_grounding import rejection_warning
+
+                warnings.append(rejection_warning(entries, rows))
             with connect() as db:
                 publish(db, job, run, candidates, warnings, model)
     except LeaseLost:

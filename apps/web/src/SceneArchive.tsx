@@ -1,10 +1,13 @@
-import { useEffect } from 'react'
+import { SiteWorkspace } from './SiteWorkspace'
+import { FacadeWorkspace } from './FacadeWorkspace'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { archivedScene } from './api'
 import { useSceneManifest } from './useSceneManifest'
 import { useUI, viewportBounds } from './model'
 import { Brand, projectURL } from './Projects'
 import { Entities, Inspector } from './Objects'
+import { evidenceLabel } from './buildingHeight'
 import { Plan } from './Plan'
 import { Model } from './ModelView'
 import { check } from './analysisApi'
@@ -17,9 +20,11 @@ export function sceneURL(
   entity?: string | null,
   finding?: { runId: string; findingId: string },
   reviewContextId?: string | null,
+  branchId?: string,
 ) {
   const q = new URLSearchParams({ project, view: 'scene', revision })
   if (entity) q.set('entity', entity)
+  if (branchId) q.set('branch', branchId)
   if (reviewContextId) q.set('reviewContext', reviewContextId)
   if (finding) {
     q.set('checkRun', finding.runId)
@@ -81,22 +86,27 @@ export function SceneArchive({
     : run.data?.context?.scene_revision_id === revision
       ? run.data.findings.find((f) => f.finding_id === findingId)
       : undefined
-  useEffect(() => {
-    if (scene) {
-      const wanted = new URLSearchParams(location.search).get('entity')
-      select(
-        (
-          scene.entities.find((e) => e.entity_id === wanted) ??
-          scene.entities[0]
-        )?.entity_id ?? null,
-      )
-    }
-  }, [scene, select])
   const entity = scene?.entities.find((e) => e.entity_id === selected)
   const layers = params.get('layers')?.split(',').filter(Boolean)
   const entities = (scene?.entities || []).filter(
     (e) => !layers?.length || layers.includes(e.layer_id),
   )
+  const initialized = useRef<string | null>(null)
+  const restoreSite =
+    !!params.get('sitePick') &&
+    !focus &&
+    entities.some((e) => e.cad_class === 'building')
+  useEffect(() => {
+    if (!scene || initialized.current === scene.scene_revision_id) return
+    initialized.current = scene.scene_revision_id
+    const wanted = new URLSearchParams(location.search).get('entity')
+    const pinned = scene.entities.find((e) => e.entity_id === wanted)
+    // A default building selection would suppress the pending landscape
+    // pick when its separate request finishes after the archived scene.
+    select(
+      (pinned ?? (restoreSite ? null : scene.entities[0]))?.entity_id ?? null,
+    )
+  }, [scene, select, restoreSite])
   const bounds = viewportBounds(entities)
   const zoom = Math.min(
     100,
@@ -124,43 +134,64 @@ export function SceneArchive({
         {scene && (
           <>
             {feature && focus && <OverlayLegend focus={focus} />}
-            <div
-              className={
-                'views ' +
-                (params.get('display') === 'model'
-                  ? 'model'
-                  : params.get('display') === 'plan'
-                    ? 'plan'
-                    : 'split') +
-                ' archive-views'
+            <SiteWorkspace
+              project={project}
+              branchId={params.get('branch') || undefined}
+              contextId={
+                approvedContext?.review_context_id ??
+                params.get('reviewContext') ??
+                undefined
               }
+              revision={revision}
+              entities={entities}
+              disabled={!!focus}
+              archiveFallback={scene.entities[0]?.entity_id}
             >
-              {params.get('display') !== 'model' && (
-                <Plan
-                  bundleIds={manifest.data?.cad_bundle_ids}
-                  projectId={project}
-                  focus={focus}
-                  revisionId={revision}
-                  comparisonBounds={presentation}
-                  entities={entities}
-                  disabled
-                  placing={false}
-                  ghost={null}
-                  move={() => {}}
-                  pick={() => {}}
-                />
-              )}
-              {params.get('display') !== 'plan' && (
-                <Model
-                  bundleIds={manifest.data?.cad_bundle_ids}
-                  focus={focus}
-                  revisionId={revision}
-                  comparisonBounds={presentation}
-                  entities={entities}
-                  projectId={project}
-                />
-              )}
-            </div>
+              <FacadeWorkspace
+                project={project}
+                revision={revision}
+                entities={entities}
+                disabled={!!focus}
+              >
+                <div
+                  className={
+                    'views ' +
+                    (params.get('display') === 'model'
+                      ? 'model'
+                      : params.get('display') === 'plan'
+                        ? 'plan'
+                        : 'split') +
+                    ' archive-views'
+                  }
+                >
+                  {params.get('display') !== 'model' && (
+                    <Plan
+                      bundleIds={manifest.data?.cad_bundle_ids}
+                      projectId={project}
+                      focus={focus}
+                      revisionId={revision}
+                      comparisonBounds={presentation}
+                      entities={entities}
+                      disabled
+                      placing={false}
+                      ghost={null}
+                      move={() => {}}
+                      pick={() => {}}
+                    />
+                  )}
+                  {params.get('display') !== 'plan' && (
+                    <Model
+                      bundleIds={manifest.data?.cad_bundle_ids}
+                      focus={focus}
+                      revisionId={revision}
+                      comparisonBounds={presentation}
+                      entities={entities}
+                      projectId={project}
+                    />
+                  )}
+                </div>
+              </FacadeWorkspace>
+            </SiteWorkspace>
             <Entities entities={scene.entities} />
             <Inspector entity={entity} readOnly />
             {entity?.evidence_ids.map((id, i) => (
@@ -176,7 +207,7 @@ export function SceneArchive({
                   })
                 }
               >
-                원문 근거 {i + 1}
+                {evidenceLabel(entity, i)}
               </a>
             ))}
             {scene.parent_revision_id && (

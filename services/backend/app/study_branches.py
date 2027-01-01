@@ -155,6 +155,10 @@ def create(db, project, actor, body):
         "active_impact_basis_version_id": inherited,
     }
     insert_row(db, "branches", result)
+    if len(parents) == 1:
+        from .site_lineage import inherit
+
+        inherit(db, project, (parents[0]["branch_id"], cid), (result["branch_id"], cid))
     if inherited:
         receipt = checked(
             "ImpactBasisReceipt",

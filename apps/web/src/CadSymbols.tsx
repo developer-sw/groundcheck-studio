@@ -1,20 +1,12 @@
 import { memo, useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Shape } from 'react-konva'
-import { api, read } from './api'
+import { definitionKey, definitionQueries, definitions } from './cadEdition'
+import type { Domain } from '@groundcheck/contracts'
 import { tiltedCadPlacement, visitCadPaths } from './cadDisplayPaths'
 import { numberProperty, type Entity } from './model'
 
-type Definition = Awaited<
-  ReturnType<typeof fetchDefinitions>
->['definitions'][number]
-export function fetchDefinitions(project_id: string, source_id: string) {
-  return api
-    .GET('/projects/{project_id}/sources/{source_id}/cad-definitions', {
-      params: { path: { project_id, source_id } },
-    })
-    .then(read)
-}
+type Definition = Domain['CadDefinitionSet']['definitions'][number]
 
 type SymbolOutline = {
   path: Path2D
@@ -49,25 +41,21 @@ function outline(
 export function useCadSymbols(projectId: string, entities: Entity[]) {
   const sources = useMemo(
     () =>
-      [
-        ...new Set(
-          entities.flatMap((e) =>
-            e.cad_instance ? [e.cad_instance.source_version_id] : [],
-          ),
-        ),
-      ].sort(),
+      definitionQueries(
+        entities.flatMap((e) => (e.cad_instance ? [e.cad_instance] : [])),
+      ),
     [entities],
   )
   const queries = useQueries({
-    queries: sources.map((id) => ({
-      queryKey: ['cad-definitions', projectId, id],
-      queryFn: () => fetchDefinitions(projectId, id),
-      staleTime: Infinity,
+    queries: sources.map((ref) => ({
+      ...definitions(projectId, ref),
       select: compileSymbols,
     })),
   })
   return {
-    bySource: new Map(queries.map((q, i) => [sources[i], q.data])),
+    bySource: new Map(
+      queries.map((q, i) => [definitionKey(sources[i]), q.data]),
+    ),
     failed: queries.some((q) => q.isError),
     limited: queries.some(
       (q) => q.data && [...q.data.values()].some((item) => item.limited),
@@ -75,7 +63,7 @@ export function useCadSymbols(projectId: string, entities: Entity[]) {
   }
 }
 
-function compileSymbols(result: Awaited<ReturnType<typeof fetchDefinitions>>) {
+function compileSymbols(result: Domain['CadDefinitionSet']) {
   const defs = new Map(result.definitions.map((d) => [d.definition_id, d]))
   return new Map(
     [...defs]

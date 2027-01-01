@@ -6,7 +6,14 @@ import { basename } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { chromium } from 'playwright'
 
-const baseURL = 'http://127.0.0.1:5173'
+const baseURL = process.env.STUDIO_TEST_URL || 'http://127.0.0.1:5173'
+// This scenario restarts the matching API and reads its own database.
+// Never fall back to the default Compose project for a custom test URL.
+const isolated = baseURL === 'http://127.0.0.1:28106'
+assert.ok(isolated || baseURL === 'http://127.0.0.1:5173')
+const compose = isolated
+  ? ['compose', '--project-name', 'gc01-qa', '--file', '.local/gc01/compose.yaml']
+  : ['compose']
 const evidence = '.local/acceptance'
 const fixtures = 'fixtures/imports/'
 const hash = (data) => createHash('sha256').update(data).digest('hex')
@@ -536,7 +543,7 @@ try {
   }
 
   const aligned = await upload('dxf/text-alignment-m.dxf')
-  assert.equal(aligned.report.adapter_version, 2)
+  assert.equal(aligned.report.adapter_version, 4)
   const beforeLabels = await snapshot()
   const markers = []
   for (const [title, center, baseline] of [
@@ -677,7 +684,7 @@ try {
   progress(
     'Restart only the API and restore the same project and original evidence URLs',
   )
-  execFileSync('docker', ['compose', 'restart', 'api'], { stdio: 'pipe' })
+  execFileSync('docker', [...compose, 'restart', 'api'], { stdio: 'pipe' })
   let ready = false
   const deadline = Date.now() + 60000
   while (Date.now() < deadline) {
@@ -704,7 +711,7 @@ try {
     execFileSync(
       'docker',
       [
-        'compose',
+        ...compose,
         'exec',
         '-T',
         'db',
@@ -713,7 +720,7 @@ try {
         '-U',
         'groundcheck',
         '-d',
-        'groundcheck',
+        isolated ? 'gc01qa' : 'groundcheck',
         '-c',
         `SELECT json_build_object('area_m2',ST_Area(e.shape),'height_status',e.attributes->'vertical'->>'status',
       'mesh',e.attributes->>'derived_mesh_asset_id') FROM scene_entities m JOIN entity_versions e USING(project_id,entity_id,version_id)
