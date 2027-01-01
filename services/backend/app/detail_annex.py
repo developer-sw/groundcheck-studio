@@ -57,7 +57,7 @@ def _font_file():
 def appearance():
     font = _font_file()
     return {
-        "edition": "annex-paint/5",
+        "edition": "annex-paint/9",
         "font_sha256": hashlib.sha256(font).hexdigest() if font else None,
     }
 

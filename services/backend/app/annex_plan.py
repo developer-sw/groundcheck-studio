@@ -11,7 +11,7 @@ from itertools import combinations
 
 from shapely.geometry import LineString, Point, Polygon
 
-from . import site_equipment, site_street
+from . import route_context, route_plan, site_equipment, site_street, site_surfaces
 from .adapters.exterior_plan import _project
 from .annex_access import access, green_names
 from .annex_distance import compare_band
@@ -163,6 +163,8 @@ class Collector:
         self.schedule = []
         self.equipment = site_equipment.empty()
         self.street = site_street.empty()
+        self.surfaces = site_surfaces.empty()
+        self.routes = route_plan.empty()
 
     def add(self, item, frame=None):
         if key(item) in self.items:
@@ -353,6 +355,7 @@ class Collector:
 
     def result(self, greens):
         green_names(self.guard, greens)
+        route_context.relate_green(self.surfaces["faces"], greens)
         for item in self.items.values():
             if item["category"] != "outline":
                 continue
@@ -389,4 +392,6 @@ class Collector:
             "schedule": self.schedule,
             "equipment": self.equipment,
             "street": site_street.finish(self.street, greens),
+            "surfaces": site_surfaces.finish(self.surfaces),
+            "routes": route_plan.finish(self.routes),
         }

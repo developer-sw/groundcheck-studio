@@ -108,7 +108,7 @@ export function siteQuery(
       proof,
       comparison,
       'site_ink/2',
-      'plan_annex/6',
+      'plan_annex/10',
     ],
     enabled: !!binding,
     retry: false,
@@ -131,8 +131,10 @@ export function siteQuery(
         }),
       )
       if (
-        data.layers.annex?.edition !== 'plan_annex/6' ||
+        data.layers.annex?.edition !== 'plan_annex/10' ||
         data.layers.annex?.street?.edition !== 'street/1' ||
+        data.layers.annex?.routes?.edition !== 'routes/1' ||
+        data.layers.annex?.surfaces?.edition !== 'surfaces/2' ||
         data.layers.annex?.equipment?.edition !== 'equipment/2' ||
         data.scene_revision_id !== revision ||
         (branchId && data.branch_id !== branchId) ||

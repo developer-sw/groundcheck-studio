@@ -3804,6 +3804,104 @@ export interface components {
             warnings: string[];
             content_sha256: string;
         };
+        /** @description Finite source interval. A shared key identifies the owner of already drawn linework. Both source domains remain traceable. */
+        SurfaceRun: {
+            loop: number;
+            edge: number;
+            t0: number;
+            t1: number;
+            points: components["schemas"]["Vec2"][];
+            shared?: string;
+        };
+        /** @description Float32 local offsets in metres from the registered origin, CCW triplets. Constrained transfer geometry, never a design quantity. */
+        SurfaceGrid: {
+            origin: components["schemas"]["Vec2"];
+            xy: components["schemas"]["Vec2"][];
+            triangles: number[][];
+        };
+        /** @description One registered base HATCH. Separate analytic and tessellated areas, signed curves, holes, finite pattern strokes. No inferred elevation, depth or material. */
+        SurfaceFace: {
+            grid: components["schemas"]["SurfaceGrid"];
+            path: string;
+            /** @enum {string} */
+            kind: "paving" | "water";
+            pattern: string;
+            style: number;
+            rings: components["schemas"]["SiteInkTrace"][];
+            included: number[];
+            polygons: components["schemas"]["Vec2"][][][];
+            area_m2: number;
+            mesh_m2: number;
+            height_m: null;
+            outlines: components["schemas"]["SurfaceRun"][];
+            strokes: components["schemas"]["Vec2"][][];
+            links: components["schemas"]["AnnexLink"][];
+            notes: string[];
+        };
+        SurfaceHold: {
+            path: string;
+            reason: string;
+        };
+        /** @description Paper space symbol in a single cell. Coordinates are in layout units and never counted in the plan. */
+        PaperHatch: {
+            layout: string;
+            cell: string;
+            source: components["schemas"]["SiteInkTrace"];
+            points: components["schemas"]["Vec2"][];
+            pattern: string;
+        };
+        /** @description Read-only evidence in project metres. A path refers to a base area, never to an additional measured quantity. */
+        SurfacePlan: {
+            edition: string;
+            content_sha256: string;
+            sagitta_m: number;
+            faces: components["schemas"]["SurfaceFace"][];
+            held: components["schemas"]["SurfaceHold"][];
+            fixture_paths: string[];
+            paper_hatches: components["schemas"]["PaperHatch"][];
+        };
+        /** @description A finite interval in the source. Existing owners suppress only coincident paint, never inspection. */
+        RouteRun: {
+            edge: number;
+            t0: number;
+            t1: number;
+            points: components["schemas"]["Vec2"][];
+            shared?: string[];
+        };
+        /** @description Calibrated BASE occurrence. Polyline fit samples and splines have a display path only. Terminal bulge on an open path is unused. */
+        RoutePath: {
+            path: string;
+            /** @enum {string} */
+            role: "border" | "road" | "paving" | "plan" | "marking" | "plot" | "grid" | "placed";
+            title: string;
+            source: components["schemas"]["SiteInkTrace"];
+            frame?: string;
+            unused_end_bulge?: number;
+            runs: components["schemas"]["RouteRun"][];
+            links: components["schemas"]["AnnexLink"][];
+            notes: string[];
+            length_m: number | null;
+        };
+        /** @description An explicit alternate closure supplied by another boundary. Not an adopted area or bill of quantities. */
+        RoadComparison: {
+            /** @enum {string} */
+            status: "comparison";
+            road: string;
+            boundary: components["schemas"]["StreetRun"];
+            closing_length_m: number;
+            area_m2: number;
+            display_m2: number;
+        };
+        /** @description Read-only overlay. Aliases are model-space paths already rendered and inspected by the annex. Only visible occurrences participate. */
+        RoutePlan: {
+            edition: string;
+            content_sha256: string;
+            sagitta_m: number;
+            paths: components["schemas"]["RoutePath"][];
+            closures: components["schemas"]["RoadComparison"][];
+            aliases: string[];
+            held: components["schemas"]["SurfaceHold"][];
+        };
         /** @description Supplemental read-only plan evidence in calibrated metres. Association candidates, hatching strokes and distance bands have no approval, quantity or height semantics. Not included in the approved reader signature. */
         AnnexPlan: {
             edition: string;
@@ -3814,6 +3912,8 @@ export interface components {
             schedule?: components["schemas"]["AnnexSign"][];
             equipment?: components["schemas"]["EquipmentPlan"];
             street?: components["schemas"]["StreetPlan"];
+            surfaces?: components["schemas"]["SurfacePlan"];
+            routes?: components["schemas"]["RoutePlan"];
         };
         SiteLayers: {
             trees: components["schemas"]["SiteTree"][];

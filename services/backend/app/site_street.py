@@ -4,12 +4,11 @@ Like the equipment annex this is a read-only overlay. Drawings being
 compared are authenticated by the parent binding, not by basename.
 """
 
-import hashlib
-import json
 import math
 from collections import defaultdict
 
 from . import site_canopy, street_book, street_faces, street_ink, street_match
+from .site_editions import evidence_digest as _digest
 from .source_spatial import project_xy
 
 EDITION = "street/1"
@@ -106,19 +105,6 @@ def read(plan, base, facility, matrix, fixtures, areas, kind):
         plan["features"] = list(_features(sources, edges, candidates, plan["warnings"]))
         plan["sources"] = street_ink.collect(sources, plan["features"])
     street_match.relate(plan, base, facility, matrix, fixtures, areas, leaders, kind)
-
-
-def _digest(plan):
-    data = {k: v for k, v in plan.items() if k != "content_sha256"}
-    return hashlib.sha256(
-        json.dumps(
-            data,
-            sort_keys=True,
-            ensure_ascii=False,
-            allow_nan=False,
-            separators=(",", ":"),
-        ).encode("utf8")
-    ).hexdigest()
 
 
 def finish(plan, areas):

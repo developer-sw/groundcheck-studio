@@ -275,7 +275,9 @@ function paintGround(
   const areas = [...l.areas].sort(
     (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind),
   )
+  const vectors = new Set(l.annex?.surfaces?.faces.map((f) => f.path))
   for (const a of areas) {
+    if (a.drawing === 'base' && vectors.has(a.path)) continue
     for (const poly of a.polygons) {
       if (!poly[0]?.length) continue
       const bb = limits(poly[0])
@@ -399,10 +401,14 @@ function paintGround(
   for (const i of l.annex?.items ?? [])
     if (i.drawing === 'base' && !i.label && splits.has(i.path))
       splits.set(i.path, [])
+  for (const p of l.annex?.routes?.paths ?? []) splits.set(p.path, [])
+  for (const h of l.annex?.routes?.aliases ?? []) splits.set(h, [])
   for (const l1 of l.lines)
     for (const part of splits.get(l1.path) ?? [l1.points])
       line(part, raw ? '#3e5758' : '#6260548a', raw ? 0.12 : 0.095)
+  const covered = new Set(l.annex?.surfaces?.fixture_paths)
   for (const f of l.fixtures) {
+    if (covered.has(f.path)) continue
     if (f.kind === 'play' || f.kind === 'exercise') continue
     for (const pts of f.lines)
       line(

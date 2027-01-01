@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 from shapely import constrained_delaunay_triangles, get_coordinates, orient_polygons
 from shapely.geometry import Polygon
 
+from . import detail_surfaces
 from .detail_mesh import require_budget, valid
 
 # Identical paint order to siteSurface. Never bake study controls (text,
@@ -141,7 +142,13 @@ def _atlas(layers, bounds):
     for item in (layers.get("annex") or {}).get("items", []):
         if item["drawing"] == "base" and "label" not in item and item["path"] in splits:
             splits[item["path"]] = []
+    routes = (layers.get("annex") or {}).get("routes") or {}
+    promoted = set(routes.get("aliases", [])) | {
+        p["path"] for p in routes.get("paths", [])
+    }
     for line in layers["lines"]:
+        if line["path"] in promoted:
+            continue
         for segment in splits.get(line["path"], [line["points"]]):
             draw.line(
                 project(segment),
@@ -149,8 +156,11 @@ def _atlas(layers, bounds):
                 width=max(1, round(scale * 0.095)),
                 joint="curve",
             )
+    overlays = set(
+        (layers.get("annex") or {}).get("surfaces", {}).get("fixture_paths", [])
+    )
     for fixture in layers["fixtures"]:
-        if fixture["kind"] in ("play", "exercise"):
+        if fixture["path"] in overlays or fixture["kind"] in ("play", "exercise"):
             # Issued separately as complete, addressable source paths.
             continue
         parking = fixture["kind"] == "parking"
@@ -164,13 +174,7 @@ def _atlas(layers, bounds):
     return image
 
 
-def _cap(doc, area, material, bounds, height):
-    # Triangulate in the same local Float32 lattice that readers will see.
-    # A single building-scale offset keeps adjacent rings and caps aligned.
-    paths = area["polygons"]
-    points = np.array([pt for poly in paths for pt in poly[0]])
-    origin = (points.min(0) + points.max(0)) / 2
-    left, bottom, right, top = bounds
+def _terrain(paths, origin, height):
     caps = []
     sides = []
     for polygon in paths:
@@ -192,18 +196,40 @@ def _cap(doc, area, material, bounds, height):
         np.concatenate(caps).reshape(-1, 2), axis=0, return_inverse=True
     )
     indices = index.reshape(-1, 3)
-    flat = xz + origin
-    uv = (flat - [left, top]) / [right - left, bottom - top]
+    return xz, indices, sides
+
+
+def _cap(doc, area, material, bounds, height, *, origin=None, surface=False):
+    # Triangulate in the same local Float32 lattice that readers will see.
+    # A single building-scale offset keeps adjacent rings and caps aligned.
+    paths = area["polygons"]
+    if origin is None:
+        points = np.array([pt for poly in paths for pt in poly[0]])
+        origin = (points.min(0) + points.max(0)) / 2
+    if surface:
+        grid = area["grid"]
+        valid(not height and np.array_equal(grid["origin"], origin))
+        xz, indices = np.asarray(grid["xy"]), np.asarray(grid["triangles"])
+        sides = []
+    else:
+        xz, indices, sides = _terrain(paths, origin, height)
+    uv = None
+    if bounds:
+        left, bottom, right, top = bounds
+        flat = xz + origin
+        uv = (flat - [left, top]) / [right - left, bottom - top]
     positions = np.column_stack((xz[:, 0], np.full(len(xz), height), -xz[:, 1]))
     parts = [
         doc.primitive(
             positions,
             indices,
             material,
-            {"kind": "canopy" if height else "terrain"},
+            {"kind": "surface_face" if surface else "canopy" if height else "terrain"},
             uv=uv,
         )
     ]
+    if surface:
+        parts.extend(detail_surfaces.lines(doc, area, origin))
     if sides:
         faces = np.arange(0, len(sides), 4)[:, None] + [0, 1, 2, 0, 2, 3]
         colors = np.tile(
@@ -225,11 +251,20 @@ def _cap(doc, area, material, bounds, height):
         doc.mesh(name, parts),
         doc.position(origin),
         {
-            "kind": "area" if height else "ground",
+            "kind": "surface" if surface else "area" if height else "ground",
+            **(
+                {
+                    "surface_kind": area["kind"],
+                    "pattern": area["pattern"],
+                    "datum": "relative_ground",
+                }
+                if surface
+                else {}
+            ),
             "drawing": area["drawing"],
             "path": area["path"],
             "site_id": area["drawing"] + "/" + area["path"],
-            "height_m": height,
+            "height_m": None if surface else height,
             "geometry_state": "continuous_planting_display"
             if height
             else "relative_datum",
@@ -237,9 +272,15 @@ def _cap(doc, area, material, bounds, height):
     )
 
 
-def add_ground(doc, layers):
+def add_ground(doc, layers, coverage=None):
+    plan = (layers.get("annex") or {}).get("surfaces") or {}
+    faces = plan.get("faces", [])
+    if faces:
+        detail_surfaces.fixture_ink(doc, layers)
     outlines = [a for a in layers["areas"] if a["kind"] == "site"]
     if not outlines:
+        if faces:
+            detail_surfaces.issue(doc, plan, None, _cap, coverage)
         return {"ground_state": "withheld_no_site_boundary"}
     valid(len(outlines) == 1)
     outline = outlines[0]
@@ -249,11 +290,33 @@ def add_ground(doc, layers):
     )
     xs, ys = zip(*outer, strict=True)
     bounds = [min(xs), min(ys), max(xs), max(ys)]
-    image = _atlas(layers, bounds)
-    material = doc.material(
-        "CAD plan | ground cover + paving + water", roughness=0.92, image=image
+    ids = {f["path"] for f in faces}
+    image = _atlas(
+        {
+            **layers,
+            "areas": [
+                a
+                for a in layers["areas"]
+                if a["drawing"] != "base" or a["path"] not in ids
+            ],
+        },
+        bounds,
     )
-    _cap(doc, outline, material, bounds, 0)
+    material = doc.material(
+        "CAD plan | ground cover"
+        if faces
+        else "CAD plan | ground cover + paving + water",
+        roughness=0.92,
+        image=image,
+    )
+    if faces:
+        origin = (np.asarray(bounds[:2]) + bounds[2:]) / 2
+        rest = detail_surfaces.cut(outline, faces, origin)
+        if rest:
+            _cap(doc, {**outline, "polygons": rest}, material, bounds, 0, origin=origin)
+        detail_surfaces.issue(doc, plan, origin, _cap, coverage)
+    else:
+        _cap(doc, outline, material, bounds, 0)
     for area in layers["areas"]:
         if area["kind"] == "shrub" and (area["height_m"] or 0) > 0:
             _cap(doc, area, material, bounds, area["height_m"])

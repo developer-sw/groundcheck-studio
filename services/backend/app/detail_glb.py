@@ -3,7 +3,7 @@
 import numpy as np
 from shapely.errors import GEOSException
 
-from . import export_geometry, wall_review
+from . import detail_routes, export_geometry, wall_review
 from .building_height import resolve_building
 from .detail_facades import add_facades
 from .detail_ground import add_ground
@@ -176,7 +176,7 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
     manifest = snap["detail_manifest"]
     annex = site["layers"].get("annex") if site else None
     if annex or "annex" in manifest:
-        from . import site_street
+        from . import route_plan, site_street, site_surfaces
         from .detail_annex import appearance
         from .site_editions import ANNEX_VIEW
         from .site_equipment import complete
@@ -186,6 +186,8 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
             or annex.get("edition") != ANNEX_VIEW
             or not complete(site["layers"])
             or not site_street.complete(site["layers"])
+            or not site_surfaces.complete(site["layers"])
+            or not route_plan.complete(site["layers"])
         ):
             raise Problem(
                 503,
@@ -297,6 +299,7 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
         add_facades(doc, facades["buildings"], items, stacks=stacks)
         if site is not None:
             layers = site["layers"]
+            coverage = detail_routes.ExteriorIndex(exterior if annex else None)
             require_budget(len(layers["trees"]) + len(layers["fixtures"]) <= 15000)
             doc.scene["extras"]["site"] = {
                 **{k: site[k] for k in ("calibration_id", "matrix", "drawings")},
@@ -304,13 +307,14 @@ def glb(snap, facades, site=None, *, lines=None, exterior=None):
                     k: v for k, v in layers.items() if k not in ("trees", "annex")
                 },
                 "held_trees": trees(doc, layers),
-                **add_ground(doc, layers),
+                **add_ground(doc, layers, coverage),
             }
             fixtures(doc, layers)
             if annex:
                 from .detail_annex import add_annex
 
                 add_annex(doc, annex)
+                detail_routes.issue(doc, annex["routes"], coverage)
         unavailable = set()
         if lines is not None:
             if items.keys() != {b["entity_id"] for b in lines["buildings"]}:

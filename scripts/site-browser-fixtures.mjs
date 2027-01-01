@@ -10,6 +10,51 @@ export function isolatedStudio(url) {
   )
 }
 
+// The production reader returns versioned plans even for drawings without
+// registered facility ink. These mock transport digests never authorize a
+// binding or a file. Real parser signatures are exercised by the API tests.
+function emptyPlans() {
+  const plan = (edition, body) => ({
+    edition,
+    ...body,
+    content_sha256: createHash('sha256')
+      .update(JSON.stringify({ edition, ...body }))
+      .digest('hex'),
+  })
+  return {
+    edition: 'plan_annex/10',
+    frames: [],
+    items: [],
+    warnings: [],
+    equipment: {
+      edition: 'equipment/2',
+      definitions: [],
+      units: [],
+      warnings: [],
+    },
+    street: plan('street/1', {
+      features: [],
+      sources: [],
+      books: [],
+      warnings: [],
+    }),
+    surfaces: plan('surfaces/2', {
+      sagitta_m: 0.000025,
+      faces: [],
+      held: [],
+      fixture_paths: [],
+      paper_hatches: [],
+    }),
+    routes: plan('routes/1', {
+      sagitta_m: 0.000025,
+      paths: [],
+      closures: [],
+      aliases: [],
+      held: [],
+    }),
+  }
+}
+
 export function siteResponses(project, context, data, comparison = false) {
   const scope = {
     branch_id: 'branch_main',
@@ -37,6 +82,7 @@ export function siteResponses(project, context, data, comparison = false) {
     },
     layers: {
       ...data,
+      layers: { annex: emptyPlans(), ...data.layers },
       ...scope,
       binding_sha256: proof,
       comparison_only: comparison,

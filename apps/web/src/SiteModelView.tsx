@@ -35,6 +35,8 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { AnnexModel } from './AnnexModel'
 import { EquipmentModel } from './EquipmentModel'
+import { RouteModel } from './RouteView'
+import { SurfaceModel } from './SurfaceEvidence'
 import { StreetModel } from './StreetModel'
 import { drawingY } from './siteEquipment'
 import { groundDepth } from './issuedDetail'
@@ -478,9 +480,12 @@ function InkModel({
   const mesh = useMemo(() => {
     const coords: number[] = []
     if (!active) return
-    const z = active.street
-      ? drawingY
-      : (active.area?.height_m ?? 0) + (paired ? 0.075 : 0.07)
+    const z =
+      active.surface || active.route
+        ? 0
+        : active.street
+          ? drawingY
+          : (active.area?.height_m ?? 0) + (paired ? 0.075 : 0.07)
     const add = ([x, y]: XY) => coords.push(x - origin[0], z, origin[1] - y)
     for (const path of ink) {
       if (path.paired !== paired) continue
@@ -664,7 +669,13 @@ export function Landscape3D({
     // Only test plan ink after establishing a clear ray to the site.
     // Its displacement from the ground is visible on inclined views.
     let drawing: XY | undefined
+    let datum: XY | undefined
     if (xy && ev.ray.direction.y < -1e-6) {
+      const intercept = ev.ray.at(
+        -ev.ray.origin.y / ev.ray.direction.y,
+        ev.ray.origin.clone(),
+      )
+      datum = [intercept.x + origin[0], origin[1] - intercept.z]
       const distance = (drawingY - ev.ray.origin.y) / ev.ray.direction.y
       if (distance >= 0) {
         const ink = ev.ray.at(distance, ev.ray.origin.clone())
@@ -676,6 +687,7 @@ export function Landscape3D({
         view: 'model',
         cursor: canvasPoint(ev, canvasElement.getBoundingClientRect()),
         ground: xy,
+        datum,
         drawing,
         pixelsPerMetre: density,
         front,
@@ -703,6 +715,13 @@ export function Landscape3D({
           {...groundDepth}
         />
       </mesh>
+      <SurfaceModel state={state} items={shown} origin={origin} />
+      <RouteModel
+        items={shown}
+        display={display}
+        origin={origin}
+        compare={state.proposalVisible ? active : undefined}
+      />
       <AnnexModel items={shown} origin={origin} />
       <StreetModel state={state} items={shown} origin={origin} />
       <EquipmentModel
@@ -730,7 +749,7 @@ export function Landscape3D({
             pointerY = markerBase(i) + 0.72
           // The measured ink may be much smaller than a tree marker. Keep a
           // depth-tested screen-space ring with a hollow centre at every zoom.
-          if (i.annex || i.equipment || i.street)
+          if (i.annex || i.equipment || i.street || i.route)
             return (
               <group
                 key={i.id}

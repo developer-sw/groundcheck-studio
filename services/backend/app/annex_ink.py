@@ -73,6 +73,19 @@ def _metadata(entity):
 
 
 def _shape(entity, m):
+    if entity.dxftype() == "LEADER":
+        if entity.dxf.path_type != 0:
+            raise ValueError("곡선 인출선 · 직선으로 대체할 수 없습니다.")
+        if not 2 <= len(entity.vertices) <= 2048:
+            raise ValueError("인출선 꼭짓점 수 확인 필요")
+        points = [_project(m, v) for v in entity.vertices]
+        source = _metadata(entity)
+        source["edges"] = [
+            {"kind": "line", "start": p, "end": q}
+            for p, q in pairwise(points)
+            if p != q
+        ]
+        return source
     if entity.dxftype() == "LINE":
         # LINE coordinates are WCS even for a non-default extrusion.
         source = _metadata(entity)

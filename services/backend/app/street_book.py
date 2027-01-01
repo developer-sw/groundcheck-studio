@@ -250,3 +250,53 @@ def measured_rows(books, kind):
                     )
                 )
     return rows
+
+
+def paper_hatches(doc, books):
+    """Only a complete, single-cell paper loop is a legend. Never a model placement."""
+    from .annex_ink import occurrence
+
+    identity = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    remaining = 200000
+    for book in books:
+        xs, ys = book["xs"], book["ys"]
+        columns = [
+            j
+            for j, c in enumerate(book["headers"])
+            if _COLUMNS.get(compact(c["text"])) == "symbol"
+        ]
+        if len(columns) != 1:
+            continue
+        j = columns[0]
+        sheet = doc.layouts.get(book["layout"])
+        entries = {r["order"]: r for r in book["rows"]}
+        for ent in sheet.query("HATCH"):
+            remaining -= 1
+            _require(remaining > 0)
+            if len(ent.paths) != 1:
+                continue
+            try:
+                item = occurrence(
+                    ent, identity, "paper", "종이 범례", drawing="facility"
+                )
+            except (ValueError, ArithmeticError, Unsupported):
+                continue
+            if not item.get("area_m2") or not item["source"]["closed"]:
+                continue
+            pts = item["points"]
+            remaining -= len(pts)
+            _require(remaining > 0)
+            x, y = zip(*pts, strict=True)
+            i = len(ys) - bisect.bisect_right(ys[::-1], max(y)) - 1
+            if (
+                i in entries
+                and xs[j] < min(x) <= max(x) < xs[j + 1]
+                and ys[i + 1] < min(y) <= max(y) < ys[i]
+            ):
+                yield {
+                    "layout": book["layout"],
+                    "cell": entries[i]["name"]["handle"],
+                    "source": item["source"],
+                    "points": pts,
+                    "pattern": item["hatch"]["pattern"],
+                }

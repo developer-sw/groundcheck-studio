@@ -173,7 +173,7 @@ export function tracePoints({ run, index }: Trace) {
   return result
 }
 export function reviewSource(i?: Item) {
-  return i?.annex || i?.equipment || i?.street
+  return i?.annex || i?.equipment || i?.street || i?.surface || i?.route
 }
 export function machineBounds(m: Machine): XY[] {
   const b = m.unit.bounds

@@ -875,3 +875,145 @@ test('orbit out and back is not a click, then a genuine click still reaches the 
   g.onPointerUpCapture(at(0))
   assert.equal(blocked(), false)
 })
+
+test('a shared open road stays pickable without a hit on the suggested return', () => {
+  const lane = {
+    id: 'lane',
+    route: {
+      runs: [
+        {
+          points: [
+            [2, 0],
+            [9, 0],
+          ],
+          shared: ['edge'],
+        },
+        {
+          points: [
+            [9, 0],
+            [9, 6],
+          ],
+        },
+      ],
+    },
+    proposal: {
+      boundary: {
+        points: [
+          [9, 6],
+          [2, 0],
+        ],
+      },
+    },
+  }
+  const pad = surface('pad', [[line(4, -1, 2, 2)]])
+  const hit = buildHitIndex([lane, pad], {})
+  assert.deepEqual(query(hit, [5.5, 3]), [])
+  assert.deepEqual(query(hit, [5, 0]), ['pad', 'lane'])
+  assert.deepEqual(query(hit, [9, 0]), ['lane'])
+  assert.deepEqual(
+    query(buildHitIndex([pad, lane], { layer: 'route' }), [5, 0]),
+    ['lane'],
+  )
+})
+
+test('surface holes and original strokes use the true datum in a different ray bin', () => {
+  const patch = {
+    ...surface('wet', [[line(-15, -15, 7, 7)]], 'water'),
+    surface: { polygons: [[line(50, 50, 8, 8), line(52, 52, 3, 3)]] },
+  }
+  const path = {
+    id: 'trail',
+    route: {
+      runs: [
+        {
+          points: [
+            [51, 50],
+            [51, 57],
+          ],
+        },
+      ],
+    },
+  }
+  const hit = buildHitIndex([patch, path], {})
+  const oblique = (datum) =>
+    hit({
+      ground: [-14, -14],
+      drawing: [3, 0],
+      datum,
+      pixelsPerMetre: 150,
+    }).map((h) => h.item.id)
+  assert.deepEqual(oblique([51, 51]), ['wet', 'trail'])
+  assert.deepEqual(oblique([53, 54]), [])
+  assert.deepEqual(oblique([52, 53]), ['wet'])
+  assert.deepEqual(query(hit, [-14, -14]), [])
+})
+
+test('isolated paving retains adjacent ground and every exposed rim of the actual GLB face', async () => {
+  const { Group, Mesh, LineSegments, BufferGeometry, Float32BufferAttribute } =
+    await import('three')
+  const scene = new Group()
+  function patch(id) {
+    const group = new Group()
+    group.userData = { kind: 'surface', site_id: id }
+    const geom = new BufferGeometry()
+    geom.setAttribute(
+      'position',
+      new Float32BufferAttribute(
+        [
+          0, 0, 0, 4, 0, 0, 4, 0, -4, 0, 0, -4, 1, 0, -1, 3, 0, -1, 3, 0, -3, 1,
+          0, -3,
+        ],
+        3,
+      ),
+    )
+    geom.setIndex([
+      0, 1, 5, 5, 4, 0, 1, 2, 6, 6, 5, 1, 2, 3, 7, 7, 6, 2, 3, 0, 4, 4, 7, 3,
+    ])
+    geom.userData.kind = 'surface_face'
+    const face = new Mesh(geom)
+    const stroke = new LineSegments()
+    stroke.geometry.userData.kind = 'paving_edge'
+    group.add(face, stroke)
+    scene.add(group)
+    return { group, face, stroke }
+  }
+  const left = patch('left')
+  const right = patch('right')
+  right.group.position.x = 4
+  const reader = prepareScene(scene)
+  const strokes = () => {
+    const nodes = []
+    scene.traverseVisible((o) => {
+      if (o.isLineSegments) nodes.push(o)
+    })
+    return nodes
+  }
+  reader.update(true, true, 'right')
+  assert.equal(left.face.visible, true, 'part of the issued ground disappeared')
+  assert.equal(right.stroke.visible, false)
+  assert.equal(strokes().length, 1)
+  const [shown] = strokes()
+  assert.equal(
+    shown.geometry.attributes.position,
+    right.face.geometry.attributes.position,
+  )
+  const pairs = []
+  const ids = shown.geometry.index.array
+  for (let j = 0; j < ids.length; j += 2)
+    pairs.push([ids[j], ids[j + 1]].sort().join('-'))
+  assert.deepEqual(pairs.sort(), [
+    '0-1',
+    '0-3',
+    '1-2',
+    '2-3',
+    '4-5',
+    '4-7',
+    '5-6',
+    '6-7',
+  ])
+  reader.update(true, false, 'right')
+  assert.deepEqual(strokes(), [left.stroke, right.stroke])
+  reader.release()
+  assert.ok(!shown.parent)
+  releaseScene(scene)
+})

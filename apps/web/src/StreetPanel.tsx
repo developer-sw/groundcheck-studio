@@ -249,6 +249,7 @@ export function StreetPanel({ state }: { state: Landscape }) {
     </section>
   )
 }
+import { PaperLegend } from './SurfaceEvidence'
 type Row = Domain['StreetRow']
 type Ref = Domain['StreetLink']
 function SymbolPreview({ symbol }: { symbol: Domain['StreetLegend'] }) {
@@ -337,6 +338,7 @@ function LineItem({ state, row }: { state: Landscape; row: Row }) {
       <div>
         <span>{row.order}</span>
         {row.symbol && <span>{row.symbol.text}</span>}
+        <PaperLegend state={state} cell={row.name.handle} />
         {row.legends.map((s) => (
           <Preview symbol={s} key={s.placement.handle} />
         ))}

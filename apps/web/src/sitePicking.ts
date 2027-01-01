@@ -16,6 +16,7 @@ export type SurfaceClick = {
   cursor: XY
   ground?: XY
   drawing?: XY
+  datum?: XY
   pixelsPerMetre: number
   front?: Item
 }
@@ -107,7 +108,14 @@ export function buildHitIndex(
     large: Region[] = []
   const shown = targets(items, filter)
   for (const [order, item] of shown.entries()) {
-    if (!item.fixture && !item.area && !item.annex && !item.street) continue
+    if (
+      !item.fixture &&
+      !item.area &&
+      !item.annex &&
+      !item.street &&
+      !item.route
+    )
+      continue
     const paths = item.equipment
       ? [machineBounds(item.equipment)]
       : pathsOf(item)
@@ -147,6 +155,7 @@ export function buildHitIndex(
     front,
     ground: p,
     drawing,
+    datum,
     pixelsPerMetre,
   }: SurfaceClick) {
     // A blended hit-canvas pixel can decode to another registered shape.
@@ -172,19 +181,41 @@ export function buildHitIndex(
     const bin = binAt(p)
     const plane = drawing ?? p
     const next = binAt(plane)
+    const exact = datum ? binAt(datum) : bin
     const regions =
-      bin === next
+      bin === next && bin === exact
         ? [...(bin ?? []), ...large]
-        : new Set([...(bin ?? []), ...(next ?? []), ...large])
+        : new Set([...(bin ?? []), ...(next ?? []), ...(exact ?? []), ...large])
     const hits: { c: Choice; priority: number; order: number }[] = []
     for (const { item, paths, bounds, order } of regions) {
-      const point = item.equipment || item.street ? plane : p
+      const point =
+        item.surface || item.route
+          ? (datum ?? p)
+          : item.equipment || item.street
+            ? plane
+            : p
       if (
         item === front ||
         Math.abs(bounds.cx - point[0]) > bounds.width / 2 + 0.4 ||
         Math.abs(bounds.cy - point[1]) > bounds.height / 2 + 0.4
       )
         continue
+      if (item.route) {
+        const r = Math.min(0.34, 3.6 / pixelsPerMetre)
+        let distance = Infinity
+        for (const path of paths)
+          distance = Math.min(
+            distance,
+            inkDistance2(point, path, r, false, true),
+          )
+        if (Number.isFinite(distance))
+          hits.push({
+            c: { item, hit: 'edge' },
+            priority: -4 - distance,
+            order,
+          })
+        continue
+      }
       if (item.street) {
         const r = Math.min(0.15, 2.75 / pixelsPerMetre)
         const edge = paths.some((path) =>
@@ -258,16 +289,21 @@ export function buildHitIndex(
           : 0.0475
       const ink = paths.some((line) =>
         Number.isFinite(
-          inkDistance2(p, line, halfInk + margin, !!area && !edgeOnly(item)),
+          inkDistance2(
+            point,
+            line,
+            halfInk + margin,
+            !!area && !edgeOnly(item),
+          ),
         ),
       )
       const inside = area
         ? !edgeOnly(item) &&
-          area.polygons.some(
+          (item.surface?.polygons ?? area.polygons).some(
             (poly) =>
               poly.length &&
-              contains(p, poly[0]) &&
-              !poly.slice(1).some((hole) => contains(p, hole)),
+              contains(point, poly[0]) &&
+              !poly.slice(1).some((hole) => contains(point, hole)),
           )
         : frame
           ? contains(p, frame.corners)

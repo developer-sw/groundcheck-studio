@@ -9,7 +9,14 @@ from ezdxf.math import Matrix44
 from shapely import Point, Polygon, union_all
 from shapely.errors import GEOSException
 
-from . import site_canopy, site_equipment, site_street, street_book
+from . import (
+    route_plan,
+    site_canopy,
+    site_equipment,
+    site_street,
+    site_surfaces,
+    street_book,
+)
 from .adapters.dxf import MAX_NESTING, MAX_POINTS, Unsupported
 from .adapters.dxf_instances import MAX_INSTANCES, _placements, _vertices
 from .adapters.exterior_plan import _step
@@ -561,4 +568,9 @@ def read_plan(
     )
     if annex is not None:
         site_street.read(annex.street, base, facility, matrix, fixtures, items, _type)
+        annex.surfaces = site_surfaces.read(
+            base, matrix, items, annex.street, fixtures, facility
+        )
+        site_surfaces.water_evidence(annex, facility)
+        annex.routes = route_plan.read(annex, base, lines, fixtures, reader_version)
     return {"areas": items, "fixtures": fixtures, "lines": lines, "levels": levels}

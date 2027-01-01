@@ -7,6 +7,8 @@ import type { Item } from './siteModel'
 import { Group, Image, Line, Shape, Circle } from 'react-konva'
 import type { XY } from './model'
 import { keyOf, radius, targets, type Focus, type Landscape } from './siteModel'
+import { RoutePlan } from './RouteView'
+import { SurfacePlan } from './SurfaceEvidence'
 import { AnnexPlan } from './AnnexPlan'
 import { EquipmentPlan } from './EquipmentPlan'
 import { StreetPlan } from './StreetPlan'
@@ -48,6 +50,7 @@ export function SitePlan({ state, scale, viewport, enabled, cursorAt }: Props) {
       active={state.active}
       trace={state.trace}
       ink={state.ink}
+      proposalVisible={state.proposalVisible}
     />
   )
 }
@@ -56,7 +59,15 @@ export function SitePlan({ state, scale, viewport, enabled, cursorAt }: Props) {
 // again. Keep the current click handlers even while this layer is idle.
 type DrawingProps = Pick<
   Landscape,
-  'ground' | 'tile' | 'items' | 'display' | 'near' | 'active' | 'trace' | 'ink'
+  | 'ground'
+  | 'tile'
+  | 'items'
+  | 'display'
+  | 'near'
+  | 'active'
+  | 'trace'
+  | 'ink'
+  | 'proposalVisible'
 > &
   Pick<Props, 'scale' | 'enabled'> &
   Focus & { handlers: RefObject<Handlers> }
@@ -91,7 +102,7 @@ const SiteDrawing = memo(function SiteDrawing({
   const symbols = useMemo(
     () =>
       points.filter((i) => {
-        if (i.area || i.annex || i.street) return false
+        if (i.area || i.annex || i.street || i.route) return false
         const bounds = i.equipment?.unit.bounds
         const extent = bounds
           ? Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) * 0.5
@@ -168,6 +179,13 @@ const SiteDrawing = memo(function SiteDrawing({
           listening={false}
         />
       )}
+      <SurfacePlan state={state} items={points} scale={scale} />
+      <RoutePlan
+        items={points}
+        display={display}
+        scale={scale}
+        compare={state.proposalVisible ? active : undefined}
+      />
       {points
         .filter(
           (i) =>
@@ -300,7 +318,11 @@ const SiteDrawing = memo(function SiteDrawing({
           />
         ))}
       {active &&
-        (active.area || active.fixture || active.annex || active.street) && (
+        (active.area ||
+          active.fixture ||
+          active.annex ||
+          active.street ||
+          active.route) && (
           <Group listening={false} name="site-outline">
             {state.ink.map(({ points: q, paired }, j) => (
               <Line
@@ -325,7 +347,7 @@ const SiteDrawing = memo(function SiteDrawing({
             on = i === active,
             x = i.xy[0],
             y = -i.xy[1],
-            r = i.annex || i.equipment || i.street ? 7 : on ? 10 : 7
+            r = i.annex || i.equipment || i.street || i.route ? 7 : on ? 10 : 7
           return (
             <Group
               key={i.id}

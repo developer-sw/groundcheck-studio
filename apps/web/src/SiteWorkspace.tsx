@@ -45,8 +45,10 @@ import {
   type InkMask,
 } from './siteEquipment'
 import { annexBasis, annexSearch } from './annexDrawing'
+import { SurfacePanel } from './SurfaceEvidence'
 import { SiteInkPanel } from './SiteInkPanel'
 import { CanopyEvidence } from './CanopyEvidence'
+import { GroundJumps, RoutePanel } from './RoutePanel'
 import { surfaceView } from './siteSurface'
 import { surroundings } from './siteSight'
 import './site.css'
@@ -137,6 +139,10 @@ function SiteSession({
   const [chosen, choose] = useState('')
   const [annexScope, setAnnexScope] = useState('')
   const [leaf, setLeaf] = useState<Trace>()
+  const [groundSelection, setGroundSelection] = useState<{
+    item: Item
+    part: number
+  }>()
   const [streetSource, setStreetSource] = useState<StreetTrace>()
   const [savedAnnex] = useState(() =>
     new URL(location.href).searchParams.get('siteBasis'),
@@ -307,12 +313,19 @@ function SiteSession({
     suspended.current = undefined
   }, [scope, items, selected, sourceIdentity])
   const [showPair, comparePair] = useState<Item>()
+  const [proposal, compareRoad] = useState<Item>()
   const overlay = !!active && active === showPair
   useLayoutEffect(() => {
     comparePair(undefined)
+    setGroundSelection(undefined)
+    compareRoad(undefined)
     setLeaf(undefined)
     setStreetSource(undefined)
   }, [active])
+  const groundPart =
+    groundSelection && groundSelection.item === active
+      ? groundSelection.part
+      : undefined
   const streetTrace =
     streetSource && active?.street?.sources.includes(streetSource)
       ? streetSource
@@ -321,8 +334,8 @@ function SiteSession({
     () =>
       active?.street
         ? streetInk(active.street, overlay, streetTrace)
-        : selectedInk(active, overlay),
-    [active, overlay, streetTrace],
+        : selectedInk(active, overlay, groundPart),
+    [active, overlay, streetTrace, groundPart],
   )
   const near = useMemo(
     () =>
@@ -405,14 +418,20 @@ function SiteSession({
         ? machineBounds(x.equipment)
         : x.street
           ? x.street.rings.flat()
-          : x.annex
-            ? x.annex.points
-            : x.area
-              ? x.area.polygons.flat(2)
-              : [x.xy]
+          : x.route
+            ? x.route.runs.flatMap((r) => r.points)
+            : x.annex
+              ? x.annex.points
+              : x.area
+                ? (x.surface?.polygons ?? x.area.polygons).flat(2)
+                : [x.xy]
     const b = limits(pts),
       span = Math.max(
-        x.equipment || x.street ? 3 : x.annex && !x.annex.label ? 5 : 13,
+        x.equipment || x.street || x.route
+          ? 3
+          : x.annex && !x.annex.label
+            ? 5
+            : 13,
         b.width * 1.55,
         b.height * 1.55,
       )
@@ -420,7 +439,7 @@ function SiteSession({
       ...b,
       width: span,
       height: span,
-      drawing: !!(x.equipment || x.street),
+      drawing: !!(x.equipment || x.street || x.route),
     })
     show((s) => ({
       ...s,
@@ -504,6 +523,8 @@ function SiteSession({
         site.layers.lines,
         site.layers.fixtures,
         site.layers.annex?.street?.content_sha256,
+        site.layers.annex?.surfaces?.content_sha256,
+        site.layers.annex?.routes?.content_sha256,
       ]),
     [project, site],
   )
@@ -534,6 +555,28 @@ function SiteSession({
           pick,
           locate,
           pointAt: hits.pointAt,
+          groundPart,
+          proposalVisible: !!active?.proposal && proposal === active,
+          toggleProposal: () =>
+            compareRoad(proposal === active ? undefined : active),
+          inspectGround: (part?: number, fit?: boolean) => {
+            if (!active?.surface && !active?.route) return
+            const points =
+              part !== undefined
+                ? (active.surface?.outlines[part] ?? active.route?.runs[part])
+                    ?.points
+                : undefined
+            if (part === undefined || !points) {
+              setGroundSelection(undefined)
+              return
+            }
+            setGroundSelection({ item: active, part })
+            if (!fit) return
+            remember()
+            const b = limits(points)
+            const size = Math.max(0.5, b.width * 1.4, b.height * 1.4)
+            zoom({ ...b, width: size, height: size, drawing: true })
+          },
           streetTrace,
           inspectStreet: (source?: StreetTrace, extent?: 'source' | 'used') => {
             if (
@@ -889,6 +932,7 @@ function SiteSession({
               <AnnexShortcuts items={items} open={locate} />
               <EquipmentJumps items={items} open={locate} />
               <StreetJumps items={items} open={locate} />
+              <GroundJumps items={items} open={locate} />
               <div className="site-review-actions">
                 {!active ? (
                   <span className="site-review-hint">
@@ -1068,21 +1112,23 @@ function Panel({
             />
           )}
           <span>
-            {x.annex
-              ? x.annex.label
-                ? '문자 기준점'
-                : '선택 표시점'
-              : a
-                ? edgeOnly(x)
-                  ? '원선 표시점'
-                  : '구역 내 표시점'
-                : x.street
-                  ? x.street.part === undefined
-                    ? '인출점'
-                    : '칸 내부 표시점'
-                  : f
-                    ? '표시 중심'
-                    : '배치점'}
+            {x.route
+              ? '경로 표시점'
+              : x.annex
+                ? x.annex.label
+                  ? '문자 기준점'
+                  : '선택 표시점'
+                : a
+                  ? edgeOnly(x)
+                    ? '원선 표시점'
+                    : '구역 내 표시점'
+                  : x.street
+                    ? x.street.part === undefined
+                      ? '인출점'
+                      : '칸 내부 표시점'
+                    : f
+                      ? '표시 중심'
+                      : '배치점'}
             　XY {x.xy.map((v) => v.toFixed(4)).join(' / ')} m · CAD{' '}
             {rawXY(site.matrix, x.xy)
               .map((v) => v.toFixed(4))
@@ -1134,12 +1180,12 @@ function Panel({
                   {(c.symbol_overlap_m * 1000).toFixed(3)} mm · 시공 간섭 미확정
                 </p>
               ))}
-          {a && (
+          {a && !x.surface && (
             <p>
               {a.spec} · {a.quantity ?? '수량 미확인'}
-              {a.unit} · 원문 {a.area_m2?.toFixed(3) ?? '—'} m² / 표시{' '}
-              {a.display_m2.toFixed(3)} m² ·{' '}
-              {a.repaired ? '표시 전용 보정' : '원문 경계'} ·{' '}
+              {a.unit} · 원문 {a.area_m2?.toFixed(3) ?? '—'} m² /{' '}
+              {x.surface ? '기존 분석 표시' : '표시'} {a.display_m2.toFixed(3)}{' '}
+              m² · {a.repaired ? '표시 전용 보정' : '원문 경계'} ·{' '}
               {a.refs.join(' · ')}
             </p>
           )}
@@ -1176,7 +1222,11 @@ function Panel({
           <AnnexPanel state={state} />
           <EquipmentPanel state={state} />
           <StreetPanel state={state} />
-          {!x.equipment && !x.street && <SiteInkPanel state={state} />}
+          <SurfacePanel state={state} />
+          <RoutePanel state={state} />
+          {!x.equipment && !x.street && !x.surface && !x.route && (
+            <SiteInkPanel state={state} />
+          )}
           {d && (
             <>
               {!t && (

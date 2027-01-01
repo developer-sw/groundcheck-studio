@@ -23364,6 +23364,521 @@
       ],
       "additionalProperties": false
     },
+    "SurfaceRun": {
+      "type": "object",
+      "properties": {
+        "loop": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t0": {
+          "type": "number"
+        },
+        "t1": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2
+        },
+        "shared": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "loop",
+        "edge",
+        "t0",
+        "t1",
+        "points"
+      ],
+      "additionalProperties": false,
+      "description": "Finite source interval. A shared key identifies the owner of already drawn linework. Both source domains remain traceable."
+    },
+    "SurfaceGrid": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "xy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 3,
+          "maxItems": 200000
+        },
+        "triangles": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 1,
+          "maxItems": 400000
+        }
+      },
+      "required": [
+        "origin",
+        "xy",
+        "triangles"
+      ],
+      "additionalProperties": false,
+      "description": "Float32 local offsets in metres from the registered origin, CCW triplets. Constrained transfer geometry, never a design quantity."
+    },
+    "SurfaceFace": {
+      "type": "object",
+      "properties": {
+        "grid": {
+          "$ref": "#/$defs/SurfaceGrid"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "paving",
+            "water"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        },
+        "style": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteInkTrace"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "included": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "polygons": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Vec2"
+              },
+              "minItems": 3
+            },
+            "minItems": 1
+          },
+          "minItems": 0
+        },
+        "area_m2": {
+          "type": "number"
+        },
+        "mesh_m2": {
+          "type": "number"
+        },
+        "height_m": {
+          "type": "null"
+        },
+        "outlines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SurfaceRun"
+          },
+          "minItems": 0
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 0,
+          "maxItems": 20000
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexLink"
+          },
+          "minItems": 0
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "grid",
+        "path",
+        "kind",
+        "pattern",
+        "style",
+        "rings",
+        "included",
+        "polygons",
+        "area_m2",
+        "mesh_m2",
+        "height_m",
+        "outlines",
+        "strokes",
+        "links",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "description": "One registered base HATCH. Separate analytic and tessellated areas, signed curves, holes, finite pattern strokes. No inferred elevation, depth or material."
+    },
+    "SurfaceHold": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "PaperHatch": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/SiteInkTrace"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 3
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "layout",
+        "cell",
+        "source",
+        "points",
+        "pattern"
+      ],
+      "additionalProperties": false,
+      "description": "Paper space symbol in a single cell. Coordinates are in layout units and never counted in the plan."
+    },
+    "SurfacePlan": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sagitta_m": {
+          "type": "number"
+        },
+        "faces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SurfaceFace"
+          },
+          "minItems": 0
+        },
+        "held": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SurfaceHold"
+          },
+          "minItems": 0
+        },
+        "fixture_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "paper_hatches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PaperHatch"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "edition",
+        "content_sha256",
+        "sagitta_m",
+        "faces",
+        "held",
+        "fixture_paths",
+        "paper_hatches"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only evidence in project metres. A path refers to a base area, never to an additional measured quantity."
+    },
+    "RouteRun": {
+      "type": "object",
+      "properties": {
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t0": {
+          "type": "number"
+        },
+        "t1": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 2
+        },
+        "shared": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "edge",
+        "t0",
+        "t1",
+        "points"
+      ],
+      "additionalProperties": false,
+      "description": "A finite interval in the source. Existing owners suppress only coincident paint, never inspection."
+    },
+    "RoutePath": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "border",
+            "road",
+            "paving",
+            "plan",
+            "marking",
+            "plot",
+            "grid",
+            "placed"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/SiteInkTrace"
+        },
+        "frame": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unused_end_bulge": {
+          "type": "number"
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RouteRun"
+          },
+          "minItems": 1
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnnexLink"
+          },
+          "minItems": 0
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "length_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "role",
+        "title",
+        "source",
+        "runs",
+        "links",
+        "notes",
+        "length_m"
+      ],
+      "additionalProperties": false,
+      "description": "Calibrated BASE occurrence. Polyline fit samples and splines have a display path only. Terminal bulge on an open path is unused."
+    },
+    "RoadComparison": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "comparison"
+          ]
+        },
+        "road": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boundary": {
+          "$ref": "#/$defs/StreetRun"
+        },
+        "closing_length_m": {
+          "type": "number"
+        },
+        "area_m2": {
+          "type": "number"
+        },
+        "display_m2": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "status",
+        "road",
+        "boundary",
+        "closing_length_m",
+        "area_m2",
+        "display_m2"
+      ],
+      "additionalProperties": false,
+      "description": "An explicit alternate closure supplied by another boundary. Not an adopted area or bill of quantities."
+    },
+    "RoutePlan": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sagitta_m": {
+          "type": "number"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoutePath"
+          },
+          "minItems": 0
+        },
+        "closures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoadComparison"
+          },
+          "minItems": 0
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "held": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SurfaceHold"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "edition",
+        "content_sha256",
+        "sagitta_m",
+        "paths",
+        "closures",
+        "aliases",
+        "held"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only overlay. Aliases are model-space paths already rendered and inspected by the annex. Only visible occurrences participate."
+    },
     "AnnexPlan": {
       "type": "object",
       "properties": {
@@ -23412,6 +23927,12 @@
         },
         "street": {
           "$ref": "#/$defs/StreetPlan"
+        },
+        "surfaces": {
+          "$ref": "#/$defs/SurfacePlan"
+        },
+        "routes": {
+          "$ref": "#/$defs/RoutePlan"
         }
       },
       "required": [

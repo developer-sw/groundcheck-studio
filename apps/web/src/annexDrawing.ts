@@ -66,6 +66,12 @@ export function annexSearch(items: Item[], search: string) {
       i.label,
       i.path,
       i.tree?.spec,
+      i.surface?.pattern,
+      i.route?.source.layer,
+      i.route?.source.kind,
+      i.route?.links.map((l) => l.relation).join(' '),
+      i.route && i.id,
+      i.surface?.rings[0].layer,
       i.tree?.block,
       i.annex && i.id,
       i.annex?.source.layer,
@@ -79,13 +85,15 @@ export function annexSearch(items: Item[], search: string) {
   const score = (i: Item) =>
     i.id.toLowerCase() === q || i.path.toLowerCase() === q
       ? -3
-      : i.annex?.source.handle.toLowerCase() === q
-        ? -2
-        : i.annex?.label?.text.trim().toLowerCase() === q
-          ? -1.5
-          : i.annex?.title.includes(search.trim()) &&
-              i.annex.category === 'outline'
-            ? -1
-            : 0
+      : i.route?.role === 'road' && i.label.includes(q)
+        ? -2.5
+        : i.annex?.source.handle.toLowerCase() === q
+          ? -2
+          : i.annex?.label?.text.trim().toLowerCase() === q
+            ? -1.5
+            : i.annex?.title.includes(search.trim()) &&
+                i.annex.category === 'outline'
+              ? -1
+              : 0
   return matched.sort((a, b) => score(a) - score(b)).slice(0, 14)
 }

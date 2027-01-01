@@ -55,6 +55,8 @@ export function projected(t: Trace) {
 // Retain disjoint components and holes. A reflected stall is already in
 // world coordinates. Its independently closed marks are ink, never holes.
 export function pathsOf(item: Item) {
+  if (item.route) return item.route.runs.map((r) => r.points)
+  if (item.surface) return item.surface.polygons.flat()
   if (item.street) return item.street.rings
   if (item.annex) {
     const { label, points } = item.annex
@@ -100,8 +102,39 @@ export function edgeMarker(item: Item): XY {
   }
   return at
 }
-export function selectedInk(item?: Item, paired = false): InkSegment[] {
+export function selectedInk(
+  item?: Item,
+  paired = false,
+  part?: number,
+): InkSegment[] {
   if (!item || item.equipment) return []
+  if (item.route) {
+    const path = item.route
+    const selected = part !== undefined ? path.runs[part] : undefined
+    const lines = (selected ? [selected] : path.runs).map((r) => ({
+      points: r.points,
+      paired: false,
+    }))
+    if (paired) {
+      const src = projected(path.source)
+      for (const points of src.length ? src : pathsOf(item))
+        lines.push({ points, paired: true })
+    }
+    return lines
+  }
+  if (item.surface) {
+    const f = item.surface,
+      edge = part !== undefined ? f.outlines[part] : undefined
+    const lines = (edge ? [edge.points] : f.polygons.flat()).map((points) => ({
+      points,
+      paired: false,
+    }))
+    if (paired)
+      for (const source of f.rings)
+        for (const points of projected(source))
+          lines.push({ points, paired: true })
+    return lines
+  }
   if (item.street) return streetInk(item.street, paired)
   const q = item.ink
   const primary = q && projected(q.source)

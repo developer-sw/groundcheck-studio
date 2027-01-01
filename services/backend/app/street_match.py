@@ -6,6 +6,7 @@ from collections import Counter
 
 from shapely import Point, Polygon
 
+from .boundary_math import locate
 from .site_canopy import text_anchors
 from .source_spatial import project_xy
 from .street_book import compact
@@ -96,15 +97,21 @@ def _local_labels(base, matrix, leaders, fixtures):
     return labels, arrows
 
 
+def _interior(q, tip):
+    source = q.get("source_boundary")
+    if source:
+        signed, _, _ = locate(source, list(tip.coords[0]), 1e-7)
+        return signed is not None and signed < 0
+    return any(Polygon(p[0], p[1:]).contains(tip) for p in q["polygons"])
+
+
 def _water(row, areas, arrows):
     for leader in arrows:
         tip = Point(leader["tip"])
         inside = [
             q
             for q in areas
-            if q["kind"] == "water"
-            and not q["repaired"]
-            and any(Polygon(p[0], p[1:]).contains(tip) for p in q["polygons"])
+            if q["kind"] == "water" and not q["repaired"] and _interior(q, tip)
         ]
         if len(inside) == 1:
             row["facilities"].append(

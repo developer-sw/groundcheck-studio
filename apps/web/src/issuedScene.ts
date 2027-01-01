@@ -4,6 +4,8 @@ import {
   Color,
   DirectionalLight,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   LoadingManager,
   Material,
   Matrix4,
@@ -64,12 +66,44 @@ export function releaseScene(root: Object3D) {
   })
 }
 
+// In isolation a neighbour, a street feature or a building may own the
+// visible line. Use the unmatched edges of the issued triangles, including
+// interior rings. Do not rebuild a contour from metadata or weld vertices.
+function isolatedRim(face: Layer) {
+  const { index, attributes } = face.geometry
+  const pos = attributes.position
+  if (!index || !pos) return
+  const edges = new Set<number>()
+  for (let i = 0; i < index.count; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index.getX(i + j)
+      const b = index.getX(i + ((j + 1) % 3))
+      const key = Math.min(a, b) * pos.count + Math.max(a, b)
+      if (!edges.delete(key)) edges.add(key)
+    }
+  }
+  const pairs: number[] = []
+  for (const key of edges)
+    pairs.push(Math.floor(key / pos.count), key % pos.count)
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', pos)
+  geometry.setIndex(pairs)
+  const rim = new LineSegments(
+    geometry,
+    new LineBasicMaterial({ color: '#593c25', toneMapped: false }),
+  )
+  face.add(rim)
+  return rim
+}
+
 // The atlas material is shared with elevated planting. Clone only the
 // ground instance so the bias never leaks into canopies and real structures.
 export function prepareScene(root: Object3D) {
   const targets = new Map<string, { label: string; node: Object3D }>()
   const views: { o: Layer; plan?: string; ground: boolean }[] = []
   const owners = new Map<string, Set<string>>()
+  const caps = new Map<string, Layer>()
+  const rims = new Map<string, NonNullable<ReturnType<typeof isolatedRim>>>()
   const biases = new Map<Material, Material>()
   root.updateMatrixWorld(true)
   each(root, (o) => {
@@ -78,6 +112,16 @@ export function prepareScene(root: Object3D) {
     for (let p: Object3D | null = o; p; p = p.parent) {
       const { kind, site_id, fixture_kind } = p.userData
       if (kind === 'ground') ground = true
+      if (kind === 'surface' && site_id) {
+        plan = site_id
+        targets.set(site_id, {
+          label:
+            (p.userData.surface_kind === 'water' ? '수경' : '포장') +
+            ' · ' +
+            site_id,
+          node: p,
+        })
+      }
       if ((kind === 'equipment' || kind === 'street') && site_id) {
         plan = site_id
         targets.set(site_id, {
@@ -96,6 +140,12 @@ export function prepareScene(root: Object3D) {
         if (!owners.has(target)) owners.set(target, new Set())
         owners.get(target)!.add(plan)
       }
+    }
+    // Every cap replaces a real cutout in the underlying terrain. Hiding
+    // a neighbour's fill would introduce a hole through the entire ground.
+    if (plan && o.geometry.userData.kind === 'surface_face') {
+      ground = true
+      caps.set(plan, o)
     }
     views.push({ o, plan, ground })
     if (ground) {
@@ -132,14 +182,34 @@ export function prepareScene(root: Object3D) {
   return {
     targets,
     update(registered: boolean, only: boolean, id: string) {
-      for (const { o, plan, ground } of views)
-        o.visible = !only || ground || (!!plan && (!id || id === plan))
+      const cap = only && caps.get(id)
+      if (cap && !rims.has(id)) {
+        const rim = isolatedRim(cap)
+        if (rim) rims.set(id, rim)
+      }
+      for (const [owner, rim] of rims) rim.visible = only && owner === id
+      for (const { o, plan, ground } of views) {
+        const kind = o.geometry.userData.kind
+        const replaced =
+          only &&
+          plan === id &&
+          rims.has(id) &&
+          (kind === 'shoreline' || kind === 'paving_edge')
+        o.visible =
+          !only || ground || (!!plan && (!id || id === plan) && !replaced)
+      }
       for (const m of biases.values())
         Object.assign(m, groundDepth, { polygonOffset: registered })
       for (const { range, ids } of shared)
         range.visible = only && (!id || ids.has(id))
     },
     release() {
+      for (const rim of rims.values()) {
+        rim.removeFromParent()
+        rim.geometry.dispose()
+        rim.material.dispose()
+      }
+      rims.clear()
       for (const { range } of shared) {
         range.removeFromParent()
         range.geometry.dispose()

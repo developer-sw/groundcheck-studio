@@ -22,7 +22,11 @@ export type Item = {
   path: string
   tree?: Tree
   area?: Area
+  surface?: Domain['SurfaceFace']
+  route?: Domain['RoutePath']
+  proposal?: Domain['RoadComparison']
   fixture?: Fixture
+  foregroundInk?: boolean
   equipment?: Machine
   street?: StreetPick
   annex?: Domain['AnnexItem']
@@ -46,6 +50,7 @@ export const layerLabels = {
   facility: '시설 기호',
   bed: '식재·포장·수경',
   annex: '부대시설과 접근선',
+  route: '도로·보행·구획 원선',
 }
 export type SiteLayer = keyof typeof layerLabels
 export const areaLayer = (a: Area): SiteLayer =>
@@ -57,6 +62,7 @@ export const areaLayer = (a: Area): SiteLayer =>
 export const fixtureLayer = (f: Fixture): SiteLayer =>
   f.kind === 'parking' ? 'parking' : 'facility'
 export function layerOf(i: Item): SiteLayer {
+  if (i.route) return 'route'
   if (i.annex) return 'annex'
   if (i.street) return 'facility'
   return i.area
@@ -102,6 +108,10 @@ export type Landscape = {
   pick: (item: Item) => void
   overlay: boolean
   trace?: Trace
+  groundPart?: number
+  proposalVisible?: boolean
+  toggleProposal?: () => void
+  inspectGround?: (part?: number, zoom?: boolean) => void
   streetTrace?: StreetTrace
   inspectStreet?: (source?: StreetTrace, extent?: 'source' | 'used') => void
   examine?: (source?: Trace, zoom?: boolean) => void
@@ -204,6 +214,9 @@ export function interior(poly: XY[][]): XY {
 }
 export function siteItems({ layers: l }: Site) {
   const machines = equipmentOf(l.annex?.equipment)
+  const faces = new Map(
+    l.annex?.surfaces?.faces.map((f) => [f.path, f] as const),
+  )
   const ink = new Map(
     l.plan_review?.areas.map((q) => [q.drawing + '/' + q.path, q] as const),
   )
@@ -232,6 +245,7 @@ export function siteItems({ layers: l }: Site) {
         diff,
         side: 'right',
       })
+  const foregroundInk = new Set(l.annex?.surfaces?.fixture_paths)
   for (const f of l.fixtures)
     items.push({
       id: 'base/' + f.path,
@@ -239,11 +253,13 @@ export function siteItems({ layers: l }: Site) {
       xy: f.xy,
       path: f.path,
       fixture: f,
+      foregroundInk: foregroundInk.has(f.path),
       equipment: machines.get(f.path),
       symbol: symbols.get(f.path),
     })
   for (const a of l.areas) {
-    const p = a.polygons
+    const surface = a.drawing === 'base' ? faces.get(a.path) : undefined
+    const p = (surface?.polygons ?? a.polygons)
       .filter((p) => p[0]?.length)
       .sort((x, y) => {
         const a = limits(x[0]),
@@ -258,6 +274,7 @@ export function siteItems({ layers: l }: Site) {
         xy: interior(p),
         path: a.path,
         area: a,
+        surface,
         ink: ink.get(id),
       }
       if (edgeOnly(entry)) entry.xy = edgeMarker(entry)
@@ -276,6 +293,19 @@ export function siteItems({ layers: l }: Site) {
     if (!annex.label)
       item.xy =
         annex.hatch && annex.area_m2 ? interior([points]) : edgeMarker(item)
+    items.push(item)
+  }
+  const closures = new Map(l.annex?.routes?.closures.map((c) => [c.road, c]))
+  for (const route of l.annex?.routes?.paths ?? []) {
+    const item: Item = {
+      id: 'base/' + route.path,
+      label: route.title,
+      path: route.path,
+      route,
+      proposal: closures.get(route.path),
+      xy: route.runs[0].points[0],
+    }
+    item.xy = edgeMarker(item)
     items.push(item)
   }
   return items.concat(streetItems(l.annex?.street))
